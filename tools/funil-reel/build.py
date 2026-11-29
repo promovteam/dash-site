@@ -578,7 +578,7 @@ def main():
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
 PAPEIS = {'Selina': ['sdr', 'ss'], 'Ismael': ['sdr'], 'Luana': ['sdr'], 'João Victor': ['sdr'], 'Sarah': ['ss', 'closer'],
           'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: social selling e closer
-PRAZO_PAPEL = {'sdr': 7, 'closer': 10, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 10 depois da reunião; social selling: 14)
+PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 10 depois da reunião; social selling: 14)
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
 USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
 _CHAVES = {}
@@ -612,7 +612,7 @@ ROBO_PV = 'https://script.google.com/macros/s/AKfycbzlHd_D7WicVK539E0aViRkBNftEU
 def abordagem_js():
     """Script do "Abordei" compartilhado, com o endereço do robô."""
     url = ROBO_PV
-    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: (14 if PAPEIS.get(n, [''])[0] == 'ss' else 10 if PAPEIS.get(n) == ['closer'] else 7) for n in USUARIOS}, ensure_ascii=False)).replace('__PAPEIS__', json.dumps(PAPEIS, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: (14 if PAPEIS.get(n, [''])[0] == 'ss' else 14 if PAPEIS.get(n) == ['closer'] else 7) for n in USUARIOS}, ensure_ascii=False)).replace('__PAPEIS__', json.dumps(PAPEIS, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
 
 
 def trancar(s, dados, senha):

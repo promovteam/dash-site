@@ -9,7 +9,7 @@ const PV=(()=>{
   function jsonp(payload,cb){
     const nm='pv'+Math.random().toString(36).slice(2,9),sc=document.createElement('script');let feito=false;
     const fim=d=>{if(feito)return;feito=true;window[nm]=function(){};try{sc.remove()}catch(e){}cb(d||{success:false,error:'sem resposta'})};
-    window[nm]=fim;sc.onerror=()=>fim({success:false,error:'sem conexão com o robô'});setTimeout(()=>fim({success:false,error:'o robô demorou para responder'}),30000);
+    window[nm]=fim;sc.onerror=()=>fim({success:false,error:'sem conexão com o robô'});setTimeout(()=>fim({success:false,error:'o robô demorou para responder'}),60000);
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   // 29/11/2026: o lead fica com quem abordou por 7 dias (fora reunião); depois fica livre para o próximo
   const PRAZO=7*86400000,PZ=__PRAZOS__;
@@ -22,7 +22,7 @@ const PV=(()=>{
     const cl=!!(r.a&&!r.pm&&!r.v&&r.c),q=cl?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
     if(r.pm||r.v)return Object.assign(b,{pm:1});
     if(!r.dt)return b;
-    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?10*86400000:prazo(q));if(Date.now()>ate)return null;
+    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:prazo(q));if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
   function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
@@ -54,7 +54,7 @@ const PV=(()=>{
     if(c){menu(b,o,c,a);return}
     const ps=papeisDe(a.n);
     if(!o._papel&&ps.includes('sdr')&&ps.includes('ss')){escolherPapel(b,o,a);return}
-    const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você pelo seu prazo (SDR 7 dias, social selling 14, closer 10).'))return;
+    const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você pelo seu prazo (SDR 7 dias, social selling 14, closer 14).'))return;
     enviar(b,o,a,{action:'pvAbordar',papel:o._papel||(ps.length===1&&ps[0]==='closer'?'closer':ps[0]==='ss'?'ss':'')});o._papel=''}
   function enviar(b,o,a,extra){
     const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';

@@ -40,7 +40,7 @@ var PV_ETIQUETA = 'abordado';
 var PV_CACHE = 'pv_lista_v2';
 var PV_PRAZO_DIAS = 7;        // SDR: dias com o lead depois do Abordei (e depois da reunião que marcou)
 var PV_PRAZO_SS = 14;         // social selling
-var PV_PRAZO_CLOSER = 10;     // closer: dias depois da reunião em que o lead compareceu e não comprou
+var PV_PRAZO_CLOSER = 14;     // closer: dias depois da reunião em que o lead compareceu e não comprou (29/11/2026: 14)
 var PV_SO_SS = ['Sarah'];     // quem aborda sempre como social selling (a Selina escolhe no painel)
 function pvPrazo_(q) { return (PV_SO_SS.indexOf(q) >= 0 ? PV_PRAZO_SS : PV_PRAZO_DIAS) * 86400000; }
 // prazo de uma abordagem: pela forma como foi pega (social selling / closer) ou pela pessoa
@@ -303,8 +303,7 @@ var PV_VIGIA_LOTE = 150;
 function pvVigia() {
   var h = parseInt(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'), 10);
   if (h < 7 || h > 22) return { pulado: 'fora do horário' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return { pulado: 'ocupado' };
+  if (!pvVez_('pv_vigia', 300)) return { pulado: 'ocupado' };   // não segura a trava do Abordei enquanto consulta o Lead Center
   try {
     var pr = PropertiesService.getScriptProperties();
     var desde = Number(pr.getProperty('PV_VIGIA_DESDE') || 0);
@@ -361,13 +360,9 @@ function pvVigia() {
       var x = lote[i], a = achou[i];
       novas.push([new Date(a.t), '', x[0], x[1], a.q, 'lead center', 'abordado', x[2], 'mensagem pelo Lead Center']);
     });
-    if (novas.length) {
-      var aba = pvAba_();
-      aba.getRange(aba.getLastRow() + 1, 1, novas.length, PV_CAB.length).setValues(novas);
-      CacheService.getScriptCache().remove(PV_CACHE);
-    }
+    pvGravarNovas_(novas);
     return { conferidos: lote.length, achados: novas.length, naFila: fila.length, respostas: resp };
-  } finally { lock.releaseLock(); }
+  } finally { pvSoltar_('pv_vigia'); }
 }
 
 // 💬 respostas dos leads abordados: contato do Lead Center → [última mensagem do lead, última do time] (ms)
@@ -400,7 +395,100 @@ function pvConferirRespostas_(painel) {
   return lote.length;
 }
 
+// vez das conferências (sem a trava do Abordei) e gravação rápida, com trava só no instante de gravar
+function pvVez_(nome, seg) { var ck = CacheService.getScriptCache(); if (ck.get(nome)) return false; ck.put(nome, '1', seg); return true; }
+function pvSoltar_(nome) { CacheService.getScriptCache().remove(nome); }
+function pvGravarNovas_(novas) {
+  if (!novas || !novas.length) return [];
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return [];
+  try {
+    var lista = pvLista_(true), ok = novas.filter(function (r) { return !pvAchar_(lista, '', String(r[2] || ''), String(r[3] || '')); });
+    if (ok.length) { var aba = pvAba_(); aba.getRange(aba.getLastRow() + 1, 1, ok.length, PV_CAB.length).setValues(ok); pvLimparCache_(); }
+    return ok;
+  } finally { lock.releaseLock(); }
+}
+// ⚡ a cada 1 minuto: só as conversas que mudaram no Lead Center (as mais recentes de cada canal).
+// Mensagem de alguém do time para lead livre = abordado por essa pessoa; e guarda quem respondeu / está sem resposta.
+// 🕗 os 7 avisos da manhã rodam por aqui (um por minuto, uma vez por dia, no horário de sempre), para liberar acionadores
+var PV_DIARIOS = [['resumoDiario', 8, 0], ['agendaDoDia', 8, 0], ['zapLiberarFila', 8, 0], ['avisarRetornoBloqueio', 8, 5],
+                  ['resumoLeadsQualificados', 8, 15], ['cobrarVendaSemForm', 8, 30], ['resumoContratosJulianeAgendado', 8, 30]];
+function pvDiarios_() {
+  var pr = PropertiesService.getScriptProperties(), d = new Date(), dia = Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd');
+  var hm = Utilities.formatDate(d, 'America/Sao_Paulo', 'HH:mm').split(':'), agora = (+hm[0]) * 60 + (+hm[1]), G = (typeof globalThis !== 'undefined') ? globalThis : this;
+  for (var i = 0; i < PV_DIARIOS.length; i++) {
+    var f = PV_DIARIOS[i][0], quando = PV_DIARIOS[i][1] * 60 + PV_DIARIOS[i][2];
+    if (agora < quando || agora > quando + 180 || pr.getProperty('PV_DIA_' + f) === dia) continue;
+    pr.setProperty('PV_DIA_' + f, dia);   // marca antes: se der erro, não repete o envio
+    if (typeof G[f] === 'function') { try { G[f](); } catch (e) { console.log('diário ' + f + ': ' + e); } }
+    return f;   // um por minuto (cada um já rodava sozinho antes)
+  }
+  return '';
+}
+function pvVigiaRapido() {
+  try { pvDiarios_(); } catch (eD) {}
+  var h = parseInt(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'), 10);
+  if (h < 7 || h > 22) return { pulado: 'fora do horário' };
+  if (!pvVez_('pv_rapido', 120)) return { pulado: 'ocupado' };
+  try {
+    var pr = PropertiesService.getScriptProperties(), ck = CacheService.getScriptCache(), agora = Date.now();
+    var ult = Number(pr.getProperty('PV_RAPIDO_ULT') || 0) || (agora - 30 * 60000);
+    var contas = null; try { contas = JSON.parse(ck.get('pv_contas') || 'null'); } catch (e) {}
+    if (!contas) { var cc = clintGet('/v2/channel-accounts'); contas = ((cc && cc.data) || []).map(function (x) { return x.id; }); try { ck.put('pv_contas', JSON.stringify(contas), 3600); } catch (e) {} }
+    var R = clintGetVarios(contas.map(function (id) { return '/v2/chats/channel-account/' + id + '?limit=50&page=1'; }));
+    var mudou = [];
+    R.forEach(function (r) { ((r && r.data) || []).forEach(function (ch) { var tm = new Date(ch.last_message_at || ch.updated_at || 0).getTime(); if (tm && tm > ult - 60000 && ch.contact_id) mudou.push(ch); }); });
+    pr.setProperty('PV_RAPIDO_ULT', String(agora));
+    if (!mudou.length) return { mudou: 0 };
+    var painel = clintPainel(), nomes = {}, t8De = {};
+    if (painel && painel.success) {
+      (painel.donosIds || []).forEach(function (u, i) { var lcNome = String((painel.donos || [])[i] || ''), kk = pvChaveNome_(lcNome), nm = '';
+        if (PV_LIVRES.indexOf(kk) >= 0) return; Object.keys(PV_DONO_LC).forEach(function (p) { if (pvChaveNome_(PV_DONO_LC[p]) === kk) nm = p; }); nomes[String(u)] = nm || lcNome; });
+      Object.keys(painel.mapa || {}).forEach(function (t8) { var v = painel.mapa[t8]; if (v && v[2]) t8De[String(v[2])] = t8; });
+    }
+    var MS = clintGetVarios(mudou.map(function (ch) { return '/v2/messages/chat/' + encodeURIComponent(ch.id) + '?limit=20'; }));
+    var lista = pvLista_(true), reun = pvReunioes_(), resp = pvRespostas_(), novas = [];
+    MS.forEach(function (m, j) {
+      var ch = mudou[j], c = String(ch.contact_id), t = t8De[c] || '', o = resp[c] || [0, 0], quem = null;
+      ((m && m.data) || []).forEach(function (msg) {
+        var tm = new Date(msg.created_at || 0).getTime(); if (!tm) return;
+        if (String(msg.type || '').toUpperCase() === 'CUSTOMER') { o[0] = Math.max(o[0], tm); return; }
+        if (!msg.user_id) return; o[1] = Math.max(o[1], tm);
+        var q = nomes[String(msg.user_id)]; if (q && tm > ult - 60000 && (!quem || tm > quem.tm)) quem = { q: q, tm: tm };
+      });
+      resp[c] = o;
+      if (!quem) return;
+      if (pvAchar_(lista, '', t, c)) return;                 // já está com alguém
+      if (t && reun[t]) return;                               // reunião segura o lead
+      var lib = Math.max(PV_LIB_['t' + t] || 0, PV_LIB_['c' + c] || 0); if (lib && quem.tm <= lib) return;
+      novas.push([new Date(quem.tm), '', t, c, quem.q, 'lead center', 'abordado', '', 'mensagem pelo Lead Center']);
+      lista.push({ k: '', t: t, c: c, q: quem.q });
+    });
+    try { ck.put('pv_resp_v1', JSON.stringify(resp), 21600); } catch (e) {}
+    novas = pvGravarNovas_(novas);
+    return { mudou: mudou.length, abordados: (novas || []).length };
+  } finally { pvSoltar_('pv_rapido'); }
+}
+
 function pvManut_(data) {
+  if (data.manut === 'rapido') {   // troca o acionador do gmPainelAquecer (que passa a rodar junto do clintPainelAquecer) pelo pvVigiaRapido de 1 em 1 minuto
+    var gs = ScriptApp.getProjectTriggers(), feito = [];
+    if (!gs.some(function (g) { return g.getHandlerFunction() === 'pvVigiaRapido'; })) {
+      gs.forEach(function (g) { if (g.getHandlerFunction() === 'gmPainelAquecer') { ScriptApp.deleteTrigger(g); feito.push('apagado gmPainelAquecer (agora roda junto do clintPainelAquecer)'); } });
+      try { ScriptApp.newTrigger('pvVigiaRapido').timeBased().everyMinutes(1).create(); feito.push('criado pvVigiaRapido (1 min)'); } catch (e) { feito.push('erro: ' + e.message); }
+    } else feito.push('pvVigiaRapido já existia');
+    return { success: true, feito: feito, total: ScriptApp.getProjectTriggers().length };
+  }
+  if (data.manut === 'rapido2') {   // apaga os 7 acionadores da manhã (passam a rodar pelo pvDiarios_) e cria o de 1 minuto
+    var pr2 = PropertiesService.getScriptProperties(), hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd'), H = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H');
+    var nomes = PV_DIARIOS.map(function (x) { return x[0]; }), feitos = [];
+    if (+H >= 8) PV_DIARIOS.forEach(function (x) { pr2.setProperty('PV_DIA_' + x[0], hoje); });   // hoje já rodaram pelos acionadores antigos
+    ScriptApp.getProjectTriggers().forEach(function (g) { if (nomes.indexOf(g.getHandlerFunction()) >= 0) { ScriptApp.deleteTrigger(g); feitos.push('apagado ' + g.getHandlerFunction()); } });
+    if (!ScriptApp.getProjectTriggers().some(function (g) { return g.getHandlerFunction() === 'pvVigiaRapido'; })) {
+      try { ScriptApp.newTrigger('pvVigiaRapido').timeBased().everyMinutes(1).create(); feitos.push('criado pvVigiaRapido (1 min)'); } catch (e) { feitos.push('erro: ' + e.message); }
+    }
+    return { success: true, feitos: feitos, total: ScriptApp.getProjectTriggers().length, lista: ScriptApp.getProjectTriggers().map(function (g) { return g.getHandlerFunction(); }) };
+  }
+  if (data.manut === 'testarRapido') return { success: true, r: pvVigiaRapido() };
   if (data.manut === 'limparTeste') {   // apaga as linhas dos testes (lead @teste_claude_zz)
     var a = pvAba_(), n = a.getLastRow(), apagadas = 0;
     for (var i = n; i >= 2; i--) { var r = a.getRange(i, 1, 1, 9).getValues()[0]; if (String(r[1]) === '@teste_claude_zz') { a.deleteRow(i); apagadas++; } }
