@@ -51,7 +51,31 @@ def reuniao(F, t8, desde_ts):
     return o
 
 
+def criativos():
+    """Miniatura e link de cada anúncio (robô: metaCriativosTodos), pelo nome do anúncio."""
+    import json, urllib.parse, urllib.request
+    try:
+        idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
+        url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+        with urllib.request.urlopen(url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'metaCriativosTodos'})), timeout=200) as r:
+            d = json.loads(r.read().decode('utf-8'))
+    except Exception as e:
+        print('aviso: criativos indisponíveis (%s)' % e); return {}
+    m = {}
+    for x in d.get('itens') or []:
+        k = chave_ad(x.get('nome'))
+        if not k: continue
+        o = {'f': x.get('foto') or '', 'l': x.get('link') or '', 'v': 1 if x.get('video') else 0}
+        if k not in m or (o['f'] and not m[k]['f']) or (o['v'] and not m[k]['v']): m[k] = o
+    return m
+
+
+def chave_ad(t):
+    return re.sub(r'[^a-z0-9]+', ' ', B.norm(t)).strip()
+
+
 def montar(F, canal, mes, n, senha):
+    CRI = criativos() if canal == 'ads' else {}
     ms = Mm.meses_da_janela(mes, n)
     ini = datetime.strptime(ms[0] + '-01', '%Y-%m-%d').replace(tzinfo=B.BRT).timestamp()
     pessoas, ordem = {}, []
@@ -76,7 +100,11 @@ def montar(F, canal, mes, n, senha):
         else: nome_g, sub_g = (nome_ad(ent.get('utm_content')) or '(anúncio sem nome)'), nome_ad(ent.get('utm_campaign'))
         gk = mesr + '|' + nome_g
         if gk not in gidx:
-            gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0})
+            cri = CRI.get(chave_ad(nome_g))
+            if not cri and canal == 'ads':
+                ka = chave_ad(nome_g)
+                cri = next((v for k2, v in CRI.items() if ka and len(ka) >= 8 and (k2.startswith(ka) or ka.startswith(k2))), None)
+            gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': cri})
         gi = gidx[gk]
         inv_l, renda, atu, mod = B.rotulos(best)
         comp = bool(best.get('pesquisa_completa'))

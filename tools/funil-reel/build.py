@@ -494,7 +494,7 @@ def escrever(D, saida, senha, template='template.html', extra=''):
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
-    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + tpl + extra).encode()).hexdigest()[:16]
+    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read()).encode()).hexdigest()[:16]
     try: atual = open(saida, encoding='utf-8').read()
     except Exception: atual = ''
     if '<!-- v:%s -->' % impressao in atual:
@@ -533,15 +533,44 @@ def main():
         canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio})
 
 
-def trancar(s, dados, senha):
-    """Tira os dados em claro, criptografa (AES-GCM, chave PBKDF2-SHA256) e põe a tela de senha."""
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João', 'Admin']
+_CHAVES = {}
+
+
+def senha_de(nome, mestre, senha_admin):
+    """Senha de cada pessoa: tirada da senha-mestra (que só existe na tarefa agendada). O Admin usa a senha do time."""
+    if nome == 'Admin': return senha_admin
+    import hmac, hashlib
+    d = hmac.new(mestre.encode(), nome.encode(), hashlib.sha256).digest()
+    a = 'abcdefghjkmnpqrstuvwxyz23456789'
+    t = ''.join(a[b % len(a)] for b in d[:8])
+    return t[:4] + '-' + t[4:]
+
+
+def chave_pessoa(nome, senha, sal):
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     from cryptography.hazmat.primitives import hashes
-    salt, iv, n = os.urandom(16), os.urandom(12), 250000
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=n).derive(senha.encode())
-    ct = AESGCM(key).encrypt(iv, dados.encode(), None)
-    cofre = json.dumps({'s': base64.b64encode(salt).decode(), 'i': base64.b64encode(iv).decode(), 'n': n, 'c': base64.b64encode(ct).decode()})
+    k = (nome, senha, sal)
+    if k not in _CHAVES: _CHAVES[k] = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sal, iterations=150000).derive(senha.encode())
+    return _CHAVES[k]
+
+
+_SAIS = {}
+
+
+def trancar(s, dados, senha):
+    """Tira os dados em claro, criptografa (AES-GCM) com uma chave nova e guarda essa chave embrulhada para cada pessoa da pré-venda."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    mestre = os.environ.get('FUNIL_MESTRE', '')
+    if not mestre: raise SystemExit('falta a variável FUNIL_MESTRE')
+    dk, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
+    ct = AESGCM(dk).encrypt(iv, dados.encode(), None)
+    us = []
+    for nome in USUARIOS:
+        sal = _SAIS.setdefault(nome, os.urandom(16))   # um sal por pessoa por rodada (a chave dela é calculada uma vez só)
+        ku = chave_pessoa(nome, senha_de(nome, mestre, senha), sal); iu = os.urandom(12)
+        us.append({'n': nome, 's': base64.b64encode(sal).decode(), 'i': base64.b64encode(iu).decode(), 'w': base64.b64encode(AESGCM(ku).encrypt(iu, dk, None)).decode()})
+    cofre = json.dumps({'n': 150000, 'i': base64.b64encode(iv).decode(), 'c': base64.b64encode(ct).decode(), 'u': us})
     a = s.index('<script id="dados" type="application/json">'); b = s.index('</script>', a) + len('</script>')
     s = s[:a] + '<script id="cofre" type="application/json">' + cofre + '</script>' + s[b:]
     s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\nconst _x=0", 1)
