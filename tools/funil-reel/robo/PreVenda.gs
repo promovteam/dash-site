@@ -306,7 +306,7 @@ function pvConferirRespostas_(painel) {
 
 function pvInstalar() {
   ScriptApp.getProjectTriggers().forEach(function (g) { if (g.getHandlerFunction() === 'pvVigia') ScriptApp.deleteTrigger(g); });
-  ScriptApp.newTrigger('pvVigia').timeBased().everyMinutes(10).create();
+  try { ScriptApp.newTrigger('pvVigia').timeBased().everyMinutes(10).create(); } catch (eG) { pvAba_(); return 'senhas ok e aba pronta; FALTOU o gatilho do pvVigia (' + eG.message + '). Apague acionadores antigos (ícone do relógio) e rode pvInstalar de novo.'; }
   pvAba_();
   return 'ok: aba "' + PV_ABA + '" pronta e pvVigia de 10 em 10 minutos';
 }
