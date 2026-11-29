@@ -201,12 +201,21 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
     <div class="kpis" id="kpis"></div>
   </header>
   <div id="aviso"></div>
+  <section class="sec" id="ped-sec" hidden>
+    <div class="sech"><h2>Pedidos de <em>mais tempo</em></h2><p class="nota" style="margin:0">Só o Admin vê. Aprovado, o prazo do lead aumenta os dias pedidos.</p></div>
+    <div class="tbw"><table class="tb" id="ped"></table></div>
+  </section>
   <section class="sec" id="meus-sec">
     <div class="sech"><h2>Meus <em>leads</em></h2><p class="nota" style="margin:0" id="meus-sub"></p></div>
     <div class="grp" id="meus-quem" style="margin-bottom:8px"></div>
     <div class="grp" id="meus-lado" style="margin-bottom:8px"></div>
     <div class="grp" id="meus-f" style="margin-bottom:12px"></div>
     <div class="lista mgrid" id="meus"></div>
+  </section>
+  <section class="sec" id="pool-sec" hidden>
+    <div class="sech"><h2>Não <em>compraram</em></h2><p class="nota" style="margin:0">Compareceram à reunião e não compraram (fora bloqueio e entrada). Os livres já passaram dos 7 dias com o vendedor: qualquer vendedor pode assumir.</p></div>
+    <div class="grp" id="pool-f" style="margin-bottom:12px"></div>
+    <div class="lista mgrid" id="pool"></div>
   </section>
   <section class="sec">
     <div class="sech"><h2>Desqualificados <em>para recuperar</em></h2><p class="nota" style="margin:0">Quem desqualificou, por quê e quando. Qualquer pessoa pode recuperar: o lead fica com ela por 7 dias.</p></div>
@@ -284,15 +293,15 @@ const SM={q:'',f:'',n:30,l:''};
 function meusItens(q){const vis=new Set(),out=[],agora=Date.now();
   PV.lista().filter(a=>a.q===q).forEach(a=>{const p=leadDe(a);out.push({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p,fim:PV.resta(a),pm:0});if(a.t)vis.add(a.t)});
   HIST.filter(x=>x.a.q===q&&x.a.t).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||'')).forEach(x=>{if(vis.has(x.a.t))return;vis.add(x.a.t);
-    let fim=null;if(!x.a.pm){if(!x.a.dt)return;const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+7*86400000;if(ate<agora)return;fim=Math.ceil((ate-agora)/86400000)}
+    let fim=null;if(!x.a.pm){if(!x.a.dt)return;const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+PV.prazo(q);if(ate<agora)return;fim=Math.ceil((ate-agora)/86400000)}
     out.push(Object.assign({},x,{fim,pm:x.a.pm?1:0}))});
   // vendedor: reuniões em que ele foi o closer, o lead compareceu e não comprou (fica 7 dias depois da reunião para retomar)
   const pn=s=>String(s||'').toLowerCase().split(' ')[0];
   HIST.filter(x=>x.a.c&&pn(x.a.c)===pn(q)&&x.a.a&&!x.a.pm&&x.a.t&&x.a.dt).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||'')).forEach(x=>{if(vis.has(x.a.t))return;
-    const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+7*86400000;if(ate<agora)return;vis.add(x.a.t);out.push(Object.assign({},x,{fim:Math.ceil((ate-agora)/86400000),pm:0,cl:1}))});
+    const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+PV.prazo(q);if(ate<agora)return;vis.add(x.a.t);out.push(Object.assign({},x,{fim:Math.ceil((ate-agora)/86400000),pm:0,cl:1}))});
   return out}
 // 🎯 pré-venda (não teve reunião, faltou, ou reunião ainda por acontecer) × 🤝 venda (compareceu à reunião)
-const lado=x=>(x.cat==='rm'?x.a.a:(x.p&&x.p.rv&&x.p.rv.a))?'venda':'pre';
+const lado=x=>x.pm?'fechado':(x.cat==='rm'?x.a.a:(x.p&&x.p.rv&&x.p.rv.a))?'venda':'pre';
 const papel=n=>((M.papeis||{})[n])||'todos';
 function situacao(x){if(x.cat==='rm'){const s=(x.a.s||'').toLowerCase();if(x.a.pm)return x.a.v?['fix','✅ Comprou']:/bloq/.test(s)?['fix','🔒 Bloqueio']:['fix','💳 Entrada'];
     if(/no.?show/.test(s))return ['ns','❌ Faltou: remarcar'];if(/n[aã]o vend/.test(s))return ['nv','🛑 Não comprou'];if(/agendad|remarc/.test(s))return ['ag','📅 Reunião '+(x.a.d||'')];return ['ag','📅 '+(x.a.s||'Reunião')]}
@@ -300,25 +309,42 @@ function situacao(x){if(x.cat==='rm'){const s=(x.a.s||'').toLowerCase();if(x.a.p
 function resposta(x){const c=x.a.c||(x.p?PV.cid(x.p):'');const r=PV.respC(c);if(!r)return null;const [cli,tim]=r;
   if(tim&&cli<tim)return {sr:1,txt:'💬 Sem resposta há '+Math.max(0,Math.floor((Date.now()-tim)/86400000))+' dia(s)'};if(cli)return {sr:0,txt:'💬 Respondeu '+new Date(cli).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})};return {sr:0,txt:'💬 Sem conversa no Lead Center'}}
 const MF=[['','Todos'],['venc','Vencem em até 2 dias'],['sr','Sem resposta'],['sem','Sem reunião'],['ns','Faltou'],['nv','Não comprou'],['ag','Reunião'],['fix','Ficam de vez']];
+// 🛑 não compraram: última reunião de cada telefone em que o lead compareceu e não fechou (sem venda, entrada ou bloqueio)
+const SP={f:'livre',n:30};
+function pool(){const pp=papel(PV.eu()),sec=document.getElementById('pool-sec');sec.hidden=pp==='sdr'||pp==='ss';if(sec.hidden)return;
+  const ult={},fix=new Set(),agora=Date.now();
+  HIST.forEach(x=>{if(!x.a.t)return;if(x.a.pm)fix.add(x.a.t);const u=ult[x.a.t];if(!u||(x.a.dt||'')>(u.a.dt||''))ult[x.a.t]=x});
+  const L0=Object.values(ult).filter(x=>x.a.a&&!x.a.pm&&!fix.has(x.a.t)).map(x=>{const ate=x.a.dt?new Date(x.a.dt+'T23:59:59-03:00').getTime()+PV.prazo(x.a.c||''):0;
+    const o=x.p||{u:'',n:x.a.nm,ct:x.a.w?{w:x.a.w}:null,rv:{m:1}};const viva=PV.lista().find(a=>a.t&&a.t===x.a.t)||PV.de(x.p||{u:'',ct:{w:x.a.w}});
+    return Object.assign({},x,{o,livre:!viva&&ate<agora,dono:viva?viva.q:(ate>=agora?(x.a.c||'closer'):''),fim:ate>=agora?Math.ceil((ate-agora)/86400000):null})}).sort((a,b)=>(b.a.dt||'').localeCompare(a.a.dt||''));
+  const F=[['livre','Livres para assumir'],['com','Ainda com o vendedor'],['','Todos']],fn={livre:x=>x.livre,com:x=>!x.livre};
+  document.getElementById('pool-f').innerHTML=F.map(([k,tx])=>`<button type="button" class="chip${SP.f===k?' on':''}" data-pf="${k}">${tx} <small>${(k?L0.filter(fn[k]):L0).length}</small></button>`).join('');
+  const L=SP.f?L0.filter(fn[SP.f]):L0;window._poolL=L.slice(0,SP.n);
+  document.getElementById('pool').innerHTML=L.length?window._poolL.map((x,ix)=>{const p=x.p;
+    const tags=[`<span class="t no">🛑 Não comprou · reunião ${esc(x.a.d||'')}</span>`,`<span class="t">closer ${esc(x.a.c||'—')} · SDR ${esc(x.a.q)}</span>`,x.livre?'<span class="t ok">livre</span>':`<span class="t venc">com ${esc(x.dono)}${x.fim!=null?' · '+x.fim+(x.fim===1?' dia':' dias'):''}</span>`];
+    if(p&&p.org)tags.push(`<span class="t">📍 ${esc(p.org)}</span>`);
+    return cardHtml({u:(p&&p.u)||'',nome:nomeX(x),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',tags,reu:reuInfo({m:1,a:x.a.a,v:x.a.v,d:x.a.d,c:x.a.c,s:x.a.s,vl:x.a.vl}),ct:p?p.ct:(x.a.w?{w:x.a.w}:null),ch:null})
+      .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,x.livre?`<button type="button" class="ab ok" data-pool="${ix}">🙋 Assumir</button>`:'')
+      .replace(p&&p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')+(L.length>SP.n?`<button type="button" class="chip" data-pmais="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SP.n)} restantes)</button>`:''):'<p class="vazio">Ninguém aqui.</p>'}
 function meus(){const eu=PV.eu(),pp=papel(eu),adm=pp==='todos';const quem=[...new Set(PV.lista().map(a=>a.q).concat(HIST.map(x=>x.a.q),Object.keys(M.papeis||{}).filter(n=>papel(n)==='closer')))].sort();
   if(!SM.q)SM.q=eu!=='Admin'?eu:(quem[0]||'');
   document.getElementById('meus-quem').innerHTML=adm?'<span>Ver de</span>'+quem.map(q=>`<button type="button" class="chip${SM.q===q?' on':''}" data-mq="${esc(q)}">${esc(q)}</button>`).join(''):'';
   let I0=meusItens(SM.q).map(x=>Object.assign(x,{st:situacao(x),rp:resposta(x),ld:lado(x)}));
-  const LL=pp==='sdr'?'pre':pp==='closer'?'venda':SM.l;
+  const LL=pp==='sdr'||pp==='ss'?'pre':pp==='closer'?'venda':SM.l;
   const nP=I0.filter(x=>x.ld==='pre').length,nV=I0.filter(x=>x.ld==='venda').length;
-  document.getElementById('meus-lado').innerHTML=pp==='todos'?[['','Tudo',I0.length],['pre','🎯 Pré-venda: sem reunião ou faltou',nP],['venda','🤝 Venda: compareceu',nV]].map(([k,tx,n])=>`<button type="button" class="chip${SM.l===k?' on':''}" data-ml="${k}">${tx} <small>${n}</small></button>`).join(''):`<span>${pp==='sdr'?'🎯 Pré-venda: quem não teve reunião ou faltou':'🤝 Venda: quem compareceu à reunião e não comprou'}</span>`;
+  document.getElementById('meus-lado').innerHTML=pp==='todos'?[['','Tudo',I0.length],['pre','🎯 Pré-venda: sem reunião ou faltou',nP],['venda','🤝 Venda: compareceu',nV]].map(([k,tx,n])=>`<button type="button" class="chip${SM.l===k?' on':''}" data-ml="${k}">${tx} <small>${n}</small></button>`).join(''):`<span>${pp==='sdr'||pp==='ss'?'🎯 Pré-venda: quem não teve reunião ou faltou'+(pp==='ss'?' · social selling: 14 dias':''):'🤝 Venda: quem compareceu à reunião e não comprou'}</span>`;
   const I=LL?I0.filter(x=>x.ld===LL):I0;
   const fn={venc:x=>x.fim!=null&&x.fim<=2,sr:x=>x.rp&&x.rp.sr,sem:x=>x.st[0]==='sem',ns:x=>x.st[0]==='ns',nv:x=>x.st[0]==='nv',ag:x=>x.st[0]==='ag',fix:x=>x.st[0]==='fix'};
   document.getElementById('meus-f').innerHTML=MF.map(([k,t])=>`<button type="button" class="chip${SM.f===k?' on':''}" data-mf="${k}">${t} <small>${(k?I.filter(fn[k]):I).length}</small></button>`).join('');
   let L=SM.f?I.filter(fn[SM.f]):I;L.sort((a,b)=>(a.fim??999)-(b.fim??999));
-  document.getElementById('meus-sub').textContent=(SM.q!==eu?SM.q:'Você')+' tem '+fmt(I.length)+' lead'+(I.length===1?'':'s')+' agora. Sem reunião, cada um fica 7 dias; com reunião, até 7 dias depois dela (venda, entrada e bloqueio ficam de vez).';
+  document.getElementById('meus-sub').textContent=(SM.q!==eu?SM.q:'Você')+' tem '+fmt(I.length)+' lead'+(I.length===1?'':'s')+' agora. Sem reunião, cada um fica '+(PV.prazo(SM.q)/86400000)+' dias; com reunião, até '+(PV.prazo(SM.q)/86400000)+' dias depois dela (venda, entrada e bloqueio ficam de vez).';
   window._meus=L.slice(0,SM.n);
   document.getElementById('meus').innerHTML=L.length?window._meus.map((x,ix)=>{const p=x.p,t=[];
     t.push(`<span class="t${x.fim!=null&&x.fim<=2?' venc':''}">${x.fim==null?'♾️ fica de vez':'⏳ '+Math.max(x.fim,0)+(x.fim===1?' dia':' dias')+' com você'}</span>`);
-    t.push(`<span class="t">${esc(x.st[1])}</span>`);if(x.rp)t.push(`<span class="t${x.rp.sr?' sr':''}">${esc(x.rp.txt)}</span>`);
+    t.push(`<span class="t">${esc(x.st[1])}</span>`);{const pd=PV.pedido(x.p||{u:'',ct:x.a.w?{w:x.a.w}:null,n:x.a.nm});if(pd)t.push(`<span class="t venc">⏳ pediu +${pd.d} dias</span>`)}if(x.rp)t.push(`<span class="t${x.rp.sr?' sr':''}">${esc(x.rp.txt)}</span>`);
     if(p&&p.org)t.push(`<span class="t">📍 ${esc(p.org)}</span>`);t.push(`<span class="t">${CAT[x.cat]} · ${PV.quando(x.a)||esc(x.a.d||'')}</span>`);
     const reu=x.cat==='rm'?reuInfo({m:1,a:x.a.a,v:x.a.v,d:x.a.d,c:x.a.c,s:x.a.s,vl:x.a.vl}):reuInfo(p&&p.rv);
-    return cardHtml({u:(p&&p.u)||'',nome:nomeX(x),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],tags:t,reu,ct:p?p.ct:(x.a.w?{w:x.a.w}:null),ch:null}).replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,'').replace(p&&p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')+(L.length>SM.n?`<button type="button" class="chip" data-mais="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SM.n)} restantes)</button>`:''):'<p class="vazio">Nada aqui.</p>'}
+    return cardHtml({u:(p&&p.u)||'',nome:nomeX(x),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],tags:t,reu,ct:p?p.ct:(x.a.w?{w:x.a.w}:null),ch:null}).replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,x.fim!=null?`<button type="button" class="ab" data-mtp="${ix}">⏳ Mais tempo</button>`:'').replace(p&&p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')+(L.length>SM.n?`<button type="button" class="chip" data-mais="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SM.n)} restantes)</button>`:''):'<p class="vazio">Nada aqui.</p>'}
 const HIST=(D.hist||[]).map(a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}));
 let A=[];
 function base(){const t0=ini(),vis=new Set();
@@ -329,6 +355,10 @@ const nomeX=x=>x.p?(x.p.n||(x.p.u?'@'+x.p.u:'')):(x.a.nm||(x.a.t?'Telefone final
 function render(){
   base();
   try{meus()}catch(e){}
+  try{pool()}catch(e){}
+  try{const adm=PV.eu()==='Admin',sec=document.getElementById('ped-sec'),X=PV.pedidos();sec.hidden=!adm||!X.length;
+    if(adm){window._ped=X;document.getElementById('ped').innerHTML='<tr><th>Lead</th><th>Quem pede</th><th>Dias</th><th>Motivo</th><th>Quando</th><th></th></tr>'+X.map((x,i)=>{const p=leadDe(x);
+      return `<tr><td>${esc(p?(p.n||'@'+p.u):(x.nm||'lead'))}</td><td>${esc(x.q)}</td><td>+${x.d}</td><td>${esc(x.mo)}</td><td>${PV.quando(x)}</td><td style="white-space:nowrap"><button type="button" class="ab ok" data-apv="${i}">Aprovar</button> <button type="button" class="ab" data-neg="${i}">Negar</button></td></tr>`}).join('')}}catch(e){}
   try{const X=PV.desq().slice().sort((a,b)=>(b.em||'').localeCompare(a.em||'')).slice(0,60);
     window._dqL=X.map(x=>leadDe(x)||{u:(x.k||'').startsWith('@')?x.k.slice(1):'',n:x.nm,e:null,ct:null});
     document.getElementById('dqs').innerHTML=X.length?X.map((x,ix)=>{const p=window._dqL[ix];
@@ -397,6 +427,12 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='mx'){fechar();return}
   if(b.dataset.mq!==undefined){SM.q=b.dataset.mq;SM.n=30;meus();return}
+  if(b.dataset.mtp!==undefined){const x=(window._meus||[])[+b.dataset.mtp];if(x)PV.pedirTempo(b,x.p||{u:'',n:x.a.nm,ct:x.a.w?{w:x.a.w}:null});return}
+  if(b.dataset.apv!==undefined){const x=(window._ped||[])[+b.dataset.apv];if(x)PV.decidir(x,1,b);return}
+  if(b.dataset.neg!==undefined){const x=(window._ped||[])[+b.dataset.neg];if(x)PV.decidir(x,0,b);return}
+  if(b.dataset.pf!==undefined){SP.f=b.dataset.pf;SP.n=30;pool();return}
+  if(b.dataset.pmais){SP.n+=30;pool();return}
+  if(b.dataset.pool!==undefined){const x=(window._poolL||[])[+b.dataset.pool];if(x){const o=x.p||{u:'',n:x.a.nm,ct:{w:x.a.w}};PV.cliqueO(b,o)}return}
   if(b.dataset.rec!==undefined){const o=(window._dqL||[])[+b.dataset.rec];if(o)PV.cliqueO(b,o);return}
   if(b.dataset.ml!==undefined){SM.l=b.dataset.ml;SM.f='';SM.n=30;meus();return}
   if(b.dataset.mf!==undefined){SM.f=b.dataset.mf;SM.n=30;meus();return}

@@ -1,6 +1,6 @@
 // 🙋 "Abordei" compartilhado: fica gravado no robô (aba Abordagens Pré-venda), vale para todo o time e muda o dono no Lead Center
 const PV=(()=>{
-  const URL='__ROBO__';let M={k:{},t:{},c:{}},L=[],R={},DQ=[],DM={k:{},t:{},c:{}},ok=false,erro='',vez=0;
+  const URL='__ROBO__';let PD=[],pend=null,M={k:{},t:{},c:{}},L=[],R={},DQ=[],DM={k:{},t:{},c:{}},ok=false,erro='',vez=0;
   const acesso=()=>{for(const st of [sessionStorage,localStorage]){try{const v=JSON.parse(st.getItem('funilAcesso')||'null');if(v&&v.n)return v}catch(e){}}return null};
   const eu=()=>(acesso()||{}).n||'';
   const t8=o=>{const d=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''};
@@ -12,25 +12,29 @@ const PV=(()=>{
     window[nm]=fim;sc.onerror=()=>fim({success:false,error:'sem conexão com o robô'});setTimeout(()=>fim({success:false,error:'o robô demorou para responder'}),30000);
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   // 29/11/2026: o lead fica com quem abordou por 7 dias (fora reunião); depois fica livre para o próximo
-  const PRAZO=7*86400000;
-  const resta=c=>{if(!c||c.pm)return null;const f=c.ate?new Date(c.ate).getTime():c.em?new Date(c.em).getTime()+PRAZO:0;return f?Math.ceil((f-Date.now())/86400000):null};
-  function guardar(l){if(!Array.isArray(l))return;l=l.filter(x=>!x.em||new Date(x.em).getTime()+PRAZO>Date.now());L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
+  const PRAZO=7*86400000,PZ=__PRAZOS__;
+  const prazo=q=>(PZ[q]||7)*86400000;   // social selling fica 14 dias; SDR e closer, 7
+  const resta=c=>{if(!c||c.pm)return null;const f=c.ate?new Date(c.ate).getTime():c.em?new Date(c.em).getTime()+prazo(c.q):0;return f?Math.ceil((f-Date.now())/86400000):null};
+  function guardar(l){if(!Array.isArray(l))return;l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
   function reu(o){const r=o.rv||o.vd||null;if(!(r&&(r.m||r.s||r.d)))return null;
-    const q=r.sd||'Time',b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
+    const q=(r.a&&!r.pm&&!r.v&&r.c)?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
     if(r.pm||r.v)return Object.assign(b,{pm:1});
     if(!r.dt)return b;
-    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+PRAZO;if(Date.now()>ate)return null;
+    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+prazo(q);if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
   function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
   function dq(o){if(!o)return null;const k=chave(o);if(k&&DM.k[k])return DM.k[k];const t=t8(o);if(t&&DM.t[t])return DM.t[t];const c=cid(o);return(c&&DM.c[c])||null}
+  function pedido(o){if(!o)return null;const k=chave(o),t=t8(o),c=cid(o);return PD.find(x=>(k&&x.k===k)||(t&&x.t===t)||(c&&x.c===c))||null}
   function de(o){if(!o)return null;const k=chave(o);if(k&&M.k[k])return M.k[k];const t=t8(o);if(t&&M.t[t])return M.t[t];const c=cid(o);return(c&&M.c[c])||reu(o)}
   const avisa=()=>window.dispatchEvent(new Event('pv'));
   function carregar(){const a=acesso();if(!a)return;const v=++vez;
-    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);R=d.resp||{};guardarDq(d.desq);ok=true;erro=''}else erro=d.error||'erro';avisa()})}
+    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;ok=true;erro=''}else erro=d.error||'erro';avisa();
+      if(pend){const [pb,po]=pend;pend=null;pb.disabled=false;if(ok)cliqueO(pb,po);else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
+  function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
   function rot(c){if(!c)return 'Abordei';if(c.r){const d=resta(c),quem=c.q==='Time'?'':c.q===eu()?' · você':' · '+c.q;if(c.pm)return (c.v?'✅ Comprou':/bloq/i.test(c.s)?'🔒 Bloqueio':'💳 Entrada')+quem;return '📅 Reunião'+quem+(d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'')}const d=resta(c),dd=d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'';return c.q===eu()?'✓ Seu'+dd:'🔒 '+c.q+dd}
   function quando(c){if(!c||!c.em)return '';const d=new Date(c.em);return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
   function clique(b){
@@ -39,18 +43,20 @@ const PV=(()=>{
     cliqueO(b,o)}
   function cliqueO(b,o){
     const a=acesso();if(!a)return;
-    if(!ok){alert(erro?'O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.':'Carregando as abordagens do time… tente de novo em instantes.');carregar();return}
-    {const c1=de(o);if(c1&&c1.r){const por=c1.q!=='Time'?' marcada por '+c1.q:'';alert(c1.pm?('Este lead '+(c1.v?'já comprou':/bloq/i.test(c1.s)?'tem bloqueio':'deu entrada')+' (reunião'+por+(c1.d?' em '+c1.d:'')+'). Ele fica de vez com '+(c1.q==='Time'?'quem marcou':c1.q)+'.'):('Reunião'+por+(c1.d?' em '+c1.d:'')+(c1.s?' ('+c1.s+')':'')+'. O lead fica com '+(c1.q==='Time'?'quem marcou':c1.q)+' até 7 dias depois da reunião'+(resta(c1)!=null?' (faltam '+Math.max(resta(c1),0)+')':'')+'; depois fica livre para outro remarcar.'));return}}
+    if(!ok){if(erro){alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.');carregar();return}
+      pend=[b,o];b.disabled=true;b.textContent='Carregando…';return}   // clicou antes da lista chegar: segue sozinho quando chegar
+    {const c1=de(o);if(c1&&c1.r&&!c1.pm&&c1.q===a.n){menuTempo(b,o,a,c1);return}
+     if(c1&&c1.r){const por=c1.q!=='Time'?' marcada por '+c1.q:'';alert(c1.pm?('Este lead '+(c1.v?'já comprou':/bloq/i.test(c1.s)?'tem bloqueio':'deu entrada')+' (reunião'+por+(c1.d?' em '+c1.d:'')+'). Ele fica de vez com '+(c1.q==='Time'?'quem marcou':c1.q)+'.'):('Reunião'+por+(c1.d?' em '+c1.d:'')+(c1.s?' ('+c1.s+')':'')+'. O lead fica com '+(c1.q==='Time'?'quem marcou':c1.q)+' até '+prazo(c1.q)/86400000+' dias depois da reunião'+(resta(c1)!=null?' (faltam '+Math.max(resta(c1),0)+')':'')+'; depois fica livre para outro remarcar.'));return}}
     if(a.n==='Admin'){const c0=de(o);if(!c0){alert('O acesso Admin só olha. Entre com o seu nome para abordar.');return}}
     const c=de(o);
-    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Ele fica com '+c.q+' por 7 dias'+(resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':'')+'; depois fica livre. Antes disso só '+c.q+' ou o Admin podem transferir.');return}
+    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Ele fica com '+c.q+' por '+prazo(c.q)/86400000+' dias'+(resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':'')+'; depois fica livre. Antes disso só '+c.q+' ou o Admin podem transferir.');return}
     if(c){menu(b,o,c,a);return}
-    const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você por 7 dias.'))return;
+    const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você por '+prazo(a.n)/86400000+' dias.'))return;
     enviar(b,o,a,{action:'pvAbordar'})}
   function enviar(b,o,a,extra){
     const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
     jsonp(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
-      b.disabled=false;if(d.lista)guardar(d.lista);if(d.desq)guardarDq(d.desq);
+      b.disabled=false;if(d.lista)guardar(d.lista);if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
       if(!d.success){b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
       avisa()})}
   // menu de quem assumiu (ou do Admin): transferir para alguém do time ou liberar
@@ -60,27 +66,45 @@ const PV=(()=>{
     document.getElementById('pv-menu')?.remove();
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
-    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')} por 7 dias${resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')} por ${prazo(c.q)/86400000} dias${resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>
       <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
-      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button><button type="button" class="ab" id="pvm-lib">Liberar o lead</button><button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>
+      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button><button type="button" class="ab" id="pvm-lib">Liberar o lead</button><button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
     document.body.appendChild(m);
     const fecha=()=>m.remove();
     m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
     m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();enviar(b,o,a,{action:'pvTransferir',para:p})};
+    const mt=m.querySelector('#pvm-mt');if(mt)mt.onclick=()=>{fecha();menuTempo(b,o,a,c)};
     m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');box.innerHTML=`<b>Desqualificar</b><p>Por quê? O lead sai de você e fica na lista de desqualificados, para outra pessoa poder recuperar.</p><div class="pvm-b">${MOT.map(x=>`<button type="button" class="ab" data-mo="${x}">${x}</button>`).join('')}</div><button type="button" class="ab" id="pvm-x">Cancelar</button>`;
       box.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo})})};
     m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
+  // ⏳ pedir mais tempo ao Admin
+  const MOT_T=['Em negociação','Aguardando retorno do lead','Reunião remarcada','Lead pediu para falar depois','Outro'];
+  function menuTempo(b,o,a,c){
+    document.getElementById('pv-menu')?.remove();const ja=pedido(o);
+    const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
+    const r=resta(c);
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Pedir mais tempo"><b>Pedir mais tempo</b><p>${r!=null?'Faltam '+Math.max(r,0)+(r===1?' dia':' dias')+' com você. ':''}O Admin aprova ou nega; aprovado, o prazo aumenta.${ja?' Já existe um pedido de +'+ja.d+' dias esperando.':''}</p>
+      <label>Quantos dias a mais<select id="pvm-d"><option>3</option><option selected>7</option><option>14</option></select></label>
+      <div class="pvm-b">${MOT_T.map(x=>`<button type="button" class="ab" data-mt="${x}">${x}</button>`).join('')}</div>
+      <button type="button" class="ab" id="pvm-x">Cancelar</button><small>Escolha o motivo para enviar o pedido.</small></div>`;
+    document.body.appendChild(m);const fecha=()=>m.remove();
+    m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    m.querySelectorAll('[data-mt]').forEach(bt=>bt.onclick=()=>{const d=m.querySelector('#pvm-d').value;fecha();enviar(b,o,a,{action:'pvDesfazer',pedir:1,dias:d,motivo:bt.dataset.mt})});
+  }
+  // Admin aprova ou nega
+  function decidir(x,aprovar,b){const a=acesso();if(!a)return;const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
+    jsonp({action:'pvDesfazer',n:a.n,s:a.s,k:x.k,t:x.t,c:x.c,[aprovar?'aprovar':'negar']:1},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.pedidos)PD=d.pedidos;if(!d.success)alert('Não deu: '+(d.error||'erro'));avisa()})}
   (()=>{const st=document.createElement('style');st.textContent='.pvm-fundo{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}.pvm{width:min(420px,100%);background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:18px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvm b{font:800 24px/1.1 "Barlow Condensed",Inter,sans-serif}.pvm p{margin:0;color:#93a29e}.pvm label{display:flex;flex-direction:column;gap:4px;font-weight:600}.pvm select{background:#101816;color:#eef3f2;border:1px solid rgba(120,255,200,.25);border-radius:10px;padding:9px;font:inherit}.pvm-b{display:flex;flex-wrap:wrap;gap:8px}.pvm small{color:#5d6b67}';document.head.appendChild(st)})();
   // os botões já desenhados acompanham a lista nova sem redesenhar a página
   function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
-    const c=de(o);b.textContent=c?rot(c):rotDe(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (fica seu por 7 dias e muda no Lead Center)'})}
+    const c=de(o);b.textContent=rotDe0(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (fica seu por 7 dias e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
   setInterval(()=>{if(!document.hidden)carregar()},20000);   // 29/11/2026: de 20 em 20 s, para o lead sair da lista dos outros logo que alguém aborda
   window.addEventListener("focus",()=>carregar());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   const respC=c=>c?(R[c]||null):null;
-  return {cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();

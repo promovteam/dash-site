@@ -566,9 +566,11 @@ def main():
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
-PAPEIS = {'Selina': 'sdr', 'Ismael': 'sdr', 'Luana': 'sdr', 'João Victor': 'sdr', 'Sarah': 'sdr',
-          'Tony Londe': 'closer', 'Wesllene': 'closer'}
-USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João', 'Admin']
+PAPEIS = {'Selina': 'sdr', 'Ismael': 'sdr', 'Luana': 'sdr', 'João Victor': 'sdr', 'Sarah': 'ss',
+          'Tony Londe': 'closer', 'Wesllene': 'closer', 'Bruno Pardim': 'closer'}
+PRAZO_PAPEL = {'sdr': 7, 'closer': 10, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 10 depois da reunião; social selling: 14)
+# 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
+USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
 _CHAVES = {}
 
 
@@ -594,13 +596,13 @@ _SAIS = {}
 
 
 # 29/11/2026: implantação do robô com o PreVenda.gs (o "Abordei"); o resto do dash segue no APPS_SCRIPT_URL do index.html
-ROBO_PV = 'https://script.google.com/macros/s/AKfycbxCcBf5bFIOJMu9TEWJkUwikEXX8E6_eRjtSWezK-yQVqVrcGr7Mkssp5Ke7yOJAR3y/exec'
+ROBO_PV = 'https://script.google.com/macros/s/AKfycbzlHd_D7WicVK539E0aViRkBNftEU9PniPc6qnsEPULhhO6rdKk3vHD5aLJLicpaw9O/exec'
 
 
 def abordagem_js():
     """Script do "Abordei" compartilhado, com o endereço do robô."""
     url = ROBO_PV
-    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: PRAZO_PAPEL.get(PAPEIS.get(n, ''), 7) for n in USUARIOS}, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
 
 
 def trancar(s, dados, senha):
