@@ -224,13 +224,43 @@ def main():
         e = round(min(base, 60), 1)
         return {'e': e, 'c': 'A' if e >= 15 else 'B' if e >= 8 else 'C' if e >= 2 else 'D', 'w': w}
 
+    # 👤 nota do perfil no Instagram (para quem não preencheu): é mentor/presta serviço? é qualificado? (seguidores, frequência, link na bio)
+    MENTOR = re.compile(r'mentor|mentoria|consultor|consultoria|coach|terapeut|psicanal|psic[oó]log|palestr|especialista|treinament|curso|m[eé]todo|ajudo |agend|atendiment|imers|escola|professor|nutri|advog|fisio|dentist|cl[ií]nica|loja|vendas|neg[oó]cio|empreend|empres[aá]ri', re.I)
+    LIDER = re.compile(r'pastor|pastora|\bpr\.|minist[eé]rio|igreja|mission[aá]ri|evangelis|te[oó]log|bispo|ap[oó]stol|reverend|l[ií]der', re.I)
+    CRIADOR = re.compile(r'criador|creator|influenc|conte[uú]do|youtube|podcast|blog|reels|v[ií]deos', re.I)
+    def perfil(u):
+        p = perfis.get(u)
+        if not p: return None
+        if (p.get('Nome') or '').strip() == '-': return {'n': 'P', 'tipo': 'Conta pessoal', 'w': ['conta pessoal: o Instagram não mostra seguidores nem posts']}
+        def num(x):
+            try: return int(float(str(x).replace('.', '').replace(',', '.'))) if str(x).strip() != '' else None
+            except Exception: return None
+        seg, pub, p30 = num(p.get('Seguidores')), num(p.get('Publicacoes')), num(p.get('Posts 30 dias'))
+        bio = (p.get('Bio') or ''); nome = (p.get('Nome') or ''); site = (p.get('Site') or '').strip(); txt = nome + ' ' + bio
+        pts, w = 10, ['conta profissional ou de criador']
+        if seg is not None:
+            ps = 30 if seg >= 20000 else 25 if seg >= 5000 else 18 if seg >= 1000 else 8 if seg >= 500 else 0
+            pts += ps; w.append('%s seguidores' % format(seg, ',').replace(',', '.'))
+        if p30 is not None:
+            pf = 20 if p30 >= 12 else 14 if p30 >= 6 else 7 if p30 >= 2 else 0
+            pts += pf; w.append('%d posts nos últimos 30 dias' % p30 + ('' if p30 >= 2 else ' (quase parado)'))
+        elif pub is not None: w.append('%d posts no total' % pub)
+        if site: pts += 12; w.append('link na bio')
+        mentor = bool(MENTOR.search(txt)); lider = bool(LIDER.search(txt)); criador = bool(CRIADOR.search(txt))
+        if mentor: pts += 20; w.append('bio de quem vende serviço, mentoria ou curso')
+        elif lider: pts += 15; w.append('bio de pastor ou líder')
+        elif criador: pts += 10; w.append('bio de criador de conteúdo')
+        tipo = 'Mentor / vende serviço' if mentor else 'Pastor / líder' if lider else 'Criador de conteúdo' if criador else 'Outro perfil'
+        n = 'Q' if pts >= 55 else 'M' if pts >= 30 else 'F'
+        return {'n': n, 'tipo': tipo, 's': pts, 'seg': seg, 'pub': pub, 'p30': p30, 'ult': p.get('Ultimo post') or '', 'site': site[:80], 'bio': bio[:180], 'nome': nome[:60], 'w': w}
+
     reel = []
     for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
         f = c.get('f')
         l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
         if not l and c['u'] in antigos:
             fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), None) + [1]   # 14º campo: formulário antigo (antes do post)
-        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal'])})
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u'])})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
@@ -253,7 +283,7 @@ def main():
             if (f.get('lead_faixa') not in ('A', 'B')) and inv_l not in ('R$ 2–3 mil', 'R$ 3–4 mil'): continue
         else: continue
         vistos.add(h)
-        pos.append({'u': h, 'c': '', 'x': '', 'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8')))})
+        pos.append({'u': h, 'c': '', 'x': '', 'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))), 'pf': perfil(h)})
 
     ult = max((c['t'] for c in C.values() if c['t']), default=None)
     agora = datetime.now(BRT)
