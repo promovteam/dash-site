@@ -71,7 +71,7 @@ const PV=(()=>{
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')}${resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>
       <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
-      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button><button type="button" class="ab" id="pvm-lib">Liberar o lead</button><button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
+      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button>${c.r?'':'<button type="button" class="ab" id="pvm-lib">Liberar o lead</button>'}<button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
     document.body.appendChild(m);
     const fecha=()=>m.remove();
@@ -80,7 +80,7 @@ const PV=(()=>{
     const mt=m.querySelector('#pvm-mt');if(mt)mt.onclick=()=>{fecha();menuTempo(b,o,a,c)};
     m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');box.innerHTML=`<b>Desqualificar</b><p>Por quê? O lead sai de você e fica na lista de desqualificados, para outra pessoa poder recuperar.</p><div class="pvm-b">${MOT.map(x=>`<button type="button" class="ab" data-mo="${x}">${x}</button>`).join('')}</div><button type="button" class="ab" id="pvm-x">Cancelar</button>`;
       box.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo})})};
-    m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
+    if(m.querySelector('#pvm-lib'))m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
   // quem é SDR e social selling escolhe como está abordando (7 ou 14 dias)
   function escolherPapel(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
