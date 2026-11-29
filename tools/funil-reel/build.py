@@ -11,6 +11,7 @@ A senha nunca fica no repositório: vem da variável FUNIL_SENHA.
 import argparse, base64, csv, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
+INICIO = '2025-07'   # primeiro mês com dados (aba de leads da planilha)
 PLANILHA = '1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg'
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(AQUI, '..', '..', 'funil-reel', 'index.html')
@@ -542,7 +543,8 @@ def main():
     if not senha:
         sys.exit('falta a variável FUNIL_SENHA')
     F = carregar(a.leads)
-    if a.mes and a.ano: a.meses = int(a.mes[5:7])
+    # 29/11/2026: --ano agora cobre TUDO desde o começo dos dados (jul/2025), não só desde janeiro
+    if a.mes and a.ano: a.meses = (int(a.mes[:4]) - int(INICIO[:4])) * 12 + int(a.mes[5:7]) - int(INICIO[5:7]) + 1
     if a.mes:
         import mes
         F['painel'] = set(cod_post(p['Post']) for p in mes.posts_da_janela(F, a.mes, a.meses))

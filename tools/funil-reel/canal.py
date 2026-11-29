@@ -162,7 +162,7 @@ def montar(F, canal, mes, n, senha):
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')})
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
-    D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
+    D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
          'grupos': grupos, 'pessoas': out}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
@@ -184,7 +184,7 @@ def historico(F):
         for campo in ('Carimbo agendamento', 'Data'):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
             if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); break
-        if not dt or dt.year < 2026: continue
+        if not dt or dt.year < 2025: continue
         t8 = re.sub(r'\D', '', v.get('Telefone', ''))[-8:]
         sn = B.norm(v.get('Status'))
         tel = re.sub(r'\D', '', v.get('Telefone', ''))

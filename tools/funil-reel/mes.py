@@ -83,7 +83,7 @@ def montar(F, mes, senha, n=3):
             fica = min(pb[0] for pb in com_reu)   # posts estão do mais novo (índice 0) para o mais velho
             for pb in g['p']:
                 if pb[0] != fica: pb[1] &= ~M_AG
-    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
+    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
     G = out['pessoas']
