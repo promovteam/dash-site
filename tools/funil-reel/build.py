@@ -150,6 +150,7 @@ def carregar(leads_path=None):
         c = cod_post(r.get('Post'))
         if c and c in F['info']: F['hist'].setdefault(r['Perfil'].lstrip('@').lower(), set()).add(c)
     F['painel'] = set()
+    F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
     # 🎬 gravações das reuniões (robô: agenda de cada closer, vídeo anexado ao evento, telefone do lead na descrição)
     F['grav'] = {}
     try:
@@ -357,7 +358,8 @@ def montar_post(F, codigo):
             fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), vd_de(fa.get('t8'))) + [1]   # 14º campo: formulário antigo (antes do post); a reunião depois do post conta
         outros = sorted((F['hist'].get(c['u']) or set()) - {codigo}, key=lambda k: -F['info'][k][2])
         op = [[k, F['info'][k][0] + ' ' + F['info'][k][1], 1 if k in F['painel'] else 0] for k in outros[:12]]
-        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros)})
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros),
+                     'jr': 1 if (f or antigos.get(c['u'])) and tel_ok((f or antigos.get(c['u']) or {}).get('t8')) and (f or antigos.get(c['u'])).get('t8') in F['vend_t8'] else 0})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}

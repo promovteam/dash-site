@@ -138,6 +138,8 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .pp{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(25,195,125,.12);color:var(--g3);text-decoration:none;margin:2px 4px 0 0}
 .filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .fila{appearance:none;text-align:left;cursor:pointer;border-radius:18px;padding:14px 16px;border:1px solid var(--border);color:var(--text);font:inherit;background:linear-gradient(135deg,rgba(110,168,255,.16),rgba(110,168,255,.04))}
+.fila.hot{background:linear-gradient(135deg,rgba(255,107,107,.22),rgba(255,107,107,.05));grid-column:1/-1}
+.t.hot{background:rgba(255,107,107,.18);color:#ff8a8a;font-weight:800}
 .fila.ss{background:linear-gradient(135deg,rgba(246,163,80,.18),rgba(246,163,80,.04))}
 .fila b{display:block;font:800 26px/1 'Barlow Condensed',Inter,sans-serif}.fila span{display:block;font-size:13px;color:var(--text2);margin-top:4px}.fila:hover{filter:brightness(1.15)}
 .ac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -247,9 +249,28 @@ const FD={
   pt:['Potencial',[['A','A',g=>g.pt==='A'],['B','B',g=>g.pt==='B'],['C','C',g=>g.pt==='C'],['D','D',g=>g.pt==='D']]]
 };
 const FE={com:['chamei','tipo','pediu','vezes','form','pf','pt','nota'],pal:['chamei','tipo','vezes','form','pf','pt','nota'],ini:['chamei','tipo','form','nota'],comp:['chamei','tipo','perfil','nota'],mql:['chamei','tipo','perfil','nota'],marc:['reu','tipo','perfil','nota'],apar:['reu','tipo','perfil','nota'],vend:['reu','tipo','perfil','nota'],
+  quente:['chamei','form','perfil','nota','pf','vezes','tipo'],
   sdr:['chamei','form','perfil','nota','tipo','vezes'],ss:['chamei','pediu','pf','pt','vezes','tipo']};
+// 🔥 quentes sem reunião: quer muito (pedidos, posts, formulário, verba) + muito nosso perfil (nota, HT, renda, perfil no Instagram)
+function quente(g){
+  const w=[];let qi=0,fi=0;const np=g.p.filter(([i,b])=>vis(i)&&(b>>1)&1).length,nposts=g.ps.length;
+  if(np>=2){qi+=30;w.push('pediu a análise em '+np+' posts')}else if(np===1){qi+=15;w.push('pediu a análise')}
+  if(nposts>=3){qi+=10;w.push('comentou em '+nposts+' posts')}else if(nposts===2){qi+=5;w.push('comentou em 2 posts')}
+  if(g.e[3]){qi+=20;w.push('completou o formulário')}else if(g.e[2]){qi+=8;w.push('começou o formulário')}else if(g.old){qi+=8;w.push('já tinha formulário')}
+  const inv=g.inv||'',ht=/2–3|3–4/.test(inv),mql=!!inv&&!/sem disp/i.test(inv);
+  if(ht){fi+=25;w.push('verba HT: '+inv)}else if(mql){fi+=8;w.push('verba: '+inv)}
+  if(g.no==='A'){fi+=25;w.push('nota A no formulário')}else if(g.no==='B'){fi+=15;w.push('nota B no formulário')}
+  if(/acima/i.test(g.rd)){fi+=15;w.push('renda acima de R$ 15 mil')}else if(/5 a 15|5 mil a/i.test(g.rd)){fi+=10;w.push('renda de R$ 5 a 15 mil')}
+  if(/experi|clientes/i.test(g.at)){fi+=5;w.push(g.at.toLowerCase())}
+  if(g.pf==='Q'){fi+=15;w.push('perfil qualificado no Instagram')}else if(g.pf==='M'){fi+=5}
+  if(/Mentor|Pastor/.test(g.pft||'')){fi+=10;w.push((g.pft||'').toLowerCase())}
+  if(g.seg>=5000){fi+=5;w.push(fmt(g.seg)+' seguidores')}
+  return {s:qi+fi,qi,fi,w}
+}
+const ehQuente=g=>{if(g.e[6]||g.e[8]||g.jr)return false;if(/sem disp/i.test(g.inv||''))return false;const q=quente(g);g._q=q;
+  return q.qi>=20&&q.fi>=25&&q.s>=55};
 // 📞 fila do SDR: tem formulário e ainda não comprou · 💬 fila do social selling: sem formulário (abordar no direct)
-const FILA={sdr:{t:'Fila do SDR',d:'tem formulário e ainda não marcou reunião: chamar no WhatsApp pelo Lead Center',f:g=>(g.e[2]||g.old)&&!g.e[6]&&!g.e[8]&&!/\bteste\b/i.test(g.n)},
+const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso perfil e ainda não marcaram reunião',f:ehQuente},sdr:{t:'Fila do SDR',d:'tem formulário e ainda não marcou reunião: chamar no WhatsApp pelo Lead Center',f:g=>(g.e[2]||g.old)&&!g.e[6]&&!g.e[8]&&!/\bteste\b/i.test(g.n)},
   ss:{t:'Fila do social selling',d:'sem formulário: abordar pelo direct do Instagram',f:g=>!g.e[2]&&!g.old}};
 function lista(){
   const k=S.et,i=IX[k],fl=FILA[k];if(i==null&&!fl)return;
@@ -259,12 +280,14 @@ function lista(){
   let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n).toLowerCase().includes(b)});
   const ord={A:0,B:1,C:2,D:3};
   const pfo={Q:0,M:1,F:2,P:3};
-  L.sort(k==='ss'?((a,c)=>(c.e[1]-a.e[1])||((ord[a.pt]??9)-(ord[c.pt]??9))||((pfo[a.pf]??5)-(pfo[c.pf]??5))||(c.ps.length-a.ps.length)):((a,c)=>(!!chamei[a.u]-!!chamei[c.u])||(c.e[8]-a.e[8])||(c.e[6]-a.e[6])||(c.e[5]-a.e[5])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||((ord[a.no]??9)-(ord[c.no]??9))||(c.ps.length-a.ps.length)||((ord[a.pt]??9)-(ord[c.pt]??9))));
+  if(k==='quente')L.forEach(g=>{if(!g._q)g._q=quente(g)});
+  L.sort(k==='quente'?((a,c)=>(!!chamei[a.u]-!!chamei[c.u])||(c._q.s-a._q.s)):k==='ss'?((a,c)=>(c.e[1]-a.e[1])||((ord[a.pt]??9)-(ord[c.pt]??9))||((pfo[a.pf]??5)-(pfo[c.pf]??5))||(c.ps.length-a.ps.length)):((a,c)=>(!!chamei[a.u]-!!chamei[c.u])||(c.e[8]-a.e[8])||(c.e[6]-a.e[6])||(c.e[5]-a.e[5])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||((ord[a.no]??9)-(ord[c.no]??9))||(c.ps.length-a.ps.length)||((ord[a.pt]??9)-(ord[c.pt]??9))));
   document.getElementById('m-kick').textContent=(nomeP()||'').toUpperCase()+' · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS')+(fl?' · '+fl.d.toUpperCase():'');
-  document.getElementById('ltit').textContent=fl?fl.t:NOME[k];document.getElementById('ltit').style.color=fl?(k==='ss'?'#f6a350':'#6ea8ff'):CORES[k];
+  document.getElementById('ltit').textContent=fl?fl.t:NOME[k];document.getElementById('ltit').style.color=fl?(k==='ss'?'#f6a350':k==='quente'?'#ff6b6b':'#6ea8ff'):CORES[k];
   window._lista=L;
   const max=400;
   document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map(g=>{const t=[];
+    if(k==='quente'&&g._q)t.unshift(`<span class="t hot" title="${esc(g._q.w.join(' · '))}">🔥 ${g._q.s} pontos</span>`);
     if(!g.e[1])t.push('<span class="t">Comentou outra coisa</span>');
     t.push(g.e[3]?'<span class="t ok">Formulário completo</span>':g.e[2]?'<span class="t no">Parou no meio</span>':g.old?'<span class="t ht">Formulário antigo</span>':'<span class="t">Sem formulário</span>');
     if(g.no)t.push(`<span class="t ${g.no}">${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);
@@ -276,7 +299,7 @@ function lista(){
     const posts=g.p.map(([i])=>`<a class="pp" href="./${esc(P[i].cod)}/"${vis(i)?'':' style="opacity:.55"'}>${TIPO(P[i].tipo)} ${esc((P[i].data||'').slice(0,5))}</a>`).join('');
     const ch=!!chamei[g.u];
     const ig=encodeURIComponent(g.u);
-    return `<div class="p${ch?' feito':''}"><div class="q"><b style="font-size:15px">${esc(g.n||'@'+g.u)}</b><small><a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(g.u)}</a> · comentou em ${g.p.length} post${g.p.length>1?'s':''}</small></div><div class="tags">${t.join('')}</div><div class="ac"><a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Perfil</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a><button type="button" class="ab${ch?' ok':''}" data-ch="${esc(g.u)}">${ch?'✓ Chamei':'Já chamei'}</button></div><div class="det">Comentou em: ${posts}</div></div>`}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
+    return `<div class="p${ch?' feito':''}"><div class="q"><b style="font-size:15px">${esc(g.n||'@'+g.u)}</b><small><a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(g.u)}</a> · comentou em ${g.p.length} post${g.p.length>1?'s':''}</small></div><div class="tags">${t.join('')}</div><div class="ac"><a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Perfil</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a><button type="button" class="ab${ch?' ok':''}" data-ch="${esc(g.u)}">${ch?'✓ Chamei':'Já chamei'}</button></div><div class="det">${k==='quente'&&g._q?'<b style="color:#ff8a8a">Por quê:</b> '+esc(g._q.w.join(' · '))+'<br>':''}Comentou em: ${posts}</div></div>`}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
 }
 function abrir(k){if(IX[k]==null&&!FILA[k])return;S.et=k;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{history.replaceState(null,'','#etapa-'+k)}catch(e){}}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';S.et='';try{history.replaceState(null,'',location.pathname)}catch(e){}}
@@ -286,7 +309,8 @@ function render(){
   document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${S.mes===k?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();
   const nS=GV.filter(FILA.sdr.f).filter(g=>!chamei[g.u]).length,nSS=GV.filter(FILA.ss.f).filter(g=>!chamei[g.u]).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!chamei[g.u]).length;
-  document.getElementById('filas').innerHTML=`<button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Têm formulário e ainda não marcaram reunião. MQL e HT primeiro.</span></button><button type="button" class="fila ss" data-fila="ss"><b>💬 Social selling · ${fmt(nSS)}</b><span>Sem formulário: abordar no direct. ${fmt(sP)} pediram a análise e não preencheram.</span></button>`;
+  const nQ=GV.filter(ehQuente).filter(g=>!chamei[g.u]).length;
+  document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${fmt(nQ)}</b><span>Querem muito (pediram, comentaram em vários posts, completaram) e são muito nosso perfil (nota A/B, HT, renda, mentor ou pastor), mas ainda não marcaram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Têm formulário e ainda não marcaram reunião. MQL e HT primeiro.</span></button><button type="button" class="fila ss" data-fila="ss"><b>💬 Social selling · ${fmt(nSS)}</b><span>Sem formulário: abordar no direct. ${fmt(sP)} pediram a análise e não preencheram.</span></button>`;
 }
 document.addEventListener('click',ev=>{
   const g=ev.target.closest('[data-e]');if(g){ev.preventDefault();abrir(g.dataset.e);return}

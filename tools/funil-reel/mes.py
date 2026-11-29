@@ -62,9 +62,11 @@ def montar(F, mes, senha, n=3):
             if not g:
                 g = pessoas[r['u']] = {'u': r['u'], 'n': (l[0] if l else '') or '', 'no': (l[1] if l else '') or '', 'sc': l[2] if l else None,
                                        'inv': (l[5] if l else '') or '', 'old': 1 if l and len(l) > 13 else 0, 'p': [], 'e': {k: 0 for k in ETAPAS},
-                                       'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', '')}
+                                       'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', ''),
+                                       'rd': (l[6] if l else '') or '', 'at': (l[7] if l else '') or '', 'fd': (l[9] if l else '') or '', 'seg': (r.get('pf') or {}).get('seg')}
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
+            if r.get('jr'): g['jr'] = 1
             vd = (l[12] if l and len(l) > 12 else None)
             if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
             pt = (r.get('pt') or {}).get('c', '')
