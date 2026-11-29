@@ -562,6 +562,10 @@ def main():
         canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos, 'eventos': r_ev})
 
 
+# 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
+# e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
+PAPEIS = {'Selina': 'sdr', 'Ismael': 'sdr', 'Luana': 'sdr', 'João Victor': 'sdr', 'Sarah': 'sdr',
+          'Tony Londe': 'closer', 'Wesllene': 'closer'}
 USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João', 'Admin']
 _CHAVES = {}
 

@@ -202,7 +202,7 @@ def abordagem(F, pessoas, senha, at):
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
-    D = {'meta': {'at': at}, 'pessoas': P, 'hist': historico(F)}
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
     print('Abordagem do time: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
 
