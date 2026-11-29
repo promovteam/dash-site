@@ -181,7 +181,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
     <div class="kpis" id="kpis"></div>
   </header>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Cada pessoa conta uma vez no período. Toque numa camada para ver quem é.</p></div>
+    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p></div>
     <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
   <section class="sec">
@@ -238,12 +238,13 @@ const NOME={tod:'Todos os leads',ini:BIO?'Leads pela bio':TOD?'Preencheram o for
 const CORES={tod:'#6ea8ff',ini:'#4dd4e6',comp:'#ff8fab',mql:'#f6a350',ht:'#ffb257',marc:'#ffd166',apar:'#b98aff',vend:'#3ddc97'};
 const escur=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 const Gs=D.grupos,G=D.pessoas,MS=M.meses||[];
-const S={mes:'',et:'',f:{},busca:'',grupo:null,ord:'mql',ad:''};
+const S={ms:[],et:'',f:{},busca:'',grupo:null,ord:'mql',ad:''};
 let chamei={};try{chamei=JSON.parse(localStorage.getItem('funilChamei')||'{}')||{}}catch(e){}
 const salvaChamei=()=>{try{localStorage.setItem('funilChamei',JSON.stringify(chamei))}catch(e){}};
-const vis=g=>(!S.mes||Gs[g.g].mes===S.mes)&&(!S.ad||Gs[g.g].nome===S.ad);
+const vis=g=>(!S.ms.length||S.ms.includes(Gs[g.g].mes))&&(!S.ad||Gs[g.g].nome===S.ad);
 const criDe=nome=>{const g=Gs.find(x=>x.nome===nome&&x.cri);return g?g.cri:null};
-const nomeP=()=>S.mes?(MS.find(x=>x[0]===S.mes)||['',''])[1]:(MS.length&&MS[0][0].slice(5)==='01'?'janeiro a '+MS[MS.length-1][1]:MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
+const nomeMs=()=>{const n=S.ms.map(k=>(MS.find(x=>x[0]===k)||['',k])[1]);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' meses'};
+const nomeP=()=>S.ms.length?nomeMs():(MS.length&&MS[0][0].slice(5)==='01'?'janeiro a '+MS[MS.length-1][1]:MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
 document.querySelectorAll('#nav a[data-c]').forEach(a=>{if(a.dataset.c===M.canal)a.classList.add('on')});
 document.getElementById('h-kick').textContent='PRÉ-VENDAS · '+(BIO?'LINK NA BIO DO INSTAGRAM':TOD?'TODOS OS CANAIS':'ANÚNCIOS PAGOS');
 document.getElementById('g-tit').innerHTML=BIO?'Por <em>mês</em>':TOD?'Por <em>origem</em>':'Por <em>anúncio</em>';
@@ -356,7 +357,7 @@ function render(){
   document.getElementById('adbox').innerHTML=S.ad?`<div class="adv">${cr&&cr.f?`<img src="${esc(cr.f)}" alt="Criativo" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><span class="kick">${TOD?'ORIGEM ABERTA':'ANÚNCIO ABERTO'} · ${esc(nomeP()).toUpperCase()}</span><p>${gAd&&gAd.sub?'Campanha: '+esc(gAd.sub):''}</p><div class="ac">${cr&&cr.l?`<a class="ab dm" href="${esc(cr.l)}" target="_blank" rel="noopener">${cr.v?'▶ Ver o vídeo':'Ver o criativo'} ↗</a>`:''}<button type="button" class="ab ok" id="ad-voltar">← ${TOD?'Todas as origens':'Todos os anúncios'}</button></div></div></div>`:'';
   document.querySelector('.sec').hidden=!!S.ad;
   document.getElementById('h-sub').textContent='ATUALIZADO '+String(M.at||'').toUpperCase();
-  document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${S.mes===k?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
+  document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);grade();
   const nQ=GV.filter(ehQuente).filter(g=>!chamei[g.u||g.n]).length,nS=GV.filter(FILA.sdr.f).filter(g=>!chamei[g.u||g.n]).length,nN=GV.filter(FILA.nap.f).length;
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Completaram e têm verba para investir.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
@@ -367,14 +368,14 @@ function render(){
 document.addEventListener('click',ev=>{
   const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
   if(ev.target.id==='fx'||ev.target.id==='ficha'){document.getElementById('ficha').hidden=true;return}
-  const ga=ev.target.closest('[data-ad]');if(ga){if(BIO){const m=(MS.find(x=>x[1]===ga.dataset.ad)||[])[0];if(m){S.mes=m;render();scrollTo({top:0,behavior:'smooth'})}}else{S.ad=ga.dataset.ad;render();scrollTo({top:0,behavior:'smooth'})}return}
+  const ga=ev.target.closest('[data-ad]');if(ga){if(BIO){const m=(MS.find(x=>x[1]===ga.dataset.ad)||[])[0];if(m){S.ms=[m];render();scrollTo({top:0,behavior:'smooth'})}}else{S.ad=ga.dataset.ad;render();scrollTo({top:0,behavior:'smooth'})}return}
   if(ev.target.closest('#ad-voltar')){S.ad='';render();return}
   const g=ev.target.closest('[data-e]');if(g){ev.preventDefault();abrir(g.dataset.e);return}
   if(ev.target.id==='lst'){fechar();return}
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='mx'){fechar();return}
   if(b.dataset.fila){abrir(b.dataset.fila);return}
-  if(b.dataset.m!==undefined){S.mes=b.dataset.m;render();return}
+  if(b.dataset.m!==undefined){const k=b.dataset.m;if(!k)S.ms=[];else{const i=S.ms.indexOf(k);if(i<0)S.ms.push(k);else S.ms.splice(i,1);S.ms.sort()}render();return}
   if(b.dataset.o){S.ord=b.dataset.o;grade();return}
   if(b.dataset.fk){S.f[b.dataset.fk]=b.dataset.fv;lista();return}
   if(b.dataset.ch!==undefined){const u=b.dataset.ch||'';if(!u)return;if(chamei[u])delete chamei[u];else chamei[u]=Date.now();salvaChamei();const row=b.closest('.cd');if(row)row.classList.toggle('feito',!!chamei[u]);b.classList.toggle('ok',!!chamei[u]);b.textContent=chamei[u]?'✓ Chamei':'Já chamei';return}

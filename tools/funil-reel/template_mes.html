@@ -173,7 +173,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
     <div class="kpis" id="kpis"></div>
   </header>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Funil geral: cada pessoa conta uma vez no período. Toque numa camada para ver quem é.</p></div>
+    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p></div>
     <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
   <section class="sec">
@@ -230,14 +230,15 @@ function fichaAbrir(o){
 }
 
 const P=D.posts,G=D.pessoas;
-const S={tipo:'',ord:'data',et:'',f:{},busca:'',mes:''};
+const S={tipo:'',ord:'data',et:'',f:{},busca:'',ms:[]};
 const MS=M.meses||[];
 let chamei={};try{chamei=JSON.parse(localStorage.getItem('funilChamei')||'{}')||{}}catch(e){}
 const salvaChamei=()=>{try{localStorage.setItem('funilChamei',JSON.stringify(chamei))}catch(e){}};
-const vis=i=>!S.mes||P[i].mes===S.mes;
+const vis=i=>!S.ms.length||S.ms.includes(P[i].mes);
 // a pessoa no período escolhido: etapas = o máximo entre os posts visíveis
 function pessoas(){const out=[];for(const g of G){let b=0,ps=[];for(const [i,bits] of g.p){if(!vis(i))continue;b|=bits;ps.push(i)}if(!ps.length)continue;out.push(Object.assign(Object.create(g),{e:ET.map((k,j)=>(b>>j)&1),ps}))}return out}
-const nomeP=()=>S.mes?(MS.find(x=>x[0]===S.mes)||['',''])[1]:(MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
+const nomeMs=()=>{const n=S.ms.map(k=>(MS.find(x=>x[0]===k)||['',k])[1]);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' meses'};
+const nomeP=()=>S.ms.length?nomeMs():(MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
 
 document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). Cada post abre o funil completo dele, com a lista e a ficha de cada pessoa. “Já chamei” fica salvo neste aparelho. Quem comentou sem pedir a análise só aparece a partir de setembro.';
 const conta=L=>{const c={};ET.forEach(k=>c[k]=0);L.forEach(g=>ET.forEach((k,i)=>c[k]+=g.e[i]));return c};
@@ -363,7 +364,7 @@ function fechar(){document.getElementById('lst').hidden=true;document.body.style
 function render(){
   document.getElementById('h-tit').innerHTML='Conteúdo de <em>'+esc(nomeP())+'</em>';
   document.getElementById('h-sub').textContent=P.filter((p,i)=>vis(i)).length+' POSTS · ATUALIZADO '+String(M.at||'').toUpperCase();
-  document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${S.mes===k?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
+  document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();
   const nS=GV.filter(FILA.sdr.f).filter(g=>!chamei[g.u]).length,nSS=GV.filter(FILA.ss.f).filter(g=>!chamei[g.u]).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!chamei[g.u]).length;
   const nQ=GV.filter(ehQuente).filter(g=>!chamei[g.u]).length;
@@ -377,7 +378,7 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='mx'){fechar();return}
   if(b.dataset.fila){abrir(b.dataset.fila);return}
-  if(b.dataset.m!==undefined){S.mes=b.dataset.m;render();return}
+  if(b.dataset.m!==undefined){const k=b.dataset.m;if(!k)S.ms=[];else{const i=S.ms.indexOf(k);if(i<0)S.ms.push(k);else S.ms.splice(i,1);S.ms.sort()}render();return}
   if(b.dataset.ch){const u=b.dataset.ch;if(chamei[u])delete chamei[u];else chamei[u]=Date.now();salvaChamei();const row=b.closest('.cd');if(row)row.classList.toggle('feito',!!chamei[u]);b.classList.toggle('ok',!!chamei[u]);b.textContent=chamei[u]?'✓ Chamei':'Já chamei';return}
   if(b.dataset.t!==undefined){S.tipo=b.dataset.t;grade();return}
   if(b.dataset.o){S.ord=b.dataset.o;grade();return}
