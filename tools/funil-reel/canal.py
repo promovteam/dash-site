@@ -57,7 +57,7 @@ def reuniao(F, t8, desde_ts):
         if sn == 'vendido': o['vl'] = B.valor_br(v.get('Valor')); o['p'] = (v.get('Produtos') or '').strip()[:60]
     if o:
         gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
-        if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2]] for g in sorted(gs)][-3:]
+        if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]
     return o
 
 

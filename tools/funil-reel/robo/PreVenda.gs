@@ -50,6 +50,8 @@ function pvPrazoDe_(x) { var o = String(x.o || ''); return (/social selling/.tes
 function pvMesma_(a, b) { var x = pvChaveNome_(a), y = pvChaveNome_(b); if (!x || !y) return false; if (x === y) return true;
   return (x.indexOf(' ') < 0 && y.split(' ')[0] === x) || (y.indexOf(' ') < 0 && x.split(' ')[0] === y); }
 var PV_LIB_ = {};
+var PV_LCD_ = {};   // chave → 1 se o Abordei/transferência trocou o dono no Lead Center, 2 se ele já era o dono lá (PreVendaLC.js)
+function pvLcd_(r) { var s = String(r[8] || ''); return /^dono → /.test(s) ? 1 : /^já era dono/.test(s) ? 2 : 0; }
 function pvLib_(k, r, em0) { var tm = new Date(em0).getTime(); PV_LIB_[k] = tm; if (r[2]) PV_LIB_['t' + r[2]] = tm; if (r[3]) PV_LIB_['c' + r[3]] = tm; }   // chave → quando o lead foi liberado/desqualificado por último (o pvVigia não pega de volta com mensagem antiga)
 
 function pvRota(action, data) {
@@ -57,7 +59,8 @@ function pvRota(action, data) {
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_() };
+    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_(),
+      lc: typeof pvLcResumo_ === 'function' ? pvLcResumo_(eu) : null };   // conferência com o Lead Center (PreVendaLC.js): só lê o cache
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
@@ -98,6 +101,7 @@ function pvLista_(semCache) {
   var ck = CacheService.getScriptCache();
   if (!semCache) { var c = ck.get(PV_CACHE); if (c) { try { return JSON.parse(c); } catch (e) {} } }
   var a = pvAba_(), n = a.getLastRow(), L = {}, ordem = [], DQ = {}, PD = {};
+  PV_LCD_ = {};
   if (n > 1) {
     a.getRange(2, 1, n - 1, 9).getValues().forEach(function (r) {
       var k = (r[2] ? 't' + String(r[2]) : '') || String(r[1] || '') || (r[3] ? 'c' + String(r[3]) : '');   // pelo telefone quando tem: painel e Lead Center caem na mesma chave
@@ -111,15 +115,18 @@ function pvLista_(semCache) {
         if (!L[k]) ordem.push(k);
         var mA = String(r[5]).match(/ate=(\d+)/);   // lead que estava com a pessoa pela reunião: novo prazo fixo
         L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: 'mais tempo', em: em0, fix: mA ? Number(mA[1]) : new Date(em0).getTime() + dd * 86400000 };
-        delete DQ[k]; return;
+        PV_LCD_[k] = 0; delete DQ[k]; return;
       }
       if (sit === 'desfeita') { delete L[k]; delete PD[k]; pvLib_(k, r, em0); return; }
       if (String(r[6]) === 'desqualificado') { delete L[k]; delete PD[k]; pvLib_(k, r, em0); DQ[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), mo: String(r[5] || ''), nm: String(r[7] || ''), em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') }; return; }
+      var rd = DQ[k] ? DQ[k].q : (L[k] && L[k].rd) || '';   // 29/11/2026: quem tinha desqualificado (o painel mostra em "fez para outros" de quem desqualificou)
       delete DQ[k];
       if (PD[k] && PD[k].q !== String(r[4])) delete PD[k];   // o lead mudou de mãos: o pedido antigo cai
       if (!L[k]) ordem.push(k);
       L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: String(r[5] || ''),
                em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') };
+      if (rd && rd !== L[k].q) L[k].rd = rd;
+      PV_LCD_[k] = pvLcd_(r);
     });
   }
   var agora = Date.now();   // abordagem vencida (7 dias; social selling 14) deixa o lead livre
@@ -132,7 +139,10 @@ function pvLista_(semCache) {
   try { ck.put(PV_CACHE, JSON.stringify(out), 120); } catch (e) {}   // cada um no seu try: lista grande não derruba as outras
   try { ck.put(PV_CACHE + '_dq', JSON.stringify(dq), 120); } catch (e) {}
   try { ck.put(PV_CACHE + '_pd', JSON.stringify(pd), 120); } catch (e) {}
-  PV_ULT_ = { dq: dq, pd: pd };
+  // vencidas (a última linha do lead é um Abordei cujo prazo passou): o PreVendaLC.js devolve o dono no Lead Center
+  var venc = Object.keys(L).filter(function (k) { return fim(L[k]) <= agora; }).map(function (k) {
+    var x = L[k]; return { ch: k, k: x.k, t: x.t, c: x.c, q: x.q, o: x.o, em: x.em, ate: new Date(fim(x)).toISOString(), lcd: PV_LCD_[k] || 0 }; });
+  PV_ULT_ = { dq: dq, pd: pd, venc: venc };
   return out;
 }
 // desqualificados dos últimos 90 dias (quem desqualificou, motivo, quando) — outra pessoa pode recuperar
@@ -429,6 +439,7 @@ function pvVigiaRapido() {
   try { pvDiarios_(); } catch (eD) {}
   var h = parseInt(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'), 10);
   if (h < 7 || h > 22) return { pulado: 'fora do horário' };
+  try { if (typeof pvLcConferir === 'function') pvLcConferir(); } catch (eLc) { console.log('pvLcConferir: ' + eLc); }   // Lead Center × painéis: roda sozinho de ~10 em 10 min (vez própria)
   if (!pvVez_('pv_rapido', 120)) return { pulado: 'ocupado' };
   try {
     var pr = PropertiesService.getScriptProperties(), ck = CacheService.getScriptCache(), agora = Date.now();
@@ -471,6 +482,7 @@ function pvVigiaRapido() {
 }
 
 function pvManut_(data) {
+  if (/^lc[A-Z]/.test(String(data.manut || '')) && typeof pvLcManut_ === 'function') return pvLcManut_(data);   // lcStatus · lcModo · lcRodar (PreVendaLC.js)
   if (data.manut === 'rapido') {   // troca o acionador do gmPainelAquecer (que passa a rodar junto do clintPainelAquecer) pelo pvVigiaRapido de 1 em 1 minuto
     var gs = ScriptApp.getProjectTriggers(), feito = [];
     if (!gs.some(function (g) { return g.getHandlerFunction() === 'pvVigiaRapido'; })) {

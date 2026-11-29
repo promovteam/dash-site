@@ -272,7 +272,7 @@ def carregar(leads_path=None):
             d = json.loads(r.read().decode('utf-8'))
         for x in (d.get('itens') or []):
             t8 = re.sub(r'\D', '', str(x.get('tel') or ''))[-8:]
-            if t8 and x.get('rec'): F['grav'].setdefault(t8, []).append([str(x.get('d') or '')[:16], 'https://drive.google.com/file/d/%s/view' % x['rec'][0], x.get('k') or ''])
+            if t8 and x.get('rec'): F['grav'].setdefault(t8, []).append([str(x.get('d') or '')[:16], 'https://drive.google.com/file/d/%s/view' % x['rec'][0], x.get('k') or '', ((x.get('doc') or [''])[0] or '')])   # vídeo + anotações do Gemini
     except Exception as e:
         print('aviso: gravações indisponíveis (%s)' % e)
     return F
@@ -410,7 +410,7 @@ def montar_post(F, codigo):
             if sn == 'vendido': o['vl'] = valor_br(v.get('Valor'))
         if o:
             gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
-            if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2]] for g in sorted(gs)][-3:]
+            if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]
         return o
 
     # 🎯 potencial pelo histórico (análise de 29/11/2026 com quem comentou de set a out: quem pede a palavra vira MQL em 8,8%,

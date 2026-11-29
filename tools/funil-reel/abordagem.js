@@ -1,6 +1,6 @@
-// 🙋 "Abordei" compartilhado: fica gravado no robô (aba Abordagens Pré-venda), vale para todo o time e muda o dono no Lead Center
+// 🙋 "Assumir" compartilhado: fica gravado no robô (aba Abordagens Pré-venda), vale para todo o time e muda o dono no Lead Center
 const PV=(()=>{
-  const URL='__ROBO__';let PD=[],pend=null,M={k:{},t:{},c:{}},L=[],R={},DQ=[],DM={k:{},t:{},c:{}},ok=false,erro='',vez=0;
+  const URL='__ROBO__';let PD=[],pend=null,M={k:{},t:{},c:{}},L=[],R={},DQ=[],DM={k:{},t:{},c:{}},ok=false,erro='',vez=0,LC=null;
   const acesso=()=>{for(const st of [sessionStorage,localStorage]){try{const v=JSON.parse(st.getItem('funilAcesso')||'null');if(v&&v.n)return v}catch(e){}}return null};
   const eu=()=>(acesso()||{}).n||'';
   const t8=o=>{const d=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''};
@@ -33,14 +33,23 @@ const PV=(()=>{
   // recado rápido embaixo da tela depois de salvar (some sozinho)
   function aviso(t){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;max-width:calc(100% - 32px);background:#19c37d;color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.hidden=true},4000)}
   function carregar(){const a=acesso();if(!a)return;const v=++vez;
-    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;ok=true;erro=''}else erro=d.error||'erro';avisa();
+    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;ok=true;erro=''}else erro=d.error||'erro';avisa();
       if(pend){const [pb,po]=pend;pend=null;pb.disabled=false;if(ok)cliqueO(pb,po);else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
   function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
-  function rot(c){if(!c)return 'Abordei';if(c.r){const d=resta(c),quem=c.q==='Time'?'':c.q===eu()?' · você':' · '+c.q;if(c.pm)return (c.v?'✅ Comprou':/bloq/i.test(c.s)?'🔒 Bloqueio':'💳 Entrada')+quem;return '📅 Reunião'+quem+(d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'')}const d=resta(c),dd=d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'';return c.q===eu()?'✓ Seu'+dd:(eu()==='Admin'?'↔️ ':'🔒 ')+c.q+dd}   // Admin: o botão abre transferir/liberar
+  function rot(c){if(!c)return 'Assumir';if(c.r){const d=resta(c),quem=c.q==='Time'?'':c.q===eu()?' · você':' · '+c.q;if(c.pm)return (c.v?'✅ Comprou':/bloq/i.test(c.s)?'🔒 Bloqueio':'💳 Entrada')+quem;return '📅 Reunião'+quem+(d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'')}const d=resta(c),dd=d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'';return c.q===eu()?'✓ Seu'+dd:(eu()==='Admin'?'↔️ ':'🔒 ')+c.q+dd}   // Admin: o botão abre transferir/liberar
   // quem tem mais de um papel (Selina, Sarah) vê com qual pegou o lead
   const jeito=c=>!c||c.r||papeisDe(c.q).length<2?'':/social selling/.test(c.o||'')?' como social selling':/closer/.test(c.o||'')?' como closer':c.o==='painel'?' como SDR':'';
   function quando(c){if(!c||!c.em)return '';const d=new Date(c.em);return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+  // 🎬 gravação da reunião dentro do painel: vídeo + anotações do Gemini (29/11/2026)
+  function gravacao(link,doc,tit){const m0=String(link||'').match(/\/d\/([^/?#]+)/);if(!m0)return false;
+    document.getElementById('pv-grav')?.remove();const m=document.createElement('div');m.id='pv-grav';m.className='pvm-fundo';
+    const v='https://drive.google.com/file/d/'+encodeURIComponent(m0[1])+'/preview',n=doc?'https://docs.google.com/document/d/'+encodeURIComponent(doc)+'/preview':'';
+    m.innerHTML=`<div class="pvg" role="dialog" aria-label="Gravação da reunião"><div class="pvg-h"><b>🎬 ${String(tit||'Gravação da reunião').replace(/[<>&"]/g,'')}</b><button type="button" class="ab" id="pvg-x" aria-label="Fechar">✕</button></div>
+      <div class="pvg-c${n?'':' so'}"><div class="pvg-v"><iframe src="${v}" allow="autoplay; fullscreen" allowfullscreen title="Vídeo da reunião"></iframe></div>${n?`<div class="pvg-n"><iframe src="${n}" title="Anotações da reunião"></iframe></div>`:''}</div>
+      <small>Abre com a sua conta Google da equipe. <a href="${link}" target="_blank" rel="noopener">Abrir o vídeo no Drive ↗</a>${n?` · <a href="https://docs.google.com/document/d/${encodeURIComponent(doc)}/edit" target="_blank" rel="noopener">Abrir as anotações ↗</a>`:''}</small></div>`;
+    document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvg-x')m.remove()});return true}
+  document.addEventListener('click',e=>{const a=e.target.closest('a.cd-g');if(!a)return;if(gravacao(a.getAttribute('href'),a.dataset.doc||'',a.textContent.replace(/^🎬\s*/,''))){e.preventDefault();e.stopPropagation()}},true);
   function clique(b){
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
     if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
@@ -112,9 +121,17 @@ const PV=(()=>{
   // Admin aprova ou nega
   function decidir(x,aprovar,b){const a=acesso();if(!a)return;const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
     jsonp({action:'pvDesfazer',n:a.n,s:a.s,k:x.k,t:x.t,c:x.c,[aprovar?'aprovar':'negar']:1},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.pedidos)PD=d.pedidos;if(!d.success)alert('Não deu: '+(d.error||'erro'));avisa()})}
-  (()=>{const st=document.createElement('style');st.textContent='.pvm-fundo{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}.pvm{width:min(420px,100%);background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:18px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvm b{font:800 24px/1.1 "Barlow Condensed",Inter,sans-serif}.pvm p{margin:0;color:#93a29e}.pvm label{display:flex;flex-direction:column;gap:4px;font-weight:600}.pvm select{background:#101816;color:#eef3f2;border:1px solid rgba(120,255,200,.25);border-radius:10px;padding:9px;font:inherit}.pvm-b{display:flex;flex-wrap:wrap;gap:8px}.pvm small{color:#5d6b67}.cd.feito:has([data-ch].ok){opacity:1;border-color:rgba(25,195,125,.45)}';document.head.appendChild(st)})();
+  (()=>{const st=document.createElement('style');st.textContent='.pvg{width:min(1100px,100%);max-height:94vh;background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:14px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvg-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.pvg-h b{font:800 22px/1.1 "Barlow Condensed",Inter,sans-serif}.pvg-c{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;min-height:0}.pvg-c.so{grid-template-columns:1fr}.pvg-v,.pvg-n{position:relative;border-radius:12px;overflow:hidden;background:#000}.pvg-v{aspect-ratio:16/9}.pvg-n{background:#fff;min-height:320px}.pvg iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.pvg small{color:#93a29e}.pvg small a{color:#38f0a8}@media(max-width:760px){.pvg-c{grid-template-columns:1fr}.pvg-n{min-height:50vh}}.pvm-fundo{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}.pvm{width:min(420px,100%);background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:18px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvm b{font:800 24px/1.1 "Barlow Condensed",Inter,sans-serif}.pvm p{margin:0;color:#93a29e}.pvm label{display:flex;flex-direction:column;gap:4px;font-weight:600}.pvm select{background:#101816;color:#eef3f2;border:1px solid rgba(120,255,200,.25);border-radius:10px;padding:9px;font:inherit}.pvm-b{display:flex;flex-wrap:wrap;gap:8px}.pvm small{color:#5d6b67}.cd.feito:has([data-ch].ok){opacity:1;border-color:rgba(25,195,125,.45)}.cd-o.lc-av{color:#ffb86b}';document.head.appendChild(st)})();
+  // 🔗 Lead Center ao vivo (PreVendaLC.js, ~10 min): dono e etapa de lá dos leads com Assumir, e os avisos
+  const achaLc=(l,o)=>{const k=chave(o),t=t8(o),c=cid(o);return (l||[]).find(x=>(c&&x.c===c)||(t&&x.t===t)||(k&&x.k===k))||null};
+  function lcDe(o){if(!LC||!o)return null;const c=cid(o),t=t8(o),r=(c&&LC.porC&&LC.porC[c])||(t&&LC.porC&&LC.porC['t'+t]);if(!r)return null;
+    return {dono:(LC.donos||[])[r[0]]||'',etapa:(LC.etapas||[])[r[1]]||'',div:achaLc(LC.div,o),alerta:(LC.alerta||[]).filter(x=>(c&&x.c===c)||(t&&x.t===t)).map(x=>x.tipo)}}
+  function lcTxt(x){if(!x)return '';let s='Lead Center: '+[x.dono,x.etapa].filter(Boolean).join(' · ');
+    if(x.div)s+=x.div.tipo==='trocado'?' · ⚠️ lá o dono agora é '+x.div.lc:x.div.tipo==='livre'?' · ⚠️ lá ficou sem dono':' · ⚠️ lá está com '+(x.div.lcNome||'outra pessoa');
+    const al=x.alerta.filter(a=>a!=='outro contato');if(al.length)s+=' · ⚠️ '+al.join(', ');if(x.alerta.includes('outro contato'))s+=' · ⚠️ telefone em outro cadastro';return s}
   // os botões já desenhados acompanham a lista nova sem redesenhar a página
   function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
+    const lx=lcDe(o);if(lx&&row){let sm=row.querySelector('.cd-o');if(!sm&&b.parentElement){sm=document.createElement('small');sm.className='cd-o';b.parentElement.after(sm)}if(sm){sm.textContent=lcTxt(lx);sm.classList.toggle('lc-av',!!(lx.div||lx.alerta.length))}}
     const c=de(o);b.textContent=rotDe0(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+jeito(c)+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')+(eu()==='Admin'?' · toque para transferir, liberar ou desqualificar':'')):'Marcar que você abordou este lead (fica com você pelo seu prazo e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
   setInterval(()=>{if(!document.hidden)carregar()},20000);   // 29/11/2026: de 20 em 20 s, para o lead sair da lista dos outros logo que alguém aborda
@@ -122,5 +139,5 @@ const PV=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   const respC=c=>c?(R[c]||null):null;
-  return {papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
