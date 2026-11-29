@@ -202,13 +202,35 @@ def main():
             o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', '')
         return o
 
+    # 🎯 potencial pelo histórico (análise de 29/11/2026 com quem comentou de set a out: quem pede a palavra vira MQL em 8,8%,
+    # quem só comenta em 0,1%, quem só comenta mas já pediu em outro post em 4,5%; perfil grande multiplica)
+    perfis = {r['Perfil'].lstrip('@').lower(): r for r in (aba('IG Perfis', 'Perfil') or [])}
+    pediu_antes = {r['Perfil'].lstrip('@').lower() for r in pedidos if a.post not in r.get('Post', '')}
+    def potencial(u, pal):
+        w = []
+        if pal: base = 8.8; w.append('pediu a análise neste Reel (8,8% de quem pede vira MQL)')
+        elif u in pediu_antes: base = 4.5; w.append('só comentou aqui, mas já pediu análise em outro post (4,5% viram MQL)')
+        else: base = 0.1; w.append('só comentou, sem pedir a análise (0,1% viram MQL)')
+        if pal and u in pediu_antes: base *= 1.3; w.append('já tinha pedido análise em outro post')
+        p = perfis.get(u); seg = None
+        try: seg = int(float(p['Seguidores'])) if p and p.get('Seguidores') else None
+        except Exception: seg = None
+        if seg is not None:
+            m = 2.5 if seg >= 10000 else 1.5 if seg >= 1000 else 1.2
+            base *= m; w.append('perfil com %s seguidores' % format(seg, ',').replace(',', '.'))
+            bio = (p.get('Nome', '') or '') + ' ' + (p.get('Bio', '') or '')
+            if re.search(r'pastor|pr\.|mission|mentor|psic|terap|coach|escritor|empres|minist|igreja|professor|consult|palestr|autor|l[ií]der|evangel|teolog', bio, re.I):
+                w.append('bio de líder ou profissional')
+        e = round(min(base, 60), 1)
+        return {'e': e, 'c': 'A' if e >= 15 else 'B' if e >= 8 else 'C' if e >= 2 else 'D', 'w': w}
+
     reel = []
     for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
         f = c.get('f')
         l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
         if not l and c['u'] in antigos:
             fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), None) + [1]   # 14º campo: formulário antigo (antes do post)
-        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l})
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal'])})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
