@@ -11,7 +11,11 @@
 //   • pvVigia     → a cada 10 minutos olha as conversas no Lead Center: se alguém do time mandou mensagem
 //                   para um lead ainda não abordado, marca como abordado por essa pessoa.
 // Regras (29/11/2026): quem aborda fica com o lead por 7 DIAS. Passados 7 dias o lead fica livre e o próximo que
-//   pegar ganha mais 7 dias, e assim por diante. Lead que já teve reunião (aba Vendas) é de quem marcou e não fica livre.
+//   pegar ganha mais 7 dias, e assim por diante. Reunião (aba Vendas): fica com o SDR que marcou até 7 dias depois do
+//   dia da reunião (no-show, não vendido, remarcada…) e depois fica livre para outro remarcar; vendido, entrada e
+//   bloqueio deixam o lead de vez com quem marcou.
+//   • Respostas: o pvVigia também lê as conversas dos leads abordados e guarda a última mensagem do lead e do time
+//     (o painel mostra "sem resposta há N dias").
 //   O dono antigo no Lead Center não trava mais: quem pega um lead livre vira o dono lá.
 // Tudo fica na aba "Abordagens Pré-venda" da planilha do dash (uma linha por ação; a última vale).
 //
@@ -37,7 +41,7 @@ function pvRota(action, data) {
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_() };
+    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_(), resp: pvRespostas_() };
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
@@ -101,20 +105,29 @@ function pvAchar_(lista, k, t, c) {
   }
   return null;
 }
-// quem já teve reunião (aba Vendas): telefone (8 últimos dígitos) → SDR que marcou
+// reuniões (aba Vendas) que ainda seguram o lead: telefone (8 últimos dígitos) → { q: SDR, pm: 1 se fica de vez, ate: ms }
 function pvReunioes_() {
-  var ck = CacheService.getScriptCache(), c = ck.get('pv_reun_v1');
+  var ck = CacheService.getScriptCache(), c = ck.get('pv_reun_v2');
   if (c) { try { return JSON.parse(c); } catch (e) {} }
-  var a = SpreadsheetApp.openById(ZAP_PLANILHA).getSheetByName('Vendas'), M = {};
+  var a = SpreadsheetApp.openById(ZAP_PLANILHA).getSheetByName('Vendas'), M = {}, agora = Date.now();
   if (a && a.getLastRow() > 1) {
     var v = a.getDataRange().getValues(), cab = v[0].map(function (h) { return pvChaveNome_(h); });
-    var iT = cab.indexOf('telefone'), iS = cab.indexOf('sdr');
+    var iT = cab.indexOf('telefone'), iS = cab.indexOf('sdr'), iSt = cab.indexOf('status'), iD = cab.indexOf('data');
     for (var i = 1; i < v.length; i++) {
       var t = String(v[i][iT] || '').replace(/\D/g, '').slice(-8);
-      if (t.length === 8) M[t] = String(iS >= 0 ? v[i][iS] || '' : '').replace(/^(sdr|ss)\s+/i, '').trim() || 'o time';
+      if (t.length !== 8) continue;
+      var st = pvChaveNome_(iSt >= 0 ? v[i][iSt] : ''), q = String(iS >= 0 ? v[i][iS] || '' : '').replace(/^(sdr|ss)\s+/i, '').trim() || 'o time';
+      var pm = st === 'vendido' || st === 'entrada' || st.indexOf('bloqueio') >= 0;
+      var d = iD >= 0 ? v[i][iD] : '', dm = d instanceof Date ? d.getTime() : 0;
+      if (!dm) { var m = String(d || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); if (m) dm = new Date(+m[3], +m[2] - 1, +m[1]).getTime(); }
+      var ate = dm ? dm + 86400000 + PV_PRAZO_DIAS * 86400000 : agora + 86400000;
+      var x = M[t];
+      if (x && x.pm) continue;   // já fica de vez
+      if (pm) M[t] = { q: q, pm: 1, ate: 0 };
+      else if (ate > agora && (!x || ate > x.ate)) M[t] = { q: q, pm: 0, ate: ate };
     }
   }
-  try { ck.put('pv_reun_v1', JSON.stringify(M), 600); } catch (e) {}
+  try { ck.put('pv_reun_v2', JSON.stringify(M), 600); } catch (e) {}
   return M;
 }
 function pvLimpo_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]/g, ' ').slice(0, max || 80); }
@@ -129,8 +142,8 @@ function pvAbordar_(eu, data) {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (ja && ja.q !== eu) return { success: false, ocupado: true, quem: ja.q, lista: lista };
     if (ja) return { success: true, lista: lista };
-    var reu = t ? pvReunioes_()[t] : '';
-    if (reu) return { success: false, ocupado: true, quem: reu + ' (já teve reunião)', lista: lista };
+    var reu = t ? pvReunioes_()[t] : null;
+    if (reu) return { success: false, ocupado: true, quem: reu.q + (reu.pm ? ' (comprou ou tem bloqueio)' : ' (reunião: fica até 7 dias depois dela)'), lista: lista };
     // Lead Center: quem pega um lead livre vira o dono lá (o dono antigo não trava mais: vale a regra dos 7 dias)
     var lc = '';
     if (c) {
@@ -213,6 +226,7 @@ function pvVigia() {
       Object.keys(PV_DONO_LC).forEach(function (p) { if (pvChaveNome_(PV_DONO_LC[p]) === kk) nm = p; });
       nomes[String(u)] = nm || lcNome;
     });
+    var resp = 0; try { resp = pvConferirRespostas_(painel); } catch (eR) {}
     var lista = pvLista_(true), tem = {}, reun = pvReunioes_();
     lista.forEach(function (x) { if (x.t) tem['t' + x.t] = 1; if (x.c) tem['c' + x.c] = 1; });
     Object.keys(reun).forEach(function (t) { tem['t' + t] = 1; });   // quem já teve reunião não entra
@@ -226,7 +240,7 @@ function pvVigia() {
     var pos = Number(pr.getProperty('PV_VIGIA_POS') || 0) % Math.max(fila.length, 1);
     var lote = fila.slice(pos, pos + PV_VIGIA_LOTE);
     pr.setProperty('PV_VIGIA_POS', String(pos + lote.length >= fila.length ? 0 : pos + lote.length));
-    if (!lote.length) return { conferidos: 0 };
+    if (!lote.length) return { conferidos: 0, respostas: resp };
     var R = clintGetVarios(lote.map(function (x) { return '/v2/chats/contact/' + encodeURIComponent(x[1]); }));
     var pedidos = [], dono = [];
     R.forEach(function (r, i) {
@@ -256,8 +270,38 @@ function pvVigia() {
       aba.getRange(aba.getLastRow() + 1, 1, novas.length, PV_CAB.length).setValues(novas);
       CacheService.getScriptCache().remove(PV_CACHE);
     }
-    return { conferidos: lote.length, achados: novas.length, naFila: fila.length };
+    return { conferidos: lote.length, achados: novas.length, naFila: fila.length, respostas: resp };
   } finally { lock.releaseLock(); }
+}
+
+// 💬 respostas dos leads abordados: contato do Lead Center → [última mensagem do lead, última do time] (ms)
+function pvRespostas_() {
+  try { return JSON.parse(CacheService.getScriptCache().get('pv_resp_v1') || '{}'); } catch (e) { return {}; }
+}
+function pvConferirRespostas_(painel) {
+  var lista = pvLista_(true), porT = {};
+  Object.keys((painel && painel.mapa) || {}).forEach(function (t8) { var v = painel.mapa[t8]; if (v && v[2]) porT[t8] = String(v[2]); });
+  var alvos = [];
+  lista.forEach(function (x) { var c = x.c || (x.t && porT[x.t]); if (c && alvos.indexOf(c) < 0) alvos.push(c); });
+  if (!alvos.length) return 0;
+  var pr = PropertiesService.getScriptProperties(), pos = Number(pr.getProperty('PV_RESP_POS') || 0) % alvos.length;
+  var lote = alvos.slice(pos, pos + 80);
+  pr.setProperty('PV_RESP_POS', String(pos + lote.length >= alvos.length ? 0 : pos + lote.length));
+  var R = clintGetVarios(lote.map(function (c) { return '/v2/chats/contact/' + encodeURIComponent(c); })), ped = [], de = [];
+  R.forEach(function (r, i) { ((r && r.data) || []).forEach(function (ch) { ped.push('/v2/messages/chat/' + encodeURIComponent(ch.id) + '?limit=30'); de.push(i); }); });
+  var MS = ped.length ? clintGetVarios(ped) : [], resp = pvRespostas_();
+  lote.forEach(function (c) { resp[c] = [0, 0]; });
+  MS.forEach(function (m, j) {
+    var c = lote[de[j]], o = resp[c];
+    ((m && m.data) || []).forEach(function (msg) {
+      var tm = new Date(msg.created_at || 0).getTime(); if (!tm) return;
+      if (String(msg.type || '').toUpperCase() === 'CUSTOMER') o[0] = Math.max(o[0], tm); else if (msg.user_id) o[1] = Math.max(o[1], tm);
+    });
+  });
+  var vivos = {}; alvos.forEach(function (c) { vivos[c] = 1; });
+  Object.keys(resp).forEach(function (c) { if (!vivos[c]) delete resp[c]; });
+  try { CacheService.getScriptCache().put('pv_resp_v1', JSON.stringify(resp), 21600); } catch (e) {}
+  return lote.length;
 }
 
 function pvInstalar() {

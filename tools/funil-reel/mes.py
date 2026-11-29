@@ -71,7 +71,7 @@ def montar(F, mes, senha, n=3):
             if r.get('tst'): g['tst'] = 1
             if r.get('fts', 0) > g.get('fts', 0): g['fts'] = r['fts']
             vd = (l[12] if l and len(l) > 12 else None)
-            if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', []), 'vl': vd.get('vl', 0), 'p': vd.get('p', ''), 'sd': vd.get('sd', '')}
+            if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', []), 'vl': vd.get('vl', 0), 'p': vd.get('p', ''), 'sd': vd.get('sd', ''), 'dt': vd.get('dt', ''), 'pm': vd.get('pm', 0)}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],

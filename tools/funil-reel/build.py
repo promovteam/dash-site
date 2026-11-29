@@ -119,6 +119,17 @@ def planilha_antiga(ate):
     return out
 
 
+def data_iso(t):
+    m = re.match(r'(\d{2})/(\d{2})/(\d{4})', str(t or '').strip())
+    return '%s-%s-%s' % (m[3], m[2], m[1]) if m else ''
+
+
+def fixo(sn):
+    """Reunião que deixa o lead de vez com quem marcou: vendido, entrada ou bloqueio (o resto vence 7 dias depois da reunião)."""
+    sn = norm(sn)
+    return sn == 'vendido' or sn == 'entrada' or 'bloqueio' in sn
+
+
 def sdr_nome(t):
     """SDR da aba Vendas sem prefixo ("SDR Felippe", "SS Sarah"); vazio quando não é uma pessoa."""
     t = re.sub(r'^(sdr|ss)\s+', '', str(t or '').strip(), flags=re.I).strip()
@@ -389,6 +400,7 @@ def montar_post(F, codigo):
             o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': ''}
             o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
             o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = sdr_nome(v.get('SDR')) or o.get('sd', '')
+            o['dt'] = data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if fixo(sn) else 0)
             o['p'] = (v.get('Produtos') or '').strip()[:60] if sn == 'vendido' else o.get('p', '')
             if sn == 'vendido': o['vl'] = valor_br(v.get('Valor'))
         if o:

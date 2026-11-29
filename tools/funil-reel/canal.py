@@ -53,6 +53,7 @@ def reuniao(F, t8, desde_ts):
         o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
         o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
         o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', '')
+        o['dt'] = B.data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if B.fixo(sn) else 0)
         if sn == 'vendido': o['vl'] = B.valor_br(v.get('Valor')); o['p'] = (v.get('Produtos') or '').strip()[:60]
     if o:
         gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
@@ -184,9 +185,11 @@ def historico(F):
         if not dt or dt.year < 2026: continue
         t8 = re.sub(r'\D', '', v.get('Telefone', ''))[-8:]
         sn = B.norm(v.get('Status'))
-        H.append({'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
+        tel = re.sub(r'\D', '', v.get('Telefone', ''))
+        w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
+        H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
-                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0})
+                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0})
     return H
 
 
