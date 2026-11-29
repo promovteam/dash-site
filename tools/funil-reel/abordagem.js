@@ -46,10 +46,11 @@ const PV=(()=>{
     if(!ok){if(erro){alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.');carregar();return}
       pend=[b,o];b.disabled=true;b.textContent='Carregando…';return}   // clicou antes da lista chegar: segue sozinho quando chegar
     {const c1=de(o);if(c1&&c1.r&&!c1.pm&&c1.q===a.n){menuTempo(b,o,a,c1);return}
-     if(c1&&c1.r){const por=c1.q!=='Time'?' marcada por '+c1.q:'';alert(c1.pm?('Este lead '+(c1.v?'já comprou':/bloq/i.test(c1.s)?'tem bloqueio':'deu entrada')+' (reunião'+por+(c1.d?' em '+c1.d:'')+'). Ele fica de vez com '+(c1.q==='Time'?'quem marcou':c1.q)+'.'):('Reunião'+por+(c1.d?' em '+c1.d:'')+(c1.s?' ('+c1.s+')':'')+'. O lead fica com '+(c1.q==='Time'?'quem marcou':c1.q)+' até '+prazo(c1.q)/86400000+' dias depois da reunião'+(resta(c1)!=null?' (faltam '+Math.max(resta(c1),0)+')':'')+'; depois fica livre para outro remarcar.'));return}}
+     if(c1&&c1.r&&!c1.pm&&a.n==='Admin'){menu(b,o,c1,a);return}
+     if(c1&&c1.r){const por=c1.q!=='Time'?' marcada por '+c1.q:'';alert(c1.pm?('Este lead '+(c1.v?'já comprou':/bloq/i.test(c1.s)?'tem bloqueio':'deu entrada')+' (reunião'+por+(c1.d?' em '+c1.d:'')+'). Ele fica de vez com '+(c1.q==='Time'?'quem marcou':c1.q)+'.'):('Reunião'+por+(c1.d?' em '+c1.d:'')+(c1.s?' ('+c1.s+')':'')+'. O lead fica com '+(c1.q==='Time'?'quem marcou':c1.q)+(resta(c1)!=null?' por mais '+Math.max(resta(c1),0)+(resta(c1)===1?' dia':' dias'):'')+'; depois fica livre para outro '+(c1.v||c1.s&&/n[aã]o vend/i.test(c1.s)?'vendedor assumir':'remarcar')+'.'));return}}
     if(a.n==='Admin'){const c0=de(o);if(!c0){alert('O acesso Admin só olha. Entre com o seu nome para abordar.');return}}
     const c=de(o);
-    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Ele fica com '+c.q+' por '+prazo(c.q)/86400000+' dias'+(resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':'')+'; depois fica livre. Antes disso só '+c.q+' ou o Admin podem transferir.');return}
+    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Ele fica com '+c.q+(resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):'')+'; depois fica livre. Antes disso só '+c.q+' ou o Admin podem transferir.');return}
     if(c){menu(b,o,c,a);return}
     const ps=papeisDe(a.n);
     if(!o._papel&&ps.includes('sdr')&&ps.includes('ss')){escolherPapel(b,o,a);return}
