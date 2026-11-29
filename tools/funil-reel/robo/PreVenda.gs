@@ -227,6 +227,10 @@ function pvDesfazer_(eu, data) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
   try {
+    if (data.manut) {   // 🔧 manutenção (só Admin): linhas de teste e acionadores
+      if (eu !== 'Admin') return { success: false, error: 'só o Admin' };
+      return pvManut_(data);
+    }
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (data.pedir) {   // ⏳ pedir mais tempo: quem está com o lead (pelo Abordei ou pela reunião que marcou/atendeu)
       var dias = Math.max(1, Math.min(30, Number(data.dias) || 7)), reu = t ? pvReunioes_()[t] : null;
@@ -394,6 +398,25 @@ function pvConferirRespostas_(painel) {
   Object.keys(resp).forEach(function (c) { if (!vivos[c]) delete resp[c]; });
   try { CacheService.getScriptCache().put('pv_resp_v1', JSON.stringify(resp), 21600); } catch (e) {}
   return lote.length;
+}
+
+function pvManut_(data) {
+  if (data.manut === 'limparTeste') {   // apaga as linhas dos testes (lead @teste_claude_zz)
+    var a = pvAba_(), n = a.getLastRow(), apagadas = 0;
+    for (var i = n; i >= 2; i--) { var r = a.getRange(i, 1, 1, 9).getValues()[0]; if (String(r[1]) === '@teste_claude_zz') { a.deleteRow(i); apagadas++; } }
+    pvLimparCache_(); return { success: true, apagadas: apagadas };
+  }
+  var gs = ScriptApp.getProjectTriggers();
+  if (data.manut === 'gatilhos') return { success: true, total: gs.length, gatilhos: gs.map(function (g) { return { id: g.getUniqueId(), f: g.getHandlerFunction(), tipo: String(g.getEventType()), fonte: String(g.getTriggerSource()) }; }) };
+  if (data.manut === 'apagarRepetidos') {   // mesma função, mesmo tipo e mesma fonte: fica um só
+    var visto = {}, apagados = [];
+    gs.forEach(function (g) { var ch = g.getHandlerFunction() + '|' + g.getEventType() + '|' + g.getTriggerSource() + '|' + (g.getTriggerSourceId() || '');
+      if (visto[ch]) { ScriptApp.deleteTrigger(g); apagados.push(g.getHandlerFunction()); } else visto[ch] = 1; });
+    var vig = ScriptApp.getProjectTriggers().filter(function (g) { return g.getHandlerFunction() === 'pvVigia'; }).length, criado = false, erro = '';
+    if (!vig) { try { ScriptApp.newTrigger('pvVigia').timeBased().everyMinutes(10).create(); criado = true; } catch (e) { erro = e.message; } }
+    return { success: true, apagados: apagados, vigiaCriado: criado, vigiaJaTinha: vig > 0, erro: erro, total: ScriptApp.getProjectTriggers().length };
+  }
+  return { success: false, error: 'manutenção desconhecida' };
 }
 
 function pvInstalar() {
