@@ -212,6 +212,10 @@ def carregar(leads_path=None):
         idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
         url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
         base = (re.search(r"LINK_BASE *= *'([^']+)'", idx) or [None, 'https://app.clint.digital'])[1]
+        try:   # endereço do Lead Center (tools/funil-reel/config.json: {"leadcenter": "https://..."}); os links seguem o padrão do robô: raiz + /ir
+            lc = (json.load(open(os.path.join(AQUI, 'config.json'))).get('leadcenter') or '').rstrip('/')
+            if lc: base = re.sub(r'/(api|ir)$', '', lc) + '/ir'
+        except Exception: pass
         with urllib.request.urlopen(url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'clintPainel'})), timeout=200) as r:
             cp = json.loads(r.read().decode('utf-8'))
         donos, etapas = cp.get('donos') or [], cp.get('nomesEtapas') or []
