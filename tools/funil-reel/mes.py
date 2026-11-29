@@ -1,0 +1,56 @@
+"""Painel do mês (funil-mes/): um funil por post do mês + o funil geral, com os dados criptografados.
+
+Chamado pelo build.py:  FUNIL_SENHA=... python3 tools/funil-reel/build.py --mes 2026-11
+"""
+import os
+from datetime import datetime
+import build as B
+
+RAIZ = os.path.join(B.AQUI, '..', '..', 'funil-mes')
+MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+ETAPAS = ['com', 'pal', 'ini', 'comp', 'mql', 'ht', 'marc', 'apar', 'vend']
+
+
+def estado(r):
+    """As etapas que a pessoa alcançou neste post (mesma regra da página do post)."""
+    l = r.get('l'); o = {'com': 1, 'pal': 1 if r.get('pal') else 0}
+    novo = bool(l) and len(l) <= 13
+    comp = novo and bool(l[3])
+    inv = (l[5] if l else '') or ''
+    mql = comp and bool(inv) and 'disponib' not in inv.lower()
+    vd = (l[12] if l and len(l) > 12 else None) or {}
+    o.update({'ini': 1 if novo else 0, 'comp': 1 if comp else 0, 'mql': 1 if mql else 0, 'ht': 1 if mql and ('2–3' in inv or '3–4' in inv) else 0,
+              'marc': 1 if novo and vd.get('m') else 0, 'apar': 1 if novo and vd.get('a') else 0, 'vend': 1 if novo and vd.get('v') else 0})
+    return o
+
+
+def montar(F, mes, senha):
+    posts = [p for p in F['posts'] if (B.iso(p.get('Data')) or datetime.min).astimezone(B.BRT).strftime('%Y-%m') == mes]
+    posts.sort(key=lambda p: p.get('Data', ''), reverse=True)
+    resumo, pessoas, mudaram = [], {}, 0
+    for i, p in enumerate(posts):
+        cod = p['Post'].rstrip('/').split('/')[-1]
+        D = B.montar_post(F, cod)
+        if B.escrever(D, os.path.join(RAIZ, cod, 'index.html'), senha): mudaram += 1
+        c = {k: 0 for k in ETAPAS}
+        for r in D['reel']:
+            e = estado(r)
+            for k in ETAPAS: c[k] += e[k]
+            l = r.get('l')
+            g = pessoas.get(r['u'])
+            if not g:
+                g = pessoas[r['u']] = {'u': r['u'], 'n': (l[0] if l else '') or '', 'no': (l[1] if l else '') or '', 'sc': l[2] if l else None,
+                                       'inv': (l[5] if l else '') or '', 'old': 1 if l and len(l) > 13 else 0, 'p': [], 'e': {k: 0 for k in ETAPAS},
+                                       'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', '')}
+            g['p'].append(i)
+            for k in ETAPAS: g['e'][k] = max(g['e'][k], e[k])
+            if l and not g['n']: g['n'] = l[0] or ''
+            pt = (r.get('pt') or {}).get('c', '')
+            if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
+        resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'leg': D['meta']['leg'][:220],
+                       'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': c, 'pos': len(D['pos'])})
+    a, m = mes.split('-')
+    out = {'meta': {'mes': mes, 'nome': MESES[int(m) - 1], 'ano': a, 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
+           'posts': resumo, 'pessoas': [dict(g, e=[g['e'][k] for k in ETAPAS]) for g in pessoas.values()]}
+    novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
+    print('mês %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % (mes, len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))

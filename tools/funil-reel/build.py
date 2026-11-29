@@ -93,36 +93,35 @@ def ficha(r, st, vd):
             r.get('etapa_formulario') or 0, inv_l, renda, atu, mod, r.get('quando') or '', src, st, vd]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--leads', help='opcional: JSON com as linhas da base, no lugar de ler a base')
-    ap.add_argument('--post', default='DgQohq7TWuc')
-    a = ap.parse_args()
-    senha = os.environ.get('FUNIL_SENHA', '')
-    if not senha:
-        sys.exit('falta a variável FUNIL_SENHA')
-    posts = aba('IG Posts', 'Post') or []
-    post = next((p for p in posts if a.post in p.get('Post', '')), None)
-    if not post: sys.exit('post não achado na aba IG Posts')
-    t_post = iso(post['Data'])
-    if a.leads:
-        leads = json.load(open(a.leads))
+def carregar(leads_path=None):
+    """Lê todas as fontes uma vez (para um post ou para o mês inteiro)."""
+    F = {'posts': aba('IG Posts', 'Post') or [], 'pedidos': aba('IG Pedidos', 'Perfil') or [], 'comentaram': aba('IG Comentaram', 'Perfil') or [],
+         'todos': aba('IG Comentarios Post', 'Perfil'), 'vendas': aba('Vendas', 'Nome') or [], 'status': aba('Status Leads', 'Tel8'),
+         'perfis': {r['Perfil'].lstrip('@').lower(): r for r in (aba('IG Perfis', 'Perfil') or [])}}
+    if leads_path:
+        leads = json.load(open(leads_path))
         if isinstance(leads, dict): leads = leads.get('rows') or []
     else:
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
     leads.sort(key=lambda r: float(r.get('ts') or 0))
+    F['leads'] = leads
+    return F
 
+
+def montar_post(F, codigo):
+    post = next((p for p in F['posts'] if codigo in p.get('Post', '')), None)
+    if not post: raise SystemExit('post não achado na aba IG Posts: ' + codigo)
+    class _A: pass
+    a = _A(); a.post = codigo
+    t_post = iso(post['Data'])
+    leads = F['leads']
     antigos = {}   # o formulário mais recente de cada @ ANTES do post
     for r in leads:
         if float(r.get('ts') or 0) < t_post.timestamp() - 3600:
             h = handle(r.get('instagram'))
             if h: antigos[h] = r
     leads = [r for r in leads if float(r.get('ts') or 0) >= t_post.timestamp() - 3600]
-    pedidos = aba('IG Pedidos', 'Perfil') or []
-    comentaram = aba('IG Comentaram', 'Perfil') or []
-    todos = aba('IG Comentarios Post', 'Perfil')
-    vendas = aba('Vendas', 'Nome') or []
-    status = aba('Status Leads', 'Tel8')
+    pedidos, comentaram, todos, vendas, status = F['pedidos'], F['comentaram'], F['todos'], F['vendas'], F['status']
 
     # comentaristas do post
     C = {}
@@ -204,11 +203,11 @@ def main():
 
     # 🎯 potencial pelo histórico (análise de 29/11/2026 com quem comentou de set a out: quem pede a palavra vira MQL em 8,8%,
     # quem só comenta em 0,1%, quem só comenta mas já pediu em outro post em 4,5%; perfil grande multiplica)
-    perfis = {r['Perfil'].lstrip('@').lower(): r for r in (aba('IG Perfis', 'Perfil') or [])}
+    perfis = F['perfis']
     pediu_antes = {r['Perfil'].lstrip('@').lower() for r in pedidos if a.post not in r.get('Post', '')}
     def potencial(u, pal):
         w = []
-        if pal: base = 8.8; w.append('pediu a análise neste Reel (8,8% de quem pede vira MQL)')
+        if pal: base = 8.8; w.append('pediu a análise neste post (8,8% de quem pede vira MQL)')
         elif u in pediu_antes: base = 4.5; w.append('só comentou aqui, mas já pediu análise em outro post (4,5% viram MQL)')
         else: base = 0.1; w.append('só comentou, sem pedir a análise (0,1% viram MQL)')
         if pal and u in pediu_antes: base *= 1.3; w.append('já tinha pedido análise em outro post')
@@ -274,7 +273,7 @@ def main():
         h = handle(f.get('instagram'))
         if not livre(f) or not h or h in vistos or 'org' not in norm(f.get('origem_form')): continue
         ts = float(f.get('ts') or 0); src = norm(f.get('utm_source'))
-        if ts < t_post.timestamp(): continue
+        if ts < t_post.timestamp() or ts > t_post.timestamp() + 2 * 86400: continue   # só as 48 h depois do post
         inv_l = rotulos(f)[0]
         if src == 'manychat':
             if cap_ts and ts <= cap_ts: continue   # antes da última leitura de comentários: se fosse do post, o comentário estaria salvo
@@ -289,24 +288,49 @@ def main():
     agora = datetime.now(BRT)
     D = {'reel': reel, 'pos': pos, 'meta': {
         'link': post['Post'], 'cur': int(float(post.get('Curtidas') or 0)), 'com': int(float(post.get('Comentarios') or 0)),
-        'cap': ult.astimezone(BRT).strftime('%d/%m às %Hh%M') if ult else '', 'at': agora.strftime('%d/%m às %Hh%M'), 'todos': tem_todos}}
+        'cap': ult.astimezone(BRT).strftime('%d/%m às %Hh%M') if ult else '', 'at': agora.strftime('%d/%m às %Hh%M'), 'todos': tem_todos,
+        'cod': codigo, 'tipo': post.get('Tipo', ''), 'data': t_post.astimezone(BRT).strftime('%d/%m %H:%M') if t_post else '',
+        'leg': (post.get('Legenda') or '').strip()[:400], 'ped': int(float(post.get('Pedidos') or 0))}}
     if os.environ.get('FUNIL_DEBUG'):
         for r in reel:
             if r['l']: print('  reel', 'ANTIGO' if len(r['l']) > 13 else 'novo  ', 'pediu' if r['pal'] else 'outro', r['u'], '->', r['l'][0], r['l'][1], r['l'][5], r['l'][9])
         for r in pos: print('  pos ', r['u'], r['l'][1], r['l'][5], r['l'][10])
-    dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
+    return D
 
+
+def escrever(D, saida, senha, template='template.html', extra=''):
     import hashlib
-    D2 = dict(D, meta=dict(D['meta'], at=''))   # a hora da leitura não conta como mudança
-    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + open(os.path.join(AQUI, 'template.html'), encoding='utf-8').read()).encode()).hexdigest()[:16]
-    try: atual = open(SAIDA, encoding='utf-8').read()
+    dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
+    tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
+    D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
+    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + tpl + extra).encode()).hexdigest()[:16]
+    try: atual = open(saida, encoding='utf-8').read()
     except Exception: atual = ''
     if '<!-- v:%s -->' % impressao in atual:
-        print('sem mudança nos dados (%s)' % impressao); return
-    html = open(os.path.join(AQUI, 'template.html'), encoding='utf-8').read().replace('__DADOS__', dados.replace('</', '<\\/'))
-    open(SAIDA, 'w', encoding='utf-8').write(trancar(html, dados, senha).replace('<head>', '<head>\n<!-- v:%s -->' % impressao, 1))
-    print('ok: %d comentaristas (%d com formulário), %d possíveis, todos=%s, status=%s, atualizado %s' % (
-        len(reel), sum(1 for r in reel if r['l']), len(pos), tem_todos, status is not None, D['meta']['at']))
+        return False
+    os.makedirs(os.path.dirname(saida), exist_ok=True)
+    html = tpl.replace('__DADOS__', dados.replace('</', '<\\/'))
+    open(saida, 'w', encoding='utf-8').write(trancar(html, dados, senha).replace('<head>', '<head>\n<!-- v:%s -->' % impressao, 1))
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--leads', help='opcional: JSON com as linhas da base, no lugar de ler a base')
+    ap.add_argument('--post', default='DgQohq7TWuc')
+    ap.add_argument('--mes', help='AAAA-MM: monta o painel do mês (funil-mes/) com um funil por post')
+    a = ap.parse_args()
+    senha = os.environ.get('FUNIL_SENHA', '')
+    if not senha:
+        sys.exit('falta a variável FUNIL_SENHA')
+    F = carregar(a.leads)
+    D = montar_post(F, a.post)
+    mudou = escrever(D, SAIDA, senha)
+    reel, pos = D['reel'], D['pos']
+    print('reel %s: %d comentaristas (%d com formulário), %d possíveis, %s' % (a.post, len(reel), sum(1 for r in reel if r['l']), len(pos), 'atualizado' if mudou else 'sem mudança'))
+    if a.mes:
+        import mes
+        mes.montar(F, a.mes, senha)
 
 
 def trancar(s, dados, senha):
@@ -325,7 +349,7 @@ def trancar(s, dados, senha):
     s = s[:i] + "\n}\n" + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
     s = s.replace('<div class="wrap">', open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read() + '<div id="app" hidden>\n<div class="wrap">', 1)
     s = s.replace('<div id="lst" class="modal" hidden>', '</div>\n<div id="lst" class="modal" hidden>', 1)
-    s = s.replace('<title>Funil do Reel Pregador</title>', '<title>Funil do Reel Pregador</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
+    s = s.replace('</title>', '</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
     s = s.replace('.fundo[hidden],.modal[hidden]{display:none}', open(os.path.join(AQUI, 'trava.css'), encoding='utf-8').read() + '.fundo[hidden],.modal[hidden]{display:none}', 1)
     s = '<!doctype html>\n<html lang="pt-BR">\n<head>\n' + s.replace('</style>\n', '</style>\n</head>\n<body>\n', 1) + '\n</body>\n</html>\n'
     return s
