@@ -64,18 +64,50 @@ def base_site(desde):
     return rows
 
 
+def planilha_antiga(ate):
+    """Formulários antigos (aba de leads da planilha, gid 975100334) antes da base nova, no mesmo formato da base."""
+    url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&gid=975100334' % PLANILHA
+    with urllib.request.urlopen(url, timeout=240) as r:
+        linhas = list(csv.DictReader(io.StringIO(r.read().decode('utf-8'))))
+    out = []
+    for x in linhas:
+        try: dt = datetime.strptime((x.get('Data') or '')[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=BRT)
+        except Exception: continue
+        if dt >= ate or dt.year < 2025: continue
+        org = x.get('Origem') or ''
+        src = 'manychat' if 'mchat' in org.lower() else 'bio' if 'bio' in org.lower() else (x.get('Utm_Source') or '')
+        inv = x.get('Com isso em mente, quanto você estaria disposto a investir no seu projeto digital?') or ''
+        st = norm(x.get('Status da Pesquisa'))
+        out.append({'created_at': dt.astimezone(timezone.utc).isoformat(), 'ts': dt.timestamp(), 'quando': dt.strftime('%d/%m/%Y %H:%M'),
+                    'instagram': x.get('Qual @ do seu Instagram que vai receber análise?') or '', 'nome': x.get('Qual o seu nome?') or '',
+                    't8': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')[-8:],
+                    'origem_form': 'diagnostico-org' if ('[org]' in org.lower() or 'bio' in org.lower()) else 'trafego', 'utm_source': src,
+                    'lead_score': None, 'lead_faixa': '', 'pesquisa_completa': bool(inv) or st in ('completa', 'true', 'completed'),
+                    'etapa_formulario': 5 if inv else 0, 'investimento': inv, 'renda': x.get('Como funciona a sua fonte de renda hoje?') or '',
+                    'atuacao': '', 'modelo_negocio': '', 'antiga': 1})
+    return out
+
+
 def handle(v):
     h = str(v or '').strip().lower()
-    h = re.sub(r'^.*instagram\.com/', '', h).lstrip('@')
-    return re.split(r'[/\s]', h)[0].strip('.')
+    h = re.sub(r'^.*instagram\.com/', '', h)
+    h = re.sub(r'^@+\s*', '', h)
+    return re.split(r'[/\s?#&]', h)[0].strip('.')
+
+
+def tel_ok(t8):
+    """Telefone de lixo (99999999, 00000000, 12345678…) não serve para ligar reunião nem gravação."""
+    return bool(t8) and len(t8) == 8 and len(set(t8)) > 2 and t8 not in ('12345678', '87654321')
 
 
 def rotulos(r):
-    inv = norm(r.get('investimento'))
-    if '2mil a r$3' in inv or '2mil a r$ 3' in inv: inv_l = 'R$ 2–3 mil'
-    elif '3mil a r$4' in inv or '3mil a r$ 4' in inv: inv_l = 'R$ 3–4 mil'
-    elif '500' in inv: inv_l = 'R$ 500–1 mil'
-    elif 'disponib' in inv: inv_l = 'Sem disponibilidade'
+    inv = norm(r.get('investimento')).replace(' ', '')
+    if 'disponib' in inv: inv_l = 'Sem disponibilidade'
+    elif '2mila' in inv or 'r$2mil' in inv: inv_l = 'R$ 2–3 mil'
+    elif '3mila' in inv or 'r$3mil' in inv or 'r$4mil' in inv: inv_l = 'R$ 3–4 mil'
+    elif 'r$1milpor' in inv: inv_l = 'R$ 1 mil'
+    elif '500ar$1' in inv or '500ar$1mil' in inv: inv_l = 'R$ 500–1 mil'
+    elif '500' in inv: inv_l = 'R$ 500'
     else: inv_l = (r.get('investimento') or '')[:30]
     renda = (r.get('renda') or '').replace('De R$ 5 mil a R$ 15 mil', 'De R$ 5 a 15 mil')
     atu = (r.get('atuacao') or '').replace('Estou começando e tenho poucos resultados', 'Estou começando').replace('Já tenho clientes ou alunos e estou crescendo', 'Já tenho clientes e estou crescendo')
@@ -103,6 +135,9 @@ def carregar(leads_path=None):
         if isinstance(leads, dict): leads = leads.get('rows') or []
     else:
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
+        ini_nova = min((datetime.fromtimestamp(r['ts'], timezone.utc) for r in leads), default=datetime.now(timezone.utc))
+        try: leads = planilha_antiga(ini_nova) + leads   # antes da base nova (ago/2026), a aba de leads da planilha
+        except Exception as e: print('aviso: planilha antiga indisponível (%s)' % e)
     leads.sort(key=lambda r: float(r.get('ts') or 0))
     F['leads'] = leads
     # 🔁 quem comentou em quais posts (para "já comentou em outros posts") e o rótulo de cada post
@@ -174,12 +209,14 @@ def montar_post(F, codigo):
 
     # formulários: o mais recente de cada @
     porH = {}
-    for r in leads:
+    for r in leads:   # por @: o formulário COMPLETO mais recente; sem completo, o mais recente
         h = handle(r.get('instagram'))
-        if h: porH[h] = r
-    usados = set()   # ids das linhas, @ e telefones já ligados a alguém
-    GEN = {'silva', 'santos', 'souza', 'sousa', 'oliveira', 'pereira', 'costa', 'lima', 'oficial', 'pastor', 'pastora', 'maria', 'jesus', 'cristo'}
-    def tok(nome): return [t for t in re.split(r'[^a-z]+', norm(nome)) if len(t) >= 4 and t not in GEN]
+        if h and (h not in porH or bool(r.get('pesquisa_completa')) >= bool(porH[h].get('pesquisa_completa'))): porH[h] = r
+    usados = set()   # ids das linhas, @ e telefones já ligados a alguém NESTE post
+    GEN = set('silva santos souza sousa oliveira pereira costa lima oficial pastor pastora maria jesus cristo martins carvalho alves barbosa rodrigues ferreira almeida gomes ribeiro lopes borges rocha dias nunes mendes araujo moreira freitas cardoso teixeira correia pinto cavalcante nascimento soares vieira monteiro castro reis rosa cruz ramos batista campos machado andrade fernandes marques miranda moura melo duarte farias pires nogueira medeiros tavares coelho fonseca brito peixoto aguiar lima neto junior filho psi psico terapeuta mentor mentora coach prof profa dra doutor doutora'.split())
+    def tok(nome):
+        ws = [t for t in re.split(r'[^a-z]+', norm(nome)) if len(t) >= 4]
+        return [t for t in ws if t not in GEN]
     def pref(x, y):
         n = 0
         while n < min(len(x), len(y)) and x[n] == y[n]: n += 1
@@ -189,19 +226,46 @@ def montar_post(F, codigo):
         if h: usados.add('h:' + h)
         if t8: usados.add('t:' + t8)
     def livre(f): return id(f) not in usados and ('h:' + handle(f.get('instagram'))) not in usados and ('t:' + str(f.get('t8'))) not in usados
-    for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
+    def reservado(f, u):   # o @ do formulário é de quem comentou (neste ou em outro post) e não é esta pessoa
+        hf = handle(f.get('instagram')); return bool(hf) and hf != u and (hf in C or hf in F['hist'])
+    seco = lambda h: re.sub(r'[._]', '', h)   # só ponto e underline (números ficam: silvia_9097 ≠ 970_silvia)
+    porSeco = {}
+    for r in leads:
+        h = handle(r.get('instagram'))
+        if h and len(re.sub(r'\d', '', seco(h))) >= 6: porSeco[seco(h)] = r
+    ordem = sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc))
+    for c in ordem: c['f'] = None
+    for c in ordem:   # 1ª: @ exato (qualquer origem do formulário)
         r = porH.get(c['u'])
-        if not r and c['t'] and c['pal']:   # @ diferente no formulário: ManyChat orgânico até 30 min depois do comentário, com o nome dentro do @ ou o mesmo começo de @
-            t0 = c['t'].timestamp(); cand = []
-            for f in leads:
-                ts = float(f.get('ts') or 0)
-                if not livre(f) or not (t0 - 120 <= ts <= t0 + 1800): continue
-                if 'org' not in norm(f.get('origem_form')) or norm(f.get('utm_source')) != 'manychat': continue
-                if any(t in c['u'] for t in tok(f.get('nome'))) or pref(c['u'], handle(f.get('instagram'))) >= 4:
-                    cand.append((ts - t0, f))
-            if cand: r = min(cand, key=lambda x: abs(x[0]))[1]
-        c['f'] = r
-        if r: marca(r)
+        if r and livre(r): c['f'] = r; marca(r)
+    for c in ordem:   # 2ª: o mesmo @ sem ponto e underline (ex.: pr.gilbertolopes × prgilbertolopes)
+        if c['f']: continue
+        r = porSeco.get(seco(c['u']))
+        if r and livre(r) and not reservado(r, c['u']): c['f'] = r; marca(r)
+    # 3ª: pediu a análise e o @ do formulário é outro: ManyChat orgânico até 30 min depois. Junta todos os pares possíveis,
+    # dá uma nota de evidência e liga do mais forte para o mais fraco (cada formulário e cada pessoa uma vez só).
+    pares = []
+    for c in ordem:
+        if c['f'] or not c['t'] or not c['pal']: continue
+        t0 = c['t'].timestamp(); u = c['u']
+        for f in leads:
+            ts = float(f.get('ts') or 0)
+            if not livre(f) or not (t0 - 120 <= ts <= t0 + 1800) or reservado(f, u): continue
+            if 'org' not in norm(f.get('origem_form')) or norm(f.get('utm_source')) != 'manychat': continue
+            hf = handle(f.get('instagram')); ph = pref(u, hf)
+            ws = [t for t in re.split(r'[^a-z]+', norm(f.get('nome'))) if len(t) >= 3]
+            pn = ws[0] if ws else ''; outros = [t for t in ws[1:] if len(t) >= 4]
+            comum = re.match(r'(pr|dr|pra|psi|eu|sou|oficial|the|meu|minha)[._]?', u)
+            ev = 0
+            if ph >= 5: ev = 3 + min(ph, 10) / 10
+            elif len(pn) >= 4 and pn in u and outros and any(t in u for t in outros): ev = 3
+            elif len(pn) >= 4 and pn in u and not outros: ev = 2   # o nome é uma palavra só
+            elif len(pn) >= 4 and pn in u and ph >= 4: ev = 2
+            elif ph >= 4 and not comum and any(u[:4] in t for t in ws if len(t) >= 4): ev = 1.5
+            if ev: pares.append((ev, -abs(ts - t0), id(c), c, f))
+    for ev, _, _, c, f in sorted(pares, key=lambda x: (x[0], x[1]), reverse=True):
+        if c['f'] or not livre(f): continue
+        c['f'] = f; marca(f)
 
     def st_de(t8):
         if not status or not t8: return None
@@ -214,7 +278,7 @@ def montar_post(F, codigo):
 
     corte = t_post.astimezone(BRT).date()
     def vd_de(t8):
-        if not t8: return None
+        if not tel_ok(t8): return None
         o = None
         for v in vendas:
             if re.sub(r'\D', '', v.get('Telefone', ''))[-8:] != t8: continue
@@ -290,7 +354,7 @@ def montar_post(F, codigo):
         f = c.get('f')
         l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
         if not l and c['u'] in antigos:
-            fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), None) + [1]   # 14º campo: formulário antigo (antes do post)
+            fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), vd_de(fa.get('t8'))) + [1]   # 14º campo: formulário antigo (antes do post); a reunião depois do post conta
         outros = sorted((F['hist'].get(c['u']) or set()) - {codigo}, key=lambda k: -F['info'][k][2])
         op = [[k, F['info'][k][0] + ' ' + F['info'][k][1], 1 if k in F['painel'] else 0] for k in outros[:12]]
         reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros)})
@@ -354,11 +418,13 @@ def main():
     ap.add_argument('--post', default='DgQohq7TWuc')
     ap.add_argument('--mes', help='AAAA-MM: último mês do painel (funil-mes/), com um funil por post')
     ap.add_argument('--meses', type=int, default=3, help='quantos meses o painel cobre (padrão 3)')
+    ap.add_argument('--ano', action='store_true', help='o painel cobre de janeiro até o mês de --mes')
     a = ap.parse_args()
     senha = os.environ.get('FUNIL_SENHA', '')
     if not senha:
         sys.exit('falta a variável FUNIL_SENHA')
     F = carregar(a.leads)
+    if a.mes and a.ano: a.meses = int(a.mes[5:7])
     if a.mes:
         import mes
         F['painel'] = set(cod_post(p['Post']) for p in mes.posts_da_janela(F, a.mes, a.meses))

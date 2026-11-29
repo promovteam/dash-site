@@ -20,7 +20,7 @@ def estado(r):
     mql = comp and bool(inv) and 'disponib' not in inv.lower()
     vd = (l[12] if l and len(l) > 12 else None) or {}
     o.update({'ini': 1 if novo else 0, 'comp': 1 if comp else 0, 'mql': 1 if mql else 0, 'ht': 1 if mql and ('2–3' in inv or '3–4' in inv) else 0,
-              'marc': 1 if novo and vd.get('m') else 0, 'apar': 1 if novo and vd.get('a') else 0, 'vend': 1 if novo and vd.get('v') else 0})
+              'marc': 1 if vd.get('m') else 0, 'apar': 1 if vd.get('a') else 0, 'vend': 1 if vd.get('v') else 0})
     return o
 
 
@@ -66,7 +66,7 @@ def montar(F, mes, senha, n=3):
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
             vd = (l[12] if l and len(l) > 12 else None)
-            if vd and len(l) <= 13: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
+            if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
