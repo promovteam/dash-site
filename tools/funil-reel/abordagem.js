@@ -93,9 +93,10 @@ const PV=(()=>{
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const r=resta(c);
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Pedir mais tempo"><b>Pedir mais tempo</b><p>${r!=null?'Faltam '+Math.max(r,0)+(r===1?' dia':' dias')+' com você. ':''}O Admin aprova ou nega; aprovado, o prazo aumenta.${ja?' Já existe um pedido de +'+ja.d+' dias esperando.':''}</p>
-      <label>Quantos dias a mais<select id="pvm-d"><option>3</option><option selected>7</option><option>14</option></select></label>
-      <div class="pvm-b">${MOT_T.map(x=>`<button type="button" class="ab" data-mt="${x}">${x}</button>`).join('')}</div>
-      <button type="button" class="ab" id="pvm-x">Cancelar</button><small>Escolha o motivo para enviar o pedido.</small></div>`;
+      <label>1. Quantos dias a mais<select id="pvm-d"><option>3</option><option selected>7</option><option>14</option></select></label>
+      <b style="font:600 14px Inter,sans-serif">2. Toque no motivo para enviar</b>
+      <div class="pvm-b">${MOT_T.map(x=>`<button type="button" class="ab" data-mt="${x}" style="min-height:40px">${x}</button>`).join('')}</div>
+      <button type="button" class="ab" id="pvm-x" style="min-height:40px;align-self:flex-start">Cancelar</button></div>`;
     document.body.appendChild(m);const fecha=()=>m.remove();
     m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
     m.querySelectorAll('[data-mt]').forEach(bt=>bt.onclick=()=>{const d=m.querySelector('#pvm-d').value;fecha();enviar(b,o,a,{action:'pvDesfazer',pedir:1,dias:d,motivo:bt.dataset.mt})});
