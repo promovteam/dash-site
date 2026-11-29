@@ -65,6 +65,8 @@ def montar(F, mes, senha, n=3):
                                        'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', '')}
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
+            vd = (l[12] if l and len(l) > 12 else None)
+            if vd and len(l) <= 13: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],

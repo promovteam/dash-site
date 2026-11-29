@@ -174,6 +174,14 @@ document.getElementById('k-cur').textContent=fmt(M.cur);document.getElementById(
 const mk=p=>{const l=p.l;return{u:p.u,c:p.c,x:p.x,ini:!!l,nome:l?l[0]:'',nota:l?l[1]:'',sc:l?l[2]:null,comp:!!(l&&l[3]),etapa:l?l[4]:0,inv:l?l[5]:'',renda:l?l[6]:'',atu:l?l[7]:'',mod:l?l[8]:'',form:l?l[9]:'',src:l?l[10]:'',st:l&&l[11]?l[11]:null,vd:l&&l[12]?l[12]:null,old:!!(l&&l[13])}};
 const BASE={reel:D.reel.map(p=>Object.assign(mk(p),{pal:p.pal!==false,pt:p.pt||null,pf:p.pf||null,op:p.op||[],opn:p.opn||0})),pos:D.pos.map(p=>Object.assign(mk(p),{pf:p.pf||null}))};
 const PFN={Q:'Qualificado',M:'Morno',F:'Frio',P:'Conta pessoal'};
+// situação da reunião: comprou / compareceu e não comprou / não compareceu (no-show) / ainda vai acontecer / remarcada
+function reuSit(p){const v=p.vd||{},s=(v.s||'').toLowerCase();
+  if(v.v)return['✅ Agendou · compareceu · comprou'+(v.p?' ('+v.p+')':''),'ok'];
+  if(/no.?show/.test(s))return['❌ Agendou · não compareceu (no-show)','no'];
+  if(/remarc/.test(s))return['🔁 Agendou · remarcou','ht'];
+  if(/agendad/.test(s))return['📅 Agendou · reunião ainda vai acontecer','ht'];
+  if(v.a)return['🤝 Agendou · compareceu · '+(/n[aã]o vend/.test(s)?'não comprou':(v.s||'em negociação')),'ok'];
+  return['📅 Agendou'+(v.s?' · '+v.s:''),'ht']}
 let chamei={};try{chamei=JSON.parse(localStorage.getItem('funilChamei')||'{}')||{}}catch(e){}
 const salvaChamei=()=>{try{localStorage.setItem('funilChamei',JSON.stringify(chamei))}catch(e){}};
 const linkPost=o=>o[2]?'/dash-site/funil-mes/'+encodeURIComponent(o[0])+'/':'https://www.instagram.com/p/'+encodeURIComponent(o[0])+'/';
@@ -192,6 +200,7 @@ const FD={
   pot:['Potencial pelo histórico',[['A','A',p=>p.pt&&p.pt.c==='A'],['B','B',p=>p.pt&&p.pt.c==='B'],['C','C',p=>p.pt&&p.pt.c==='C'],['D','D',p=>p.pt&&p.pt.c==='D']]],
   chamei:['Abordagem',[['n','Ainda não chamei',p=>!chamei[p.u]],['s','Já chamei',p=>!!chamei[p.u]]]],
   vezes:['Outros posts',[['o','Já comentou em outros',p=>p.opn>0],['3','3 ou mais outros',p=>p.opn>=3],['s','Só neste post',p=>!p.opn]]],
+  reu:['Reunião',[['f','Ainda vai acontecer',p=>p.vd&&/agendad/i.test(p.vd.s||'')],['a','Compareceu',p=>p.apar],['n','Não compareceu',p=>p.vd&&/no.?show/i.test(p.vd.s||'')],['g','Tem gravação',p=>p.vd&&(p.vd.g||[]).length]]],
   pfn:['Perfil no Instagram',[['Q','Qualificado',p=>p.pf&&p.pf.n==='Q'],['M','Morno',p=>p.pf&&p.pf.n==='M'],['F','Frio',p=>p.pf&&p.pf.n==='F'],['P','Conta pessoal',p=>p.pf&&p.pf.n==='P'],['x','Sem perfil lido',p=>!p.pf]]],
   pft:['Tipo de perfil',[['m','Mentor / vende serviço',p=>p.pf&&/Mentor/.test(p.pf.tipo)],['l','Pastor / líder',p=>p.pf&&/Pastor/.test(p.pf.tipo)],['c','Criador',p=>p.pf&&/Criador/.test(p.pf.tipo)]]],
   antigo:['Formulário antigo',[['qq','Tem',p=>p.old],['mql','É MQL',p=>p.old&&p.oldMql]]],
@@ -205,7 +214,7 @@ const FD={
   fquem:['Finalizou com',[['ia','IA (etapa 4)',p=>p.finIa],['time','Time (reunião)',p=>p.finTime]]],
   resp:['Respondeu',[['s','Respondeu',p=>p.st&&(p.st.ri||p.st.rh)],['n','Não respondeu',p=>!(p.st&&(p.st.ri||p.st.rh))]]]
 };
-const FE={com:['chamei','pediu','vezes','pfn','pft','pot','form','antigo','nota'],pal:['chamei','vezes','pfn','pft','pot','form','nota'],ini:['chamei','sit','src','vezes','nota'],comp:['chamei','verba','nota','renda'],mql:['chamei','perfil','nota','renda','vezes'],fal:['quem','resp','nota'],fin:['fquem','nota'],marc:['perfil','nota'],apar:['perfil','nota'],vend:['perfil','nota']};
+const FE={com:['chamei','pediu','vezes','pfn','pft','pot','form','antigo','nota'],pal:['chamei','vezes','pfn','pft','pot','form','nota'],ini:['chamei','sit','src','vezes','nota'],comp:['chamei','verba','nota','renda'],mql:['chamei','perfil','nota','renda','vezes'],fal:['quem','resp','nota'],fin:['fquem','nota'],marc:['reu','perfil','nota'],apar:['reu','perfil','nota'],vend:['reu','perfil','nota']};
 const filtra=L=>L.filter(p=>{
   for(const k of FE[S.et]||[]){const v=S.f[k];if(!v)continue;const op=FD[k][1].find(o=>o[0]===v);if(op&&!op[2](p))return false}
   const b=S.busca.trim().toLowerCase();
@@ -324,7 +333,7 @@ function lista(){
     if(p.inv)t.push(`<span class="t${p.ht||p.oldHt?' ht':p.mql||p.oldMql?' ok':' no'}">${p.ht||p.oldHt?'HT · ':''}${esc(p.inv)}</span>`);
     if(p.renda)t.push(`<span class="t">Renda: ${esc(p.renda)}</span>`);
     if(p.st){t.push(p.fal?`<span class="t ok">Falou com ${[p.falIa?'a IA':'',p.falTime?'o time':''].filter(Boolean).join(' e ')}</span>`:'<span class="t no">Ninguém falou ainda</span>');if(p.fin)t.push(`<span class="t ht">Finalizou com ${p.finTime?'o time':'a IA'}</span>`)}
-    if(p.vd)t.push(`<span class="t ${p.vend?'ok':'ht'}">${p.vend?'Comprou':p.apar?'Compareceu':'Agendou reunião'}${p.vd.d?' · '+esc(p.vd.d):''}${p.vd.c?' · '+esc(p.vd.c):''}</span>`);
+    if(p.vd){const rs=reuSit(p);t.push(`<span class="t ${rs[1]}">${rs[0]}${p.vd.d?' · '+esc(p.vd.d):''}${p.vd.c?' · '+esc(p.vd.c):''}</span>`);(p.vd.g||[]).slice(-1).forEach(g=>t.push(`<a class="t ok" href="${esc(g[1])}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🎬 Gravação ${esc(g[0])}</a>`))}
     const det=[p.atu,p.mod].filter(Boolean).join(' · ');
     const quando=[p.c?'comentou '+p.c:'',p.form?'formulário '+p.form+(p.src?' via '+p.src:''):''].filter(Boolean).join(' · ');
     const ix=BASE[S.fonte].indexOf(p),lc=p.st&&p.st.lk?`<a class="lc" href="${esc(p.st.lk)}" target="_blank" rel="noopener">Lead Center ↗</a>`:'';
@@ -356,6 +365,7 @@ function ficha(p){
   ${p.pt?`<h4>Potencial pelo histórico</h4>${lin('Nota',p.pt.c+' · cerca de '+String(p.pt.e).replace('.',',')+'% de chance de virar MQL')}${p.pt.w.map(x=>`<div class="fl"><span>porque</span><b>${esc(x)}</b></div>`).join('')}<p class="fvz">Calculado com o que aconteceu com quem comentou nos posts de setembro e outubro.</p>`:''}
   <h4>Outros posts que comentou</h4>${p.opn?p.op.map(o=>`<a class="pp" href="${linkPost(o)}">${esc(o[1])}</a>`).join('')+(p.opn>p.op.length?`<p class="fvz">e mais ${p.opn-p.op.length}.</p>`:''):'<p class="fvz">Só comentou neste post (desde setembro).</p>'}
   <h4>Instagram</h4>${lin('Comentou',p.c)+lin('Comentário',p.x?'“'+p.x+'”':(p.pal?'':'comentou outra coisa (o texto não fica salvo)'))||'<p class="fvz">Sem comentário salvo (lead possível do Reel).</p>'}
+  ${p.vd?`<h4>Reunião</h4>${lin('Situação',reuSit(p)[0])}${lin('Data',p.vd.d)}${lin('Closer',p.vd.c)}${lin('Status na planilha',p.vd.s)}${(p.vd.g||[]).length?p.vd.g.map(g=>`<div class="fl"><span>Gravação</span><b><a href="${esc(g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(g[0])}${g[2]?' · '+esc(g[2]):''}) ↗</a></b></div>`).join(''):lin('Gravação','não encontrada na agenda do closer')}`:''}
   <h4>Atendimento</h4>${p.st?lin('Dono',t.d)+lin('IA falou',t.ia||'não')+lin('Respondeu à IA',t.ri?'sim':'não')+lin('Etapa da IA',t.ie?t.ie+' de 4':'')+lin('Por que a IA parou',t.im)+lin('Time falou',t.h?t.h+(t.hp?' · '+t.hp:''):'não')+lin('Respondeu ao time',t.rh?'sim':'não')+lin('Reunião',t.re?'marcada':'não'):'<p class="fvz">Aguardando o robô (statusLeadsParaPlanilha) para mostrar IA, time, dono e reunião.</p>'}</div>`;
   m.hidden=false;
 }

@@ -115,6 +115,19 @@ def carregar(leads_path=None):
         c = cod_post(r.get('Post'))
         if c and c in F['info']: F['hist'].setdefault(r['Perfil'].lstrip('@').lower(), set()).add(c)
     F['painel'] = set()
+    # 🎬 gravações das reuniões (robô: agenda de cada closer, vídeo anexado ao evento, telefone do lead na descrição)
+    F['grav'] = {}
+    try:
+        idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+        url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'gravacoesLista', 'dias': 120}))
+        with urllib.request.urlopen(q, timeout=150) as r:
+            d = json.loads(r.read().decode('utf-8'))
+        for x in (d.get('itens') or []):
+            t8 = re.sub(r'\D', '', str(x.get('tel') or ''))[-8:]
+            if t8 and x.get('rec'): F['grav'].setdefault(t8, []).append([str(x.get('d') or '')[:16], 'https://drive.google.com/file/d/%s/view' % x['rec'][0], x.get('k') or ''])
+    except Exception as e:
+        print('aviso: gravações indisponíveis (%s)' % e)
     return F
 
 
@@ -211,9 +224,13 @@ def montar_post(F, codigo):
                 if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
             if dt and dt < corte: continue
             sn = norm(v.get('Status'))
-            o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': ''}
+            o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': ''}
             o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
-            o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', '')
+            o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip()
+            o['p'] = (v.get('Produtos') or '').strip()[:40] if sn == 'vendido' else o.get('p', '')
+        if o:
+            gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
+            if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2]] for g in sorted(gs)][-3:]
         return o
 
     # 🎯 potencial pelo histórico (análise de 29/11/2026 com quem comentou de set a out: quem pede a palavra vira MQL em 8,8%,
