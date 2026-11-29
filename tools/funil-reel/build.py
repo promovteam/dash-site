@@ -48,10 +48,14 @@ def base_site(desde):
     if not m: sys.exit('não achei o endereço da base no index.html')
     url, key = m.group(1), m.group(2)
     cols = 'created_at,instagram,nome,whatsapp,origem_form,utm_source,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
-    q = '%s/rest/v1/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc&limit=5000' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))
-    req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        rows = json.loads(r.read().decode('utf-8'))
+    q = '%s/rest/v1/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    rows, i = [], 0
+    while True:
+        req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Range-Unit': 'items', 'Range': '%d-%d' % (i, i + 999)})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            pg = json.loads(r.read().decode('utf-8'))
+        rows += pg; i += 1000
+        if len(pg) < 1000 or i > 60000: break
     for r in rows:
         dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
         r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
@@ -105,10 +109,17 @@ def main():
         leads = json.load(open(a.leads))
         if isinstance(leads, dict): leads = leads.get('rows') or []
     else:
-        leads = base_site(t_post - timedelta(hours=1))
+        leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
     leads.sort(key=lambda r: float(r.get('ts') or 0))
 
+    antigos = {}   # o formulário mais recente de cada @ ANTES do post
+    for r in leads:
+        if float(r.get('ts') or 0) < t_post.timestamp() - 3600:
+            h = handle(r.get('instagram'))
+            if h: antigos[h] = r
+    leads = [r for r in leads if float(r.get('ts') or 0) >= t_post.timestamp() - 3600]
     pedidos = aba('IG Pedidos', 'Perfil') or []
+    comentaram = aba('IG Comentaram', 'Perfil') or []
     todos = aba('IG Comentarios Post', 'Perfil')
     vendas = aba('Vendas', 'Nome') or []
     status = aba('Status Leads', 'Tel8')
@@ -120,6 +131,11 @@ def main():
         u = r['Perfil'].lstrip('@').lower(); t = iso(r['Quando'])
         if u not in C: C[u] = {'u': u, 't': t, 'x': (r.get('Texto') or '').strip()[:120], 'pal': True}
     tem_todos = False
+    for r in comentaram:
+        if a.post not in r.get('Post', ''): continue
+        tem_todos = True
+        u = r['Perfil'].lstrip('@').lower()
+        if u not in C: C[u] = {'u': u, 't': iso(r['Quando']), 'x': '', 'pal': False}
     if todos:
         for r in todos:
             if a.post not in r.get('Post', ''): continue
@@ -148,7 +164,7 @@ def main():
     def livre(f): return id(f) not in usados and ('h:' + handle(f.get('instagram'))) not in usados and ('t:' + str(f.get('t8'))) not in usados
     for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
         r = porH.get(c['u'])
-        if not r and c['t']:   # @ diferente no formulário: ManyChat orgânico até 30 min depois do comentário, com o nome dentro do @ ou o mesmo começo de @
+        if not r and c['t'] and c['pal']:   # @ diferente no formulário: ManyChat orgânico até 30 min depois do comentário, com o nome dentro do @ ou o mesmo começo de @
             t0 = c['t'].timestamp(); cand = []
             for f in leads:
                 ts = float(f.get('ts') or 0)
@@ -189,8 +205,10 @@ def main():
     reel = []
     for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
         f = c.get('f')
-        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'],
-                     'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None})
+        l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
+        if not l and c['u'] in antigos:
+            fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), None) + [1]   # 14º campo: formulário antigo (antes do post)
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
@@ -222,7 +240,7 @@ def main():
         'cap': ult.astimezone(BRT).strftime('%d/%m às %Hh%M') if ult else '', 'at': agora.strftime('%d/%m às %Hh%M'), 'todos': tem_todos}}
     if os.environ.get('FUNIL_DEBUG'):
         for r in reel:
-            if r['l']: print('  reel', r['u'], '->', r['l'][0], r['l'][9], r['l'][10])
+            if r['l']: print('  reel', 'ANTIGO' if len(r['l']) > 13 else 'novo  ', 'pediu' if r['pal'] else 'outro', r['u'], '->', r['l'][0], r['l'][1], r['l'][5], r['l'][9])
         for r in pos: print('  pos ', r['u'], r['l'][1], r['l'][5], r['l'][10])
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
 
