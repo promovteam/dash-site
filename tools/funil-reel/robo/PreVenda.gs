@@ -184,7 +184,8 @@ function pvReunioes_() {
       var d = iD >= 0 ? v[i][iD] : '', dm = d instanceof Date ? d.getTime() : 0;
       if (!dm) { var m = String(d || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); if (m) dm = new Date(+m[3], +m[2] - 1, +m[1]).getTime(); }
       var cl = !pm && iC >= 0 && /nao vendido|estorno/.test(st) && v[i][iC];
-      var ate = dm ? dm + 86400000 + (cl ? PV_PRAZO_CLOSER * 86400000 : pvPrazo_(q)) : agora + 86400000;
+      var ns = /no.?show/.test(st);   // 29/11/2026: no-show sai da pessoa 7 dias depois do no-show, para todos
+      var ate = dm ? dm + 86400000 + (cl ? PV_PRAZO_CLOSER * 86400000 : ns ? PV_PRAZO_DIAS * 86400000 : pvPrazo_(q)) : agora + 86400000;
       var x = M[t];
       if (x && x.pm) continue;   // já fica de vez
       if (pm) M[t] = { q: q, pm: 1, ate: 0 };
