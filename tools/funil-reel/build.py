@@ -216,6 +216,12 @@ def carregar(leads_path=None):
             lc = (json.load(open(os.path.join(AQUI, 'config.json'))).get('leadcenter') or '').rstrip('/')
             if lc: base = re.sub(r'/(api|ir)$', '', lc) + '/ir'
         except Exception: pass
+        try:   # o robô diz para onde os links apontam hoje (Lead Center: https://leads.legado.club/ir), igual ao dash
+            with urllib.request.urlopen(url + '?action=alvoInfo', timeout=60) as r:
+                ai = json.loads(r.read().decode('utf-8'))
+            if ai.get('success') and re.match(r'^https://[^\s\'"<>]+$', str(ai.get('baseLinks') or '')): base = ai['baseLinks'].rstrip('/')
+        except Exception as e: print('aviso: alvoInfo indisponível (%s); links ficam em %s' % (e, base))
+        F['lc_base'] = base
         with urllib.request.urlopen(url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'clintPainel'})), timeout=200) as r:
             cp = json.loads(r.read().decode('utf-8'))
         donos, etapas = cp.get('donos') or [], cp.get('nomesEtapas') or []
