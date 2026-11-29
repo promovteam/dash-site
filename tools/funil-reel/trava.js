@@ -47,7 +47,8 @@ const tela=document.getElementById('trava'),f=document.getElementById('trava-f')
 window.FUNIL_TRAVA=1;const ja=sel.value;   // a lista já foi montada pelo trava.html; refaz com o cofre sem perder o nome escolhido
 sel.innerHTML='<option value="">Quem é você?</option>'+(C.u||[]).map(u=>`<option>${u.n.replace(/[<>&"]/g,'')}</option>`).join('');sel.value=ja;
 const liberar=(D,nome)=>{tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
-  const s=document.createElement('div');s.className='eu';s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+' · <a href="#" id="sair">Sair</a>';document.body.appendChild(s);
+  const s=document.createElement('div');s.className='eu';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
+  s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+(ps.length>1?' · '+ps.map(p=>({sdr:'SDR',ss:'social selling',closer:'closer'})[p]||p).join(' + '):'')+' · <a href="#" id="sair">Sair</a>';document.body.appendChild(s);
   document.getElementById('sair').onclick=e=>{e.preventDefault();apagarAcesso();location.reload()};
   iniciar(D);try{PV.carregar()}catch(e){}try{lugar()}catch(e){}};
 // 29/11/2026: trocar de painel sem perder o lugar. (1) a barra mostra o painel atual (no celular ela rola de lado e ele podia ficar escondido);

@@ -84,6 +84,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .voltar{display:inline-block;margin-bottom:10px;color:var(--g);font-weight:700;font-size:14px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:6px 14px}
 .tlink{appearance:none;background:none;border:0;padding:0;color:var(--g);font:inherit;letter-spacing:inherit;cursor:pointer}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}@media(max-width:700px){.mgrid{grid-template-columns:1fr}}
+.t.pa{background:rgba(110,168,255,.16);color:var(--blue);font-weight:700}
 .t.venc{background:rgba(246,163,80,.18);color:var(--accent);font-weight:700}.t.sr{background:rgba(255,107,107,.14);color:var(--red);font-weight:700}
 .ab.ag{background:rgba(255,209,102,.14);color:#ffd166;border-color:rgba(255,209,102,.4)}
 .cd-ft{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;border:2px solid rgba(120,255,200,.25);background:#101816}
@@ -336,7 +337,7 @@ const EST=p=>p&&p.e?{mql:!!p.e[2],marc:!!p.e[4],apar:!!p.e[5],vend:!!p.e[6],vl:p
 // cada abordagem: "Abordei" do painel (pn), mensagem pelo Lead Center (lc) ou reunião marcada pelo SDR na aba Vendas (rm)
 const CAT={pn:'🙋 Abordei no painel',lc:'💬 Mensagem pelo Lead Center',rm:'📅 Marcou a reunião',rmc:'🤝 Reunião que você atendeu'};
 const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){e.marc=true;e.apar=e.apar||!!x.a.a;e.vend=e.vend||!!x.a.v;if(x.a.v&&!e.vl)e.vl=x.a.vl||0}return e};
-// 👤 meus leads: o que está com a pessoa agora (abordagens dos últimos 7 dias + reuniões que ainda seguram o lead)
+// 👤 meus leads: o que está com a pessoa agora (abordagens no prazo: SDR 7 dias, social selling 14, closer 14 + reuniões que ainda seguram o lead)
 const SM={q:'',f:'',n:30,l:''};
 function meusItens(q){const vis=new Set(),out=[],agora=Date.now();
   const pn=s=>String(s||'').toLowerCase().split(' ')[0];
@@ -357,6 +358,10 @@ function meusItens(q){const vis=new Set(),out=[],agora=Date.now();
 const lado=x=>x.pm?'fechado':x.cat!=='rm'?(/closer/.test(x.a.o||'')||!temPre(x.a.q)?'venda':'pre'):(x.cl||x.a.a)?'venda':'pre';   // quem é só closer: tudo o que está com ele é venda (Lead Center, transferência, mais tempo)   // quem pegou pelo Abordei: pela forma como pegou
 const papeis=n=>(M.papeis||{})[n]||[];
 const temPre=n=>papeis(n).some(p=>p==='sdr'||p==='ss'),temVenda=n=>papeis(n).includes('closer');
+// 29/11/2026: quem tem mais de um papel vê em cada card com qual pegou o lead (SDR 7 dias, social selling 14, closer 14)
+const PAP_ROT={sdr:'🎯 como SDR',ss:'💬 como social selling',closer:'🤝 como closer'};
+const papelX=(x,q)=>{const ps=papeis(q),o=x.cat==='rm'?'':String(x.a.o||'');if(x.cl||/closer/.test(o))return 'closer';if(/social selling/.test(o))return 'ss';if(o==='painel')return 'sdr';
+  return ps.includes('sdr')?'sdr':ps.includes('ss')?'ss':ps[0]||''};   // reunião que marcou, Lead Center, transferência: vale o prazo da pessoa (como no robô)
 function situacao(x){if(x.cat==='rm'){const s=(x.a.s||'').toLowerCase();if(x.a.pm)return x.a.v?['fix','✅ Comprou']:/bloq/.test(s)?['fix','🔒 Bloqueio']:['fix','💳 Entrada'];
     if(/no.?show/.test(s))return ['ns','❌ Faltou: remarcar'];if(/n[aã]o vend/.test(s))return ['nv','🛑 Não comprou'];if(/estorno/.test(s))return ['nv','↩️ Estorno: devolveu a compra'];if(/agendad|remarc/.test(s))return ['ag','📅 Reunião '+(x.a.d||'')];return ['ag','📅 '+(x.a.s||'Reunião')]}
   const r=x.p&&x.p.rv;if(r&&r.v)return ['fix','✅ Comprou'];if(r)return ['ag','📅 Reunião '+(r.d||'')];return ['sem','🙋 Sem reunião ainda']}
@@ -386,11 +391,16 @@ function meus(){const eu=PV.eu(),pre=temPre(eu),ven=temVenda(eu),pp=pre&&ven?'am
   // Admin: cada pessoa com quantos leads estão no prazo e quantos vencem em até 2 dias
   document.getElementById('meus-quem').innerHTML=adm?'<span>Ver de</span>'+quem.map(q=>{const I=meusItens(q).filter(x=>!x.pm),v=I.filter(x=>x.fim!=null&&x.fim<=2).length;return `<button type="button" class="chip${SM.q===q?' on':''}" data-mq="${esc(q)}">${esc(q)} <small>${I.length}${v?' · ⚠️'+v:''}</small></button>`}).join(''):'';
   if(adm)document.querySelector('#meus-sec h2').innerHTML='Leads <em>de cada um</em>';
-  let I0=meusItens(SM.q).map(x=>Object.assign(x,{st:situacao(x),rp:resposta(x),ld:lado(x)}));
+  let I0=meusItens(SM.q).map(x=>Object.assign(x,{st:situacao(x),rp:resposta(x),ld:lado(x),pa:papelX(x,SM.q)}));const varios=papeis(SM.q).length>1;
   const LL=pp==='sdr'?'pre':pp==='closer'?'venda':SM.l;
-  const nP=I0.filter(x=>x.ld==='pre').length,nV=I0.filter(x=>x.ld==='venda').length;
-  document.getElementById('meus-lado').innerHTML=pp==='todos'||pp==='ambos'?[['','Tudo',I0.length],['pre','🎯 Pré-venda: sem reunião ou faltou',nP],['venda','🤝 Venda: compareceu',nV]].map(([k,tx,n])=>`<button type="button" class="chip${SM.l===k?' on':''}" data-ml="${k}">${tx} <small>${n}</small></button>`).join(''):`<span>${pp==='sdr'?'🎯 Pré-venda: quem não teve reunião ou faltou'+(papeis(eu).includes('ss')?' · como social selling o prazo é 14 dias':''):'🤝 Venda: quem compareceu à reunião e não comprou'}</span>`;
-  const I=LL?I0.filter(x=>x.ld===LL):I0;
+  const nP=I0.filter(x=>x.ld==='pre').length,nV=I0.filter(x=>x.ld==='venda').length,nF=I0.filter(x=>x.ld==='fechado').length;
+  // quem é SDR e social selling (Selina): separa pelos dois jeitos de abordar; pré-venda e closer (Sarah): abas com o nome do papel, e os que ficam de vez numa aba própria (antes só entravam no Tudo)
+  const I1=LL?I0.filter(x=>x.ld===LL):I0,doisPre=pp==='sdr'&&papeis(SM.q).includes('sdr')&&papeis(SM.q).includes('ss');
+  const rPre=papeis(SM.q).includes('sdr')?'🎯 Pré-venda':'💬 Social selling';   // aba curta, com o nome do papel (cabe no celular)
+  document.getElementById('meus-lado').innerHTML=pp==='todos'||pp==='ambos'?[['','Tudo',I0.length],['pre',pp==='ambos'?rPre:'🎯 Pré-venda: sem reunião ou faltou',nP],['venda',pp==='ambos'?'🤝 Closer':'🤝 Venda: compareceu',nV]].concat(nF?[['fechado','✅ Ficam de vez',nF]]:[]).map(([k,tx,n])=>`<button type="button" class="chip${SM.l===k?' on':''}" data-ml="${k}">${tx} <small>${n}</small></button>`).join('')
+    :doisPre?[['','Tudo',I1.length],['sdr','🎯 SDR · 7 dias',I1.filter(x=>x.pa==='sdr').length],['ss','💬 Social selling · 14 dias',I1.filter(x=>x.pa==='ss').length]].map(([k,tx,n])=>`<button type="button" class="chip${(SM.r||'')===k?' on':''}" data-mr="${k}">${tx} <small>${n}</small></button>`).join('')
+    :`<span>${pp==='sdr'?'🎯 Pré-venda: quem não teve reunião ou faltou'+(papeis(eu).includes('ss')?' · como social selling o prazo é 14 dias':''):'🤝 Venda: quem compareceu à reunião e não comprou'}</span>`;
+  const I=doisPre&&SM.r?I1.filter(x=>x.pa===SM.r):I1;
   const fn={venc:x=>x.fim!=null&&x.fim<=2,sr:x=>x.rp&&x.rp.sr,sem:x=>x.st[0]==='sem',ns:x=>x.st[0]==='ns',nv:x=>x.st[0]==='nv',ag:x=>x.st[0]==='ag',fix:x=>x.st[0]==='fix'};
   document.getElementById('meus-f').innerHTML=MF.filter(([k])=>!k||I.some(fn[k])).map(([k,t])=>`<button type="button" class="chip${SM.f===k?' on':''}" data-mf="${k}">${t} <small>${(k?I.filter(fn[k]):I).length}</small></button>`).join('');
   let L=SM.f?I.filter(fn[SM.f]):I;L.sort((a,b)=>(a.fim??999)-(b.fim??999));
@@ -398,6 +408,7 @@ function meus(){const eu=PV.eu(),pre=temPre(eu),ven=temVenda(eu),pp=pre&&ven?'am
   window._meus=L.slice(0,SM.n);
   document.getElementById('meus').innerHTML=L.length?window._meus.map((x,ix)=>{const p=x.p,t=[];
     t.push(`<span class="t${x.fim!=null&&x.fim<=2?' venc':''}">${x.fim==null?'♾️ fica de vez':'⏳ '+Math.max(x.fim,0)+(x.fim===1?' dia':' dias')+' com '+(SM.q!==eu?esc(SM.q):'você')}</span>`);
+    if(varios&&x.pa&&!x.pm)t.push(`<span class="t pa">${PAP_ROT[x.pa]}</span>`);
     t.push(`<span class="t">${esc(x.st[1])}</span>`);{const pd=x._pd=PV.pedido(x.p||{u:'',ct:x.a.w?{w:x.a.w}:null,n:x.a.nm});if(pd)t.push(`<span class="t venc">⏳ pediu +${pd.d} dias</span>`)}if(x.rp)t.push(`<span class="t${x.rp.sr?' sr':''}">${esc(x.rp.txt)}</span>`);
     if(p&&p.org)t.push(`<span class="t">📍 ${esc(p.org)}</span>`);if(!x.cl)t.push(`<span class="t">${CAT[x.cat]} · ${PV.quando(x.a)||esc(x.a.d||'')}</span>`);   // closer: a caixa da reunião já diz a data
     const reu=x.cat==='rm'?reuInfo({m:1,a:x.a.a,v:x.a.v,d:x.a.d,c:x.a.c,s:x.a.s,vl:x.a.vl}):reuInfo(p&&p.rv);
@@ -546,6 +557,7 @@ document.addEventListener('click',ev=>{
     esperar(()=>{const c=PV.de(o);return c&&!c.r&&c.q===PV.eu()},()=>!b.disabled,'✓ '+nomeX(x)+' agora está com você por '+(PV.prazo(PV.eu())/86400000)+' dias.',1);PV.cliqueO(b,o)}return}
   if(b.dataset.rec!==undefined){const o=(window._dqL||[])[+b.dataset.rec];if(o)PV.cliqueO(b,o);return}
   if(b.dataset.ml!==undefined){SM.l=b.dataset.ml;SM.f='';SM.n=30;meus();return}
+  if(b.dataset.mr!==undefined){SM.r=b.dataset.mr;SM.f='';SM.n=30;meus();return}
   if(b.dataset.mf!==undefined){SM.f=b.dataset.mf;SM.n=30;meus();return}
   if(b.dataset.mais){SM.n+=30;meus();return}
   if(b.dataset.per!==undefined){S.per=b.dataset.per;render();return}
