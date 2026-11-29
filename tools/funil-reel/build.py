@@ -105,7 +105,22 @@ def carregar(leads_path=None):
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
     leads.sort(key=lambda r: float(r.get('ts') or 0))
     F['leads'] = leads
+    # 🔁 quem comentou em quais posts (para "já comentou em outros posts") e o rótulo de cada post
+    F['info'] = {}
+    for p in F['posts']:
+        t = iso(p.get('Data'))
+        F['info'][cod_post(p.get('Post'))] = ('Reel' if p.get('Tipo') == 'VIDEO' else 'Carrossel' if p.get('Tipo') == 'CAROUSEL_ALBUM' else 'Foto', t.astimezone(BRT).strftime('%d/%m') if t else '', t.timestamp() if t else 0)
+    F['hist'] = {}
+    for r in F['pedidos'] + F['comentaram']:
+        c = cod_post(r.get('Post'))
+        if c and c in F['info']: F['hist'].setdefault(r['Perfil'].lstrip('@').lower(), set()).add(c)
+    F['painel'] = set()
     return F
+
+
+def cod_post(link):
+    m = re.search(r'/(?:p|reel|tv)/([A-Za-z0-9_-]+)', str(link or ''))
+    return m.group(1) if m else ''
 
 
 def montar_post(F, codigo):
@@ -259,7 +274,9 @@ def montar_post(F, codigo):
         l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
         if not l and c['u'] in antigos:
             fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), None) + [1]   # 14º campo: formulário antigo (antes do post)
-        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u'])})
+        outros = sorted((F['hist'].get(c['u']) or set()) - {codigo}, key=lambda k: -F['info'][k][2])
+        op = [[k, F['info'][k][0] + ' ' + F['info'][k][1], 1 if k in F['painel'] else 0] for k in outros[:12]]
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros)})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
@@ -318,19 +335,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--leads', help='opcional: JSON com as linhas da base, no lugar de ler a base')
     ap.add_argument('--post', default='DgQohq7TWuc')
-    ap.add_argument('--mes', help='AAAA-MM: monta o painel do mês (funil-mes/) com um funil por post')
+    ap.add_argument('--mes', help='AAAA-MM: último mês do painel (funil-mes/), com um funil por post')
+    ap.add_argument('--meses', type=int, default=3, help='quantos meses o painel cobre (padrão 3)')
     a = ap.parse_args()
     senha = os.environ.get('FUNIL_SENHA', '')
     if not senha:
         sys.exit('falta a variável FUNIL_SENHA')
     F = carregar(a.leads)
+    if a.mes:
+        import mes
+        F['painel'] = set(cod_post(p['Post']) for p in mes.posts_da_janela(F, a.mes, a.meses))
     D = montar_post(F, a.post)
     mudou = escrever(D, SAIDA, senha)
     reel, pos = D['reel'], D['pos']
     print('reel %s: %d comentaristas (%d com formulário), %d possíveis, %s' % (a.post, len(reel), sum(1 for r in reel if r['l']), len(pos), 'atualizado' if mudou else 'sem mudança'))
     if a.mes:
-        import mes
-        mes.montar(F, a.mes, senha)
+        mes.montar(F, a.mes, senha, a.meses)
 
 
 def trancar(s, dados, senha):

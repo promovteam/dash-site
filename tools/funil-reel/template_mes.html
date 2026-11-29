@@ -136,6 +136,17 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .pver:hover{filter:brightness(1.1)}
 .ord{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ord>span{font-size:13px;color:var(--text2)}
 .pp{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(25,195,125,.12);color:var(--g3);text-decoration:none;margin:2px 4px 0 0}
+.filas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.fila{appearance:none;text-align:left;cursor:pointer;border-radius:18px;padding:14px 16px;border:1px solid var(--border);color:var(--text);font:inherit;background:linear-gradient(135deg,rgba(110,168,255,.16),rgba(110,168,255,.04))}
+.fila.ss{background:linear-gradient(135deg,rgba(246,163,80,.18),rgba(246,163,80,.04))}
+.fila b{display:block;font:800 26px/1 'Barlow Condensed',Inter,sans-serif}.fila span{display:block;font-size:13px;color:var(--text2);margin-top:4px}.fila:hover{filter:brightness(1.15)}
+.ac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ab{appearance:none;display:inline-flex;align-items:center;gap:4px;font:700 12px Inter,sans-serif;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap}
+.ab.dm{background:rgba(246,163,80,.14);color:var(--accent);border-color:rgba(246,163,80,.35)}.ab.ok{background:var(--g);color:#03140c;border-color:var(--g)}
+.p.feito{opacity:.55}
+@media(max-width:600px){.filas{grid-template-columns:minmax(0,1fr)}}
+.fdet{width:100%}.fdet>summary{cursor:pointer;font:700 13px Inter,sans-serif;color:var(--g);margin-bottom:8px;list-style:none}.fdet>summary::-webkit-details-marker{display:none}.fdet>summary::before{content:"▾ "}.fdet:not([open])>summary::before{content:"▸ "}
+@media(min-width:701px){.fdet>summary{display:none}}
 </style>
 <div class="wrap">
   <header class="cab">
@@ -145,18 +156,18 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
     <div class="kpis" id="kpis"></div>
   </header>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><p class="dica">Funil geral: cada pessoa conta uma vez no mês. Toque numa camada para ver quem é.</p></div>
-    <div class="cards" id="cards"></div>
+    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Funil geral: cada pessoa conta uma vez no período. Toque numa camada para ver quem é.</p></div>
+    <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
   <section class="sec">
-    <div class="sech"><h2>Posts do <em>mês</em></h2><div class="ord" id="ord"></div></div>
+    <div class="sech"><h2>Posts do <em>período</em></h2><div class="ord" id="ord"></div></div>
     <div class="grade" id="grade"></div>
   </section>
   <p class="nota" id="nota"></p>
 </div>
 <div id="lst" class="modal" hidden><div class="mcx" role="dialog" aria-label="Pessoas da etapa">
   <div class="mcab"><div><span class="kick" id="m-kick"></span><h3 id="ltit"></h3></div><button type="button" class="xbt" id="mx" aria-label="Fechar">✕</button></div>
-  <div class="filtros"><div class="fgs" id="fgs"></div><input type="search" id="busca" placeholder="Buscar @ ou nome" aria-label="Buscar"></div>
+  <div class="filtros"><details class="fdet" id="fdet" open><summary>Filtros</summary><div class="fgs" id="fgs"></div></details><input type="search" id="busca" placeholder="Buscar @ ou nome" aria-label="Buscar"></div>
   <div class="lcab"><span class="grp"><button type="button" class="chip" id="b-copia">Copiar os @</button></span></div>
   <div class="lista" id="lista"></div></div></div>
 <script id="dados" type="application/json">__DADOS__</script>
@@ -170,12 +181,18 @@ const CORES={com:'#c9d1d3',pal:'#6ea8ff',ini:'#4dd4e6',comp:'#ff8fab',mql:'#f6a3
 const escur=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 const TIPO=t=>t==='VIDEO'?'Reel':t==='CAROUSEL_ALBUM'?'Carrossel':'Foto';
 const P=D.posts,G=D.pessoas;
-const S={tipo:'',ord:'data',et:'',f:{},busca:''};
-document.getElementById('h-tit').innerHTML='Conteúdo de <em>'+esc(M.nome)+'</em>';
-document.getElementById('h-sub').textContent=M.n+' POSTS · ATUALIZADO '+String(M.at||'').toUpperCase();
-document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). Cada post abre o funil completo dele, com a lista e a ficha de cada pessoa.';
+const S={tipo:'',ord:'data',et:'',f:{},busca:'',mes:''};
+const MS=M.meses||[];
+let chamei={};try{chamei=JSON.parse(localStorage.getItem('funilChamei')||'{}')||{}}catch(e){}
+const salvaChamei=()=>{try{localStorage.setItem('funilChamei',JSON.stringify(chamei))}catch(e){}};
+const vis=i=>!S.mes||P[i].mes===S.mes;
+// a pessoa no período escolhido: etapas = o máximo entre os posts visíveis
+function pessoas(){const out=[];for(const g of G){let b=0,ps=[];for(const [i,bits] of g.p){if(!vis(i))continue;b|=bits;ps.push(i)}if(!ps.length)continue;out.push(Object.assign(Object.create(g),{e:ET.map((k,j)=>(b>>j)&1),ps}))}return out}
+const nomeP=()=>S.mes?(MS.find(x=>x[0]===S.mes)||['',''])[1]:(MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
+
+document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). Cada post abre o funil completo dele, com a lista e a ficha de cada pessoa. “Já chamei” fica salvo neste aparelho. Quem comentou sem pedir a análise só aparece a partir de setembro.';
 const conta=L=>{const c={};ET.forEach(k=>c[k]=0);L.forEach(g=>ET.forEach((k,i)=>c[k]+=g.e[i]));return c};
-const daPessoa=(g)=>S.tipo?g.p.some(i=>TIPO(P[i].tipo)===S.tipo):true;
+let GV=[];
 function funil(c){
   const cam=['com','pal','ini','comp','mql','marc','apar','vend'].map(k=>({k,rot:NOME[k].toUpperCase(),n:c[k]}));
   const W=520,x0=60,topo=30,hh=66,gap=22,n=cam.length,wTop=410,wBot=200;let defs='',g='';
@@ -190,22 +207,22 @@ function funil(c){
   document.getElementById('fig').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Funil geral do mês"><defs>${defs}</defs>${g}</svg>`;
 }
 function topo(c){
-  const nr=P.filter(p=>p.tipo==='VIDEO').length,nc=P.filter(p=>p.tipo==='CAROUSEL_ALBUM').length,cur=P.reduce((a,p)=>a+p.cur,0),com=P.reduce((a,p)=>a+p.coment,0);
+  const PV=P.filter((p,i)=>vis(i)),nr=PV.filter(p=>p.tipo==='VIDEO').length,nc=PV.filter(p=>p.tipo==='CAROUSEL_ALBUM').length,cur=PV.reduce((a,p)=>a+p.cur,0),com=PV.reduce((a,p)=>a+p.coment,0);
   const k=(b,s,e)=>`<${e?'button type="button" data-e="'+e+'"':'div'} class="kpi"><b>${b}</b><span>${s}</span></${e?'button':'div'}>`;
-  document.getElementById('kpis').innerHTML=k(M.n,nr+' Reels · '+nc+' carrosséis')+k(fmt(cur),'curtidas')+k(fmt(com),'comentários')+k(fmt(c.com),'pessoas comentaram','com')+k(fmt(c.mql),'MQL ('+c.ht+' HT)','mql')+k(fmt(c.vend),'compraram','vend');
-  const top=[...P].sort((a,b)=>b.c.mql-a.c.mql||b.c.pal-a.c.pal)[0]||{c:{}},mais=[...P].sort((a,b)=>b.coment-a.coment)[0]||{};
+  document.getElementById('kpis').innerHTML=k(PV.length,nr+' Reels · '+nc+' carrosséis')+k(fmt(cur),'curtidas')+k(fmt(com),'comentários')+k(fmt(c.com),'pessoas comentaram','com')+k(fmt(c.mql),'MQL ('+c.ht+' HT)','mql')+k(fmt(c.vend),'compraram','vend');
+  const top=[...PV].sort((a,b)=>b.c.mql-a.c.mql||b.c.pal-a.c.pal)[0]||{c:{}};
   const pr=(t,b,x)=>`<div class="card"><h3 style="font-size:24px">${t}<small>${b}</small></h3><p>${x}</p></div>`;
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   document.getElementById('cards').innerHTML=
-    pr('TOPO','Comentários e pedidos',`${fmt(c.com)} pessoas comentaram nos ${M.n} posts. ${fmt(c.pal)} pediram a análise (${pct(c.pal,c.com)}).`)
+    pr('TOPO','Comentários e pedidos',`${fmt(c.com)} pessoas comentaram nos ${PV.length} posts. ${fmt(c.pal)} pediram a análise (${pct(c.pal,c.com)}).`)
    +pr('MEIO','Formulário',`${fmt(c.ini)} iniciaram e ${fmt(c.comp)} completaram o formulário. ${fmt(c.mql)} são MQL, ${c.ht} com perfil HT.`)
    +pr('FUNDO','Reunião e venda',`${fmt(c.marc)} agendaram, ${fmt(c.apar)} compareceram e ${fmt(c.vend)} compraram.`)
-   +pr('DESTAQUE','Post que mais trouxe MQL',`${esc((top.leg||'').split('\n')[0].slice(0,70))} · ${TIPO(top.tipo)} de ${esc((top.data||'').slice(0,5))}: ${top.c.mql||0} MQL de ${top.c.pal||0} pedidos. <a class="pp" href="./${esc(top.cod||'')}/">ver funil →</a>`);
+   +pr('DESTAQUE','Post que mais trouxe MQL no período',`${esc((top.leg||'').split('\n')[0].slice(0,70))} · ${TIPO(top.tipo)} de ${esc((top.data||'').slice(0,5))}: ${top.c.mql||0} MQL de ${top.c.pal||0} pedidos. <a class="pp" href="./${esc(top.cod||'')}/">ver funil →</a>`);
 }
 function grade(){
   const ops=[['','Todos'],['Reel','Reels'],['Carrossel','Carrosséis']],ords=[['data','Mais recentes'],['mql','Mais MQL'],['pal','Mais pedidos'],['coment','Mais comentários'],['cur','Mais curtidas']];
   document.getElementById('ord').innerHTML='<span>Tipo</span>'+ops.map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-t="${k}">${t}</button>`).join('')+'<span style="margin-left:8px">Ordem</span>'+ords.map(([k,t])=>`<button type="button" class="chip${S.ord===k?' on':''}" data-o="${k}">${t}</button>`).join('');
-  let L=P.filter(p=>!S.tipo||TIPO(p.tipo)===S.tipo);
+  let L=P.filter((p,i)=>vis(i)&&(!S.tipo||TIPO(p.tipo)===S.tipo));
   const v=p=>S.ord==='mql'?p.c.mql:S.ord==='pal'?p.c.pal:S.ord==='coment'?p.coment:S.ord==='cur'?p.cur:0;
   if(S.ord!=='data')L=[...L].sort((a,b)=>v(b)-v(a));
   document.getElementById('grade').innerHTML=L.map(p=>{const rota=p.tipo==='VIDEO'?'reel':'p';
@@ -218,26 +235,32 @@ function grade(){
   document.querySelectorAll('.pm iframe').forEach(f=>io.observe(f));
 }
 const FD={
-  tipo:['Tipo de post',[['r','Reel',g=>g.p.some(i=>P[i].tipo==='VIDEO')],['c','Carrossel',g=>g.p.some(i=>P[i].tipo==='CAROUSEL_ALBUM')]]],
+  tipo:['Tipo de post',[['r','Reel',g=>g.ps.some(i=>P[i].tipo==='VIDEO')],['c','Carrossel',g=>g.ps.some(i=>P[i].tipo==='CAROUSEL_ALBUM')]]],
+  chamei:['Abordagem',[['n','Ainda não chamei',g=>!chamei[g.u]],['s','Já chamei',g=>!!chamei[g.u]]]],
   pediu:['Comentário',[['s','Pediu a análise',g=>g.e[1]],['n','Comentou outra coisa',g=>!g.e[1]]]],
-  vezes:['Comentou em',[['1','1 post',g=>g.p.length===1],['2','2 ou mais posts',g=>g.p.length>=2]]],
+  vezes:['Comentou em',[['1','1 post',g=>g.ps.length===1],['2','2 ou mais posts',g=>g.ps.length>=2],['3','3 ou mais',g=>g.ps.length>=3]]],
   form:['Formulário',[['c','Completou',g=>g.e[3]],['p','Parou no meio',g=>g.e[2]&&!g.e[3]],['n','Não preencheu',g=>!g.e[2]],['o','Só formulário antigo',g=>g.old]]],
   nota:['Nota',[['A','A',g=>g.no==='A'],['B','B',g=>g.no==='B'],['C','C',g=>g.no==='C'],['D','D',g=>g.no==='D']]],
   perfil:['Perfil',[['ht','Só HT',g=>g.e[5]],['b','R$ 500–1 mil',g=>g.e[4]&&!g.e[5]]]],
   pf:['Perfil no Instagram',[['Q','Qualificado',g=>g.pf==='Q'],['M','Morno',g=>g.pf==='M'],['F','Frio',g=>g.pf==='F'],['m','Mentor',g=>/Mentor/.test(g.pft)]]],
   pt:['Potencial',[['A','A',g=>g.pt==='A'],['B','B',g=>g.pt==='B'],['C','C',g=>g.pt==='C'],['D','D',g=>g.pt==='D']]]
 };
-const FE={com:['tipo','pediu','vezes','form','pf','pt','nota'],pal:['tipo','vezes','form','pf','pt','nota'],ini:['tipo','form','nota'],comp:['tipo','perfil','nota'],mql:['tipo','perfil','nota'],marc:['tipo','perfil','nota'],apar:['tipo','perfil','nota'],vend:['tipo','perfil','nota']};
+const FE={com:['chamei','tipo','pediu','vezes','form','pf','pt','nota'],pal:['chamei','tipo','vezes','form','pf','pt','nota'],ini:['chamei','tipo','form','nota'],comp:['chamei','tipo','perfil','nota'],mql:['chamei','tipo','perfil','nota'],marc:['tipo','perfil','nota'],apar:['tipo','perfil','nota'],vend:['tipo','perfil','nota'],
+  sdr:['chamei','form','perfil','nota','tipo','vezes'],ss:['chamei','pediu','pf','pt','vezes','tipo']};
+// 📞 fila do SDR: tem formulário e ainda não comprou · 💬 fila do social selling: sem formulário (abordar no direct)
+const FILA={sdr:{t:'Fila do SDR',d:'tem formulário e ainda não marcou reunião: chamar no WhatsApp pelo Lead Center',f:g=>(g.e[2]||g.old)&&!g.e[6]&&!g.e[8]&&!/\bteste\b/i.test(g.n)},
+  ss:{t:'Fila do social selling',d:'sem formulário: abordar pelo direct do Instagram',f:g=>!g.e[2]&&!g.old}};
 function lista(){
-  const k=S.et,i=IX[k];if(i==null)return;
-  const base=G.filter(g=>g.e[i]);
+  const k=S.et,i=IX[k],fl=FILA[k];if(i==null&&!fl)return;
+  const base=GV.filter(g=>fl?fl.f(g):g.e[i]);
   document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
   const b=S.busca.trim().toLowerCase();
   let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n).toLowerCase().includes(b)});
   const ord={A:0,B:1,C:2,D:3};
-  L.sort((a,c)=>(c.e[8]-a.e[8])||(c.e[6]-a.e[6])||(c.e[5]-a.e[5])||(c.e[4]-a.e[4])||(c.e[2]-a.e[2])||((ord[a.no]??9)-(ord[c.no]??9))||(c.p.length-a.p.length)||((ord[a.pt]??9)-(ord[c.pt]??9)));
-  document.getElementById('m-kick').textContent='NO MÊS · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS');
-  document.getElementById('ltit').textContent=NOME[k];document.getElementById('ltit').style.color=CORES[k];
+  const pfo={Q:0,M:1,F:2,P:3};
+  L.sort(k==='ss'?((a,c)=>(c.e[1]-a.e[1])||((ord[a.pt]??9)-(ord[c.pt]??9))||((pfo[a.pf]??5)-(pfo[c.pf]??5))||(c.ps.length-a.ps.length)):((a,c)=>(!!chamei[a.u]-!!chamei[c.u])||(c.e[8]-a.e[8])||(c.e[6]-a.e[6])||(c.e[5]-a.e[5])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||((ord[a.no]??9)-(ord[c.no]??9))||(c.ps.length-a.ps.length)||((ord[a.pt]??9)-(ord[c.pt]??9))));
+  document.getElementById('m-kick').textContent=(nomeP()||'').toUpperCase()+' · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS')+(fl?' · '+fl.d.toUpperCase():'');
+  document.getElementById('ltit').textContent=fl?fl.t:NOME[k];document.getElementById('ltit').style.color=fl?(k==='ss'?'#f6a350':'#6ea8ff'):CORES[k];
   window._lista=L;
   const max=400;
   document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map(g=>{const t=[];
@@ -248,25 +271,39 @@ function lista(){
     if(g.pf&&!g.e[2])t.push(`<span class="t pf pf${g.pf}">Perfil ${({Q:'Qualificado',M:'Morno',F:'Frio',P:'Conta pessoal'})[g.pf]||''}${g.pft&&g.pf!=='P'?' · '+esc(g.pft):''}</span>`);
     if(g.pt&&!g.e[2])t.push(`<span class="t pt pt${g.pt}">Potencial ${g.pt}</span>`);
     if(g.e[8])t.push('<span class="t ok">Comprou</span>');else if(g.e[7])t.push('<span class="t ok">Compareceu</span>');else if(g.e[6])t.push('<span class="t ht">Agendou</span>');
-    const posts=g.p.map(i=>`<a class="pp" href="./${esc(P[i].cod)}/">${TIPO(P[i].tipo)} ${esc((P[i].data||'').slice(0,5))}</a>`).join('');
-    return `<div class="p"><div class="q"><b style="font-size:15px">${esc(g.n||'@'+g.u)}</b><small><a href="https://instagram.com/${encodeURIComponent(g.u)}" target="_blank" rel="noopener">@${esc(g.u)}</a></small></div><div class="tags">${t.join('')}</div><span class="acao a4">${g.p.length} post${g.p.length>1?'s':''}</span><div class="det">Comentou em: ${posts}</div></div>`}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
+    const posts=g.p.map(([i])=>`<a class="pp" href="./${esc(P[i].cod)}/"${vis(i)?'':' style="opacity:.55"'}>${TIPO(P[i].tipo)} ${esc((P[i].data||'').slice(0,5))}</a>`).join('');
+    const ch=!!chamei[g.u];
+    const ig=encodeURIComponent(g.u);
+    return `<div class="p${ch?' feito':''}"><div class="q"><b style="font-size:15px">${esc(g.n||'@'+g.u)}</b><small><a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(g.u)}</a> · comentou em ${g.p.length} post${g.p.length>1?'s':''}</small></div><div class="tags">${t.join('')}</div><div class="ac"><a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Perfil</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a><button type="button" class="ab${ch?' ok':''}" data-ch="${esc(g.u)}">${ch?'✓ Chamei':'Já chamei'}</button></div><div class="det">Comentou em: ${posts}</div></div>`}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
 }
-function abrir(k){if(IX[k]==null)return;S.et=k;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{history.replaceState(null,'','#etapa-'+k)}catch(e){}}
+function abrir(k){if(IX[k]==null&&!FILA[k])return;S.et=k;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{history.replaceState(null,'','#etapa-'+k)}catch(e){}}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';S.et='';try{history.replaceState(null,'',location.pathname)}catch(e){}}
-function render(){const c=conta(G);funil(c);topo(c);grade()}
+function render(){
+  document.getElementById('h-tit').innerHTML='Conteúdo de <em>'+esc(nomeP())+'</em>';
+  document.getElementById('h-sub').textContent=P.filter((p,i)=>vis(i)).length+' POSTS · ATUALIZADO '+String(M.at||'').toUpperCase();
+  document.getElementById('fmes').innerHTML=[['','Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${S.mes===k?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
+  GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();
+  const nS=GV.filter(FILA.sdr.f).filter(g=>!chamei[g.u]).length,nSS=GV.filter(FILA.ss.f).filter(g=>!chamei[g.u]).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!chamei[g.u]).length;
+  document.getElementById('filas').innerHTML=`<button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Têm formulário e ainda não marcaram reunião. MQL e HT primeiro.</span></button><button type="button" class="fila ss" data-fila="ss"><b>💬 Social selling · ${fmt(nSS)}</b><span>Sem formulário: abordar no direct. ${fmt(sP)} pediram a análise e não preencheram.</span></button>`;
+}
 document.addEventListener('click',ev=>{
   const g=ev.target.closest('[data-e]');if(g){ev.preventDefault();abrir(g.dataset.e);return}
   if(ev.target.id==='lst'){fechar();return}
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='mx'){fechar();return}
+  if(b.dataset.fila){abrir(b.dataset.fila);return}
+  if(b.dataset.m!==undefined){S.mes=b.dataset.m;render();return}
+  if(b.dataset.ch){const u=b.dataset.ch;if(chamei[u])delete chamei[u];else chamei[u]=Date.now();salvaChamei();const row=b.closest('.p');row.classList.toggle('feito',!!chamei[u]);b.classList.toggle('ok',!!chamei[u]);b.textContent=chamei[u]?'✓ Chamei':'Já chamei';return}
   if(b.dataset.t!==undefined){S.tipo=b.dataset.t;grade();return}
   if(b.dataset.o){S.ord=b.dataset.o;grade();return}
   if(b.dataset.fk){S.f[b.dataset.fk]=b.dataset.fv;lista();return}
   if(b.id==='b-copia'){const txt=(window._lista||[]).map(g=>'@'+g.u).join('\n');try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar os @',1500)},()=>{b.textContent='Não deu para copiar'})}catch(e){b.textContent='Não deu para copiar'}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar();const g=e.target.closest&&e.target.closest('[data-e]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrir(g.dataset.e)}});
+try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
 document.getElementById('busca').addEventListener('input',e=>{S.busca=e.target.value;lista()});
 render();
 const m=location.hash.match(/^#etapa-([a-z]+)$/);if(m)abrir(m[1]);
+window.addEventListener('storage',e=>{if(e.key==='funilChamei'){try{chamei=JSON.parse(e.newValue||'{}')}catch(x){}render();if(S.et)lista()}});
 }
 </script>

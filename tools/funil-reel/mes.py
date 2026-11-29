@@ -24,9 +24,30 @@ def estado(r):
     return o
 
 
-def montar(F, mes, senha):
-    posts = [p for p in F['posts'] if (B.iso(p.get('Data')) or datetime.min).astimezone(B.BRT).strftime('%Y-%m') == mes]
+def meses_da_janela(mes, n):
+    a, m = int(mes[:4]), int(mes[5:7]); out = []
+    for _ in range(n):
+        out.append('%04d-%02d' % (a, m)); m -= 1
+        if m == 0: a, m = a - 1, 12
+    return out[::-1]
+
+
+def mes_do(p):
+    t = B.iso(p.get('Data'))
+    return t.astimezone(B.BRT).strftime('%Y-%m') if t else ''
+
+
+def posts_da_janela(F, mes, n):
+    ms = set(meses_da_janela(mes, n))
+    posts = [p for p in F['posts'] if mes_do(p) in ms]
     posts.sort(key=lambda p: p.get('Data', ''), reverse=True)
+    return posts
+
+
+def montar(F, mes, senha, n=3):
+    ms = meses_da_janela(mes, n)
+    posts = posts_da_janela(F, mes, n)
+    F['painel'] = set(B.cod_post(p['Post']) for p in posts)
     resumo, pessoas, mudaram = [], {}, 0
     for i, p in enumerate(posts):
         cod = p['Post'].rstrip('/').split('/')[-1]
@@ -42,15 +63,13 @@ def montar(F, mes, senha):
                 g = pessoas[r['u']] = {'u': r['u'], 'n': (l[0] if l else '') or '', 'no': (l[1] if l else '') or '', 'sc': l[2] if l else None,
                                        'inv': (l[5] if l else '') or '', 'old': 1 if l and len(l) > 13 else 0, 'p': [], 'e': {k: 0 for k in ETAPAS},
                                        'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', '')}
-            g['p'].append(i)
-            for k in ETAPAS: g['e'][k] = max(g['e'][k], e[k])
+            g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
-        resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'leg': D['meta']['leg'][:220],
+        resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
                        'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': c, 'pos': len(D['pos'])})
-    a, m = mes.split('-')
-    out = {'meta': {'mes': mes, 'nome': MESES[int(m) - 1], 'ano': a, 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
-           'posts': resumo, 'pessoas': [dict(g, e=[g['e'][k] for k in ETAPAS]) for g in pessoas.values()]}
+    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
+           'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
-    print('mês %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % (mes, len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
+    print('meses %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % ('/'.join(ms), len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
