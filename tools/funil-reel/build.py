@@ -537,7 +537,10 @@ def main():
         r_ads = canal.montar(F, 'ads', a.mes, a.meses, senha)
         r_bio = canal.montar(F, 'bio', a.mes, a.meses, senha)
         r_todos = canal.montar(F, 'todos', a.mes, a.meses, senha)
-        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos})
+        import eventos
+        try: r_ev = eventos.montar(F, senha)
+        except Exception as e: print('aviso: painel de eventos não gerado (%s)' % e); r_ev = None
+        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos, 'eventos': r_ev})
 
 
 USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João', 'Admin']
