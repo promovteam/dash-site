@@ -22,7 +22,7 @@ const PV=(()=>{
     const cl=!!(r.a&&!r.pm&&!r.v&&r.c),q=cl?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
     if(r.pm||r.v)return Object.assign(b,{pm:1});
     if(!r.dt)return b;
-    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:prazo(q));if(Date.now()>ate)return null;
+    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:/no.?show/i.test(r.s||'')?7*86400000:prazo(q));if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
   function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
