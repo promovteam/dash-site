@@ -1,0 +1,112 @@
+"""Painéis por canal: Anúncios (funil-anuncios/) e Link na bio (funil-bio/), no mesmo formato do painel de posts,
+e a página de entrada (funil/) onde a pessoa põe a senha e escolhe o painel."""
+import os, re
+from datetime import datetime
+import build as B
+import mes as Mm
+
+RAIZ = os.path.join(B.AQUI, '..', '..')
+ETAPAS = ['ini', 'comp', 'mql', 'ht', 'marc', 'apar', 'vend']
+REAL_COMP = B.COMP
+
+
+def nome_ad(t):
+    """Nome do anúncio: algumas linhas antigas guardam o utm_content como JSON ({"co": "AD57 - …", "url": …})."""
+    t = str(t or '').strip()
+    if t.startswith('{'):
+        try:
+            import json
+            j = json.loads(t); t = str(j.get('co') or j.get('ad') or j.get('content') or j.get('utm_content') or '').strip()
+        except Exception:
+            m = re.search(r'"co"\s*:\s*"([^"]+)"', t, re.I); t = m.group(1) if m else ''
+    return re.sub(r'\s+', ' ', t)[:90]
+
+
+def do_canal(r, canal):
+    src, of = B.norm(r.get('utm_source')), B.norm(r.get('origem_form'))
+    if canal == 'bio': return src == 'bio'
+    return bool(of) and 'org' not in of and src not in ('bio', 'manychat')   # anúncio pago (tráfego, VSL, diagnóstico v3/v4/v7…)
+
+
+def reuniao(F, t8, desde_ts):
+    """Reunião com o mesmo telefone marcada a partir do dia do formulário (um dia de folga)."""
+    if not B.tel_ok(t8): return None
+    corte = datetime.fromtimestamp(desde_ts - 86400, B.BRT).date()
+    o = None
+    for v in F['vendas']:
+        if re.sub(r'\D', '', v.get('Telefone', ''))[-8:] != t8: continue
+        dt = None
+        for campo in ('Carimbo agendamento', 'Data'):
+            m = re.match(r'(\d{2})/(\d{2})/(\d{4})', v.get(campo, '') or '')
+            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
+        if dt and dt < corte: continue
+        sn = B.norm(v.get('Status'))
+        o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
+        o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
+        o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip()
+        if sn == 'vendido': o['vl'] = B.valor_br(v.get('Valor')); o['p'] = (v.get('Produtos') or '').strip()[:60]
+    if o:
+        gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
+        if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2]] for g in sorted(gs)][-3:]
+    return o
+
+
+def montar(F, canal, mes, n, senha):
+    ms = Mm.meses_da_janela(mes, n)
+    ini = datetime.strptime(ms[0] + '-01', '%Y-%m-%d').replace(tzinfo=B.BRT).timestamp()
+    pessoas, ordem = {}, []
+    for r in F['leads']:
+        ts = float(r.get('ts') or 0)
+        if ts < ini or not do_canal(r, canal): continue
+        mesr = datetime.fromtimestamp(ts, B.BRT).strftime('%Y-%m')
+        if mesr not in ms: continue
+        h = B.handle(r.get('instagram')); t8 = r.get('t8')
+        k = ('t:' + t8) if B.tel_ok(t8) else ('h:' + h) if h else ('i:%d' % id(r))
+        g = pessoas.get(k)
+        if not g:
+            g = pessoas[k] = {'forms': [], 'k': k}; ordem.append(k)
+        g['forms'].append(r)
+    grupos, gidx, out = [], {}, []
+    for k in ordem:
+        fs = pessoas[k]['forms']; ent = fs[0]
+        best = next((f for f in reversed(fs) if f.get('pesquisa_completa')), fs[-1])
+        h = next((B.handle(f.get('instagram')) for f in reversed(fs) if B.handle(f.get('instagram'))), '')
+        mesr = datetime.fromtimestamp(float(ent['ts']), B.BRT).strftime('%Y-%m')
+        if canal == 'bio': nome_g, sub_g = mesr, ''
+        else: nome_g, sub_g = (nome_ad(ent.get('utm_content')) or '(anúncio sem nome)'), nome_ad(ent.get('utm_campaign'))
+        gk = mesr + '|' + nome_g
+        if gk not in gidx:
+            gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0})
+        gi = gidx[gk]
+        inv_l, renda, atu, mod = B.rotulos(best)
+        comp = bool(best.get('pesquisa_completa'))
+        mql = comp and bool(inv_l) and inv_l != 'Sem disponibilidade'
+        ht = mql and inv_l in ('R$ 2–3 mil', 'R$ 3–4 mil')
+        t8 = best.get('t8') or ent.get('t8')
+        rv = reuniao(F, t8, float(ent['ts']))
+        e = {'ini': 1, 'comp': int(comp), 'mql': int(mql), 'ht': int(ht), 'marc': int(bool(rv)), 'apar': int(bool(rv and rv['a'])), 'vend': int(bool(rv and rv['v']))}
+        for x in ETAPAS: grupos[gi]['c'][x] += e[x]
+        if rv and rv['v']: grupos[gi]['fat'] += rv.get('vl') or 0
+        nome = str(best.get('nome') or '').strip()
+        if re.fullmatch(r'[\d\s+()-]*', nome): nome = ''
+        perfil = F['perfis'].get(h) if h else None
+        pf = ''
+        if perfil: pf = 'P' if (perfil.get('Nome') or '').strip() == '-' else ''
+        out.append({'u': h, 'n': nome, 'no': best.get('lead_faixa') or '', 'sc': best.get('lead_score'), 'inv': inv_l, 'rd': renda, 'at': atu,
+                    'fd': best.get('quando') or '', 'fts': int(float(best.get('ts') or 0)), 'nf': len(fs), 'g': gi, 'e': [e[x] for x in ETAPAS],
+                    'ct': B.contato(F, best), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
+                    'tst': 1 if B.teste(h, F, best) else 0, 'cmp': nome_ad(ent.get('utm_campaign'))[:80], 'ad': nome_ad(ent.get('utm_content')),
+                    'src': ent.get('utm_source') or ''})
+    titulo = {'ads': 'Anúncios', 'bio': 'Link na bio'}[canal]
+    D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
+         'grupos': grupos, 'pessoas': out}
+    pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio'}[canal]
+    novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
+    print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
+    return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
+
+
+def hub(F, mes, senha, resumo):
+    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')
+    print('entrada: %s' % ('atualizada' if novo else 'sem mudança'))

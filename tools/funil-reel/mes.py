@@ -66,11 +66,12 @@ def montar(F, mes, senha, n=3):
                                        'rd': (l[6] if l else '') or '', 'at': (l[7] if l else '') or '', 'fd': (l[9] if l else '') or '', 'seg': (r.get('pf') or {}).get('seg')}
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
+            if r.get('ct') and not g.get('ct'): g['ct'] = r['ct']
             if r.get('jr'): g['jr'] = 1
             if r.get('tst'): g['tst'] = 1
             if r.get('fts', 0) > g.get('fts', 0): g['fts'] = r['fts']
             vd = (l[12] if l and len(l) > 12 else None)
-            if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
+            if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', []), 'vl': vd.get('vl', 0), 'p': vd.get('p', '')}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
@@ -85,4 +86,7 @@ def montar(F, mes, senha, n=3):
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
+    G = out['pessoas']
+    resumo_p = {'pessoas': len(G), 'mql': sum(1 for g in G if any((b >> 4) & 1 for _, b in g['p'])), 'vend': sum(1 for g in G if any((b >> 8) & 1 for _, b in g['p']))}
     print('meses %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % ('/'.join(ms), len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
+    return resumo_p

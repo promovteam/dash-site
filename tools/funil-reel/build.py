@@ -20,6 +20,13 @@ REAL = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'no show', 'e
 COMP = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'estorno'}
 
 
+def valor_br(v):
+    t = re.sub(r'[^\d,.-]', '', str(v or ''))
+    if ',' in t: t = t.replace('.', '').replace(',', '.')
+    try: return round(float(t), 2)
+    except Exception: return 0
+
+
 def norm(t):
     return unicodedata.normalize('NFKD', str(t or '')).encode('ascii', 'ignore').decode().lower().strip()
 
@@ -47,7 +54,7 @@ def base_site(desde):
     m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
     if not m: sys.exit('não achei o endereço da base no index.html')
     url, key = m.group(1), m.group(2)
-    cols = 'created_at,instagram,nome,whatsapp,origem_form,utm_source,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
+    cols = 'created_at,instagram,nome,whatsapp,origem_form,utm_source,utm_campaign,utm_content,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
     q = '%s/rest/v1/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))
     rows, i = [], 0
     while True:
@@ -59,8 +66,8 @@ def base_site(desde):
     for r in rows:
         dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
         r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
-        r['t8'] = re.sub(r'\D', '', str(r.get('whatsapp') or ''))[-8:]
-        r.pop('whatsapp', None)
+        r['tel'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or ''))
+        r['t8'] = r['tel'][-8:]
     return rows
 
 
@@ -69,7 +76,7 @@ def base_antiga(desde, ate):
     idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
     m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
     url, key = m.group(1), m.group(2)
-    cols = 'created_at,nome,whatsapp,instagram,origem_form,utm_source,pesquisa_completa,investimento,fonte_renda'
+    cols = 'created_at,nome,whatsapp,instagram,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda'
     q = '%s/rest/v1/diagnostico?select=%s&created_at=gte.%s&created_at=lt.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'), ate.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
     rows, i = [], 0
     while True:
@@ -81,7 +88,7 @@ def base_antiga(desde, ate):
     for r in rows:
         dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
         r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
-        r['t8'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or ''))[-8:]
+        r['tel'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or '')); r['t8'] = r['tel'][-8:]
         r['renda'] = r.pop('fonte_renda', '') or ''; r['lead_faixa'] = ''; r['lead_score'] = None
         r['etapa_formulario'] = 5 if r.get('investimento') else 0; r['atuacao'] = ''; r['modelo_negocio'] = ''
     return rows
@@ -103,7 +110,8 @@ def planilha_antiga(ate):
         st = norm(x.get('Status da Pesquisa'))
         out.append({'created_at': dt.astimezone(timezone.utc).isoformat(), 'ts': dt.timestamp(), 'quando': dt.strftime('%d/%m/%Y %H:%M'),
                     'instagram': x.get('Qual @ do seu Instagram que vai receber análise?') or '', 'nome': x.get('Qual o seu nome?') or '',
-                    't8': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')[-8:],
+                    'tel': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or ''), 't8': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')[-8:],
+                    'utm_campaign': x.get('Utm_Campaign') or '', 'utm_content': x.get('Utm_content') or '',
                     'origem_form': 'diagnostico-org' if ('[org]' in org.lower() or 'bio' in org.lower()) else 'trafego', 'utm_source': src,
                     'lead_score': None, 'lead_faixa': '', 'pesquisa_completa': bool(inv) or st in ('completa', 'true', 'completed'),
                     'etapa_formulario': 5 if inv else 0, 'investimento': inv, 'renda': x.get('Como funciona a sua fonte de renda hoje?') or '',
@@ -128,6 +136,16 @@ def teste(u, F, f=None):
     if any(re.search(r'\bteste\b|\bisca\b|@', n or '') for n in nomes): return True
     tels = F['tels'].get(u, set()) | ({(f or {}).get('t8')} if f else set())
     return any(t and t[-6:] in INTERNOS for t in tels)
+
+
+def contato(F, f):
+    """Lead Center (link do contato, dono, etapa) e WhatsApp a partir do formulário."""
+    if not f: return None
+    t8 = f.get('t8'); tel = re.sub(r'\D', '', str(f.get('tel') or ''))
+    o = {}
+    if tel_ok(t8) and t8 in F['crm']: o.update(F['crm'][t8])
+    if tel_ok(t8) and len(tel) >= 10: o['w'] = tel if tel.startswith('55') or len(tel) > 11 else '55' + tel
+    return o or None
 
 
 def tel_ok(t8):
@@ -189,6 +207,20 @@ def carregar(leads_path=None):
         c = cod_post(r.get('Post'))
         if c and c in F['info']: F['hist'].setdefault(r['Perfil'].lstrip('@').lower(), set()).add(c)
     F['painel'] = set()
+    F['crm'] = {}
+    try:
+        idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+        url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+        base = (re.search(r"LINK_BASE *= *'([^']+)'", idx) or [None, 'https://app.clint.digital'])[1]
+        with urllib.request.urlopen(url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'clintPainel'})), timeout=200) as r:
+            cp = json.loads(r.read().decode('utf-8'))
+        donos, etapas = cp.get('donos') or [], cp.get('nomesEtapas') or []
+        for t8, v in (cp.get('mapa') or {}).items():
+            if not isinstance(v, list) or len(v) < 3 or not v[2]: continue
+            F['crm'][t8] = {'lk': base + '/contacts/' + v[2], 'dono': donos[v[0]] if isinstance(v[0], int) and 0 <= v[0] < len(donos) else '',
+                            'etapa': etapas[v[1]] if isinstance(v[1], int) and 0 <= v[1] < len(etapas) else ''}
+    except Exception as e:
+        print('aviso: Lead Center indisponível (%s)' % e)
     F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
     F['tels'], F['nomes'] = {}, {}
     for r in F['leads']:
@@ -340,7 +372,8 @@ def montar_post(F, codigo):
             o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': ''}
             o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
             o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip()
-            o['p'] = (v.get('Produtos') or '').strip()[:40] if sn == 'vendido' else o.get('p', '')
+            o['p'] = (v.get('Produtos') or '').strip()[:60] if sn == 'vendido' else o.get('p', '')
+            if sn == 'vendido': o['vl'] = valor_br(v.get('Valor'))
         if o:
             gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
             if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2]] for g in sorted(gs)][-3:]
@@ -412,7 +445,7 @@ def montar_post(F, codigo):
         op = [[k, F['info'][k][0] + ' ' + F['info'][k][1], 1 if k in F['painel'] else 0] for k in outros[:12]]
         reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros),
                      'jr': 1 if (F['tels'].get(c['u'], set()) | F['tels'].get(re.sub(r'[._]', '', c['u']), set()) | ({(f or {}).get('t8')} if f and tel_ok(f.get('t8')) else set())) & F['vend_t8'] else 0,
-                     'tst': 1 if teste(c['u'], F, f) else 0,
+                     'tst': 1 if teste(c['u'], F, f) else 0, 'ct': contato(F, f or antigos.get(c['u'])),
                      'fts': int(float((f or antigos.get(c['u']) or {}).get('ts') or 0))})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
@@ -436,7 +469,7 @@ def montar_post(F, codigo):
             if (f.get('lead_faixa') not in ('A', 'B')) and inv_l not in ('R$ 2–3 mil', 'R$ 3–4 mil'): continue
         else: continue
         vistos.add(h)
-        pos.append({'u': h, 'c': '', 'x': '', 'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))), 'pf': perfil(h)})
+        pos.append({'u': h, 'c': '', 'x': '', 'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))), 'pf': perfil(h), 'ct': contato(F, f)})
 
     ult = max((c['t'] for c in C.values() if c['t']), default=None)
     agora = datetime.now(BRT)
@@ -489,7 +522,11 @@ def main():
     reel, pos = D['reel'], D['pos']
     print('reel %s: %d comentaristas (%d com formulário), %d possíveis, %s' % (a.post, len(reel), sum(1 for r in reel if r['l']), len(pos), 'atualizado' if mudou else 'sem mudança'))
     if a.mes:
-        mes.montar(F, a.mes, senha, a.meses)
+        rp = mes.montar(F, a.mes, senha, a.meses)
+        import canal
+        r_ads = canal.montar(F, 'ads', a.mes, a.meses, senha)
+        r_bio = canal.montar(F, 'bio', a.mes, a.meses, senha)
+        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio})
 
 
 def trancar(s, dados, senha):
