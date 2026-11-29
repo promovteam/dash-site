@@ -67,12 +67,21 @@ def montar(F, mes, senha, n=3):
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
             if l and not g['n']: g['n'] = l[0] or ''
             if r.get('jr'): g['jr'] = 1
+            if r.get('tst'): g['tst'] = 1
+            if r.get('fts', 0) > g.get('fts', 0): g['fts'] = r['fts']
             vd = (l[12] if l and len(l) > 12 else None)
             if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', [])}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
                        'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': c, 'pos': len(D['pos'])})
+    M_AG = sum(1 << ETAPAS.index(k) for k in ('marc', 'apar', 'vend'))
+    for g in pessoas.values():
+        com_reu = [pb for pb in g['p'] if pb[1] & M_AG]
+        if len(com_reu) > 1:
+            fica = min(pb[0] for pb in com_reu)   # posts estão do mais novo (índice 0) para o mais velho
+            for pb in g['p']:
+                if pb[0] != fica: pb[1] &= ~M_AG
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')

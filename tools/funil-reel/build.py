@@ -64,6 +64,29 @@ def base_site(desde):
     return rows
 
 
+def base_antiga(desde, ate):
+    """Tabela antiga da base do site (diagnostico): jul/2026 até a base nova começar."""
+    idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+    m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
+    url, key = m.group(1), m.group(2)
+    cols = 'created_at,nome,whatsapp,instagram,origem_form,utm_source,pesquisa_completa,investimento,fonte_renda'
+    q = '%s/rest/v1/diagnostico?select=%s&created_at=gte.%s&created_at=lt.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'), ate.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    rows, i = [], 0
+    while True:
+        req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Range-Unit': 'items', 'Range': '%d-%d' % (i, i + 999)})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            pg = json.loads(r.read().decode('utf-8'))
+        rows += pg; i += 1000
+        if len(pg) < 1000: break
+    for r in rows:
+        dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
+        r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
+        r['t8'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or ''))[-8:]
+        r['renda'] = r.pop('fonte_renda', '') or ''; r['lead_faixa'] = ''; r['lead_score'] = None
+        r['etapa_formulario'] = 5 if r.get('investimento') else 0; r['atuacao'] = ''; r['modelo_negocio'] = ''
+    return rows
+
+
 def planilha_antiga(ate):
     """Formulários antigos (aba de leads da planilha, gid 975100334) antes da base nova, no mesmo formato da base."""
     url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&gid=975100334' % PLANILHA
@@ -92,7 +115,19 @@ def handle(v):
     h = str(v or '').strip().lower()
     h = re.sub(r'^.*instagram\.com/', '', h)
     h = re.sub(r'^@+\s*', '', h)
-    return re.split(r'[/\s?#&]', h)[0].strip('.')
+    if '@' in h and not re.search(r'@[^@]*\.', h): h = h.replace('@', '_')   # @nome@terapeuta → nome_terapeuta (e-mail continua cortado no @)
+    return re.split(r'[/\s?#&@]', h)[0].strip('.')
+
+
+INTERNOS = ('089291', '042525', '362518', '717888')   # finais de telefone da equipe usados em testes
+
+
+def teste(u, F, f=None):
+    """Lead de teste/interno: nome com teste/isca ou e-mail no lugar do nome, ou telefone da equipe."""
+    nomes = set(F['nomes'].get(u, set())) | ({norm((f or {}).get('nome'))} if f else set())
+    if any(re.search(r'\bteste\b|\bisca\b|@', n or '') for n in nomes): return True
+    tels = F['tels'].get(u, set()) | ({(f or {}).get('t8')} if f else set())
+    return any(t and t[-6:] in INTERNOS for t in tels)
 
 
 def tel_ok(t8):
@@ -136,8 +171,12 @@ def carregar(leads_path=None):
     else:
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
         ini_nova = min((datetime.fromtimestamp(r['ts'], timezone.utc) for r in leads), default=datetime.now(timezone.utc))
-        try: leads = planilha_antiga(ini_nova) + leads   # antes da base nova (ago/2026), a aba de leads da planilha
-        except Exception as e: print('aviso: planilha antiga indisponível (%s)' % e)
+        try:
+            antigos = planilha_antiga(ini_nova)   # antes da base nova (ago/2026), a aba de leads da planilha (até 15/06/2026)
+            fim_pl = max((datetime.fromtimestamp(r['ts'], timezone.utc) for r in antigos), default=datetime(2026, 1, 1, tzinfo=timezone.utc))
+            meio = base_antiga(fim_pl, ini_nova)   # e a tabela antiga da base do site para o intervalo que sobra (jul–ago/2026)
+            leads = antigos + meio + leads
+        except Exception as e: print('aviso: formulários antigos indisponíveis (%s)' % e)
     leads.sort(key=lambda r: float(r.get('ts') or 0))
     F['leads'] = leads
     # 🔁 quem comentou em quais posts (para "já comentou em outros posts") e o rótulo de cada post
@@ -151,6 +190,13 @@ def carregar(leads_path=None):
         if c and c in F['info']: F['hist'].setdefault(r['Perfil'].lstrip('@').lower(), set()).add(c)
     F['painel'] = set()
     F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
+    F['tels'], F['nomes'] = {}, {}
+    for r in F['leads']:
+        h = handle(r.get('instagram'))
+        if not h: continue
+        for k in (h, re.sub(r'[._]', '', h)):
+            if tel_ok(r.get('t8')): F['tels'].setdefault(k, set()).add(r['t8'])
+            F['nomes'].setdefault(k, set()).add(norm(r.get('nome')))
     # 🎬 gravações das reuniões (robô: agenda de cada closer, vídeo anexado ao evento, telefone do lead na descrição)
     F['grav'] = {}
     try:
@@ -209,10 +255,12 @@ def montar_post(F, codigo):
             C[u] = {'u': u, 't': iso(r['Quando']), 'x': x[:120], 'pal': pal}
 
     # formulários: o mais recente de cada @
+    lim = t_post.timestamp() + 30 * 86400 + 7 * 86400   # formulário até ~30 dias depois do comentário (comentários vêm até uma semana depois do post)
     porH = {}
-    for r in leads:   # por @: o formulário COMPLETO mais recente; sem completo, o mais recente
+    for r in leads:   # por @: o formulário COMPLETO mais recente (até o limite); sem completo, o mais recente
         h = handle(r.get('instagram'))
-        if h and (h not in porH or bool(r.get('pesquisa_completa')) >= bool(porH[h].get('pesquisa_completa'))): porH[h] = r
+        if not h or float(r.get('ts') or 0) > lim: continue
+        if h not in porH or bool(r.get('pesquisa_completa')) >= bool(porH[h].get('pesquisa_completa')): porH[h] = r
     usados = set()   # ids das linhas, @ e telefones já ligados a alguém NESTE post
     GEN = set('silva santos souza sousa oliveira pereira costa lima oficial pastor pastora maria jesus cristo martins carvalho alves barbosa rodrigues ferreira almeida gomes ribeiro lopes borges rocha dias nunes mendes araujo moreira freitas cardoso teixeira correia pinto cavalcante nascimento soares vieira monteiro castro reis rosa cruz ramos batista campos machado andrade fernandes marques miranda moura melo duarte farias pires nogueira medeiros tavares coelho fonseca brito peixoto aguiar lima neto junior filho psi psico terapeuta mentor mentora coach prof profa dra doutor doutora'.split())
     def tok(nome):
@@ -233,7 +281,7 @@ def montar_post(F, codigo):
     porSeco = {}
     for r in leads:
         h = handle(r.get('instagram'))
-        if h and len(re.sub(r'\d', '', seco(h))) >= 6: porSeco[seco(h)] = r
+        if h and len(re.sub(r'\d', '', seco(h))) >= 6 and float(r.get('ts') or 0) <= lim: porSeco[seco(h)] = r
     ordem = sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc))
     for c in ordem: c['f'] = None
     for c in ordem:   # 1ª: @ exato (qualquer origem do formulário)
@@ -253,7 +301,7 @@ def montar_post(F, codigo):
             ts = float(f.get('ts') or 0)
             if not livre(f) or not (t0 - 120 <= ts <= t0 + 1800) or reservado(f, u): continue
             if 'org' not in norm(f.get('origem_form')) or norm(f.get('utm_source')) != 'manychat': continue
-            hf = handle(f.get('instagram')); ph = pref(u, hf)
+            hf = handle(f.get('instagram')); tira = lambda h: re.sub(r'^(pastora?|pra?|dra?|psi|eu|sou|oficial|the|meu|minha|prof|profa)[._]?', '', h); ph = pref(tira(u), tira(hf))
             ws = [t for t in re.split(r'[^a-z]+', norm(f.get('nome'))) if len(t) >= 3]
             pn = ws[0] if ws else ''; outros = [t for t in ws[1:] if len(t) >= 4]
             comum = re.match(r'(pr|dr|pra|psi|eu|sou|oficial|the|meu|minha)[._]?', u)
@@ -262,7 +310,7 @@ def montar_post(F, codigo):
             elif len(pn) >= 4 and pn in u and outros and any(t in u for t in outros): ev = 3
             elif len(pn) >= 4 and pn in u and not outros: ev = 2   # o nome é uma palavra só
             elif len(pn) >= 4 and pn in u and ph >= 4: ev = 2
-            elif ph >= 4 and not comum and any(u[:4] in t for t in ws if len(t) >= 4): ev = 1.5
+            elif ph >= 4 and not comum and any(u[:4] in t[1:] for t in ws if len(t) >= 5): ev = 1.5
             if ev: pares.append((ev, -abs(ts - t0), id(c), c, f))
     for ev, _, _, c, f in sorted(pares, key=lambda x: (x[0], x[1]), reverse=True):
         if c['f'] or not livre(f): continue
@@ -350,16 +398,22 @@ def montar_post(F, codigo):
         n = 'Q' if pts >= 55 else 'M' if pts >= 30 else 'F'
         return {'n': n, 'tipo': tipo, 's': pts, 'seg': seg, 'pub': pub, 'p30': p30, 'ult': p.get('Ultimo post') or '', 'site': site[:80], 'bio': bio[:180], 'nome': nome[:60], 'w': w}
 
+    antigos_seco = {re.sub(r'[._]', '', h0): fa0 for h0, fa0 in antigos.items()}
     reel = []
     for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
         f = c.get('f')
         l = ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None
+        if not l and c['u'] not in antigos:
+            sk = re.sub(r'[._]', '', c['u'])
+            if len(re.sub(r'\d', '', sk)) >= 6 and sk in antigos_seco: antigos[c['u']] = antigos_seco[sk]
         if not l and c['u'] in antigos:
             fa = antigos[c['u']]; l = ficha(fa, st_de(fa.get('t8')), vd_de(fa.get('t8'))) + [1]   # 14º campo: formulário antigo (antes do post); a reunião depois do post conta
         outros = sorted((F['hist'].get(c['u']) or set()) - {codigo}, key=lambda k: -F['info'][k][2])
         op = [[k, F['info'][k][0] + ' ' + F['info'][k][1], 1 if k in F['painel'] else 0] for k in outros[:12]]
         reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros),
-                     'jr': 1 if (f or antigos.get(c['u'])) and tel_ok((f or antigos.get(c['u']) or {}).get('t8')) and (f or antigos.get(c['u'])).get('t8') in F['vend_t8'] else 0})
+                     'jr': 1 if (F['tels'].get(c['u'], set()) | F['tels'].get(re.sub(r'[._]', '', c['u']), set()) | ({(f or {}).get('t8')} if f and tel_ok(f.get('t8')) else set())) & F['vend_t8'] else 0,
+                     'tst': 1 if teste(c['u'], F, f) else 0,
+                     'fts': int(float((f or antigos.get(c['u']) or {}).get('ts') or 0))})
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
