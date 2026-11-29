@@ -59,7 +59,7 @@ function pvRota(action, data) {
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_(),
+    if (action === 'pvAbordagens') return { success: true, eu: eu, metas: pvMetas_(), lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_(),
       lc: typeof pvLcResumo_ === 'function' ? pvLcResumo_(eu) : null };   // conferência com o Lead Center (PreVendaLC.js): só lê o cache
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
@@ -481,7 +481,16 @@ function pvVigiaRapido() {
   } finally { pvSoltar_('pv_rapido'); }
 }
 
+// 🎯 metas por pessoa (o Admin define no painel): { 'Selina': { abd: 30, reu: 6, vend: 2, periodo: 'semana' }, ... }
+function pvMetas_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PV_METAS') || '{}'); } catch (e) { return {}; } }
 function pvManut_(data) {
+  if (data.manut === 'metas') {   // grava as metas de uma pessoa (ou de todas, com data.todas)
+    var M = pvMetas_(), lim = function (v) { v = Math.round(Number(v) || 0); return Math.max(0, Math.min(10000, v)); };
+    var um = function (x) { return { abd: lim(x.abd), reu: lim(x.reu), comp: lim(x.comp), vend: lim(x.vend), fat: lim(x.fat), periodo: x.periodo === 'mes' ? 'mes' : x.periodo === 'dia' ? 'dia' : 'semana' }; };
+    if (data.pessoa) { if (PV_USUARIOS.indexOf(String(data.pessoa)) < 0) return { success: false, error: 'pessoa desconhecida' }; M[String(data.pessoa)] = um(data.meta || {}); }
+    PropertiesService.getScriptProperties().setProperty('PV_METAS', JSON.stringify(M));
+    return { success: true, metas: M };
+  }
   if (/^lc[A-Z]/.test(String(data.manut || '')) && typeof pvLcManut_ === 'function') return pvLcManut_(data);   // lcStatus · lcModo · lcRodar (PreVendaLC.js)
   if (data.manut === 'rapido') {   // troca o acionador do gmPainelAquecer (que passa a rodar junto do clintPainelAquecer) pelo pvVigiaRapido de 1 em 1 minuto
     var gs = ScriptApp.getProjectTriggers(), feito = [];
