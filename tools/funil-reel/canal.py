@@ -52,7 +52,7 @@ def reuniao(F, t8, desde_ts):
         sn = B.norm(v.get('Status'))
         o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
         o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
-        o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip()
+        o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', '')
         if sn == 'vendido': o['vl'] = B.valor_br(v.get('Valor')); o['p'] = (v.get('Produtos') or '').strip()[:60]
     if o:
         gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
@@ -168,10 +168,7 @@ def montar(F, canal, mes, n, senha):
     return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
 
 
-def sdr_nome(t):
-    t = re.sub(r'^(sdr|ss)\s+', '', str(t or '').strip(), flags=re.I).strip()
-    if B.norm(t) in ('', 'de fechamento', 'sem sdr', 'executivo', 'adm', '-'): return ''
-    return t
+sdr_nome = B.sdr_nome
 
 
 def historico(F):

@@ -119,6 +119,13 @@ def planilha_antiga(ate):
     return out
 
 
+def sdr_nome(t):
+    """SDR da aba Vendas sem prefixo ("SDR Felippe", "SS Sarah"); vazio quando não é uma pessoa."""
+    t = re.sub(r'^(sdr|ss)\s+', '', str(t or '').strip(), flags=re.I).strip()
+    if norm(t) in ('', 'de fechamento', 'sem sdr', 'executivo', 'adm', '-'): return ''
+    return t
+
+
 def handle(v):
     h = str(v or '').strip().lower()
     h = re.sub(r'^.*instagram\.com/', '', h)
@@ -381,7 +388,7 @@ def montar_post(F, codigo):
             sn = norm(v.get('Status'))
             o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': ''}
             o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
-            o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip()
+            o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = sdr_nome(v.get('SDR')) or o.get('sd', '')
             o['p'] = (v.get('Produtos') or '').strip()[:60] if sn == 'vendido' else o.get('p', '')
             if sn == 'vendido': o['vl'] = valor_br(v.get('Valor'))
         if o:

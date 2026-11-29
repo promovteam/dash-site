@@ -12,17 +12,20 @@ const PV=(()=>{
     window[nm]=fim;sc.onerror=()=>fim({success:false,error:'sem conexão com o robô'});setTimeout(()=>fim({success:false,error:'o robô demorou para responder'}),30000);
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   function guardar(l){if(!Array.isArray(l))return;L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
-  function de(o){if(!o)return null;const k=chave(o);if(k&&M.k[k])return M.k[k];const t=t8(o);if(t&&M.t[t])return M.t[t];const c=cid(o);return(c&&M.c[c])||null}
+  // quem já teve reunião ou comprou conta como abordado (pelo SDR que marcou, da aba Vendas), mesmo sem "Abordei"
+  function reu(o){const r=o.rv||o.vd||null;if(r&&(r.m||r.s||r.d))return {q:r.sd||'Time',r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:''};if(o.jr)return {q:'Time',r:1,s:'',v:0,d:'',em:''};return null}
+  function de(o){if(!o)return null;const k=chave(o);if(k&&M.k[k])return M.k[k];const t=t8(o);if(t&&M.t[t])return M.t[t];const c=cid(o);return(c&&M.c[c])||reu(o)}
   const avisa=()=>window.dispatchEvent(new Event('pv'));
   function carregar(){const a=acesso();if(!a)return;const v=++vez;
     jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);ok=true;erro=''}else erro=d.error||'erro';avisa()})}
-  function rot(c){if(!c)return 'Abordei';return c.q===eu()?'✓ Abordado por você':'🔒 '+c.q}
+  function rot(c){if(!c)return 'Abordei';if(c.r)return (c.v?'✅ Comprou':'📅 Teve reunião')+(c.q==='Time'?'':c.q===eu()?' · você':' · '+c.q);return c.q===eu()?'✓ Abordado por você':'🔒 '+c.q}
   function quando(c){if(!c||!c.em)return '';const d=new Date(c.em);return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
   function clique(b){
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
     if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
     const a=acesso();if(!a)return;
     if(!ok){alert(erro?'O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.':'Carregando as abordagens do time… tente de novo em instantes.');carregar();return}
+    {const c1=de(o);if(c1&&c1.r){alert('Este lead já '+(c1.v?'comprou':'teve reunião')+(c1.q!=='Time'?' (reunião marcada por '+c1.q+(c1.d?', em '+c1.d:'')+')':(c1.d?' (reunião em '+c1.d+')':''))+'. Ele fica como abordado.');return}}
     if(a.n==='Admin'){const c0=de(o);if(!c0){alert('O acesso Admin só olha. Entre com o seu nome para abordar.');return}}
     const c=de(o);
     if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Só '+c.q+' ou o Admin podem transferir.');return}
@@ -53,7 +56,7 @@ const PV=(()=>{
   (()=>{const st=document.createElement('style');st.textContent='.pvm-fundo{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}.pvm{width:min(420px,100%);background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:18px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvm b{font:800 24px/1.1 "Barlow Condensed",Inter,sans-serif}.pvm p{margin:0;color:#93a29e}.pvm label{display:flex;flex-direction:column;gap:4px;font-weight:600}.pvm select{background:#101816;color:#eef3f2;border:1px solid rgba(120,255,200,.25);border-radius:10px;padding:9px;font:inherit}.pvm-b{display:flex;flex-wrap:wrap;gap:8px}.pvm small{color:#5d6b67}';document.head.appendChild(st)})();
   // os botões já desenhados acompanham a lista nova sem redesenhar a página
   function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
-    const c=de(o);b.textContent=rot(c);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (ele fica seu e muda no Lead Center)'})}
+    const c=de(o);b.textContent=rot(c);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?('Já '+(c.v?'comprou':'teve reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')):c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (ele fica seu e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
   setInterval(()=>{if(!document.hidden)carregar()},120000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
