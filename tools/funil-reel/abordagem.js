@@ -25,13 +25,32 @@ const PV=(()=>{
     if(!ok){alert(erro?'O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.':'Carregando as abordagens do time… tente de novo em instantes.');carregar();return}
     if(a.n==='Admin'){const c0=de(o);if(!c0){alert('O acesso Admin só olha. Entre com o seu nome para abordar.');return}}
     const c=de(o);
-    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já foi abordado por '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' em '+quando(c):'')+'.');return}
-    if(c&&!confirm((c.q===a.n?'Desfazer a sua abordagem':'Desfazer a abordagem de '+c.q)+'? No Lead Center o dono continua o mesmo.'))return;
+    if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Só '+c.q+' ou o Admin podem transferir.');return}
+    if(c){menu(b,o,c,a);return}
+    enviar(b,o,a,{action:'pvAbordar'})}
+  function enviar(b,o,a,extra){
     const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
-    jsonp({action:c?'pvDesfazer':'pvAbordar',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},d=>{
+    jsonp(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
       b.disabled=false;if(d.lista)guardar(d.lista);
-      if(!d.success){b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'.':'Não deu para salvar: '+(d.error||'erro'))}
+      if(!d.success){b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
       avisa()})}
+  // menu de quem assumiu (ou do Admin): transferir para alguém do time ou liberar
+  const TIME=__TIME__;
+  function menu(b,o,c,a){
+    document.getElementById('pv-menu')?.remove();
+    const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
+    const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${quando(c)?' em '+quando(c):''}. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar este lead para outra pessoa.</p>
+      <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
+      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button><button type="button" class="ab" id="pvm-lib">Liberar o lead</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>
+      <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
+    document.body.appendChild(m);
+    const fecha=()=>m.remove();
+    m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();enviar(b,o,a,{action:'pvTransferir',para:p})};
+    m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
+  }
+  (()=>{const st=document.createElement('style');st.textContent='.pvm-fundo{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}.pvm{width:min(420px,100%);background:#0b1110;border:1px solid rgba(120,255,200,.25);border-radius:18px;padding:18px;color:#eef3f2;font:14px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:10px}.pvm b{font:800 24px/1.1 "Barlow Condensed",Inter,sans-serif}.pvm p{margin:0;color:#93a29e}.pvm label{display:flex;flex-direction:column;gap:4px;font-weight:600}.pvm select{background:#101816;color:#eef3f2;border:1px solid rgba(120,255,200,.25);border-radius:10px;padding:9px;font:inherit}.pvm-b{display:flex;flex-wrap:wrap;gap:8px}.pvm small{color:#5d6b67}';document.head.appendChild(st)})();
   // os botões já desenhados acompanham a lista nova sem redesenhar a página
   function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
     const c=de(o);b.textContent=rot(c);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (ele fica seu e muda no Lead Center)'})}

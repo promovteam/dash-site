@@ -5,6 +5,8 @@
 //   • pvAbordar   → a pessoa clica "Abordei" no painel: o lead fica DELA (ninguém mais consegue pegar),
 //                   vira dono dela no Lead Center e ganha a etiqueta "abordado".
 //   • pvDesfazer  → a própria pessoa (ou o Admin) desfaz. No Lead Center o dono continua como está.
+//   • pvTransferir→ quem assumiu (ou o Admin) passa o lead para outra pessoa do time; no Lead Center o dono muda junto.
+//   Ninguém mais consegue pegar um lead que já tem dono: só quem assumiu ou o Admin transferem ou liberam.
 //   • pvAbordagens→ lista quem abordou quem (o painel lê ao abrir e a cada 2 minutos).
 //   • pvVigia     → a cada 10 minutos olha as conversas no Lead Center: se alguém do time mandou mensagem
 //                   para um lead ainda não abordado, marca como abordado por essa pessoa.
@@ -14,7 +16,7 @@
 // INSTALAR (uma vez):
 //   1) Propriedades do script → adicionar FUNIL_MESTRE (a senha-mestra dos painéis) e FUNIL_SENHA (a senha do Admin).
 //   2) No Código.gs, dentro do doGet, logo depois da linha   action = data.action || action;
-//      colar:   if (/^pv(Abordagens|Abordar|Desfazer)$/.test(String(action || ''))) return respond(pvRota(action, data));
+//      colar:   if (/^pv(Abordagens|Abordar|Desfazer|Transferir)$/.test(String(action || ''))) return respond(pvRota(action, data));
 //   3) Rodar uma vez a função pvInstalar (cria o gatilho de 10 em 10 minutos do pvVigia).
 //   4) Implantar → Gerenciar implantações → editar a implantação atual → Nova versão.
 
@@ -35,6 +37,7 @@ function pvRota(action, data) {
     if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_() };
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
+    if (action === 'pvTransferir') return pvTransferir_(eu, data);
   } catch (e) { return { success: false, error: String((e && e.message) || e) }; }
   return { success: false, error: 'ação desconhecida' };
 }
@@ -141,6 +144,30 @@ function pvDesfazer_(eu, data) {
     pvAba_().appendRow([new Date(), ja.k, ja.t, ja.c, ja.q, 'desfeito por ' + eu, 'desfeita', '', '']);
     CacheService.getScriptCache().remove(PV_CACHE);
     return { success: true, lista: pvLista_(true) };
+  } finally { lock.releaseLock(); }
+}
+
+function pvTransferir_(eu, data) {
+  var k = pvLimpo_(data.k, 90), t = String(data.t || '').replace(/\D/g, '').slice(-8), c = pvLimpo_(data.c, 60).replace(/[^0-9A-Za-z_-]/g, ''), para = String(data.para || '');
+  if (PV_USUARIOS.indexOf(para) < 0) return { success: false, error: 'escolha uma pessoa do time' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
+  try {
+    var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
+    if (!ja) return { success: false, error: 'este lead ainda não foi abordado por ninguém', lista: lista };
+    if (ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode transferir', lista: lista };
+    if (ja.q === para) return { success: true, lista: lista };
+    var cc = ja.c || c, lc = '';
+    if (cc) {
+      var deals = clintGet('/v1/deals?contact_id=' + encodeURIComponent(cc)), neg = null;
+      ((deals && deals.data) || []).forEach(function (d) { if (!neg || String(d.updated_at || '') > String(neg.updated_at || '')) neg = d; });
+      var meu = PV_DONO_LC[para] || '', dono = neg ? ((neg.user || {}).full_name || '') : '';
+      if (neg && meu) { var md = clintMudarDono(neg.id, meu, eu + ' (transferência no painel pré-venda)', dono, '', String(data.nome || '')); lc = md && md.success ? 'dono → ' + meu : 'não troquei o dono (' + ((md && md.error) || 'erro') + ')'; }
+      else if (!meu) lc = para + ' sem usuário no Lead Center';
+    }
+    pvAba_().appendRow([new Date(), ja.k || k, ja.t || t, cc, para, 'transferido por ' + eu + ' (era de ' + ja.q + ')', 'abordado', pvLimpo_(data.nome, 80), lc]);
+    CacheService.getScriptCache().remove(PV_CACHE);
+    return { success: true, lc: lc, lista: pvLista_(true) };
   } finally { lock.releaseLock(); }
 }
 

@@ -569,7 +569,7 @@ def abordagem_js():
     """Script do "Abordei" compartilhado, com o endereço do robô."""
     idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
     url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
-    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url)
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
 
 
 def trancar(s, dados, senha):
