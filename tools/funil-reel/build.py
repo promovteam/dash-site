@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Gera a página do funil de um post (funil-reel/index.html), com os dados criptografados.
+
+Uso:
+  FUNIL_SENHA=... python3 tools/funil-reel/build.py [--post DgQohq7TWuc]
+
+Os formulários vêm da base do site (a mesma leitura pública que o dash faz, endereço e chave lidos do index.html).
+O resto vem da planilha do dash (abas IG Posts, IG Pedidos, Vendas e, se existirem, IG Comentarios Post e Status Leads).
+A senha nunca fica no repositório: vem da variável FUNIL_SENHA.
+"""
+import argparse, base64, csv, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+
+PLANILHA = '1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg'
+AQUI = os.path.dirname(os.path.abspath(__file__))
+SAIDA = os.path.join(AQUI, '..', '..', 'funil-reel', 'index.html')
+BRT = timezone(timedelta(hours=-3))
+PALAVRAS = ['diagn', 'dignostic', 'diganostic', 'dianostic', 'analis', 'analiz', 'analys', 'anlis']
+REAL = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'no show', 'estorno'}
+COMP = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'estorno'}
+
+
+def norm(t):
+    return unicodedata.normalize('NFKD', str(t or '')).encode('ascii', 'ignore').decode().lower().strip()
+
+
+def aba(nome, cab0):
+    """Lê uma aba da planilha. Sem a aba, o Google devolve a primeira: confere o 1º cabeçalho."""
+    url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&sheet=%s' % (PLANILHA, urllib.parse.quote(nome))
+    with urllib.request.urlopen(url, timeout=60) as r:
+        txt = r.read().decode('utf-8')
+    linhas = list(csv.DictReader(io.StringIO(txt)))
+    if not linhas or list(linhas[0].keys())[0].strip() != cab0:
+        return None
+    return linhas
+
+
+def iso(t):
+    try:
+        return datetime.strptime(str(t)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def base_site(desde):
+    idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+    m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
+    if not m: sys.exit('não achei o endereço da base no index.html')
+    url, key = m.group(1), m.group(2)
+    cols = 'created_at,instagram,nome,whatsapp,origem_form,utm_source,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
+    q = '%s/rest/v1/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc&limit=5000' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rows = json.loads(r.read().decode('utf-8'))
+    for r in rows:
+        dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
+        r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
+        r['t8'] = re.sub(r'\D', '', str(r.get('whatsapp') or ''))[-8:]
+        r.pop('whatsapp', None)
+    return rows
+
+
+def handle(v):
+    h = str(v or '').strip().lower()
+    h = re.sub(r'^.*instagram\.com/', '', h).lstrip('@')
+    return re.split(r'[/\s]', h)[0].strip('.')
+
+
+def rotulos(r):
+    inv = norm(r.get('investimento'))
+    if '2mil a r$3' in inv or '2mil a r$ 3' in inv: inv_l = 'R$ 2–3 mil'
+    elif '3mil a r$4' in inv or '3mil a r$ 4' in inv: inv_l = 'R$ 3–4 mil'
+    elif '500' in inv: inv_l = 'R$ 500–1 mil'
+    elif 'disponib' in inv: inv_l = 'Sem disponibilidade'
+    else: inv_l = (r.get('investimento') or '')[:30]
+    renda = (r.get('renda') or '').replace('De R$ 5 mil a R$ 15 mil', 'De R$ 5 a 15 mil')
+    atu = (r.get('atuacao') or '').replace('Estou começando e tenho poucos resultados', 'Estou começando').replace('Já tenho clientes ou alunos e estou crescendo', 'Já tenho clientes e estou crescendo')
+    mod = (r.get('modelo_negocio') or '').replace('Mentoria, consultoria ou serviço especializado', 'Mentoria, consultoria ou serviço')
+    return inv_l, renda, atu, mod
+
+
+def ficha(r, st, vd):
+    inv_l, renda, atu, mod = rotulos(r)
+    nome = str(r.get('nome') or '').strip()
+    if re.fullmatch(r'[\d\s+()-]*', nome): nome = ''   # quem pôs o telefone no nome
+    src = 'Bio' if norm(r.get('utm_source')) == 'bio' else 'ManyChat' if norm(r.get('utm_source')) == 'manychat' else ''
+    sc = r.get('lead_score')
+    return [nome, r.get('lead_faixa') or '', sc if sc is not None else None, 1 if r.get('pesquisa_completa') else 0,
+            r.get('etapa_formulario') or 0, inv_l, renda, atu, mod, r.get('quando') or '', src, st, vd]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--leads', help='opcional: JSON com as linhas da base, no lugar de ler a base')
+    ap.add_argument('--post', default='DgQohq7TWuc')
+    a = ap.parse_args()
+    senha = os.environ.get('FUNIL_SENHA', '')
+    if not senha:
+        sys.exit('falta a variável FUNIL_SENHA')
+    posts = aba('IG Posts', 'Post') or []
+    post = next((p for p in posts if a.post in p.get('Post', '')), None)
+    if not post: sys.exit('post não achado na aba IG Posts')
+    t_post = iso(post['Data'])
+    if a.leads:
+        leads = json.load(open(a.leads))
+        if isinstance(leads, dict): leads = leads.get('rows') or []
+    else:
+        leads = base_site(t_post - timedelta(hours=1))
+    leads.sort(key=lambda r: float(r.get('ts') or 0))
+
+    pedidos = aba('IG Pedidos', 'Perfil') or []
+    todos = aba('IG Comentarios Post', 'Perfil')
+    vendas = aba('Vendas', 'Nome') or []
+    status = aba('Status Leads', 'Tel8')
+
+    # comentaristas do post
+    C = {}
+    for r in pedidos:
+        if a.post not in r.get('Post', ''): continue
+        u = r['Perfil'].lstrip('@').lower(); t = iso(r['Quando'])
+        if u not in C: C[u] = {'u': u, 't': t, 'x': (r.get('Texto') or '').strip()[:120], 'pal': True}
+    tem_todos = False
+    if todos:
+        for r in todos:
+            if a.post not in r.get('Post', ''): continue
+            tem_todos = True
+            u = r['Perfil'].lstrip('@').lower(); x = (r.get('Texto') or '').strip()
+            pal = any(p in norm(x) for p in PALAVRAS)
+            if u in C: C[u]['pal'] = C[u]['pal'] or pal; continue
+            C[u] = {'u': u, 't': iso(r['Quando']), 'x': x[:120], 'pal': pal}
+
+    # formulários: o mais recente de cada @
+    porH = {}
+    for r in leads:
+        h = handle(r.get('instagram'))
+        if h: porH[h] = r
+    usados = set()   # ids das linhas, @ e telefones já ligados a alguém
+    GEN = {'silva', 'santos', 'souza', 'sousa', 'oliveira', 'pereira', 'costa', 'lima', 'oficial', 'pastor', 'pastora', 'maria', 'jesus', 'cristo'}
+    def tok(nome): return [t for t in re.split(r'[^a-z]+', norm(nome)) if len(t) >= 4 and t not in GEN]
+    def pref(x, y):
+        n = 0
+        while n < min(len(x), len(y)) and x[n] == y[n]: n += 1
+        return n
+    def marca(r):
+        usados.add(id(r)); h = handle(r.get('instagram')); t8 = r.get('t8')
+        if h: usados.add('h:' + h)
+        if t8: usados.add('t:' + t8)
+    def livre(f): return id(f) not in usados and ('h:' + handle(f.get('instagram'))) not in usados and ('t:' + str(f.get('t8'))) not in usados
+    for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
+        r = porH.get(c['u'])
+        if not r and c['t']:   # @ diferente no formulário: ManyChat orgânico até 30 min depois do comentário, com o nome dentro do @ ou o mesmo começo de @
+            t0 = c['t'].timestamp(); cand = []
+            for f in leads:
+                ts = float(f.get('ts') or 0)
+                if not livre(f) or not (t0 - 120 <= ts <= t0 + 1800): continue
+                if 'org' not in norm(f.get('origem_form')) or norm(f.get('utm_source')) != 'manychat': continue
+                if any(t in c['u'] for t in tok(f.get('nome'))) or pref(c['u'], handle(f.get('instagram'))) >= 4:
+                    cand.append((ts - t0, f))
+            if cand: r = min(cand, key=lambda x: abs(x[0]))[1]
+        c['f'] = r
+        if r: marca(r)
+
+    def st_de(t8):
+        if not status or not t8: return None
+        for s in status:
+            if str(s.get('Tel8', '')).strip().lstrip("'") == t8:
+                return {'d': s.get('Dono', ''), 'lk': s.get('Link CRM', ''), 'ia': s.get('IA falou em', ''), 'ri': s.get('Respondeu a IA') == 'sim',
+                        'ie': str(s.get('Etapa IA', '')).strip(), 'is': s.get('Situacao IA', ''), 'im': s.get('Motivo IA', ''), 'h': s.get('Time falou em', ''),
+                        'rh': s.get('Respondeu ao time') == 'sim', 'hp': s.get('Quem do time', ''), 're': s.get('Tem reuniao') == 'sim'}
+        return {} if status else None
+
+    corte = t_post.astimezone(BRT).date()
+    def vd_de(t8):
+        if not t8: return None
+        o = None
+        for v in vendas:
+            if re.sub(r'\D', '', v.get('Telefone', ''))[-8:] != t8: continue
+            dt = None
+            for campo in ('Carimbo agendamento', 'Data'):
+                m = re.match(r'(\d{2})/(\d{2})/(\d{4})', v.get(campo, '') or '')
+                if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
+            if dt and dt < corte: continue
+            sn = norm(v.get('Status'))
+            o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': ''}
+            o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
+            o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', '')
+        return o
+
+    reel = []
+    for c in sorted(C.values(), key=lambda c: c['t'] or datetime.min.replace(tzinfo=timezone.utc)):
+        f = c.get('f')
+        reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'],
+                     'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8'))) if f else None})
+
+    # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
+    comentou_outro = {}
+    for r in pedidos:
+        if a.post in r.get('Post', ''): continue
+        t = iso(r['Quando'])
+        if t: comentou_outro.setdefault(r['Perfil'].lstrip('@').lower(), []).append(t.timestamp())
+    cap_ts = max((c['t'].timestamp() for c in C.values() if c['t'] and c['pal']), default=0)   # último pedido lido NESTE post (o robô não lê todos os comentários de um post grande)
+    pos, vistos = [], set()
+    for f in reversed(leads):
+        h = handle(f.get('instagram'))
+        if not livre(f) or not h or h in vistos or 'org' not in norm(f.get('origem_form')): continue
+        ts = float(f.get('ts') or 0); src = norm(f.get('utm_source'))
+        if ts < t_post.timestamp(): continue
+        inv_l = rotulos(f)[0]
+        if src == 'manychat':
+            if cap_ts and ts <= cap_ts: continue   # antes da última leitura de comentários: se fosse do post, o comentário estaria salvo
+            if any(ts - 86400 <= x <= ts for x in comentou_outro.get(h, [])): continue
+        elif src == 'bio':
+            if (f.get('lead_faixa') not in ('A', 'B')) and inv_l not in ('R$ 2–3 mil', 'R$ 3–4 mil'): continue
+        else: continue
+        vistos.add(h)
+        pos.append({'u': h, 'c': '', 'x': '', 'l': ficha(f, st_de(f.get('t8')), vd_de(f.get('t8')))})
+
+    ult = max((c['t'] for c in C.values() if c['t']), default=None)
+    agora = datetime.now(BRT)
+    D = {'reel': reel, 'pos': pos, 'meta': {
+        'link': post['Post'], 'cur': int(float(post.get('Curtidas') or 0)), 'com': int(float(post.get('Comentarios') or 0)),
+        'cap': ult.astimezone(BRT).strftime('%d/%m às %Hh%M') if ult else '', 'at': agora.strftime('%d/%m às %Hh%M'), 'todos': tem_todos}}
+    if os.environ.get('FUNIL_DEBUG'):
+        for r in reel:
+            if r['l']: print('  reel', r['u'], '->', r['l'][0], r['l'][9], r['l'][10])
+        for r in pos: print('  pos ', r['u'], r['l'][1], r['l'][5], r['l'][10])
+    dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
+
+    import hashlib
+    D2 = dict(D, meta=dict(D['meta'], at=''))   # a hora da leitura não conta como mudança
+    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + open(os.path.join(AQUI, 'template.html'), encoding='utf-8').read()).encode()).hexdigest()[:16]
+    try: atual = open(SAIDA, encoding='utf-8').read()
+    except Exception: atual = ''
+    if '<!-- v:%s -->' % impressao in atual:
+        print('sem mudança nos dados (%s)' % impressao); return
+    html = open(os.path.join(AQUI, 'template.html'), encoding='utf-8').read().replace('__DADOS__', dados.replace('</', '<\\/'))
+    open(SAIDA, 'w', encoding='utf-8').write(trancar(html, dados, senha).replace('<head>', '<head>\n<!-- v:%s -->' % impressao, 1))
+    print('ok: %d comentaristas (%d com formulário), %d possíveis, todos=%s, status=%s, atualizado %s' % (
+        len(reel), sum(1 for r in reel if r['l']), len(pos), tem_todos, status is not None, D['meta']['at']))
+
+
+def trancar(s, dados, senha):
+    """Tira os dados em claro, criptografa (AES-GCM, chave PBKDF2-SHA256) e põe a tela de senha."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes
+    salt, iv, n = os.urandom(16), os.urandom(12), 250000
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=n).derive(senha.encode())
+    ct = AESGCM(key).encrypt(iv, dados.encode(), None)
+    cofre = json.dumps({'s': base64.b64encode(salt).decode(), 'i': base64.b64encode(iv).decode(), 'n': n, 'c': base64.b64encode(ct).decode()})
+    a = s.index('<script id="dados" type="application/json">'); b = s.index('</script>', a) + len('</script>')
+    s = s[:a] + '<script id="cofre" type="application/json">' + cofre + '</script>' + s[b:]
+    s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\nconst _x=0", 1)
+    i = s.rindex("\n}\n</script>")
+    s = s[:i] + "\n}\n" + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
+    s = s.replace('<div class="wrap">', open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read() + '<div id="app" hidden>\n<div class="wrap">', 1)
+    s = s.replace('<div id="lst" class="modal" hidden>', '</div>\n<div id="lst" class="modal" hidden>', 1)
+    s = s.replace('<title>Funil do Reel Pregador</title>', '<title>Funil do Reel Pregador</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
+    s = s.replace('.fundo[hidden],.modal[hidden]{display:none}', open(os.path.join(AQUI, 'trava.css'), encoding='utf-8').read() + '.fundo[hidden],.modal[hidden]{display:none}', 1)
+    s = '<!doctype html>\n<html lang="pt-BR">\n<head>\n' + s.replace('</style>\n', '</style>\n</head>\n<body>\n', 1) + '\n</body>\n</html>\n'
+    return s
+
+
+if __name__ == '__main__':
+    main()
