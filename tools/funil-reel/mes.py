@@ -2,7 +2,7 @@
 
 Chamado pelo build.py:  FUNIL_SENHA=... python3 tools/funil-reel/build.py --mes 2026-11
 """
-import os
+import os, re
 from datetime import datetime
 import build as B
 
@@ -83,6 +83,22 @@ def montar(F, mes, senha, n=3):
             fica = min(pb[0] for pb in com_reu)   # posts estão do mais novo (índice 0) para o mais velho
             for pb in g['p']:
                 if pb[0] != fica: pb[1] &= ~M_AG
+    # 📝 formulário por outro canal (anúncio, bio…): quem comentou sem formulário neste post mas já mandou um por outro caminho
+    # não é lead de "abordar no direct" — tem WhatsApp e muitas vezes dono no Lead Center (29/11/2026)
+    por_h = {}
+    for f in F['leads']:
+        h = B.handle(f.get('instagram'))
+        if not h: continue
+        for k in (h, re.sub(r'[._]', '', h)):
+            if k not in por_h or float(f.get('ts') or 0) > float(por_h[k].get('ts') or 0): por_h[k] = f
+    for g in pessoas.values():
+        if any((b >> 2) & 1 for _, b in g['p']) or g.get('old'): continue
+        f = por_h.get(g['u']) or por_h.get(re.sub(r'[._]', '', g['u']))
+        if not f: continue
+        g['fo'] = 1
+        if not g['n']: g['n'] = str(f.get('nome') or '').strip()[:60]
+        if not g.get('ct'): g['ct'] = B.contato(F, f)
+        if not g['fd']: g['fd'] = f.get('quando') or ''
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
