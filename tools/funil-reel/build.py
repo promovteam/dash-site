@@ -620,20 +620,24 @@ def trancar(s, dados, senha):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     mestre = os.environ.get('FUNIL_MESTRE', '')
     if not mestre: raise SystemExit('falta a variável FUNIL_MESTRE')
+    import gzip
     dk, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
-    ct = AESGCM(dk).encrypt(iv, dados.encode(), None)
+    # 29/11/2026: compacta ANTES de criptografar (depois de criptografado o gzip do GitHub Pages quase não reduz): todos os leads 14 MB -> 2 MB na rede
+    ct = AESGCM(dk).encrypt(iv, gzip.compress(dados.encode(), 9, mtime=0), None)
     us = []
     for nome in USUARIOS:
         sal = _SAIS.setdefault(nome, os.urandom(16))   # um sal por pessoa por rodada (a chave dela é calculada uma vez só)
         ku = chave_pessoa(nome, senha_de(nome, mestre, senha), sal); iu = os.urandom(12)
         us.append({'n': nome, 's': base64.b64encode(sal).decode(), 'i': base64.b64encode(iu).decode(), 'w': base64.b64encode(AESGCM(ku).encrypt(iu, dk, None)).decode()})
-    cofre = json.dumps({'n': 150000, 'i': base64.b64encode(iv).decode(), 'c': base64.b64encode(ct).decode(), 'u': us})
+    cofre = json.dumps({'n': 150000, 'z': 'gzip', 'i': base64.b64encode(iv).decode(), 'c': base64.b64encode(ct).decode(), 'u': us})
     a = s.index('<script id="dados" type="application/json">'); b = s.index('</script>', a) + len('</script>')
     s = s[:a] + '<script id="cofre" type="application/json">' + cofre + '</script>' + s[b:]
     s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\nconst _x=0", 1)
     i = s.rindex("\n}\n</script>")
     s = s[:i] + "\n}\n" + abordagem_js() + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
-    s = s.replace('<div class="wrap">', open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read() + '<div id="app" hidden>\n<div class="wrap">', 1)
+    tam = ('%.1f MB' % (len(cofre) * .76 / 1e6)).replace('.', ',') if len(cofre) > 400000 else ''   # ~ o que vem pela rede (base64 com gzip)
+    trava = open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read().replace('__NOMES__', json.dumps(USUARIOS, ensure_ascii=False)).replace(' (__TAM__)', ' (%s)' % tam if tam else '')
+    s = s.replace('<div class="wrap">', trava + '<div id="app" hidden>\n<div class="wrap">', 1)
     s = s.replace('<div id="lst" class="modal" hidden>', '</div>\n<div id="lst" class="modal" hidden>', 1)
     s = s.replace('</title>', '</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
     s = s.replace('.fundo[hidden],.modal[hidden]{display:none}', open(os.path.join(AQUI, 'trava.css'), encoding='utf-8').read() + '.fundo[hidden],.modal[hidden]{display:none}', 1)
