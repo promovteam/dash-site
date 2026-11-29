@@ -500,7 +500,7 @@ def escrever(D, saida, senha, template='template.html', extra=''):
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
-    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read()).encode()).hexdigest()[:16]
+    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + abordagem_js()).encode()).hexdigest()[:16]
     try: atual = open(saida, encoding='utf-8').read()
     except Exception: atual = ''
     if '<!-- v:%s -->' % impressao in atual:
@@ -565,6 +565,13 @@ def chave_pessoa(nome, senha, sal):
 _SAIS = {}
 
 
+def abordagem_js():
+    """Script do "Abordei" compartilhado, com o endereço do robô."""
+    idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+    url = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url)
+
+
 def trancar(s, dados, senha):
     """Tira os dados em claro, criptografa (AES-GCM) com uma chave nova e guarda essa chave embrulhada para cada pessoa da pré-venda."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -582,7 +589,7 @@ def trancar(s, dados, senha):
     s = s[:a] + '<script id="cofre" type="application/json">' + cofre + '</script>' + s[b:]
     s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\nconst _x=0", 1)
     i = s.rindex("\n}\n</script>")
-    s = s[:i] + "\n}\n" + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
+    s = s[:i] + "\n}\n" + abordagem_js() + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
     s = s.replace('<div class="wrap">', open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read() + '<div id="app" hidden>\n<div class="wrap">', 1)
     s = s.replace('<div id="lst" class="modal" hidden>', '</div>\n<div id="lst" class="modal" hidden>', 1)
     s = s.replace('</title>', '</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)

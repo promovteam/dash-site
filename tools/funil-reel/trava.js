@@ -17,7 +17,7 @@ sel.innerHTML='<option value="">Quem é você?</option>'+(C.u||[]).map(u=>`<opti
 const liberar=(D,nome)=>{tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
   const s=document.createElement('div');s.className='eu';s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+' · <a href="#" id="sair">Sair</a>';document.body.appendChild(s);
   document.getElementById('sair').onclick=e=>{e.preventDefault();try{sessionStorage.removeItem('funilAcesso')}catch(x){}location.reload()};
-  iniciar(D)};
+  iniciar(D);try{PV.carregar()}catch(e){}};
 let salva=null;try{salva=JSON.parse(sessionStorage.getItem('funilAcesso')||'null')}catch(e){}
 if(salva&&salva.n)abrir(salva.n,salva.s).then(D=>liberar(D,salva.n)).catch(()=>{try{sessionStorage.removeItem('funilAcesso')}catch(e){}});
 f.addEventListener('submit',async e=>{e.preventDefault();const n=sel.value,v=document.getElementById('trava-s').value.trim();

@@ -1,0 +1,224 @@
+// =====================================================================
+// PRÉ-VENDA: "Abordei" dos painéis de leads (promovteam.github.io/dash-site/funil/)
+// =====================================================================
+// O que faz:
+//   • pvAbordar   → a pessoa clica "Abordei" no painel: o lead fica DELA (ninguém mais consegue pegar),
+//                   vira dono dela no Lead Center e ganha a etiqueta "abordado".
+//   • pvDesfazer  → a própria pessoa (ou o Admin) desfaz. No Lead Center o dono continua como está.
+//   • pvAbordagens→ lista quem abordou quem (o painel lê ao abrir e a cada 2 minutos).
+//   • pvVigia     → a cada 10 minutos olha as conversas no Lead Center: se alguém do time mandou mensagem
+//                   para um lead ainda não abordado, marca como abordado por essa pessoa.
+// Regras: lead sem dono ou com dono "Equipe Promov" está livre; dono que é outra pessoa do time trava.
+// Tudo fica na aba "Abordagens Pré-venda" da planilha do dash (uma linha por ação; a última vale).
+//
+// INSTALAR (uma vez):
+//   1) Propriedades do script → adicionar FUNIL_MESTRE (a senha-mestra dos painéis) e FUNIL_SENHA (a senha do Admin).
+//   2) No Código.gs, dentro do doGet, logo depois da linha   action = data.action || action;
+//      colar:   if (/^pv(Abordagens|Abordar|Desfazer)$/.test(String(action || ''))) return respond(pvRota(action, data));
+//   3) Rodar uma vez a função pvInstalar (cria o gatilho de 10 em 10 minutos do pvVigia).
+//   4) Implantar → Gerenciar implantações → editar a implantação atual → Nova versão.
+
+var PV_ABA = 'Abordagens Pré-venda';
+var PV_CAB = ['Quando', 'Chave', 'Telefone (fim)', 'Contato Lead Center', 'Quem', 'Origem', 'Situação', 'Nome do lead', 'Lead Center'];
+var PV_USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João'];
+// nome no painel → usuário no Lead Center (quem não está aqui fica só com a marcação, sem trocar o dono)
+var PV_DONO_LC = { 'Selina': 'Selina Souza', 'Ismael': 'Ismael Lazaro', 'João Victor': 'João Victor', 'Bruno Pardim': 'Bruno Pardim', 'Sarah': 'Sara' };
+var PV_LIVRES = ['equipe promov'];
+var PV_ETIQUETA = 'abordado';
+var PV_CACHE = 'pv_lista_v1';
+
+function pvRota(action, data) {
+  data = data || {};
+  var eu = pvQuem_(data);
+  if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
+  try {
+    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_() };
+    if (action === 'pvAbordar') return pvAbordar_(eu, data);
+    if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
+  } catch (e) { return { success: false, error: String((e && e.message) || e) }; }
+  return { success: false, error: 'ação desconhecida' };
+}
+
+// mesma conta do gerador dos painéis: HMAC-SHA256(FUNIL_MESTRE, nome) → 8 letras "xxxx-xxxx"
+function pvSenhaDe_(nome) {
+  var pr = PropertiesService.getScriptProperties();
+  if (nome === 'Admin') return String(pr.getProperty('FUNIL_SENHA') || '') || null;
+  var m = String(pr.getProperty('FUNIL_MESTRE') || '');
+  if (!m) return null;
+  var d = Utilities.computeHmacSha256Signature(Utilities.newBlob(nome).getBytes(), Utilities.newBlob(m).getBytes());
+  var a = 'abcdefghjkmnpqrstuvwxyz23456789', t = '';
+  for (var i = 0; i < 8; i++) t += a.charAt((d[i] & 255) % a.length);
+  return t.slice(0, 4) + '-' + t.slice(4);
+}
+function pvQuem_(data) {
+  var n = String(data.n || ''), s = String(data.s || '').trim();
+  if (!n || !s) return '';
+  if (n !== 'Admin' && PV_USUARIOS.indexOf(n) < 0) return '';
+  var certa = pvSenhaDe_(n);
+  return certa && s === certa ? n : '';
+}
+
+function pvAba_() {
+  var ss = SpreadsheetApp.openById(ZAP_PLANILHA), a = ss.getSheetByName(PV_ABA);
+  if (!a) { a = ss.insertSheet(PV_ABA); a.appendRow(PV_CAB); a.setFrozenRows(1); }
+  return a;
+}
+function pvChaveNome_(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// situação atual: a última linha de cada lead vale (abordado ou desfeito)
+function pvLista_(semCache) {
+  var ck = CacheService.getScriptCache();
+  if (!semCache) { var c = ck.get(PV_CACHE); if (c) { try { return JSON.parse(c); } catch (e) {} } }
+  var a = pvAba_(), n = a.getLastRow(), L = {}, ordem = [];
+  if (n > 1) {
+    a.getRange(2, 1, n - 1, 7).getValues().forEach(function (r) {
+      var k = String(r[1] || '') || (r[2] ? 't' + String(r[2]) : '') || (r[3] ? 'c' + String(r[3]) : '');
+      if (!k) return;
+      if (String(r[6]) === 'desfeita') { delete L[k]; return; }
+      if (!L[k]) ordem.push(k);
+      L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: String(r[5] || ''),
+               em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') };
+    });
+  }
+  var out = ordem.filter(function (k) { return L[k]; }).map(function (k) { return L[k]; });
+  try { ck.put(PV_CACHE, JSON.stringify(out), 120); } catch (e) {}
+  return out;
+}
+function pvAchar_(lista, k, t, c) {
+  for (var i = 0; i < lista.length; i++) {
+    var x = lista[i];
+    if ((k && x.k === k) || (t && x.t === t) || (c && x.c === c)) return x;
+  }
+  return null;
+}
+function pvLimpo_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]/g, ' ').slice(0, max || 80); }
+
+function pvAbordar_(eu, data) {
+  if (eu === 'Admin') return { success: false, error: 'o acesso Admin só olha; entre com o seu nome para abordar' };
+  var k = pvLimpo_(data.k, 90), t = String(data.t || '').replace(/\D/g, '').slice(-8), c = pvLimpo_(data.c, 60).replace(/[^0-9A-Za-z_-]/g, ''), nome = pvLimpo_(data.nome, 80);
+  if (!k && !t && !c) return { success: false, error: 'lead sem identificação' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
+  try {
+    var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
+    if (ja && ja.q !== eu) return { success: false, ocupado: true, quem: ja.q, lista: lista };
+    if (ja) return { success: true, lista: lista };
+    // Lead Center: o dono atual manda
+    var lc = '';
+    if (c) {
+      var deals = clintGet('/v1/deals?contact_id=' + encodeURIComponent(c));
+      if (deals && deals.erro) lc = 'não li o negócio (' + deals.erro + ')';
+      var neg = null;
+      ((deals && deals.data) || []).forEach(function (d) { if (!neg || String(d.updated_at || '') > String(neg.updated_at || '')) neg = d; });
+      var dono = neg ? ((neg.user || {}).full_name || (neg.user || {}).email || '') : '';
+      var meu = PV_DONO_LC[eu] || '';
+      var livre = !dono || PV_LIVRES.indexOf(pvChaveNome_(dono)) >= 0;
+      if (!livre && (!meu || pvChaveNome_(dono) !== pvChaveNome_(meu)))
+        return { success: false, ocupado: true, quem: dono + ' (dono no Lead Center)', lista: lista };
+      if (neg && meu && livre) {
+        var md = clintMudarDono(neg.id, meu, eu + ' (painel pré-venda)', dono, '', nome);
+        lc = md && md.success ? 'dono → ' + meu : 'não troquei o dono (' + ((md && md.error) || 'erro') + ')';
+      } else if (neg && meu) lc = 'já era dono';
+      else if (!meu) lc = 'sem usuário no Lead Center';
+      try { var tg = clintPost('/v1/contacts/' + encodeURIComponent(c) + '/tags', [PV_ETIQUETA]); lc += tg && tg.erro ? ' · etiqueta: erro ' + tg.erro : ' · etiqueta ok'; } catch (eT) {}
+    }
+    pvAba_().appendRow([new Date(), k, t, c, eu, 'painel', 'abordado', nome, lc]);
+    CacheService.getScriptCache().remove(PV_CACHE);
+    return { success: true, lc: lc, lista: pvLista_(true) };
+  } finally { lock.releaseLock(); }
+}
+
+function pvDesfazer_(eu, data) {
+  var k = pvLimpo_(data.k, 90), t = String(data.t || '').replace(/\D/g, '').slice(-8), c = pvLimpo_(data.c, 60).replace(/[^0-9A-Za-z_-]/g, '');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
+  try {
+    var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
+    if (!ja) return { success: true, lista: lista };
+    if (ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode desfazer', lista: lista };
+    pvAba_().appendRow([new Date(), ja.k, ja.t, ja.c, ja.q, 'desfeito por ' + eu, 'desfeita', '', '']);
+    CacheService.getScriptCache().remove(PV_CACHE);
+    return { success: true, lista: pvLista_(true) };
+  } finally { lock.releaseLock(); }
+}
+
+// ⏱️ a cada 10 minutos: mensagem mandada por alguém do time pelo Lead Center = lead abordado por essa pessoa
+var PV_VIGIA_LOTE = 150;
+function pvVigia() {
+  var h = parseInt(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'), 10);
+  if (h < 7 || h > 22) return { pulado: 'fora do horário' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { pulado: 'ocupado' };
+  try {
+    var pr = PropertiesService.getScriptProperties();
+    var desde = Number(pr.getProperty('PV_VIGIA_DESDE') || 0);
+    if (!desde) { desde = Date.now() - 30 * 86400000; pr.setProperty('PV_VIGIA_DESDE', String(desde)); }   // primeira vez: últimos 30 dias
+    var painel = clintPainel();
+    if (!painel || !painel.success) return { erro: 'painel do Lead Center indisponível' };
+    var nomes = {};   // user_id → nome no painel (ou o nome do Lead Center)
+    (painel.donosIds || []).forEach(function (u, i) {
+      var lcNome = String((painel.donos || [])[i] || ''), kk = pvChaveNome_(lcNome), nm = '';
+      if (PV_LIVRES.indexOf(kk) >= 0) return;
+      Object.keys(PV_DONO_LC).forEach(function (p) { if (pvChaveNome_(PV_DONO_LC[p]) === kk) nm = p; });
+      nomes[String(u)] = nm || lcNome;
+    });
+    var lista = pvLista_(true), tem = {};
+    lista.forEach(function (x) { if (x.t) tem['t' + x.t] = 1; if (x.c) tem['c' + x.c] = 1; });
+    var fila = [];
+    Object.keys(painel.mapa || {}).forEach(function (t8) {
+      var v = painel.mapa[t8];
+      if (!v || !v[2] || tem['t' + t8] || tem['c' + v[2]]) return;
+      fila.push([t8, String(v[2]), String(v[3] || '')]);
+    });
+    fila.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var pos = Number(pr.getProperty('PV_VIGIA_POS') || 0) % Math.max(fila.length, 1);
+    var lote = fila.slice(pos, pos + PV_VIGIA_LOTE);
+    pr.setProperty('PV_VIGIA_POS', String(pos + lote.length >= fila.length ? 0 : pos + lote.length));
+    if (!lote.length) return { conferidos: 0 };
+    var R = clintGetVarios(lote.map(function (x) { return '/v2/chats/contact/' + encodeURIComponent(x[1]); }));
+    var pedidos = [], dono = [];
+    R.forEach(function (r, i) {
+      ((r && r.data) || []).forEach(function (ch) {
+        var ult = new Date(ch.last_message_at || ch.updated_at || 0).getTime();
+        if (ult && ult < desde) return;
+        pedidos.push('/v2/messages/chat/' + encodeURIComponent(ch.id) + '?limit=100'); dono.push(i);
+      });
+    });
+    var MS = pedidos.length ? clintGetVarios(pedidos) : [], achou = {};
+    MS.forEach(function (m, j) {
+      ((m && m.data) || []).forEach(function (msg) {
+        if (!msg.user_id || String(msg.type || '').toUpperCase() === 'CUSTOMER') return;
+        var q = nomes[String(msg.user_id)], t = new Date(msg.created_at || 0).getTime();
+        if (!q || !t || t < desde) return;
+        var i = dono[j];
+        if (!achou[i] || t < achou[i].t) achou[i] = { q: q, t: t };
+      });
+    });
+    var novas = [];
+    Object.keys(achou).forEach(function (i) {
+      var x = lote[i], a = achou[i];
+      novas.push([new Date(a.t), '', x[0], x[1], a.q, 'lead center', 'abordado', x[2], 'mensagem pelo Lead Center']);
+    });
+    if (novas.length) {
+      var aba = pvAba_();
+      aba.getRange(aba.getLastRow() + 1, 1, novas.length, PV_CAB.length).setValues(novas);
+      CacheService.getScriptCache().remove(PV_CACHE);
+    }
+    return { conferidos: lote.length, achados: novas.length, naFila: fila.length };
+  } finally { lock.releaseLock(); }
+}
+
+function pvInstalar() {
+  ScriptApp.getProjectTriggers().forEach(function (g) { if (g.getHandlerFunction() === 'pvVigia') ScriptApp.deleteTrigger(g); });
+  ScriptApp.newTrigger('pvVigia').timeBased().everyMinutes(10).create();
+  pvAba_();
+  return 'ok: aba "' + PV_ABA + '" pronta e pvVigia de 10 em 10 minutos';
+}
+
+// teste rápido no editor: confere se a senha-mestra bate (mostra só se deu certo, nunca a senha)
+function pvTestarSenhas() {
+  var ok = PV_USUARIOS.filter(function (n) { return !!pvSenhaDe_(n); }).length;
+  return ok === PV_USUARIOS.length ? 'FUNIL_MESTRE configurada (' + ok + ' pessoas)' : 'falta a propriedade FUNIL_MESTRE';
+}

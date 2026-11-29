@@ -164,7 +164,20 @@ def montar(F, canal, mes, n, senha):
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
+    if canal == 'todos': abordagem(out, senha, D['meta']['at'])
     return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
+
+
+def abordagem(pessoas, senha, at):
+    """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'inv', 'rd', 'no', 'so')
+    P = []
+    for p in pessoas:
+        if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
+        P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
+    D = {'meta': {'at': at}, 'pessoas': P}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
+    print('Abordagem do time: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
 
 
 def hub(F, mes, senha, resumo):
