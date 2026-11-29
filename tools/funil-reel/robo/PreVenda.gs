@@ -38,16 +38,25 @@ var PV_DONO_LC = { 'Selina': 'Selina Souza', 'Ismael': 'Ismael Lazaro', 'João V
 var PV_LIVRES = ['equipe promov'];
 var PV_ETIQUETA = 'abordado';
 var PV_CACHE = 'pv_lista_v2';
-var PV_PRAZO_DIAS = 7;   // quanto tempo o lead fica com quem abordou (fora reunião)
-var PV_PRAZO_POR = { 'Sarah': 14, 'Tony Londe': 10, 'Tony': 10, 'Wesllene': 10, 'Bruno Pardim': 10, 'Bruno': 10 };   // social selling 14 dias; closer 10 dias depois da reunião
-function pvPrazo_(q) { return (PV_PRAZO_POR[q] || PV_PRAZO_DIAS) * 86400000; }
+var PV_PRAZO_DIAS = 7;        // SDR: dias com o lead depois do Abordei (e depois da reunião que marcou)
+var PV_PRAZO_SS = 14;         // social selling
+var PV_PRAZO_CLOSER = 10;     // closer: dias depois da reunião em que o lead compareceu e não comprou
+var PV_SO_SS = ['Sarah'];     // quem aborda sempre como social selling (a Selina escolhe no painel)
+function pvPrazo_(q) { return (PV_SO_SS.indexOf(q) >= 0 ? PV_PRAZO_SS : PV_PRAZO_DIAS) * 86400000; }
+// prazo de uma abordagem: pela forma como foi pega (social selling / closer) ou pela pessoa
+function pvPrazoDe_(x) { var o = String(x.o || ''); return (/social selling/.test(o) ? PV_PRAZO_SS : /closer/.test(o) ? PV_PRAZO_CLOSER : 0) * 86400000 || pvPrazo_(x.q); }
+// mesma pessoa? nome inteiro igual, ou um só primeiro nome ("Tony" = "Tony Londe")
+function pvMesma_(a, b) { var x = pvChaveNome_(a), y = pvChaveNome_(b); if (!x || !y) return false; if (x === y) return true;
+  return (x.indexOf(' ') < 0 && y.split(' ')[0] === x) || (y.indexOf(' ') < 0 && x.split(' ')[0] === y); }
+var PV_LIB_ = {};
+function pvLib_(k, r, em0) { var tm = new Date(em0).getTime(); PV_LIB_[k] = tm; if (r[2]) PV_LIB_['t' + r[2]] = tm; if (r[3]) PV_LIB_['c' + r[3]] = tm; }   // chave → quando o lead foi liberado/desqualificado por último (o pvVigia não pega de volta com mensagem antiga)
 
 function pvRota(action, data) {
   data = data || {};
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_(), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_() };
+    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_() };
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
@@ -90,7 +99,7 @@ function pvLista_(semCache) {
   var a = pvAba_(), n = a.getLastRow(), L = {}, ordem = [], DQ = {}, PD = {};
   if (n > 1) {
     a.getRange(2, 1, n - 1, 9).getValues().forEach(function (r) {
-      var k = String(r[1] || '') || (r[2] ? 't' + String(r[2]) : '') || (r[3] ? 'c' + String(r[3]) : '');
+      var k = (r[2] ? 't' + String(r[2]) : '') || String(r[1] || '') || (r[3] ? 'c' + String(r[3]) : '');   // pelo telefone quando tem: painel e Lead Center caem na mesma chave
       if (!k) return;
       var sit = String(r[6]), em0 = r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '');
       if (sit === 'pedido') { PD[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), mo: String(r[5] || ''), nm: String(r[7] || ''), d: Number(r[8]) || 7, em: em0 }; return; }
@@ -99,41 +108,47 @@ function pvLista_(semCache) {
         delete PD[k]; var dd = Number(r[8]) || 7;
         if (L[k] && L[k].q === String(r[4])) { L[k].x = (L[k].x || 0) + dd; return; }
         if (!L[k]) ordem.push(k);
-        L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: 'mais tempo', em: em0, x: dd - pvPrazo_(String(r[4])) / 86400000 };
+        var mA = String(r[5]).match(/ate=(\d+)/);   // lead que estava com a pessoa pela reunião: novo prazo fixo
+        L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: 'mais tempo', em: em0, fix: mA ? Number(mA[1]) : new Date(em0).getTime() + dd * 86400000 };
         delete DQ[k]; return;
       }
-      if (sit === 'desfeita') { delete L[k]; delete PD[k]; return; }
-      if (String(r[6]) === 'desqualificado') { delete L[k]; DQ[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), mo: String(r[5] || ''), nm: String(r[7] || ''), em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') }; return; }
+      if (sit === 'desfeita') { delete L[k]; delete PD[k]; pvLib_(k, r, em0); return; }
+      if (String(r[6]) === 'desqualificado') { delete L[k]; delete PD[k]; pvLib_(k, r, em0); DQ[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), mo: String(r[5] || ''), nm: String(r[7] || ''), em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') }; return; }
       delete DQ[k];
+      if (PD[k] && PD[k].q !== String(r[4])) delete PD[k];   // o lead mudou de mãos: o pedido antigo cai
       if (!L[k]) ordem.push(k);
       L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: String(r[5] || ''),
                em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') };
     });
   }
   var agora = Date.now();   // abordagem vencida (7 dias; social selling 14) deixa o lead livre
-  var fim = function (x) { return new Date(x.em).getTime() + pvPrazo_(x.q) + (x.x || 0) * 86400000; };
+  var fim = function (x) { return x.fix || (new Date(x.em).getTime() + pvPrazoDe_(x) + (x.x || 0) * 86400000); };
   var visto = {};   // um lead liberado e pego de novo entra duas vezes em ordem: fica uma
   var out = ordem.filter(function (k) { if (visto[k]) return false; visto[k] = 1; return L[k] && fim(L[k]) > agora; }).map(function (k) {
     var x = L[k]; x.ate = new Date(fim(x)).toISOString(); return x; });
   var dq = Object.keys(DQ).map(function (k) { return DQ[k]; }).filter(function (x) { return new Date(x.em).getTime() >= Date.now() - 90 * 86400000; });
   var pd = Object.keys(PD).map(function (k) { return PD[k]; });
-  try { ck.put(PV_CACHE, JSON.stringify(out), 120); ck.put(PV_CACHE + '_dq', JSON.stringify(dq), 120); ck.put(PV_CACHE + '_pd', JSON.stringify(pd), 120); } catch (e) {}
+  try { ck.put(PV_CACHE, JSON.stringify(out), 120); } catch (e) {}   // cada um no seu try: lista grande não derruba as outras
+  try { ck.put(PV_CACHE + '_dq', JSON.stringify(dq), 120); } catch (e) {}
+  try { ck.put(PV_CACHE + '_pd', JSON.stringify(pd), 120); } catch (e) {}
+  PV_ULT_ = { dq: dq, pd: pd };
   return out;
 }
 // desqualificados dos últimos 90 dias (quem desqualificou, motivo, quando) — outra pessoa pode recuperar
+var PV_ULT_ = null;
 function pvDesq_() {
   var c = CacheService.getScriptCache().get(PV_CACHE + '_dq');
   if (c) { try { return JSON.parse(c); } catch (e) {} }
   pvLista_(true);
-  try { return JSON.parse(CacheService.getScriptCache().get(PV_CACHE + '_dq') || '[]'); } catch (e) { return []; }
+  return (PV_ULT_ && PV_ULT_.dq) || [];
 }
 function pvPedidos_() {
   var c = CacheService.getScriptCache().get(PV_CACHE + '_pd');
   if (c) { try { return JSON.parse(c); } catch (e) {} }
   pvLista_(true);
-  try { return JSON.parse(CacheService.getScriptCache().get(PV_CACHE + '_pd') || '[]'); } catch (e) { return []; }
+  return (PV_ULT_ && PV_ULT_.pd) || [];
 }
-function pvLimparCache_() { var ck = CacheService.getScriptCache(); ck.remove(PV_CACHE); ck.remove(PV_CACHE + '_dq'); ck.remove(PV_CACHE + '_pd'); }
+function pvLimparCache_() { var ck = CacheService.getScriptCache(); ck.remove(PV_CACHE); ck.remove(PV_CACHE + '_dq'); ck.remove(PV_CACHE + '_pd'); ck.remove('pv_reun_v2'); }
 function pvAchar_(lista, k, t, c) {
   for (var i = 0; i < lista.length; i++) {
     var x = lista[i];
@@ -157,7 +172,8 @@ function pvReunioes_() {
       if (!pm && iC >= 0 && /nao vendido|estorno/.test(st) && v[i][iC]) q = String(v[i][iC]).trim();   // compareceu e não comprou: fica com o closer
       var d = iD >= 0 ? v[i][iD] : '', dm = d instanceof Date ? d.getTime() : 0;
       if (!dm) { var m = String(d || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); if (m) dm = new Date(+m[3], +m[2] - 1, +m[1]).getTime(); }
-      var ate = dm ? dm + 86400000 + pvPrazo_(q) : agora + 86400000;
+      var cl = !pm && iC >= 0 && /nao vendido|estorno/.test(st) && v[i][iC];
+      var ate = dm ? dm + 86400000 + (cl ? PV_PRAZO_CLOSER * 86400000 : pvPrazo_(q)) : agora + 86400000;
       var x = M[t];
       if (x && x.pm) continue;   // já fica de vez
       if (pm) M[t] = { q: q, pm: 1, ate: 0 };
@@ -176,11 +192,13 @@ function pvAbordar_(eu, data) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
   try {
+    CacheService.getScriptCache().remove('pv_reun_v2');   // reunião recém-lançada na aba Vendas já vale
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (ja && ja.q !== eu) return { success: false, ocupado: true, quem: ja.q, lista: lista };
     if (ja) return { success: true, lista: lista };
     var reu = t ? pvReunioes_()[t] : null;
-    if (reu) return { success: false, ocupado: true, quem: reu.q + (reu.pm ? ' (comprou ou tem bloqueio)' : ' (reunião: fica até 7 dias depois dela)'), lista: lista };
+    if (reu && !pvMesma_(reu.q, eu)) return { success: false, ocupado: true, quem: reu.q + (reu.pm ? ' (comprou ou tem bloqueio)' : ' (reunião: fica com ' + reu.q + ' até ' + Utilities.formatDate(new Date(reu.ate), 'America/Sao_Paulo', 'dd/MM') + ')'), lista: lista };
+    var papel = String(data.papel || ''), orig = papel === 'ss' || (!papel && PV_SO_SS.indexOf(eu) >= 0) ? 'painel · social selling' : papel === 'closer' ? 'painel · closer' : 'painel';
     // Lead Center: quem pega um lead livre vira o dono lá (o dono antigo não trava mais: vale a regra dos 7 dias)
     var lc = '';
     if (c) {
@@ -198,7 +216,7 @@ function pvAbordar_(eu, data) {
       else if (!meu) lc = 'sem usuário no Lead Center';
       try { var tg = clintPost('/v1/contacts/' + encodeURIComponent(c) + '/tags', [PV_ETIQUETA]); lc += tg && tg.erro ? ' · etiqueta: erro ' + tg.erro : ' · etiqueta ok'; } catch (eT) {}
     }
-    pvAba_().appendRow([new Date(), k, t, c, eu, 'painel', 'abordado', nome, lc]);
+    pvAba_().appendRow([new Date(), k, t, c, eu, orig, 'abordado', nome, lc]);
     CacheService.getScriptCache().remove(PV_CACHE); CacheService.getScriptCache().remove(PV_CACHE + '_dq');
     return { success: true, lc: lc, lista: pvLista_(true), desq: pvDesq_() };
   } finally { lock.releaseLock(); }
@@ -212,7 +230,7 @@ function pvDesfazer_(eu, data) {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (data.pedir) {   // ⏳ pedir mais tempo: quem está com o lead (pelo Abordei ou pela reunião que marcou/atendeu)
       var dias = Math.max(1, Math.min(30, Number(data.dias) || 7)), reu = t ? pvReunioes_()[t] : null;
-      var meu = (ja && ja.q === eu) || (!ja && reu && !reu.pm && pvChaveNome_(reu.q).split(' ')[0] === pvChaveNome_(eu).split(' ')[0]);
+      var meu = (ja && ja.q === eu) || (!ja && reu && !reu.pm && pvMesma_(reu.q, eu));
       if (!meu) return { success: false, error: 'só quem está com o lead pode pedir mais tempo', lista: lista };
       pvAba_().appendRow([new Date(), (ja && ja.k) || k, (ja && ja.t) || t, (ja && ja.c) || c, eu, pvLimpo_(data.motivo, 120) || 'sem motivo', 'pedido', pvLimpo_(data.nome, 80), dias]);
       pvLimparCache_();
@@ -223,14 +241,21 @@ function pvDesfazer_(eu, data) {
       var pds = pvPedidos_(), pd = null;
       pds.forEach(function (x) { if ((k && x.k === k) || (t && x.t === t) || (c && x.c === c)) pd = x; });
       if (!pd) return { success: false, error: 'pedido não encontrado (já foi decidido?)', lista: lista, pedidos: pds };
-      if (data.aprovar) pvAba_().appendRow([new Date(), pd.k, pd.t, pd.c, pd.q, 'mais tempo: +' + pd.d + ' dias (aprovado pelo Admin)', 'abordado', pd.nm, pd.d]);
+      var jaP = pvAchar_(lista, pd.k, pd.t, pd.c), reuP = pd.t ? pvReunioes_()[pd.t] : null;
+      var segue = (jaP && jaP.q === pd.q) || (!jaP && reuP && !reuP.pm && pvMesma_(reuP.q, pd.q));
+      if (data.aprovar && !segue) { pvAba_().appendRow([new Date(), pd.k, pd.t, pd.c, pd.q, 'pedido caiu: o lead não está mais com ' + pd.q, 'negado', pd.nm, '']); pvLimparCache_();
+        return { success: false, error: 'o lead não está mais com ' + pd.q + '; o pedido foi encerrado', lista: pvLista_(true), pedidos: pvPedidos_() }; }
+      if (data.aprovar) pvAba_().appendRow([new Date(), pd.k, pd.t, pd.c, pd.q, 'mais tempo: +' + pd.d + ' dias (aprovado pelo Admin)' + (jaP ? '' : ' ate=' + (reuP.ate + pd.d * 86400000)), 'abordado', pd.nm, pd.d]);
       else pvAba_().appendRow([new Date(), pd.k, pd.t, pd.c, pd.q, 'pedido negado pelo Admin', 'negado', pd.nm, '']);
       pvLimparCache_();
       return { success: true, lista: pvLista_(true), pedidos: pvPedidos_() };
     }
     if (data.desq) {   // 🚫 desqualificar: só quem está com o lead (ou o Admin); lead livre ainda sem dono também pode
+      var reuD = !ja && t ? pvReunioes_()[t] : null;
       if (ja && ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode desqualificar', lista: lista };
-      if (eu === 'Admin' && !ja) return { success: false, error: 'o Admin só desqualifica lead que já está com alguém', lista: lista };
+      if (reuD && reuD.pm && eu !== 'Admin') return { success: false, error: 'lead que comprou ou tem bloqueio não se desqualifica', lista: lista };
+      if (reuD && !pvMesma_(reuD.q, eu) && eu !== 'Admin') return { success: false, error: 'só ' + reuD.q + ' (ou o Admin) pode desqualificar', lista: lista };
+      if (eu === 'Admin' && !ja && !reuD) return { success: false, error: 'o Admin só desqualifica lead que já está com alguém', lista: lista };
       var mo = pvLimpo_(data.motivo, 120) || 'sem motivo';
       pvAba_().appendRow([new Date(), (ja && ja.k) || k, (ja && ja.t) || t, (ja && ja.c) || c, eu, mo, 'desqualificado', pvLimpo_(data.nome, 80), '']);
       CacheService.getScriptCache().remove(PV_CACHE); CacheService.getScriptCache().remove(PV_CACHE + '_dq');
@@ -251,8 +276,9 @@ function pvTransferir_(eu, data) {
   if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
   try {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
+    if (!ja && t) { var reuT = pvReunioes_()[t]; if (reuT && !reuT.pm) ja = { k: k, t: t, c: c, q: reuT.q }; }   // lead que está com a pessoa pela reunião
     if (!ja) return { success: false, error: 'este lead ainda não foi abordado por ninguém', lista: lista };
-    if (ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode transferir', lista: lista };
+    if (!pvMesma_(ja.q, eu) && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode transferir', lista: lista };
     if (ja.q === para) return { success: true, lista: lista };
     var cc = ja.c || c, lc = '';
     if (cc) {
@@ -320,7 +346,10 @@ function pvVigia() {
         var q = nomes[String(msg.user_id)], t = new Date(msg.created_at || 0).getTime();
         if (!q || !t || t < desde) return;
         var i = dono[j];
-        if (!achou[i] || t < achou[i].t) achou[i] = { q: q, t: t };
+        if (t + pvPrazo_(q) < Date.now()) return;   // mensagem velha demais: o prazo já teria vencido
+        var lib = Math.max(PV_LIB_['t' + lote[i][0]] || 0, PV_LIB_['c' + lote[i][1]] || 0);
+        if (lib && t <= lib) return;   // o lead foi liberado/desqualificado depois dessa mensagem
+        if (!achou[i] || t > achou[i].t) achou[i] = { q: q, t: t };
       });
     });
     var novas = [];

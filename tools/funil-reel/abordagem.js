@@ -13,16 +13,16 @@ const PV=(()=>{
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   // 29/11/2026: o lead fica com quem abordou por 7 dias (fora reunião); depois fica livre para o próximo
   const PRAZO=7*86400000,PZ=__PRAZOS__;
-  const prazo=q=>(PZ[q]||7)*86400000;   // social selling fica 14 dias; SDR e closer, 7
+  const prazo=q=>(PZ[q]||7)*86400000,PAP=__PAPEIS__,papeisDe=n=>PAP[n]||[];   // social selling fica 14 dias; SDR e closer, 7
   const resta=c=>{if(!c||c.pm)return null;const f=c.ate?new Date(c.ate).getTime():c.em?new Date(c.em).getTime()+prazo(c.q):0;return f?Math.ceil((f-Date.now())/86400000):null};
   function guardar(l){if(!Array.isArray(l))return;l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
   function reu(o){const r=o.rv||o.vd||null;if(!(r&&(r.m||r.s||r.d)))return null;
-    const q=(r.a&&!r.pm&&!r.v&&r.c)?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
+    const cl=!!(r.a&&!r.pm&&!r.v&&r.c),q=cl?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
     if(r.pm||r.v)return Object.assign(b,{pm:1});
     if(!r.dt)return b;
-    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+prazo(q);if(Date.now()>ate)return null;
+    const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?10*86400000:prazo(q));if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
   function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
@@ -51,8 +51,10 @@ const PV=(()=>{
     const c=de(o);
     if(c&&c.q!==a.n&&a.n!=='Admin'){alert('Este lead já é de '+c.q+(c.o==='lead center'?' (mensagem pelo Lead Center)':'')+(quando(c)?' desde '+quando(c):'')+'. Ele fica com '+c.q+' por '+prazo(c.q)/86400000+' dias'+(resta(c)!=null?' (faltam '+Math.max(resta(c),0)+')':'')+'; depois fica livre. Antes disso só '+c.q+' ou o Admin podem transferir.');return}
     if(c){menu(b,o,c,a);return}
+    const ps=papeisDe(a.n);
+    if(!o._papel&&ps.includes('sdr')&&ps.includes('ss')){escolherPapel(b,o,a);return}
     const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você por '+prazo(a.n)/86400000+' dias.'))return;
-    enviar(b,o,a,{action:'pvAbordar'})}
+    enviar(b,o,a,{action:'pvAbordar',papel:o._papel||(ps.length===1&&ps[0]==='closer'?'closer':ps[0]==='ss'?'ss':'')});o._papel=''}
   function enviar(b,o,a,extra){
     const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
     jsonp(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
@@ -79,6 +81,10 @@ const PV=(()=>{
       box.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo})})};
     m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
+  // quem é SDR e social selling escolhe como está abordando (7 ou 14 dias)
+  function escolherPapel(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Como você está abordando"><b>Como você está abordando?</b><p>O prazo com o lead depende do jeito.</p><div class="pvm-b"><button type="button" class="ab ok" data-pp="sdr">SDR · 7 dias</button><button type="button" class="ab ok" data-pp="ss">Social selling · 14 dias</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div></div>`;
+    document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x'){m.remove();return}const p=e.target.closest('[data-pp]');if(p){m.remove();o._papel=p.dataset.pp;cliqueO(b,o)}})}
   // ⏳ pedir mais tempo ao Admin
   const MOT_T=['Em negociação','Aguardando retorno do lead','Reunião remarcada','Lead pediu para falar depois','Outro'];
   function menuTempo(b,o,a,c){
@@ -106,5 +112,5 @@ const PV=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   const respC=c=>c?(R[c]||null):null;
-  return {pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();

@@ -250,6 +250,8 @@ def carregar(leads_path=None):
                             'etapa': etapas[v[1]] if isinstance(v[1], int) and 0 <= v[1] < len(etapas) else ''}
     except Exception as e:
         print('aviso: Lead Center indisponível (%s)' % e)
+    global FOTOS   # 📸 foto de perfil do Instagram (aba IG Perfis: id do arquivo no Drive, igual ao dash)
+    FOTOS = {k: (v.get('Foto') or '').strip() for k, v in F['perfis'].items() if (v.get('Foto') or '').strip()}
     F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
     F['tels'], F['nomes'] = {}, {}
     for r in F['leads']:
@@ -515,8 +517,14 @@ def montar_post(F, codigo):
     return D
 
 
+FOTOS = {}
+
+
 def escrever(D, saida, senha, template='template.html', extra=''):
     import hashlib
+    if FOTOS and 'fotos' not in D:   # só as fotos de quem aparece nesta página
+        us = set(re.findall(r'"u": ?"([^"]+)"', json.dumps(D, ensure_ascii=False)))
+        D = dict(D, fotos={u: FOTOS[u] for u in us if u in FOTOS})
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
@@ -566,8 +574,8 @@ def main():
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
-PAPEIS = {'Selina': 'sdr', 'Ismael': 'sdr', 'Luana': 'sdr', 'João Victor': 'sdr', 'Sarah': 'ss',
-          'Tony Londe': 'closer', 'Wesllene': 'closer', 'Bruno Pardim': 'closer'}
+PAPEIS = {'Selina': ['sdr', 'ss'], 'Ismael': ['sdr'], 'Luana': ['sdr'], 'João Victor': ['sdr'], 'Sarah': ['ss', 'closer'],
+          'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: social selling e closer
 PRAZO_PAPEL = {'sdr': 7, 'closer': 10, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 10 depois da reunião; social selling: 14)
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
 USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
@@ -602,7 +610,7 @@ ROBO_PV = 'https://script.google.com/macros/s/AKfycbzlHd_D7WicVK539E0aViRkBNftEU
 def abordagem_js():
     """Script do "Abordei" compartilhado, com o endereço do robô."""
     url = ROBO_PV
-    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: PRAZO_PAPEL.get(PAPEIS.get(n, ''), 7) for n in USUARIOS}, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: (14 if PAPEIS.get(n, [''])[0] == 'ss' else 7) for n in USUARIOS}, ensure_ascii=False)).replace('__PAPEIS__', json.dumps(PAPEIS, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
 
 
 def trancar(s, dados, senha):
