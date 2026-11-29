@@ -89,6 +89,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .ab.ag{background:rgba(255,209,102,.14);color:#ffd166;border-color:rgba(255,209,102,.4)}
 .cd-ft{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;border:2px solid rgba(120,255,200,.25);background:#101816}
 .fi{flex-wrap:wrap}
+.mt{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:0 0 12px}.mt-l{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) auto;gap:10px;align-items:center;margin:6px 0}.mt-l span{font-size:14px;color:var(--text2)}.mt-b{position:relative;height:12px;border-radius:999px;background:rgba(255,255,255,.07);overflow:visible}.mt-b i{display:block;height:100%;border-radius:999px;background:var(--g)}.mt-l.mei .mt-b i{background:#ffd166}.mt-l.atr .mt-b i{background:#ff6b6b}.mt-b u{position:absolute;top:-3px;width:2px;height:18px;background:#fff;opacity:.8}.mt-l b{font:700 18px 'Barlow Condensed',Inter,sans-serif;white-space:nowrap}.mt-l b small{color:var(--muted);font-weight:600}
 .fundo[hidden],.modal[hidden]{display:none}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow-y:auto}
 .mcx{width:min(1000px,100%);background:linear-gradient(160deg,rgba(25,195,125,.07),rgba(255,255,255,.01)),var(--panel);border:1px solid var(--border);border-radius:22px;padding:18px 18px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
@@ -509,13 +510,36 @@ function grSub(k,L,q){const n=f=>L.filter(f).length,j=a=>a.filter(Boolean).join(
   if(k==='pas'||k==='rec'){const u=[...new Set(L.map(x=>x.dono).filter(Boolean))];return u.length?'agora com '+u.slice(0,3).join(', ')+(u.length>3?' e mais '+(u.length-3):''):''}
   const v=n(x=>x.fim!=null&&x.fim<=2);return v?'⚠️ '+v+(v===1?' vence':' vencem')+' em até 2 dias':''}
 const grBtn=(q,gg,[k,rot,L,cls])=>{const s=grSub(k,L,q);return `<button type="button" class="gr${cls?' '+cls:''}" data-gq="${esc(q)}" data-gg="${gg}" data-gk="${k}"><span>${esc(rot)}${s?`<small${/^⚠️/.test(s)?' class="w"':''}>${esc(s)}</small>`:''}</span><b>${fmt(L.length)}</b></button>`};
+// 🎯 metas por pessoa: o Admin define; a pessoa e o Admin acompanham (semana começa na segunda)
+const MP={dia:'de hoje',semana:'da semana',mes:'do mês'};
+function iniMeta(p){const d=new Date();d.setHours(0,0,0,0);if(p==='semana'){const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w)}else if(p==='mes')d.setDate(1);return d.getTime()}
+function feitoMeta(q,p){const t0=iniMeta(p),a0=diaIso(t0),hj=diaIso(Date.now()),pq=pn1(q),cl=temVenda(q)&&!temPre(q);
+  const viv=PV.lista().filter(z=>z.q===q&&new Date(z.em).getTime()>=t0&&!/mais tempo|transferido/.test(z.o||'')).length;
+  const marc=HIST.filter(x=>x.a.q===q&&x.ts>=t0);
+  const reuCl=HIST.filter(x=>x.a.c&&pn1(x.a.c)===pq&&x.a.dt&&x.a.dt>=a0&&x.a.dt<=hj);
+  const base=cl?reuCl:HIST.filter(x=>x.a.q===q&&x.a.dt&&x.a.dt>=a0&&x.a.dt<=hj);
+  return {abd:viv+marc.length,reu:cl?reuCl.length:marc.length,comp:base.filter(x=>x.a.a).length,vend:base.filter(x=>x.a.v).length,fat:base.reduce((s,x)=>s+(x.a.v?x.a.vl||0:0),0)}}
+function metasHtml(q){const mt=(PV.metas()||{})[q],adm=PV.eu()==='Admin',voc=q===PV.eu();
+  if(!mt||!(mt.abd||mt.reu||mt.comp||mt.vend||mt.fat))return `<div class="mt"><div class="fun-h"><b>🎯 Metas</b>${adm?`<button type="button" class="ab ok" data-mtq="${esc(q)}">Definir metas de ${esc(q.split(' ')[0])}</button>`:''}</div><p class="nota">${adm?'Defina quanto '+esc(q.split(' ')[0])+' deve fazer por dia, semana ou mês. A pessoa vê aqui o quanto já fez.':'Ainda sem metas definidas pelo gestor.'}</p></div>`;
+  const f=feitoMeta(q,mt.periodo),hoje=new Date(),fim=new Date(iniMeta(mt.periodo));if(mt.periodo==='semana')fim.setDate(fim.getDate()+7);else if(mt.periodo==='mes')fim.setMonth(fim.getMonth()+1);else fim.setDate(fim.getDate()+1);
+  const tot=fim-iniMeta(mt.periodo),pas=Math.min(1,(hoje-iniMeta(mt.periodo))/tot),dr=Math.max(0,Math.ceil((fim-hoje)/86400000));
+  const L=[['abd','Abordagens'],['reu',temVenda(q)&&!temPre(q)?'Reuniões':'Reuniões marcadas'],['comp','Compareceram'],['vend','Vendas'],['fat','Faturamento']].filter(([k])=>mt[k]);
+  const lin=L.map(([k,r])=>{const v=f[k],m=mt[k],pc=Math.min(100,Math.round(v/m*100)),rit=pc>=Math.round(pas*100)?'ok':pc>=Math.round(pas*70)?'mei':'atr';
+    return `<div class="mt-l ${rit}"><span>${r}</span><div class="mt-b"><i style="width:${pc}%"></i><u style="left:${Math.round(pas*100)}%"></u></div><b>${k==='fat'?brl(v):fmt(v)} <small>/ ${k==='fat'?brl(m):fmt(m)}</small></b></div>`}).join('');
+  return `<div class="mt"><div class="fun-h"><b>🎯 Metas ${MP[mt.periodo]||''}${voc?'':' · '+esc(q)}</b>${adm?`<button type="button" class="ab" data-mtq="${esc(q)}">Editar</button>`:''}</div>${lin}<p class="nota">A marca branca mostra onde deveria estar hoje. Verde: no ritmo · amarelo: um pouco atrás · vermelho: atrasado. ${dr>1?'Faltam '+dr+' dias.':dr===1?'Falta 1 dia.':'Último dia.'}</p></div>`}
+function editarMeta(q){const mt=(PV.metas()||{})[q]||{periodo:'semana'};document.getElementById('pv-meta')?.remove();const m=document.createElement('div');m.id='pv-meta';m.className='pvm-fundo';
+  const cp=(k,r)=>`<label>${r}<input type="number" min="0" inputmode="numeric" id="mt-${k}" value="${mt[k]||''}" placeholder="0 = sem meta"></label>`;
+  m.innerHTML=`<div class="pvm" role="dialog" aria-label="Metas"><b>Metas de ${esc(q)}</b><label>Período<select id="mt-per"><option value="dia"${mt.periodo==='dia'?' selected':''}>Por dia</option><option value="semana"${mt.periodo==='semana'||!mt.periodo?' selected':''}>Por semana</option><option value="mes"${mt.periodo==='mes'?' selected':''}>Por mês</option></select></label>${cp('abd','Abordagens')}${cp('reu',temVenda(q)&&!temPre(q)?'Reuniões':'Reuniões marcadas')}${cp('comp','Compareceram')}${cp('vend','Vendas')}${cp('fat','Faturamento (R$)')}<div class="pvm-b"><button type="button" class="ab ok" id="mt-ok">Salvar</button><button type="button" class="ab" id="mt-x">Cancelar</button></div><small id="mt-msg"></small></div>`;
+  document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.id==='mt-x')m.remove()});
+  m.querySelector('#mt-ok').onclick=()=>{const g=k=>+(m.querySelector('#mt-'+k).value||0);m.querySelector('#mt-msg').textContent='Salvando…';
+    PV.salvarMeta(q,{periodo:m.querySelector('#mt-per').value,abd:g('abd'),reu:g('reu'),comp:g('comp'),vend:g('vend'),fat:g('fat')},d=>{if(d.success){m.remove();try{render()}catch(e){}}else m.querySelector('#mt-msg').textContent='Não deu: '+(d.error||'erro')})}}
 function funPessoa(){const el=document.getElementById('fun'),q=SM.q;if(!el)return;if(!q){el.innerHTML='';return}
   const eu=PV.eu(),voc=q===eu,ms=modos(q),G=grupos(q),per=(PER.find(p=>p[0]===S.per)||['',''])[1].toLowerCase();
   const chips=PER.map(([k,t])=>`<button type="button" class="chip${S.per===k?' on':''}" data-per="${k}">${t}</button>`).join('');
   const fun=ms.map(m=>{const I=funItens(q,m),vl=funVl(I,m),nv=I.filter(ETF[m][ETF[m].length-1][2]).length;
     return (ms.length>1?`<p class="fun-m">${m==='cl'?'🤝 Como closer':'🎯 Pré-venda'}</p>`:'')+funHtml(q,m)+`<p class="fun-v">${nv?`💰 <b>${brl(vl)}</b> em ${fmt(nv)} ${nv===1?'venda':'vendas'}`:'💰 Nenhuma venda '+(per==='tudo'?'ainda':'em '+per)}</p>`}).join('');
   const com=G.com.filter(g=>g[2].length),out=G.out.filter(g=>g[2].length);
-  el.innerHTML=`<div class="fun"><div class="fun-c"><div class="fun-h"><b>🔻 ${voc?'Seu funil':'Funil de '+esc(q)}</b><div class="grp">${chips}</div></div>${fun}
+  el.innerHTML=metasHtml(q)+`<div class="fun"><div class="fun-c"><div class="fun-h"><b>🔻 ${voc?'Seu funil':'Funil de '+esc(q)}</b><div class="grp">${chips}</div></div>${fun}
     <p class="nota">Toque numa etapa para ver os leads. ${ms.includes('pre')?'Abordados: “Assumir”, Lead Center e reuniões que '+(voc?'você marcou':'marcou')+'. Responderam: no Lead Center depois da abordagem ou com reunião.':''}${ms.includes('cl')?' Closer: reuniões '+(voc?'suas':'dele(a)')+' até hoje.':''}</p></div>
   <div class="fun-c"><div class="fun-h"><b>🙋 ${voc?'Com você':'Com '+esc(q)} agora<small>${fmt(G.nCom)}</small></b></div>
     ${com.length?com.map(g=>grBtn(q,'com',g)).join(''):`<p class="vazio">Nenhum lead no prazo agora.</p>`}${G.fx[2].length?grBtn(q,'com',G.fx):''}
@@ -663,6 +687,7 @@ document.addEventListener('click',ev=>{
   if(b.dataset.pmais){SP.n+=30;pool();return}
   if(b.dataset.pool!==undefined){const x=(window._poolL||[])[+b.dataset.pool];if(x){const o=x.p||{u:'',n:x.a.nm,ct:{w:x.a.w}};o._papel='closer';
     esperar(()=>{const c=PV.de(o);return c&&!c.r&&c.q===PV.eu()},()=>!b.disabled,'✓ '+nomeX(x)+' agora está com você por '+(PV.prazo(PV.eu())/86400000)+' dias.',1);PV.cliqueO(b,o)}return}
+  if(b.dataset.mtq!==undefined){editarMeta(b.dataset.mtq);return}
   if(b.dataset.rec!==undefined){const o=(window._dqL||[])[+b.dataset.rec];if(o)PV.cliqueO(b,o);return}
   if(b.dataset.ml!==undefined){SM.l=b.dataset.ml;SM.f='';SM.n=30;meus();return}
   if(b.dataset.mr!==undefined){SM.r=b.dataset.mr;SM.f='';SM.n=30;meus();return}
