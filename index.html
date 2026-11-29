@@ -6011,29 +6011,32 @@ function renderV2() {
     'Só quem já <b>pagou 100%</b> (status Vendido). Entrada e bloqueio ficam fora até pagar tudo. No canto: a conversão de quem apareceu (pagou tudo ÷ lead apareceu).',
     [ '<b>' + pconv(fPag, fComp) + '</b><small>de quem apareceu</small>', 'Pagou tudo ÷ lead apareceu: ' + fPag + ' de ' + fComp ]);
   // 29/11/2026 (pedido: "acrescenta o vendido / reunião" com o pacing do mês anterior no mesmo período)
+  // 29/11/2026 (pedido: "deve informar principalmente a média do valor vendido em reunião"): R$ vendido ÷ reuniões em que o lead apareceu
   h += (function () {
-    var vd = function (sn) { return sn === 'vendido'; };
-    function taxa(rows) { var c = rows.filter(function (r) { return isComp(r.sn); }).length, v = rows.filter(function (r) { return vd(r.sn); }).length; return c ? v / c * 100 : null; }
-    var tx = fComp ? fPag / fComp * 100 : null;
+    function nComp(rows) { return rows.filter(function (r) { return isComp(r.sn); }).length; }
+    var med = fComp ? mc.vdV / fComp : null, tx = fComp ? Math.round(fPag / fComp * 100) : null;
     var vs = '';
     if (PA) {
-      var ta = taxa(PA.agora), tb = taxa(PA.antes), dif = (ta != null && tb != null) ? Math.round(ta - tb) : null;
-      vs = '<div class="v2-mini-vs" title="' + PA.tit + '"><span class="v2-mini-t">' + PA.mes + ' no ' + PA.rot + '</span><div class="v2-mini-v"><b>' + (tb == null ? '—' : Math.round(tb) + '%') + '</b>'
-        + (dif == null ? '' : !dif ? '<span class="v2-vs eq">= igual</span>' : '<span class="v2-vs ' + (dif > 0 ? 'up' : 'dn') + '">' + (dif > 0 ? '▲ ' : '▼ ') + Math.abs(dif) + ' p.p.</span>') + '</div></div>';
+      var ca = nComp(PA.agora), cb = nComp(PA.antes);
+      var ma = ca ? PA.cg.vdV / ca : null, mb = cb ? PA.ca.vdV / cb : null;
+      vs = '<div class="v2-mini-vs" title="' + PA.tit + '"><span class="v2-mini-t">' + PA.mes + ' no ' + PA.rot + '</span><div class="v2-mini-v"><b>' + (mb == null ? '—' : v2moeda0(mb)) + '</b>'
+        + (ma == null || mb == null ? '' : v2vs(ma, mb)) + '</div></div>';
     }
     var hoje = new Date(), vals = [];
     for (var i = 5; i >= 0; i--) {
       var d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i);
       var rs = V2.rows.filter(function (r) { return soMeuLinha(r) && r.date && r.date.getFullYear() === d.getFullYear() && r.date.getMonth() === d.getMonth() && r.date.getDate() === d.getDate(); });
-      vals.push(taxa(rs) || 0);
+      var c = nComp(rs), v = rs.filter(function (r) { return r.sn === 'vendido'; }).reduce(function (a, r) { return a + (Number(r.valor) || 0); }, 0);
+      vals.push(c ? v / c : 0);
     }
-    var sp = '<div class="spark">'; vals.forEach(function (v) { sp += '<i style="height:' + Math.max(Math.round(v), 8) + '%"></i>'; }); sp += '</div>';
-    var info = 'Das reuniões em que o <b>lead apareceu</b>, quantas viraram <b>Vendido</b> (pagou 100%). Embaixo: a mesma taxa no mês passado até o mesmo ponto, e a diferença em pontos percentuais.';
+    var mx = Math.max.apply(null, vals) || 1, sp = '<div class="spark">';
+    vals.forEach(function (v) { sp += '<i style="height:' + Math.max(Math.round(v / mx * 100), 8) + '%"></i>'; }); sp += '</div>';
+    var info = 'Quanto cada reunião rende em média: <b>valor vendido</b> (status Vendido) ÷ reuniões em que o <b>lead apareceu</b>. Embaixo: a mesma média no mês passado até o mesmo ponto.';
     return '<div class="glass click" style="--halo:rgba(61,220,151,.14);--tint:#3ddc97;position:relative;" onclick="abrirB(\'pagaram\')">'
       + '<div class="g-label">' + _sm('Vendido / reunião', 'Vendido / reunião (suas)') + '<button type="button" class="kp-q" aria-label="O que é Vendido / reunião" onclick="kpInfo(event, this)" onmouseenter="kpAjustar(this)" onfocus="kpAjustar(this)">?</button></div>'
-      + '<div class="g-value">' + (tx == null ? '—' : Math.round(tx) + '%') + '</div>'
+      + '<div class="g-value">' + (med == null ? '—' : v2moeda0(med)) + '</div>'
       + '<div class="kp-pop" role="note" onclick="event.stopPropagation();">' + info + '</div>'
-      + '<div class="hint" style="margin:2px 0 6px;">↳ ' + fPag + ' vendido' + (fPag === 1 ? '' : 's') + ' em ' + fComp + ' reuniões com o lead</div>'
+      + '<div class="hint" style="margin:2px 0 6px;">↳ ' + (tx == null ? '—' : tx + '%') + ' viram venda · ' + fPag + ' em ' + fComp + ' reuniões</div>'
       + vs + sp + '</div>';
   })();
   h += '</div>';
