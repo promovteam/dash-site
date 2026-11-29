@@ -164,18 +164,43 @@ def montar(F, canal, mes, n, senha):
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
-    if canal == 'todos': abordagem(out, senha, D['meta']['at'])
+    if canal == 'todos': abordagem(F, out, senha, D['meta']['at'])
     return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
 
 
-def abordagem(pessoas, senha, at):
+def sdr_nome(t):
+    t = re.sub(r'^(sdr|ss)\s+', '', str(t or '').strip(), flags=re.I).strip()
+    if B.norm(t) in ('', 'de fechamento', 'sem sdr', 'executivo', 'adm', '-'): return ''
+    return t
+
+
+def historico(F):
+    """Quem abordou quem antes do "Abordei": cada reunião da aba Vendas com o SDR que marcou (desde janeiro)."""
+    H = []
+    for v in F['vendas']:
+        q = sdr_nome(v.get('SDR'))
+        if not q: continue
+        dt = None
+        for campo in ('Carimbo agendamento', 'Data'):
+            m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
+            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); break
+        if not dt or dt.year < 2026: continue
+        t8 = re.sub(r'\D', '', v.get('Telefone', ''))[-8:]
+        sn = B.norm(v.get('Status'))
+        H.append({'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
+                  's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
+                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0})
+    return H
+
+
+def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
     campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'inv', 'rd', 'no', 'so')
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
-    D = {'meta': {'at': at}, 'pessoas': P}
+    D = {'meta': {'at': at}, 'pessoas': P, 'hist': historico(F)}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
     print('Abordagem do time: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
 
