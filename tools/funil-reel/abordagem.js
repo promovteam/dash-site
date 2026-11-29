@@ -1,7 +1,7 @@
 // 🙋 "Abordei" compartilhado: fica gravado no robô (aba Abordagens Pré-venda), vale para todo o time e muda o dono no Lead Center
 const PV=(()=>{
   const URL='__ROBO__';let M={k:{},t:{},c:{}},L=[],R={},ok=false,erro='',vez=0;
-  const acesso=()=>{try{return JSON.parse(sessionStorage.getItem('funilAcesso')||'null')}catch(e){return null}};
+  const acesso=()=>{for(const st of [sessionStorage,localStorage]){try{const v=JSON.parse(st.getItem('funilAcesso')||'null');if(v&&v.n)return v}catch(e){}}return null};
   const eu=()=>(acesso()||{}).n||'';
   const t8=o=>{const d=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''};
   const cid=o=>{const m=String(((o&&o.ct)||{}).lk||'').match(/\/contacts\/([^/?#]+)/);return m?m[1]:''};
@@ -67,7 +67,8 @@ const PV=(()=>{
   function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
     const c=de(o);b.textContent=rot(c);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')):'Marcar que você abordou este lead (fica seu por 7 dias e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
-  setInterval(()=>{if(!document.hidden)carregar()},120000);
+  setInterval(()=>{if(!document.hidden)carregar()},20000);   // 29/11/2026: de 20 em 20 s, para o lead sair da lista dos outros logo que alguém aborda
+  window.addEventListener("focus",()=>carregar());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   const respC=c=>c?(R[c]||null):null;

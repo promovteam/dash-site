@@ -75,7 +75,9 @@ def criativos():
     for x in d.get('itens') or []:
         k = chave_ad(x.get('nome'))
         if not k: continue
-        o = {'f': x.get('foto') or '', 'l': x.get('link') or '', 'v': 1 if x.get('video') else 0}
+        po = str(x.get('post') or '').split('_')
+        o = {'f': x.get('foto') or '', 'l': x.get('link') or '', 'v': 1 if x.get('video') else 0,
+             'pg': po[0] if len(po) == 2 else '', 'vd': str(x.get('video') or ''), 'ps': po[1] if len(po) == 2 else ''}   # para tocar dentro do painel (player do Facebook, igual ao dash)
         if k not in m or (o['f'] and not m[k]['f']) or (o['v'] and not m[k]['v']): m[k] = o
     return m
 
