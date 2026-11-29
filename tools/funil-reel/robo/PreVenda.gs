@@ -10,7 +10,9 @@
 //   • pvAbordagens→ lista quem abordou quem (o painel lê ao abrir e a cada 2 minutos).
 //   • pvVigia     → a cada 10 minutos olha as conversas no Lead Center: se alguém do time mandou mensagem
 //                   para um lead ainda não abordado, marca como abordado por essa pessoa.
-// Regras: lead sem dono ou com dono "Equipe Promov" está livre; dono que é outra pessoa do time trava.
+// Regras (29/11/2026): quem aborda fica com o lead por 7 DIAS. Passados 7 dias o lead fica livre e o próximo que
+//   pegar ganha mais 7 dias, e assim por diante. Lead que já teve reunião (aba Vendas) é de quem marcou e não fica livre.
+//   O dono antigo no Lead Center não trava mais: quem pega um lead livre vira o dono lá.
 // Tudo fica na aba "Abordagens Pré-venda" da planilha do dash (uma linha por ação; a última vale).
 //
 // INSTALAR (uma vez):
@@ -27,7 +29,8 @@ var PV_USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 
 var PV_DONO_LC = { 'Selina': 'Selina Souza', 'Ismael': 'Ismael Lazaro', 'João Victor': 'João Victor', 'Bruno Pardim': 'Bruno Pardim', 'Sarah': 'Sara' };
 var PV_LIVRES = ['equipe promov'];
 var PV_ETIQUETA = 'abordado';
-var PV_CACHE = 'pv_lista_v1';
+var PV_CACHE = 'pv_lista_v2';
+var PV_PRAZO_DIAS = 7;   // quanto tempo o lead fica com quem abordou (fora reunião)
 
 function pvRota(action, data) {
   data = data || {};
@@ -85,7 +88,9 @@ function pvLista_(semCache) {
                em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') };
     });
   }
-  var out = ordem.filter(function (k) { return L[k]; }).map(function (k) { return L[k]; });
+  var lim = Date.now() - PV_PRAZO_DIAS * 86400000;   // abordagem com mais de 7 dias vence: o lead fica livre
+  var out = ordem.filter(function (k) { return L[k] && new Date(L[k].em).getTime() >= lim; }).map(function (k) {
+    var x = L[k]; x.ate = new Date(new Date(x.em).getTime() + PV_PRAZO_DIAS * 86400000).toISOString(); return x; });
   try { ck.put(PV_CACHE, JSON.stringify(out), 120); } catch (e) {}
   return out;
 }
@@ -95,6 +100,22 @@ function pvAchar_(lista, k, t, c) {
     if ((k && x.k === k) || (t && x.t === t) || (c && x.c === c)) return x;
   }
   return null;
+}
+// quem já teve reunião (aba Vendas): telefone (8 últimos dígitos) → SDR que marcou
+function pvReunioes_() {
+  var ck = CacheService.getScriptCache(), c = ck.get('pv_reun_v1');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  var a = SpreadsheetApp.openById(ZAP_PLANILHA).getSheetByName('Vendas'), M = {};
+  if (a && a.getLastRow() > 1) {
+    var v = a.getDataRange().getValues(), cab = v[0].map(function (h) { return pvChaveNome_(h); });
+    var iT = cab.indexOf('telefone'), iS = cab.indexOf('sdr');
+    for (var i = 1; i < v.length; i++) {
+      var t = String(v[i][iT] || '').replace(/\D/g, '').slice(-8);
+      if (t.length === 8) M[t] = String(iS >= 0 ? v[i][iS] || '' : '').replace(/^(sdr|ss)\s+/i, '').trim() || 'o time';
+    }
+  }
+  try { ck.put('pv_reun_v1', JSON.stringify(M), 600); } catch (e) {}
+  return M;
 }
 function pvLimpo_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]/g, ' ').slice(0, max || 80); }
 
@@ -108,7 +129,9 @@ function pvAbordar_(eu, data) {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (ja && ja.q !== eu) return { success: false, ocupado: true, quem: ja.q, lista: lista };
     if (ja) return { success: true, lista: lista };
-    // Lead Center: o dono atual manda
+    var reu = t ? pvReunioes_()[t] : '';
+    if (reu) return { success: false, ocupado: true, quem: reu + ' (já teve reunião)', lista: lista };
+    // Lead Center: quem pega um lead livre vira o dono lá (o dono antigo não trava mais: vale a regra dos 7 dias)
     var lc = '';
     if (c) {
       var deals = clintGet('/v1/deals?contact_id=' + encodeURIComponent(c));
@@ -117,10 +140,8 @@ function pvAbordar_(eu, data) {
       ((deals && deals.data) || []).forEach(function (d) { if (!neg || String(d.updated_at || '') > String(neg.updated_at || '')) neg = d; });
       var dono = neg ? ((neg.user || {}).full_name || (neg.user || {}).email || '') : '';
       var meu = PV_DONO_LC[eu] || '';
-      var livre = !dono || PV_LIVRES.indexOf(pvChaveNome_(dono)) >= 0;
-      if (!livre && (!meu || pvChaveNome_(dono) !== pvChaveNome_(meu)))
-        return { success: false, ocupado: true, quem: dono + ' (dono no Lead Center)', lista: lista };
-      if (neg && meu && livre) {
+      var jaEra = !!dono && !!meu && pvChaveNome_(dono) === pvChaveNome_(meu);
+      if (neg && meu && !jaEra) {
         var md = clintMudarDono(neg.id, meu, eu + ' (painel pré-venda)', dono, '', nome);
         lc = md && md.success ? 'dono → ' + meu : 'não troquei o dono (' + ((md && md.error) || 'erro') + ')';
       } else if (neg && meu) lc = 'já era dono';
@@ -181,7 +202,8 @@ function pvVigia() {
   try {
     var pr = PropertiesService.getScriptProperties();
     var desde = Number(pr.getProperty('PV_VIGIA_DESDE') || 0);
-    if (!desde) { desde = Date.now() - 30 * 86400000; pr.setProperty('PV_VIGIA_DESDE', String(desde)); }   // primeira vez: últimos 30 dias
+    if (!desde) { desde = Date.now() - 30 * 86400000; pr.setProperty('PV_VIGIA_DESDE', String(desde)); }
+    desde = Math.max(desde, Date.now() - PV_PRAZO_DIAS * 86400000);   // só mensagens dos últimos 7 dias dão o lead
     var painel = clintPainel();
     if (!painel || !painel.success) return { erro: 'painel do Lead Center indisponível' };
     var nomes = {};   // user_id → nome no painel (ou o nome do Lead Center)
@@ -191,8 +213,9 @@ function pvVigia() {
       Object.keys(PV_DONO_LC).forEach(function (p) { if (pvChaveNome_(PV_DONO_LC[p]) === kk) nm = p; });
       nomes[String(u)] = nm || lcNome;
     });
-    var lista = pvLista_(true), tem = {};
+    var lista = pvLista_(true), tem = {}, reun = pvReunioes_();
     lista.forEach(function (x) { if (x.t) tem['t' + x.t] = 1; if (x.c) tem['c' + x.c] = 1; });
+    Object.keys(reun).forEach(function (t) { tem['t' + t] = 1; });   // quem já teve reunião não entra
     var fila = [];
     Object.keys(painel.mapa || {}).forEach(function (t8) {
       var v = painel.mapa[t8];
