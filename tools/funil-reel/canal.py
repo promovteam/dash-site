@@ -159,8 +159,10 @@ def montar(F, canal, mes, n, senha):
             if gk not in gidx:
                 gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': '', 'mes': o['mes'], 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': None})
             pf = F['perfis'].get(u)
+            try: seg = int(float(str(pf.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf and str(pf.get('Seguidores') or '').strip() else None
+            except Exception: seg = None   # 👥 seguidores: o social selling escolhe por aqui quem abordar primeiro
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
-                        'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')})
+                        'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
     D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
          'grupos': grupos, 'pessoas': out}
