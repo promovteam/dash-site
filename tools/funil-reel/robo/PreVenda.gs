@@ -7,6 +7,8 @@
 //   • pvDesfazer  → a própria pessoa (ou o Admin) desfaz. No Lead Center o dono continua como está.
 //   • pvTransferir→ quem assumiu (ou o Admin) passa o lead para outra pessoa do time; no Lead Center o dono muda junto.
 //   Ninguém mais consegue pegar um lead que já tem dono: só quem assumiu ou o Admin transferem ou liberam.
+//   • Desqualificar (pvDesfazer com desq=1 e motivo): quem está com o lead (ou o Admin) desqualifica; o lead fica livre
+//     e aparece como desqualificado, para outra pessoa recuperar (é só abordar de novo).
 //   • pvAbordagens→ lista quem abordou quem (o painel lê ao abrir e a cada 2 minutos).
 //   • pvVigia     → a cada 10 minutos olha as conversas no Lead Center: se alguém do time mandou mensagem
 //                   para um lead ainda não abordado, marca como abordado por essa pessoa.
@@ -41,7 +43,7 @@ function pvRota(action, data) {
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_(), resp: pvRespostas_() };
+    if (action === 'pvAbordagens') return { success: true, eu: eu, lista: pvLista_(), resp: pvRespostas_(), desq: pvDesq_() };
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
@@ -81,12 +83,14 @@ function pvChaveNome_(t) {
 function pvLista_(semCache) {
   var ck = CacheService.getScriptCache();
   if (!semCache) { var c = ck.get(PV_CACHE); if (c) { try { return JSON.parse(c); } catch (e) {} } }
-  var a = pvAba_(), n = a.getLastRow(), L = {}, ordem = [];
+  var a = pvAba_(), n = a.getLastRow(), L = {}, ordem = [], DQ = {};
   if (n > 1) {
     a.getRange(2, 1, n - 1, 7).getValues().forEach(function (r) {
       var k = String(r[1] || '') || (r[2] ? 't' + String(r[2]) : '') || (r[3] ? 'c' + String(r[3]) : '');
       if (!k) return;
       if (String(r[6]) === 'desfeita') { delete L[k]; return; }
+      if (String(r[6]) === 'desqualificado') { delete L[k]; DQ[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), mo: String(r[5] || ''), nm: String(r[7] || ''), em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') }; return; }
+      delete DQ[k];
       if (!L[k]) ordem.push(k);
       L[k] = { k: String(r[1] || ''), t: String(r[2] || ''), c: String(r[3] || ''), q: String(r[4] || ''), o: String(r[5] || ''),
                em: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || '') };
@@ -95,8 +99,16 @@ function pvLista_(semCache) {
   var lim = Date.now() - PV_PRAZO_DIAS * 86400000;   // abordagem com mais de 7 dias vence: o lead fica livre
   var out = ordem.filter(function (k) { return L[k] && new Date(L[k].em).getTime() >= lim; }).map(function (k) {
     var x = L[k]; x.ate = new Date(new Date(x.em).getTime() + PV_PRAZO_DIAS * 86400000).toISOString(); return x; });
-  try { ck.put(PV_CACHE, JSON.stringify(out), 120); } catch (e) {}
+  var dq = Object.keys(DQ).map(function (k) { return DQ[k]; }).filter(function (x) { return new Date(x.em).getTime() >= Date.now() - 90 * 86400000; });
+  try { ck.put(PV_CACHE, JSON.stringify(out), 120); ck.put(PV_CACHE + '_dq', JSON.stringify(dq), 120); } catch (e) {}
   return out;
+}
+// desqualificados dos últimos 90 dias (quem desqualificou, motivo, quando) — outra pessoa pode recuperar
+function pvDesq_() {
+  var c = CacheService.getScriptCache().get(PV_CACHE + '_dq');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  pvLista_(true);
+  try { return JSON.parse(CacheService.getScriptCache().get(PV_CACHE + '_dq') || '[]'); } catch (e) { return []; }
 }
 function pvAchar_(lista, k, t, c) {
   for (var i = 0; i < lista.length; i++) {
@@ -162,8 +174,8 @@ function pvAbordar_(eu, data) {
       try { var tg = clintPost('/v1/contacts/' + encodeURIComponent(c) + '/tags', [PV_ETIQUETA]); lc += tg && tg.erro ? ' · etiqueta: erro ' + tg.erro : ' · etiqueta ok'; } catch (eT) {}
     }
     pvAba_().appendRow([new Date(), k, t, c, eu, 'painel', 'abordado', nome, lc]);
-    CacheService.getScriptCache().remove(PV_CACHE);
-    return { success: true, lc: lc, lista: pvLista_(true) };
+    CacheService.getScriptCache().remove(PV_CACHE); CacheService.getScriptCache().remove(PV_CACHE + '_dq');
+    return { success: true, lc: lc, lista: pvLista_(true), desq: pvDesq_() };
   } finally { lock.releaseLock(); }
 }
 
@@ -173,6 +185,14 @@ function pvDesfazer_(eu, data) {
   if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
   try {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
+    if (data.desq) {   // 🚫 desqualificar: só quem está com o lead (ou o Admin); lead livre ainda sem dono também pode
+      if (ja && ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode desqualificar', lista: lista };
+      if (eu === 'Admin' && !ja) return { success: false, error: 'o Admin só desqualifica lead que já está com alguém', lista: lista };
+      var mo = pvLimpo_(data.motivo, 120) || 'sem motivo';
+      pvAba_().appendRow([new Date(), (ja && ja.k) || k, (ja && ja.t) || t, (ja && ja.c) || c, eu, mo, 'desqualificado', pvLimpo_(data.nome, 80), '']);
+      CacheService.getScriptCache().remove(PV_CACHE); CacheService.getScriptCache().remove(PV_CACHE + '_dq');
+      return { success: true, lista: pvLista_(true), desq: pvDesq_() };
+    }
     if (!ja) return { success: true, lista: lista };
     if (ja.q !== eu && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode desfazer', lista: lista };
     pvAba_().appendRow([new Date(), ja.k, ja.t, ja.c, ja.q, 'desfeito por ' + eu, 'desfeita', '', '']);
