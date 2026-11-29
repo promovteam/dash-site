@@ -22,8 +22,17 @@ def nome_ad(t):
     return re.sub(r'\s+', ' ', t)[:90]
 
 
+def origem(r):
+    src, of = B.norm(r.get('utm_source')), B.norm(r.get('origem_form'))
+    if src == 'bio': return 'Link na bio'
+    if src == 'manychat' or ('org' in of and src not in ('bio',)): return 'Comentário no Instagram (ManyChat)' if src == 'manychat' else 'Orgânico (outros)'
+    if of: return 'Anúncio pago'
+    return 'Outros'
+
+
 def do_canal(r, canal):
     src, of = B.norm(r.get('utm_source')), B.norm(r.get('origem_form'))
+    if canal == 'todos': return True
     if canal == 'bio': return src == 'bio'
     return bool(of) and 'org' not in of and src not in ('bio', 'manychat')   # anúncio pago (tráfego, VSL, diagnóstico v3/v4/v7…)
 
@@ -97,6 +106,7 @@ def montar(F, canal, mes, n, senha):
         h = next((B.handle(f.get('instagram')) for f in reversed(fs) if B.handle(f.get('instagram'))), '')
         mesr = datetime.fromtimestamp(float(ent['ts']), B.BRT).strftime('%Y-%m')
         if canal == 'bio': nome_g, sub_g = mesr, ''
+        elif canal == 'todos': nome_g, sub_g = origem(ent), ''
         else: nome_g, sub_g = (nome_ad(ent.get('utm_content')) or '(anúncio sem nome)'), nome_ad(ent.get('utm_campaign'))
         gk = mesr + '|' + nome_g
         if gk not in gidx:
@@ -124,11 +134,34 @@ def montar(F, canal, mes, n, senha):
                     'fd': best.get('quando') or '', 'fts': int(float(best.get('ts') or 0)), 'nf': len(fs), 'g': gi, 'e': [e[x] for x in ETAPAS],
                     'ct': B.contato(F, best), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
                     'tst': 1 if B.teste(h, F, best) else 0, 'cmp': nome_ad(ent.get('utm_campaign'))[:80], 'ad': nome_ad(ent.get('utm_content')),
-                    'src': ent.get('utm_source') or ''})
-    titulo = {'ads': 'Anúncios', 'bio': 'Link na bio'}[canal]
+                    'src': ent.get('utm_source') or '', 'org': origem(ent) if canal == 'todos' else ''})
+    if canal == 'todos':
+        com_form = {p['u'] for p in out if p['u']}
+        for k2 in list(F['tels'].keys()): com_form.add(k2)
+        vistos = {}
+        for r, eh_pal in [(x, 1) for x in F['pedidos']] + [(x, 0) for x in F['comentaram']]:
+            t = B.iso(r.get('Quando'))
+            if not t or t.timestamp() < ini: continue
+            mesr = t.astimezone(B.BRT).strftime('%Y-%m')
+            if mesr not in ms: continue
+            u = r['Perfil'].lstrip('@').lower()
+            if not u or u in com_form: continue
+            o = vistos.get(u)
+            if not o:
+                o = vistos[u] = {'mes': mesr, 'pal': 0, 'n': 0, 'ts': t.timestamp()}
+            o['n'] += 1; o['pal'] |= eh_pal
+        nome_g = 'Só no Instagram (sem formulário)'
+        for u, o in vistos.items():
+            gk = o['mes'] + '|' + nome_g
+            if gk not in gidx:
+                gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': '', 'mes': o['mes'], 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': None})
+            pf = F['perfis'].get(u)
+            out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
+                        'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')})
+    titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
     D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1]] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
          'grupos': grupos, 'pessoas': out}
-    pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio'}[canal]
+    pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
     return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}

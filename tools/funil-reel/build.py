@@ -530,7 +530,8 @@ def main():
         import canal
         r_ads = canal.montar(F, 'ads', a.mes, a.meses, senha)
         r_bio = canal.montar(F, 'bio', a.mes, a.meses, senha)
-        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio})
+        r_todos = canal.montar(F, 'todos', a.mes, a.meses, senha)
+        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos})
 
 
 USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João', 'Admin']
