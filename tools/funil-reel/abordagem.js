@@ -26,14 +26,18 @@ const PV=(()=>{
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
   function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
-  function dq(o){if(!o)return null;const k=chave(o);if(k&&DM.k[k])return DM.k[k];const t=t8(o);if(t&&DM.t[t])return DM.t[t];const c=cid(o);return(c&&DM.c[c])||null}
-  function pedido(o){if(!o)return null;const k=chave(o),t=t8(o),c=cid(o);return PD.find(x=>(k&&x.k===k)||(t&&x.t===t)||(c&&x.c===c))||null}
-  function de(o){if(!o)return null;const k=chave(o);if(k&&M.k[k])return M.k[k];const t=t8(o);if(t&&M.t[t])return M.t[t];const c=cid(o);return(c&&M.c[c])||reu(o)}
+  // 29/11/2026: as chaves de cada lead (@, telefone, contato) ficam guardadas: ordenar 55 mil leads pelo "Assumir" chamava as expressões regulares milhões de vezes
+  const KC=new WeakMap(),chs=o=>{let v=KC.get(o);if(!v){v=[chave(o),t8(o),cid(o)];KC.set(o,v)}return v};
+  function dq(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&DM.k[k])return DM.k[k];if(t&&DM.t[t])return DM.t[t];return(c&&DM.c[c])||null}
+  function pedido(o){if(!o)return null;const [k,t,c]=chs(o);return PD.find(x=>(k&&x.k===k)||(t&&x.t===t)||(c&&x.c===c))||null}
+  function de(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&M.k[k])return M.k[k];if(t&&M.t[t])return M.t[t];return(c&&M.c[c])||reu(o)}
   const avisa=()=>window.dispatchEvent(new Event('pv'));
   // recado rápido embaixo da tela depois de salvar (some sozinho)
   function aviso(t){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;max-width:calc(100% - 32px);background:#19c37d;color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.hidden=true},4000)}
   function carregar(){const a=acesso();if(!a)return;const v=++vez;
-    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;if(d.success){guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;ok=true;erro=''}else erro=d.error||'erro';avisa();
+    // 29/11/2026: a conferência de 20 em 20 s só redesenha a página quando algo mudou (antes refazia tudo, a lista aberta pulava e o celular travava)
+    jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;const ass=d.success?JSON.stringify([d.lista,d.resp,d.desq,d.pedidos,d.lc,d.metas,Math.floor(Date.now()/600000)]):'',igual=ok&&!!ass&&ass===carregar.ult;
+      if(d.success){carregar.ult=ass;guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;ok=true;erro=''}else erro=d.error||'erro';if(!igual)avisa();
       if(pend){const [pb,po]=pend;pend=null;pb.disabled=false;if(ok)cliqueO(pb,po);else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
   function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
@@ -41,6 +45,10 @@ const PV=(()=>{
   // quem tem mais de um papel (Selina, Sarah) vê com qual pegou o lead
   const jeito=c=>!c||c.r||papeisDe(c.q).length<2?'':/social selling/.test(c.o||'')?' como social selling':/closer/.test(c.o||'')?' como closer':c.o==='painel'?' como SDR':'';
   function quando(c){if(!c||!c.em)return '';const d=new Date(c.em);return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+  // 🙋 "Assumir" na ficha dos painéis que passam o lead (window._fichaL): mesmo rótulo e mesmo clique dos cards
+  function pintarFicha(){const b=document.getElementById('ficha-ab'),o=window._fichaL;if(!b||!o||b.disabled)return;const c=de(o);b.textContent=rotDe0(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu())}
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ficha-ab');if(b&&window._fichaL)cliqueO(b,window._fichaL)});
+  window.addEventListener('pv',pintarFicha);window._pintarFicha=pintarFicha;
   // 🎬 gravação da reunião dentro do painel: vídeo + anotações do Gemini (29/11/2026)
   function gravacao(link,doc,tit){const m0=String(link||'').match(/\/d\/([^/?#]+)/);if(!m0)return false;
     document.getElementById('pv-grav')?.remove();const m=document.createElement('div');m.id='pv-grav';m.className='pvm-fundo';
@@ -82,12 +90,21 @@ const PV=(()=>{
     const pp=pp0||(ps.length===1&&ps[0]==='closer'?'closer':ps[0]==='ss'?'ss':''),dias=pp==='ss'||pp==='closer'?14:(PZ[a.n]||7);
     const x=dq(o);if(x&&!confirm('Recuperar este lead? Foi desqualificado por '+x.q+' ('+x.mo+'). Ele fica com você por '+dias+' dias'+(pp==='ss'?' (social selling)':pp==='closer'?' (closer)':pp==='sdr'?' (SDR)':'')+'.'))return;
     enviar(b,o,a,{action:'pvAbordar',papel:pp})}
-  function enviar(b,o,a,extra){
-    const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
+  // 29/11/2026: recado com "Desfazer" (Assumir, liberar, desqualificar, transferência do Admin): um toque errado volta sem procurar o lead de novo
+  function avisoD(t,desf){aviso(t);if(!desf||!t)return;const e=document.getElementById('pv-toast');clearTimeout(aviso.t);e.textContent='';
+    const w=document.createElement('span'),sp=document.createElement('span'),bt=document.createElement('button');w.style.cssText='display:flex;gap:12px;align-items:center;text-align:left';sp.textContent=t;
+    bt.type='button';bt.textContent='↩️ Desfazer';bt.style.cssText='appearance:none;flex:none;min-height:40px;padding:8px 12px;margin:-4px -8px -4px 0;border-radius:10px;border:1px solid rgba(3,20,12,.35);background:#03140c;color:#5dffbf;font:800 14px Inter,system-ui,sans-serif;cursor:pointer';
+    bt.onclick=()=>{clearTimeout(aviso.t);e.hidden=true;desf()};w.append(sp,bt);e.appendChild(w);aviso.t=setTimeout(()=>{e.hidden=true},8000)}
+  const papelDe=c=>c&&/social selling/.test(c.o||'')?'ss':c&&/closer/.test(c.o||'')?'closer':c&&c.o==='painel'?'sdr':'';
+  function enviar(b,o,a,extra,volta){
+    const txt=b.textContent,antes=de(o),eraDq=!!dq(o);b.disabled=true;b.textContent='Salvando…';
     jsonp(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
       b.disabled=false;if(d.lista)guardar(d.lista);if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
       if(!d.success){b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
-      else{const r=resta(de(o));aviso(extra.action==='pvAbordar'?(b.dataset.pool!==undefined?'':'✓ Lead é seu'+(r!=null?' por '+r+(r===1?' dia':' dias'):'')+'. Ele está em Meus leads.'):extra.pedir?(b.dataset.mtp!==undefined?'':'⏳ Pedido enviado. O Admin aprova ou nega.'):extra.desq?'🚫 Desqualificado. Saiu da sua lista.':extra.action==='pvTransferir'?'Lead passado para '+extra.para+'.':'Lead liberado para o time.')}
+      else if(volta)aviso('↩️ Desfeito.');
+      else{const r=resta(de(o)),ab=antes&&!antes.r?antes:null,sv=(x)=>()=>enviar(b,o,a,x,1);
+        const desf=extra.action==='pvAbordar'&&!ab&&!eraDq?sv({action:'pvDesfazer'}):extra.desq&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):extra.action==='pvTransferir'&&ab&&a.n==='Admin'?sv({action:'pvTransferir',para:ab.q}):extra.action==='pvDesfazer'&&!extra.desq&&!extra.pedir&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):null;
+        avisoD(extra.action==='pvAbordar'?(b.dataset.pool!==undefined?'':'✓ Lead é seu'+(r!=null?' por '+r+(r===1?' dia':' dias'):'')+'. Ele está em Meus leads.'):extra.pedir?(b.dataset.mtp!==undefined?'':'⏳ Pedido enviado. O Admin aprova ou nega.'):extra.desq?'🚫 Desqualificado. Saiu da sua lista.':extra.action==='pvTransferir'?'Lead passado para '+extra.para+'.':'Lead liberado para o time.',desf)}
       avisa()})}
   // menu de quem assumiu (ou do Admin): transferir para alguém do time ou liberar
   const TIME=__TIME__;
@@ -107,7 +124,7 @@ const PV=(()=>{
     const mt=m.querySelector('#pvm-mt');if(mt)mt.onclick=()=>{fecha();menuTempo(b,o,a,c)};
     m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');box.innerHTML=`<b>Desqualificar</b><p>Por quê? O lead sai de você e fica na lista de desqualificados, para outra pessoa poder recuperar.</p><div class="pvm-b">${MOT.map(x=>`<button type="button" class="ab" data-mo="${x}">${x}</button>`).join('')}</div><button type="button" class="ab" id="pvm-x">Cancelar</button>`;
       box.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo})})};
-    if(m.querySelector('#pvm-lib'))m.querySelector('#pvm-lib').onclick=()=>{if(!confirm('Liberar este lead para qualquer pessoa do time pegar?'))return;fecha();enviar(b,o,a,{action:'pvDesfazer'})};
+    if(m.querySelector('#pvm-lib'))m.querySelector('#pvm-lib').onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
   // quem é SDR e social selling escolhe como está abordando (7 ou 14 dias)
   function escolherPapel(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
@@ -141,7 +158,8 @@ const PV=(()=>{
     if(x.div)s+=x.div.tipo==='trocado'?' · ⚠️ lá o dono agora é '+x.div.lc:x.div.tipo==='livre'?' · ⚠️ lá ficou sem dono':' · ⚠️ lá está com '+(x.div.lcNome||'outra pessoa');
     const al=x.alerta.filter(a=>a!=='outro contato');if(al.length)s+=' · ⚠️ '+al.join(', ');if(x.alerta.includes('outro contato'))s+=' · ⚠️ telefone em outro cadastro';return s}
   // os botões já desenhados acompanham a lista nova sem redesenhar a página
-  function pintar(){document.querySelectorAll('.cd [data-ch]').forEach(b=>{const row=b.closest('.cd'),lis=window._lista||[];const u=b.dataset.ch;let o=u?lis.find(x=>(x.u||'')===u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
+  function pintar(){const lis=window._lista||[],bs=document.querySelectorAll('.cd [data-ch]'),porU=new Map();if(bs.length)lis.forEach(x=>{if(x&&x.u&&!porU.has(x.u))porU.set(x.u,x)});   // um mapa por vez, em vez de procurar na lista inteira para cada botão
+    bs.forEach(b=>{const row=b.closest('.cd');const u=b.dataset.ch;let o=u?porU.get(u):null;if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
     const lx=lcDe(o);if(lx&&row){let sm=row.querySelector('.cd-o');if(!sm&&b.parentElement){sm=document.createElement('small');sm.className='cd-o';b.parentElement.after(sm)}if(sm){sm.textContent=lcTxt(lx);sm.classList.toggle('lc-av',!!(lx.div||lx.alerta.length))}}
     const c=de(o);b.textContent=rotDe0(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+jeito(c)+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')+(eu()==='Admin'?' · toque para transferir, liberar ou desqualificar':'')):'Marcar que você abordou este lead (fica com você pelo seu prazo e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
@@ -150,6 +168,24 @@ const PV=(()=>{
   window.addEventListener("focus",()=>carregar());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
+  // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;
+  // fechar pelo ✕ ou tocando fora também tira a entrada do histórico, então o próximo "voltar" sai do painel como antes
+  (()=>{let n=0,ign=0,u0='',quieto=0;
+    const abertas=()=>[...document.querySelectorAll('.modal:not([hidden]),.fundo:not([hidden]),.pvm-fundo')];
+    function fecharTopo(){const L=abertas();if(!L.length)return;const z=e=>+getComputedStyle(e).zIndex||0,t=L.reduce((a,b)=>z(b)>=z(a)?b:a);
+      t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));   // o mesmo que tocar fora da janela: cada página fecha do seu jeito
+      if(!abertas().includes(t))return;
+      if(t.classList.contains('pvm-fundo')){t.remove();return}
+      const x=t.querySelector('#mx,#fx,#vx,.xbt,[aria-label="Fechar"]');if(x)x.click();
+      if(abertas().includes(t)){t.hidden=true;document.body.style.overflow=''}}
+    const sync=()=>{const c=abertas().length;
+      if(c>n){for(;n<c;n++)try{history.pushState({pvJanela:n+1},'')}catch(e){}}
+      else if(c<n){const k=n-c;n=c;u0=location.href;ign++;try{history.go(-k)}catch(e){ign--}}};
+    new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    addEventListener('popstate',()=>{if(ign){ign--;quieto=Date.now();if(u0&&location.href!==u0)try{history.replaceState(history.state,'',u0)}catch(e){}return}
+      if(!n)return;n--;fecharTopo()});
+    addEventListener('hashchange',e=>{if(Date.now()-quieto<600)e.stopImmediatePropagation()});   // a volta do histórico não reabre a etapa do link
+  })();
   const respC=c=>c?(R[c]||null):null;
   // 🎯 metas (o Admin grava; todos veem)
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;jsonp({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
