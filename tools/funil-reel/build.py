@@ -252,6 +252,8 @@ def carregar(leads_path=None):
         print('aviso: Lead Center indisponível (%s)' % e)
     global FOTOS   # 📸 foto de perfil do Instagram (aba IG Perfis: id do arquivo no Drive, igual ao dash)
     FOTOS = {k: (v.get('Foto') or '').strip() for k, v in F['perfis'].items() if (v.get('Foto') or '').strip()}
+    sys.modules.setdefault('build', sys.modules[__name__]).FOTOS = FOTOS   # o build.py roda como __main__ e os painéis o importam como 'build'
+    print('fotos do Instagram: %d perfis' % len(FOTOS))
     F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
     F['tels'], F['nomes'] = {}, {}
     for r in F['leads']:
