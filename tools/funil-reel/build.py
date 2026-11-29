@@ -592,7 +592,7 @@ _SAIS = {}
 
 
 # 29/11/2026: implantação do robô com o PreVenda.gs (o "Abordei"); o resto do dash segue no APPS_SCRIPT_URL do index.html
-ROBO_PV = 'https://script.google.com/macros/s/AKfycbwefxyXo8cWgCiV5VXm3iU4F8z94_q_Y8yHFqwyEUsYZuM5Q05GGhm42lptoJlA3i4D/exec'
+ROBO_PV = 'https://script.google.com/macros/s/AKfycbxCcBf5bFIOJMu9TEWJkUwikEXX8E6_eRjtSWezK-yQVqVrcGr7Mkssp5Ke7yOJAR3y/exec'
 
 
 def abordagem_js():
