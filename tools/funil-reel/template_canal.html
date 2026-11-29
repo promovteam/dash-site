@@ -191,6 +191,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
   <div class="filtros"><details class="fdet" id="fdet" open><summary>Filtros</summary><div class="fgs" id="fgs"></div></details><input type="search" id="busca" placeholder="Buscar @, nome, anúncio ou campanha" aria-label="Buscar"></div>
   <div class="lcab"><span class="grp"><button type="button" class="chip" id="b-copia">Copiar os @</button></span></div>
   <div class="lista" id="lista"></div></div></div>
+<div id="ficha" class="fundo" hidden></div>
 <script id="dados" type="application/json">__DADOS__</script>
 <script>
 {
@@ -204,7 +205,7 @@ function reuInfo(v){if(!v)return null;const s=(v.s||'').toLowerCase();
 function cardHtml(o){
   const ig=encodeURIComponent(o.u),ct=o.ct||{},r=o.reu;
   const nome=o.btn?`<button type="button" class="nm" ${o.btn}>${esc(o.nome||'@'+o.u)}</button>`:`<b class="cd-nm">${esc(o.nome||'@'+o.u)}</b>`;
-  return `<article class="cd${o.ch?' feito':''}">
+  return `<article class="cd${o.ch?' feito':''}"${o.i!=null?` data-i="${o.i}" tabindex="0" role="button" aria-label="Abrir a ficha completa"`:''}>
   <div class="cd-h"><div class="cd-n">${nome}<small>@${esc(o.u)}${o.sub?' · '+o.sub:''}</small></div><div class="cd-b">${(o.badges||[]).join('')}</div></div>
   ${(o.tags||[]).length?`<div class="tags">${o.tags.join('')}</div>`:''}
   ${r?`<div class="cd-r cd-${r.cls}"><b>${esc(r.sit)}</b><div>${[r.d?'📅 '+esc(r.d):'',r.c?'👤 '+esc(r.c):''].filter(Boolean).join(' · ')}</div>${r.vl||r.p?`<div class="cd-vl">💰 ${r.vl?brl(r.vl):''}${r.p?(r.vl?' · ':'')+esc(r.p):''}</div>`:''}${r.g?`<a class="cd-g" href="${esc(r.g[1])}" target="_blank" rel="noopener">🎬 Assistir a gravação (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''})</a>`:''}</div>`:''}
@@ -212,6 +213,20 @@ function cardHtml(o){
   <div class="ac">${o.acao?`<span class="acao ${o.acao[0]}">${esc(o.acao[1])}</span>`:''}${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a><button type="button" class="ab${o.ch?' ok':''}" data-ch="${esc(o.u)}">${o.ch?'✓ Chamei':'Já chamei'}</button></div>
   ${ct.dono||ct.etapa?`<small class="cd-o">Lead Center: ${[ct.dono,ct.etapa].filter(Boolean).map(esc).join(' · ')}</small>`:''}
 </article>`}
+
+// 📋 ficha completa (painel lateral) a partir das seções que cada página monta
+const linF=(k,v)=>v||v===0?`<div class="fl"><span>${k}</span><b>${typeof v==='string'&&/^<a /.test(v)?v:esc(v)}</b></div>`:'';
+function fichaAbrir(o){
+  const m=document.getElementById('ficha');if(!m)return;const ct=o.ct||{},ig=encodeURIComponent(o.u||''),r=o.reu;
+  m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div><h3>${esc(o.nome||'@'+(o.u||''))}</h3>${o.u?`<a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(o.u)} ↗</a>`:''}</div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
+  <div class="fbt">${(o.badges||[]).join('')}</div>
+  <div class="ac" style="margin:10px 0 4px">${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${o.u?`<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a>`:''}</div>
+  ${ct.dono||ct.etapa?`<p class="fvz">Lead Center: ${[ct.dono,ct.etapa].filter(Boolean).map(esc).join(' · ')}</p>`:''}
+  ${r?`<h4>Reunião</h4>${linF('Situação',r.sit)}${linF('Data',r.d)}${linF('Closer',r.c)}${r.vl?linF('Valor da compra',brl(r.vl)):''}${linF('Produto',r.p)}${r.g?linF('Gravação',`<a href="${esc(r.g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''}) ↗</a>`):''}`:''}
+  ${(o.secoes||[]).map(([t,ls])=>{const h=ls.map(([k,v])=>linF(k,v)).join('');return h?`<h4>${esc(t)}</h4>${h}`:''}).join('')}
+  ${o.extra||''}</div>`;
+  m.hidden=false;
+}
 
 const ET=['ini','comp','mql','ht','marc','apar','vend'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const BIO=M.canal==='bio';
@@ -296,14 +311,21 @@ function lista(){
   document.getElementById('m-kick').textContent=(nomeP()||'').toUpperCase()+' · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS')+(fl?' · '+fl.d.toUpperCase():'')+(S.grupo?' · '+S.grupo.k.toUpperCase():'');
   document.getElementById('ltit').textContent=fl?fl.t:(S.grupo?S.grupo.k:NOME[k]);document.getElementById('ltit').style.color=fl?(k==='quente'?'#ff6b6b':'#6ea8ff'):CORES[k]||'';
   window._lista=L;const max=400;
-  document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map(g=>{const t=[],bd=[];
+  document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map((g,ix)=>{const t=[],bd=[];
     if(k==='quente'&&g._q)bd.push(`<span class="t hot" title="${esc(g._q.w.join(' · '))}">🔥 ${g._q.s}</span>`);
     if(g.no)bd.push(`<span class="t ${g.no}">${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);if(g.e[3])bd.push('<span class="t ht">HT</span>');
     t.push(g.e[1]?'<span class="t ok">Formulário completo</span>':'<span class="t no">Parou no meio</span>');
     if(g.inv)t.push(`<span class="t${g.e[3]?' ht':g.e[2]?' ok':' no'}">${esc(g.inv)}</span>`);
     if(g.rd)t.push(`<span class="t">Renda: ${esc(g.rd)}</span>`);if(g.nf>1)t.push(`<span class="t">mandou ${g.nf} vezes</span>`);
     const det=[(k==='quente'&&g._q?'<b style="color:#ff8a8a">Por quê:</b> '+esc(g._q.w.join(' · ')):''),(g.ad&&!BIO?'📣 '+esc(g.ad)+(g.cmp?' · '+esc(g.cmp):''):''),(g.at?esc(g.at):'')].filter(Boolean).join('<br>');
-    return cardHtml({u:g.u||'',nome:g.n,sub:'formulário '+esc(g.fd),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:ch(g),det})}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
+    return cardHtml({i:ix,u:g.u||'',nome:g.n,sub:'formulário '+esc(g.fd),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:ch(g),det})}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
+}
+function fichaDe(g){
+  const bd=[];if(g._q)bd.push(`<span class="t hot">🔥 ${g._q.s} pontos</span>`);if(g.no)bd.push(`<span class="t ${g.no}">Nota ${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);if(g.e[3])bd.push('<span class="t ht">HT</span>');
+  fichaAbrir({u:g.u,nome:g.n,ct:g.ct,reu:reuInfo(g.rv),badges:bd,secoes:[
+    ['Formulário',[['Situação',g.e[1]?'Completo':'Parou no meio'],['Preencheu',g.fd],['Vezes que mandou',g.nf>1?String(g.nf):''],['Investimento por mês',g.inv],['Perfil',g.e[3]?'HT (R$ 2–4 mil)':g.e[2]?'MQL':'sem verba declarada'],['Renda',g.rd],['Momento',g.at]]],
+    [BIO?'Origem':'Anúncio',[['Canal',BIO?'Link na bio do Instagram':'Anúncio pago'],['Anúncio',BIO?'':g.ad],['Campanha',BIO?'':g.cmp],['Fonte',g.src]]],
+    ...(g._q?[['Por que está nos quentes',g._q.w.map(x=>['porque',x])]]:[])]});
 }
 function abrir(k,grupo){if(IX[k]==null&&!FILA[k])return;S.et=k;S.grupo=grupo||null;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{if(!grupo)history.replaceState(null,'','#etapa-'+k)}catch(e){}}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';S.et='';S.grupo=null;try{history.replaceState(null,'',location.pathname)}catch(e){}}
@@ -317,6 +339,8 @@ function render(){
   document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). '+(BIO?'Leads que chegaram pelo link da bio do Instagram.':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' “Já chamei” fica salvo neste aparelho.';
 }
 document.addEventListener('click',ev=>{
+  const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
+  if(ev.target.id==='fx'||ev.target.id==='ficha'){document.getElementById('ficha').hidden=true;return}
   const gg=ev.target.closest('[data-gr]');if(gg){abrir('ini',{k:gg.dataset.gr});return}
   const g=ev.target.closest('[data-e]');if(g){ev.preventDefault();abrir(g.dataset.e);return}
   if(ev.target.id==='lst'){fechar();return}
@@ -329,7 +353,7 @@ document.addEventListener('click',ev=>{
   if(b.dataset.ch!==undefined){const u=b.dataset.ch||'';if(!u)return;if(chamei[u])delete chamei[u];else chamei[u]=Date.now();salvaChamei();const row=b.closest('.cd');if(row)row.classList.toggle('feito',!!chamei[u]);b.classList.toggle('ok',!!chamei[u]);b.textContent=chamei[u]?'✓ Chamei':'Já chamei';return}
   if(b.id==='b-copia'){const txt=(window._lista||[]).filter(g=>g.u).map(g=>'@'+g.u).join('\n');try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar os @',1500)},()=>{b.textContent='Não deu para copiar'})}catch(e){b.textContent='Não deu para copiar'}}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar()});
+document.addEventListener('keydown',e=>{const fi=document.getElementById('ficha');if(e.key==='Escape'&&fi&&!fi.hidden){fi.hidden=true;return}if(e.key==='Enter'&&e.target.matches&&e.target.matches('.cd[data-i]')){const g=(window._lista||[])[+e.target.dataset.i];if(g)fichaDe(g);return}if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar()});
 try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
 document.getElementById('busca').addEventListener('input',e=>{S.busca=e.target.value;lista()});
 render();
