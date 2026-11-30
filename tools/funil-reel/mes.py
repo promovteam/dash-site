@@ -57,6 +57,9 @@ def montar(F, mes, senha, n=3):
         for r in D['reel']:
             e = estado(r)
             for k in ETAPAS: c[k] += e[k]
+            if e['vend']:   # faturamento do post (venda de quem comentou nele)
+                l0 = r.get('l'); vd0 = l0[12] if l0 and len(l0) > 12 else None
+                c['fat'] = c.get('fat', 0) + ((vd0 or {}).get('vl') or 0)
             l = r.get('l')
             g = pessoas.get(r['u'])
             if not g:
