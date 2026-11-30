@@ -34,7 +34,7 @@ var PV_ABA = 'Abordagens Pré-venda';
 var PV_CAB = ['Quando', 'Chave', 'Telefone (fim)', 'Contato Lead Center', 'Quem', 'Origem', 'Situação', 'Nome do lead', 'Lead Center'];
 var PV_USUARIOS = ['Selina', 'Ismael', 'Luana', 'João Victor', 'Bruno Pardim', 'Tony Londe', 'Wesllene', 'Sarah', 'PV', 'Rebeca', 'Larissa Moya', 'Gabriel', 'João'];
 // nome no painel → usuário no Lead Center (quem não está aqui fica só com a marcação, sem trocar o dono)
-var PV_ATE = { 'Ismael': '2026-11-30T18:00:00-03:00' };   // 30/11/2026: acesso do Ismael só até as 18h
+var PV_ATE = { 'Ismael': '2026-11-30T00:00:00-03:00' };   // 30/11/2026: acesso do Ismael retirado
 var PV_DONO_LC = { 'Selina': 'Selina Souza', 'Ismael': 'Ismael Lazaro', 'João Victor': 'João Victor', 'Bruno Pardim': 'Bruno Pardim', 'Sarah': 'Sara' };
 var PV_LIVRES = ['equipe promov'];
 var PV_ETIQUETA = 'abordado';

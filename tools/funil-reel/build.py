@@ -576,12 +576,12 @@ def main():
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
-PAPEIS = {'Selina': ['sdr', 'ss'], 'Ismael': ['sdr'], 'Luana': ['sdr'], 'João Victor': ['sdr'], 'Sarah': ['ss', 'closer'],
+PAPEIS = {'Selina': ['sdr', 'ss'], 'Luana': ['sdr'], 'João Victor': ['sdr'], 'Sarah': ['ss', 'closer'],
           'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: social selling e closer
 PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 14 depois da reunião; social selling: 14; SDR: 7)
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
 # acesso com prazo: entra na lista só até a hora marcada (a atualização de hora em hora tira depois)
-ACESSO_ATE = {'Ismael': datetime(2026, 11, 30, 18, 0, tzinfo=BRT)}
+ACESSO_ATE = {}   # 30/11/2026: Ismael saiu (acesso retirado)
 USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
 _CHAVES = {}
 
