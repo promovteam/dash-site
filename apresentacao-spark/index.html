@@ -3540,6 +3540,34 @@ var T = RM ? 300 : (parseInt(getComputedStyle(document.documentElement).getPrope
 var $ = function(s,r){return (r||document).querySelector(s)};
 var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var stage = $('#stage'), vp = $('#vp');
+/* 01/12/2026 (Bruno: "a pessoa pudesse montar o dela antes de começar… esconder, colocar mais coisas, tirar… mudar de localização…
+   só quem mudou… no computador dele, na apresentação dele"): A MINHA APRESENTAÇÃO. A ordem, o que fica escondido e as telas do acervo
+   que a pessoa acrescentou ficam no navegador dela (localStorage), por página e por login do dash. Ninguém mais vê. */
+var MINHA_K = 'minha-apres:' + location.pathname.replace(/index\.html$/, '') + ':' + String(lsGet('v2Login') || '').toLowerCase().trim().split(/\s+/)[0];
+function minhaLer(){ try{ var o=JSON.parse(lsGet(MINHA_K)||'null'); return (o && o.ordem) ? o : null; }catch(e){ return null; } }
+var MINHA_ORIG = [];
+(function minhaAplica(){
+  var deck=document.getElementById('deck'); if(!deck) return;
+  var orig=$$('#deck > .s'); MINHA_ORIG=orig.map(function(s){ return s.id; });
+  var cfg=minhaLer(); if(!cfg) return;
+  var porId={}, usados={}, lista=[];
+  orig.forEach(function(s){ porId[s.id]=s; });
+  cfg.ordem.forEach(function(id){
+    if(id.charAt(0)==='+'){      /* tela do acervo que a pessoa acrescentou: entra uma cópia */
+      var src=document.getElementById(id.slice(1)); if(!src || src.parentNode.id!=='acervo' || usados[id]) return;
+      var c=src.cloneNode(true); c.id='x-'+src.id; c.classList.remove('acv','on','out','anim'); c.setAttribute('data-extra', src.id); lista.push(c); usados[id]=1; return;
+    }
+    if(porId[id] && !usados[id]){ lista.push(porId[id]); usados[id]=1; }
+  });
+  orig.forEach(function(s,i){ if(usados[s.id]) return; var p=i>0 ? lista.indexOf(orig[i-1]) : -1; lista.splice(p+1, 0, s); usados[s.id]=1; });   /* slide novo da apresentação: entra depois do vizinho */
+  var fora=cfg.fora||[];
+  lista.forEach(function(s,i){
+    deck.appendChild(s);
+    if(fora.indexOf(s.id)>=0) s.setAttribute('data-meufora','1');
+    if(s.hasAttribute('data-extra')){ var v=lista[i-1]||lista[i+1]; s.setAttribute('data-bloco', v ? v.getAttribute('data-bloco') : '1'); }
+  });
+  document.documentElement.classList.add('minha-on');
+})();
 var SL = $$('#deck > .s');
 var AC = $$('#acervo > .s');
 var cur = 0, bld = 0, acv = null, acvB = 0;
@@ -4539,7 +4567,7 @@ function go(n, b, dir, instant){
   try{ history.replaceState(null,'','#'+(n+1)); }catch(e){}
 }
 /* 22/10: no bloco 4, o 2º case e o "aprofundar" só entram se o passo for um dos dois escolhidos na roda (ou tecla + no passo); sem os dois marcados, tudo entra */
-function ativo(i){ var s=SL[i]; if(!s) return false; if(s.hasAttribute('data-soobj') && !objTem()) return false; var so=s.querySelector('[data-soprog]'); if(so && so.getAttribute('data-soprog').split(',').indexOf(programaAtual())<0) return false; var se=s.getAttribute('data-se'); if(!se) return true; var a=se.split(':'), d=fv('dois'); if(!d||!d.length) return true; var mais=FIELDS.mais||[]; return d.indexOf(a[1])>=0 || mais.indexOf(a[1])>=0; }
+function ativo(i){ var s=SL[i]; if(!s) return false; if(s.hasAttribute('data-meufora')) return false; if(s.hasAttribute('data-soobj') && !objTem()) return false; var so=s.querySelector('[data-soprog]'); if(so && so.getAttribute('data-soprog').split(',').indexOf(programaAtual())<0) return false; var se=s.getAttribute('data-se'); if(!se) return true; var a=se.split(':'), d=fv('dois'); if(!d||!d.length) return true; var mais=FIELDS.mais||[]; return d.indexOf(a[1])>=0 || mais.indexOf(a[1])>=0; }
 function nomePasso(k){ var p=(DATA.passos||[]).filter(function(x){ return x.k===k; })[0]; return p ? p.nome : k; }
 function next(){
   if(voltaPainel()) return;
@@ -4784,6 +4812,7 @@ function telaQuem(){
   var st=document.createElement('style'); st.textContent=QUEM_CSS+
     '#ov-quem .qm-in{top:52px;bottom:34px}#ov-quem .qm-top{display:flex;align-items:flex-end;gap:24px;margin-bottom:22px}#ov-quem .qm-top h2{font-size:54px;flex:1}#ov-quem .qm-k{margin:0 0 12px}'+
     '#ov-quem .qm-lead{font:600 22px/1 var(--f);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:10px 18px}#ov-quem .qm-lead:empty{display:none}'+
+    '#ov-quem .qm-minha{font:600 19px/1 var(--f);color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.4);border-radius:999px;padding:14px 22px;cursor:pointer}#ov-quem .qm-minha:hover{border-color:#fff}'+
     '#ov-quem .qm-ok{font:700 24px/1 var(--f);color:#fff;background:var(--acc,#ff3d45);border:0;border-radius:999px;padding:16px 30px;cursor:pointer}'+
     '#ov-quem .qm-cols{display:grid;grid-template-columns:780px 1fr;gap:48px;flex:1;min-height:0}#ov-quem .qm-g{grid-auto-rows:146px;gap:12px}'+
     '#ov-quem .qm-c b{font-size:24px;line-height:1.08;bottom:auto;top:48px}#ov-quem .qm-c i{font-size:15px;bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
@@ -4810,7 +4839,7 @@ function telaQuem(){
   });
   var Q=function(n, k, rot, corpo){ return '<div class="qm-q" data-qk="'+k+'"><p class="qm-l"><b>'+n+'</b> '+rot+'<span class="qm-ors" data-ork="'+k+'"></span></p><div class="qm-xs">'+corpo+'</div></div>'; };
   o.innerHTML='<div class="qm-in"><p class="qm-k">Só o closer vê · responda conversando com o lead · tudo é opcional</p>'+
-    '<div class="qm-top"><h2>Para quem é esta reunião?</h2><span class="qm-lead"></span><button type="button" class="qm-ok">Começar ›</button></div><p class="qm-nota"></p>'+
+    '<div class="qm-top"><h2>Para quem é esta reunião?</h2><span class="qm-lead"></span><button type="button" class="qm-minha">✎ Montar a minha apresentação</button><button type="button" class="qm-ok">Começar ›</button></div><p class="qm-nota"></p>'+
     '<div class="qm-cols"><div>'+Q(1,'perfil','Quem é <span class="qm-sx">'+diagChips('sexo', [['m','homem'],['f','mulher']])+'</span>','<div class="qm-g" style="width:100%">'+h+'</div>')+
       Q(6,'frase1','Uma frase dele <i style="font-style:normal;text-transform:none;letter-spacing:0;opacity:.6">(opcional)</i>','<input class="qm-t" data-dt="frase1" placeholder="o que ele disse, do jeito dele">')+
       Q(7,'sonho','O sonho','<input class="qm-t" data-dt="sonho" placeholder="o que ele quer ver acontecer">')+
@@ -4822,9 +4851,41 @@ function telaQuem(){
       Q(5,'dor','A maior dor <i style="font-style:normal;text-transform:none;letter-spacing:0;opacity:.6">(pode marcar mais de uma)</i>',diagChips('dor', DIAG.dor)+'<input class="qm-t cur2" data-dt="dor" placeholder="outra: nas palavras dele">')+
       Q(8,'objecao','O que pode te impedir de começar?',diagChips('objecao', DIAG.obj))+'</div></div>'+
     '<p class="qm-r">Perfil: toque ou aperte <kbd>1</kbd>–<kbd>9</kbd> · <kbd>P</kbd> abre de novo a qualquer hora · <kbd>Esc</kbd> ou “Começar” fecha</p></div>';
+  /* 01/12/2026 (Bruno, print da tela "Para quem é esta reunião?" na versão dos novos programas: "tire a opção de personalizar, põe só para escolher qual programa"):
+     na versão Ecossistema Legado (DATA.programas) a tela mostra só o Programa; o resto (perfil, seguidores, dor, objeção…) some */
+  if(DATA.programas){
+    o.classList.add('qm-so-prog');
+    var st2=document.createElement('style'); st2.textContent=
+      '#ov-quem.qm-so-prog .qm-q:not([data-qk="programa"]):not([data-qk="ir"]),#ov-quem.qm-so-prog .qm-k,#ov-quem.qm-so-prog .qm-r,#ov-quem.qm-so-prog .qm-nota,#ov-quem.qm-so-prog .qm-lead{display:none}'+
+      '#ov-quem.qm-so-prog .qm-cols{display:block;flex:none;margin-top:40px}#ov-quem.qm-so-prog .qm-cols>div:first-child{display:none}'+
+      '#ov-quem.qm-so-prog .qm-top h2:after{content:""}#ov-quem.qm-so-prog .qm-xs{gap:18px}'+
+      '#ov-quem.qm-so-prog .qm-p{font-size:34px;padding:24px 40px;border-radius:22px}#ov-quem.qm-so-prog .qm-l{font-size:20px;margin-bottom:22px}#ov-quem.qm-so-prog .qm-l b{display:none}#ov-quem.qm-so-prog .qm-minha{font-size:22px;padding:16px 28px}'+
+      '#ov-quem.qm-so-prog [data-qk="ir"]{margin-top:46px}#ov-quem.qm-so-prog .qm-ir{font-size:22px;padding:14px 22px;border-radius:14px}#ov-quem.qm-so-prog .qm-ir small{opacity:.55;margin-right:4px}'+
+      '#ov-quem.qm-so-prog .qm-ir2{font-size:19px;padding:11px 18px}#ov-quem.qm-so-prog .qm-l2{margin-top:22px}#ov-quem.qm-so-prog .qm-irn{text-transform:none;letter-spacing:0;opacity:.55;font-weight:500}';
+    document.head.appendChild(st2);
+    var h2=o.querySelector('.qm-top h2'); if(h2) h2.textContent='Qual programa?';
+    /* 01/12 (Bruno: "que ele possa já ir para uma parte da apresentação"): "Ir direto para" — as partes (blocos) e os 5 passos; o clique fecha e vai */
+    var qp=o.querySelector('[data-qk="programa"]');
+    if(qp){
+      var bt=(DATA.blocos||[]).map(function(b){ return '<button type="button" class="qm-p qm-ir" data-ir="b:'+b.n+'"><small>'+b.n+'</small> '+escQ(b.nome)+'</button>'; }).join('')+
+        '<button type="button" class="qm-p qm-ir" data-ir="e:">★ Entregáveis do programa</button>';      /* 01/12: direto nos entregáveis do programa escolhido */
+      var ps=(DATA.passos||[]).map(function(p,i){ return '<button type="button" class="qm-p qm-ir qm-ir2" data-ir="p:'+p.k+'">'+(i+1)+'. '+escQ(p.nome)+'</button>'; }).join('');
+      qp.insertAdjacentHTML('afterend', '<div class="qm-q" data-qk="ir"><p class="qm-l">Ir direto para <span class="qm-irn">(ou aperte Começar para ir do início)</span></p><div class="qm-xs">'+bt+'</div>'+
+        (ps ? '<p class="qm-l qm-l2">Dentro do passo a passo</p><div class="qm-xs">'+ps+'</div>' : '')+'</div>');
+    }
+    o.addEventListener('click', function(e){
+      var b=e.target.closest('[data-ir]'); if(!b) return; e.stopImmediatePropagation();
+      var a=b.getAttribute('data-ir').split(':'), alvo=-1;
+      for(var j=0;j<SL.length;j++){ if(!ativo(j)) continue; var x=SL[j], bl=+x.getAttribute('data-bloco');
+        if(a[0]==='e' ? /^lg-programa-/.test(x.id) : a[0]==='b' ? bl===+a[1] : (bl===4 && x.getAttribute('data-passo')===a[1])){ alvo=j; break; } }
+      if(alvo<0){ toast('Essa parte não está na sua apresentação'); return; }
+      o.classList.remove('on'); go(alvo, 0, 1);
+    });
+  }
   ref.parentNode.appendChild(o);
   o.addEventListener('click', function(e){
     if(e.target.closest('.qm-ok')){ e.stopPropagation(); o.classList.remove('on'); return; }
+    if(e.target.closest('.qm-minha')){ e.stopPropagation(); o.classList.remove('on'); minhaAbre(); return; }
     var pq=e.target.closest('[data-prog-esc]'); if(pq){ e.stopPropagation(); delete ORIGEM.programa; escolhePrograma(pq.getAttribute('data-prog-esc')); return; }
     var x=e.target.closest('[data-dq]'); if(x){ e.stopPropagation(); diagToca(x.getAttribute('data-dq'), x.getAttribute('data-dv')); return; }
     var rs=e.target.closest('[data-rs]'); if(rs){ e.stopPropagation(); var nm=rs.getAttribute('data-rs'), kn=nomeChave(nm), L=(FIELDS.conhece||[]).filter(function(x){ return nomeChave(x)!==kn; }); if(L.length===(FIELDS.conhece||[]).length) L.push(nm); FIELDS.conhece=L; saveFields(); applyFields(); setBuild(acv||SL[cur], acv?acvB:bld); sync(); marcaQuem(); return; }      /* 24/10: pergunta 9 */
@@ -4858,6 +4919,131 @@ function marcaQuem(digitando){
   $$('.qm-ors',o).forEach(function(x){ var k=x.getAttribute('data-ork'), tem = k==='programa' ? !!FIELDS.programa : (!!fv(k) || (k==='produto' && !!FIELDS.produtoNao)); x.innerHTML = tem ? diagOrigem(k) : ''; });      /* a etiqueta só aparece numa resposta preenchida */
   var ln=$('.qm-lead',o); if(ln){ var nm=fv('leadNome'); ln.textContent = nm ? 'Lead: '+nm : ''; }
   var nt=$('.qm-nota',o); if(nt){ var iv=fv('investimento'), np=fv('notaPreVenda'); nt.innerHTML=(iv?'<b>Formulário · investimento:</b> '+escQ(iv):'')+(iv&&np?' &nbsp;·&nbsp; ':'')+(np?'<b>Pré-venda:</b> '+escQ(np):''); nt.title=(iv?'Investimento: '+iv+'\n':'')+(np?'Pré-venda: '+np:''); }      /* só o closer vê */
+}
+/* ---------- 01/12/2026 · A MINHA APRESENTAÇÃO: a tela de montar (tecla M ou o botão na tela "Para quem é esta reunião?") ---------- */
+function minhaAbre(){
+  var ov=document.getElementById('ov-minha');
+  if(!ov){
+    var st=document.createElement('style'); st.textContent=
+      '#ov-minha{position:fixed;inset:0;z-index:9000;background:rgba(8,10,16,.96);display:none;font-family:Montserrat,system-ui,sans-serif;color:#fff}#ov-minha.on{display:flex}'+
+      '#ov-minha .mi-in{display:flex;flex-direction:column;width:min(1180px,96vw);margin:auto;height:92vh}'+
+      '#ov-minha h2{margin:0;font-size:30px;font-weight:900}#ov-minha .mi-sub{margin:6px 0 14px;color:rgba(255,255,255,.65);font-size:15px;line-height:1.45}'+
+      '#ov-minha .mi-cols{display:grid;grid-template-columns:1fr 360px;gap:22px;flex:1;min-height:0}'+
+      '#ov-minha .mi-lista,#ov-minha .mi-mais{overflow:auto;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.03)}'+
+      '#ov-minha .mi-r{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px;cursor:grab;user-select:none}'+
+      '#ov-minha .mi-r.sel{background:rgba(255,61,69,.16);box-shadow:inset 3px 0 0 #ff3d45}#ov-minha .mi-r.arr{opacity:.35}#ov-minha .mi-r.alvo{box-shadow:inset 0 3px 0 #ffd08a}'+
+      '#ov-minha .mi-r .mi-n{width:34px;text-align:right;color:rgba(255,255,255,.45);font-variant-numeric:tabular-nums}#ov-minha .mi-r .mi-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+      '#ov-minha .mi-r .mi-b{font-size:11px;letter-spacing:.06em;color:rgba(255,255,255,.45);white-space:nowrap}#ov-minha .mi-r .mi-tag{font-size:11px;color:#ffd08a;border:1px solid rgba(255,208,138,.45);border-radius:5px;padding:2px 6px;white-space:nowrap}'+
+      '#ov-minha .mi-r.fora .mi-t{text-decoration:line-through;color:rgba(255,255,255,.35)}#ov-minha .mi-r.fora .mi-n{color:rgba(255,255,255,.2)}'+
+      '#ov-minha .mi-r button,#ov-minha .mi-p button{background:transparent;border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:8px;padding:5px 9px;font-size:13px;cursor:pointer}#ov-minha .mi-r button:hover,#ov-minha .mi-p button:hover{border-color:#fff}'+
+      '#ov-minha .mi-r .mi-olho.off{border-color:#ff3d45;color:#ff8a8f}'+
+      '#ov-minha .mi-blh{position:sticky;top:0;z-index:1;background:#151923;padding:8px 12px;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#ff3d45}'+
+      '#ov-minha .mi-mais h3{margin:0;padding:12px 14px 4px;font-size:16px}#ov-minha .mi-mais p{margin:0;padding:0 14px 10px;font-size:12.5px;color:rgba(255,255,255,.6);line-height:1.45}'+
+      '#ov-minha .mi-busca{margin:0 14px 10px;width:calc(100% - 28px);box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-size:14px;outline:none}'+
+      '#ov-minha .mi-p{display:flex;align-items:center;gap:8px;padding:7px 14px;border-top:1px solid rgba(255,255,255,.06);font-size:13.5px}#ov-minha .mi-p span{flex:1;min-width:0}'+
+      '#ov-minha .mi-pe{display:flex;gap:12px;align-items:center;margin-top:14px}#ov-minha .mi-pe .mi-esp{flex:1;font-size:13px;color:rgba(255,255,255,.55)}'+
+      '#ov-minha .mi-ok{font-size:18px;font-weight:800;color:#fff;background:#ff3d45;border:0;border-radius:999px;padding:13px 26px;cursor:pointer}'+
+      '#ov-minha .mi-sec{font-size:15px;font-weight:600;color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:11px 20px;cursor:pointer}';
+    document.head.appendChild(st);
+    ov=document.createElement('div'); ov.id='ov-minha'; ov.className='ov';
+    ov.innerHTML='<div class="mi-in"><h2>Montar a minha apresentação</h2>'+
+      '<p class="mi-sub">Arraste para mudar de lugar (ou use ↑ ↓). O 👁 esconde ou mostra o slide. Do lado, coloque telas do acervo: entram logo depois do slide marcado.<br>'+
+      'Fica só no seu computador e no seu login: a apresentação dos outros não muda.</p>'+
+      '<div class="mi-cols"><div class="mi-lista"></div><div class="mi-mais"><h3>Colocar mais</h3><p>Telas do acervo (objeções e exemplos). Clique num slide da lista para marcar onde entra.</p>'+
+      '<input class="mi-busca" type="search" placeholder="Buscar…"><div class="mi-ac"></div></div></div>'+
+      '<div class="mi-pe"><button type="button" class="mi-sec" data-mi="orig">Voltar ao original</button><span class="mi-esp"></span>'+
+      '<button type="button" class="mi-sec" data-mi="fechar">Cancelar</button><button type="button" class="mi-ok" data-mi="salvar">Salvar e começar ›</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('keydown', function(e){ if(e.key==='Escape'){ ov.classList.remove('on'); e.preventDefault(); } e.stopPropagation(); }, true);
+  }
+  /* a lista de trabalho: o que está no deck agora, na ordem de agora */
+  var BLN={}; (DATA.blocos||[]).forEach(function(b){ BLN[b.n]=b.nome; });
+  var L=$$('#deck > .s').map(function(s){
+    var so=s.querySelector('[data-soprog]'), tag='';
+    if(so){ var ks=so.getAttribute('data-soprog').split(','), nm=progLista().filter(function(x){ return ks.indexOf(x[0])>=0; }).map(function(x){ return x[1]; }); tag='só '+nm.join(', '); }
+    if(s.hasAttribute('data-extra')) tag='do acervo';
+    return { id: s.id, ext: s.getAttribute('data-extra')||'', t: s.getAttribute('data-title')||s.id, b: +s.getAttribute('data-bloco')||0, tag: tag, fora: s.hasAttribute('data-meufora') };
+  });
+  var sel=0, arr=-1;
+  var lista=$('.mi-lista',ov), acDiv=$('.mi-ac',ov), busca=$('.mi-busca',ov);
+  function esc(x){ return String(x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function pinta(){
+    var h='', ult=null, n=0;
+    L.forEach(function(r,i){
+      if(r.b!==ult){ ult=r.b; h+='<div class="mi-blh">'+(r.b ? r.b+' · '+esc(BLN[r.b]||'') : '')+'</div>'; }
+      if(!r.fora) n++;
+      h+='<div class="mi-r'+(r.fora?' fora':'')+(i===sel?' sel':'')+'" draggable="true" data-i="'+i+'"><span class="mi-n">'+(r.fora?'–':n)+'</span><span class="mi-t">'+esc(r.t)+'</span>'+
+         (r.tag ? '<span class="mi-tag">'+esc(r.tag)+'</span>' : '')+
+         '<button type="button" data-a="sobe" title="Subir">↑</button><button type="button" data-a="desce" title="Descer">↓</button>'+
+         (r.ext ? '<button type="button" data-a="tira" title="Tirar esta tela do acervo">✕</button>' : '<button type="button" class="mi-olho'+(r.fora?' off':'')+'" data-a="olho" title="'+(r.fora?'Mostrar':'Esconder')+'">'+(r.fora?'🙈':'👁')+'</button>')+'</div>';
+    });
+    lista.innerHTML=h;
+    var fora=L.filter(function(r){ return r.fora; }).length, ext=L.filter(function(r){ return r.ext; }).length;
+    $('.mi-esp',ov).textContent = (L.length-fora)+' slides na sua apresentação'+(fora ? ' · '+fora+' escondido'+(fora>1?'s':'') : '')+(ext ? ' · '+ext+' do acervo' : '');
+  }
+  function pintaAc(){
+    var q=(busca.value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''), h='', tem={};
+    L.forEach(function(r){ if(r.ext) tem[r.ext]=1; });
+    $$('#acervo > .s').forEach(function(s){
+      if(s.querySelector('[data-seqnext],[data-seqprev]')) return;      /* as sequências do acervo (downsell) não entram soltas */
+      var t=s.getAttribute('data-title')||s.id; if(q && t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').indexOf(q)<0) return;
+      h+='<div class="mi-p"><span>'+esc(t)+'</span>'+(tem[s.id] ? '<small style="color:#9fe0a8">já está</small>' : '<button type="button" data-add="'+esc(s.id)+'">+ colocar</button>')+'</div>';
+    });
+    acDiv.innerHTML = h || '<p>Nada encontrado.</p>';
+  }
+  function move(i,j){ if(j<0||j>=L.length||i===j) return; var r=L.splice(i,1)[0]; L.splice(j,0,r); sel=j; pinta(); }
+  lista.onclick=function(e){
+    var row=e.target.closest('.mi-r'); if(!row) return; var i=+row.getAttribute('data-i'), a=e.target.closest('[data-a]');
+    if(!a){ sel=i; pinta(); return; }
+    var k=a.getAttribute('data-a');
+    if(k==='sobe') move(i,i-1); else if(k==='desce') move(i,i+1);
+    else if(k==='olho'){ L[i].fora=!L[i].fora; sel=i; pinta(); }
+    else if(k==='tira'){ L.splice(i,1); sel=Math.max(0,Math.min(sel,L.length-1)); pinta(); pintaAc(); }
+  };
+  lista.ondragstart=function(e){ var row=e.target.closest('.mi-r'); if(!row) return; arr=+row.getAttribute('data-i'); row.classList.add('arr'); try{ e.dataTransfer.setData('text/plain',''+arr); e.dataTransfer.effectAllowed='move'; }catch(x){} };
+  lista.ondragover=function(e){ if(arr<0) return; e.preventDefault(); var row=e.target.closest('.mi-r'); $$('.mi-r.alvo',lista).forEach(function(x){ x.classList.remove('alvo'); }); if(row) row.classList.add('alvo');
+    var r=lista.getBoundingClientRect(); if(e.clientY<r.top+40) lista.scrollTop-=14; else if(e.clientY>r.bottom-40) lista.scrollTop+=14; };
+  lista.ondrop=function(e){ e.preventDefault(); var row=e.target.closest('.mi-r'); if(arr<0) return; var j=row ? +row.getAttribute('data-i') : L.length; var i=arr; arr=-1; if(j>i) j--; if(i===j) pinta(); else move(i, Math.max(0,j)); };
+  lista.ondragend=function(){ arr=-1; $$('.mi-r.arr,.mi-r.alvo',lista).forEach(function(x){ x.classList.remove('arr','alvo'); }); };
+  acDiv.onclick=function(e){
+    var b=e.target.closest('[data-add]'); if(!b) return; var id=b.getAttribute('data-add'), s=document.getElementById(id); if(!s) return;
+    var pos=Math.min(sel+1, L.length), viz=L[sel]||L[0];
+    L.splice(pos, 0, { id: 'x-'+id, ext: id, t: s.getAttribute('data-title')||id, b: viz ? viz.b : 1, tag: 'do acervo', fora: false });
+    sel=pos; pinta(); pintaAc();
+    var r=lista.querySelector('.mi-r.sel'); if(r) r.scrollIntoView({block:'nearest'});
+  };
+  busca.oninput=pintaAc;
+  $$('[data-mi]',ov).forEach(function(b){ b.onclick=function(){
+    var k=b.getAttribute('data-mi');
+    if(k==='fechar'){ ov.classList.remove('on'); return; }
+    if(k==='orig'){ if(!confirm('Voltar à apresentação original? A sua ordem, o que você escondeu e o que colocou do acervo saem.')) return; try{ localStorage.removeItem(MINHA_K); }catch(x){} location.hash=''; location.reload(); return; }
+    if(k==='salvar'){
+      var cfg={ ordem: L.map(function(r){ return r.ext ? '+'+r.ext : r.id; }), fora: L.filter(function(r){ return r.fora; }).map(function(r){ return r.id; }), em: new Date().toISOString() };
+      lsSet(MINHA_K, JSON.stringify(cfg)); try{ history.replaceState(null,'',location.pathname+location.search); }catch(x){} location.reload();
+    }
+  }; });
+  closeOv(); pinta(); pintaAc(); ov.classList.add('on');
+}
+/* 01/12/2026 (Bruno: "nos entregáveis, um para mudar de programa no final"): no fim dos entregáveis de cada programa (tela "Os seus 12 meses"),
+   "Ver outro programa": o clique troca o programa e abre os entregáveis dele */
+function trocaProgBarras(){
+  if(!DATA.programas) return;
+  var st=document.createElement('style'); st.textContent='.trocaprog{position:absolute;left:0;right:0;bottom:34px;display:flex;justify-content:center;align-items:center;gap:14px;z-index:30;font-family:var(--f)}'+
+    '.trocaprog span{font:600 17px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2,#aaa);margin-right:6px}'+
+    '.trocaprog button{font:600 21px/1 var(--f);color:var(--ink,#fff);background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.25);border-radius:999px;padding:12px 22px;cursor:pointer}'+
+    '.s.claro .trocaprog button{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.2)}.trocaprog button:hover{border-color:var(--acc,#ff3d45);color:var(--acc,#ff3d45)}';
+  document.head.appendChild(st);
+  SL.forEach(function(s){
+    var m=/^lg-meses-(.+)$/.exec(s.id); if(!m) return;
+    var h='<span>Ver outro programa</span>'+progLista().filter(function(x){ return x[0]!==m[1]; }).map(function(x){ return '<button type="button" data-trocaprog="'+x[0]+'">'+escQ(x[1])+'</button>'; }).join('');
+    var d=document.createElement('div'); d.className='trocaprog'; d.innerHTML=h; s.appendChild(d);
+  });
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('[data-trocaprog]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+    var pg=b.getAttribute('data-trocaprog'); delete ORIGEM.programa; escolhePrograma(pg);
+    var alvo=SL.map(function(x){ return x.id; }).indexOf('lg-programa-'+pg);
+    if(alvo>=0) go(alvo, 0, 1, true); toast('Programa: '+progNome(pg));      /* 01/12 (Bruno: "mostrar outro sem a pessoa ver como era antes"): corte seco, sem animação de saída */
+  }, true);
 }
 function quemAberto(){ var o=document.getElementById('ov-quem'); return !!(o && o.classList.contains('on')); }
 function abreQuem(){ telaQuem(); var o=document.getElementById('ov-quem'); if(!o) return; if(o.classList.contains('on')){ o.classList.remove('on'); return; } closeOv(); marcaQuem(); o.classList.add('on'); }
@@ -5029,10 +5215,11 @@ var SO_ACV = /[?&]acervo\b/.test(location.search);
 function initDeck(){
   loadFields(); botaoAjuda();
   $$('.c4comp[data-clip]').forEach(function(b){ if(!podeVideo(b.getAttribute('data-clip'))){ b.classList.add('off'); b.removeAttribute('data-clip'); b.textContent='depoimento completo · na versão online'; } });
-  buildProg(); buildIdx();
+  buildProg(); buildIdx(); trocaProgBarras();
   applyFields();
   var h = parseInt((location.hash||'').slice(1),10);
-  go(h>0 ? h-1 : 0, 0, 1, true);
+  var i0=h>0 ? h-1 : 0; if(!(h>0)) while(i0<SL.length-1 && !ativo(i0)) i0++;      /* 01/12: a minha apresentação pode esconder o 1º slide */
+  go(i0, 0, 1, true);
   if(SO_ACV){ document.body.classList.add('so-acervo'); var st0=document.createElement('style'); st0.textContent='body.so-acervo #deck,body.so-acervo #prog,body.so-acervo #miniroda,body.so-acervo #todos-etapa,body.so-acervo #resp-pronta,body.so-acervo .ajuda,body.so-acervo #ajuda,body.so-acervo .ad-x{display:none!important}';
     document.head.appendChild(st0); document.title='Acervo de cases · Promov'; setTimeout(function(){ abreAcervo({vid:false}); }, 200); }
   else if(!(h>1)) setTimeout(abreQuem, 300);      /* abriu no começo: pergunta para quem é */
@@ -5045,7 +5232,8 @@ function initDeck(){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
     if(SO_ACV && e.key!=='Escape') return;      /* 26/10: no modo só acervo, as teclas da apresentação não valem */
     var k=e.key;
-    if(quemAberto()){ var qi=Object.keys(DATA.perfis||{}); if(/^[1-9]$/.test(k) && qi[+k-1]){ escolheQuem(qi[+k-1]); e.preventDefault(); return; }
+    if(quemAberto()){ var qi=Object.keys(DATA.perfis||{}); if(/^[1-9]$/.test(k) && DATA.programas){ var pl=progLista(); if(pl[+k-1]){ delete ORIGEM.programa; escolhePrograma(pl[+k-1][0]); } e.preventDefault(); return; }      /* 01/12: na versão dos novos programas, 1–4 escolhem o programa */
+      if(/^[1-9]$/.test(k) && qi[+k-1]){ escolheQuem(qi[+k-1]); e.preventDefault(); return; }
       if(k==='Escape'||k==='Enter'||k==='p'||k==='P'){ document.getElementById('ov-quem').classList.remove('on'); e.preventDefault(); return; } }
     var adA=acervoD();
     if(adA && adA.classList.contains('on') && !$('#player').classList.contains('on') && !$('#zoomimg').classList.contains('on')){
@@ -5073,6 +5261,7 @@ function initDeck(){
       case 't': case 'T': setTema(document.documentElement.getAttribute('data-tema')==='neon'?'promov':'neon'); sync(); toast(document.documentElement.getAttribute('data-tema')==='neon'?'Tema azul neon':'Tema Promov'); break;
       case 'n': case 'N': openPresenter(); break;
       case 'p': case 'P': abreQuem(); break;
+      case 'm': case 'M': minhaAbre(); break;      /* 01/12: montar a minha apresentação */
       case 'c': case 'C': if(!openPresenter('diagnostico')) toggleOv('ov-closer'); break;
       case 'r': case 'R': restart(); break;
       case '+': case '=': (function(){ var pk=SL[cur].getAttribute('data-passo'); if(!pk || pk==='all' || +SL[cur].getAttribute('data-bloco')!==4) return; var m=(FIELDS.mais||[]).slice(); if(m.indexOf(pk)<0) m.push(pk); FIELDS.mais=m; saveFields(); sync(); toast('2º case de '+nomePasso(pk)+' incluído: avance →'); })(); break;
