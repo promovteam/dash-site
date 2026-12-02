@@ -5065,6 +5065,64 @@ function trocaProgBarras(){
     if(alvo>=0) go(alvo, 0, 1, true); toast('Programa: '+progNome(pg));      /* 01/12 (Bruno: "mostrar outro sem a pessoa ver como era antes"): corte seco, sem animação de saída */
   }, true);
 }
+/* ---------- 02/12/2026 (pedido: "a tecla ESC e o closer vê os slides, os pequenos slides na lateral pra ele poder pular de um lado pro outro"):
+   ESC com nada aberto mostra as miniaturas dos slides na lateral (só os que entram na apresentação: programa escolhido, a minha
+   apresentação). Clique pula para o slide; ESC de novo fecha. As miniaturas são cópias do slide num "shadow DOM" (não mexem no resto). */
+var MINI_CSS = null;
+function minisAberto(){ var m=document.getElementById('minis'); return !!(m && m.classList.contains('on')); }
+function fechaMinis(){ var m=document.getElementById('minis'); if(m) m.classList.remove('on'); }
+function miniFolha(){
+  if(MINI_CSS) return MINI_CSS;
+  var t='';
+  [].forEach.call(document.styleSheets, function(sh){ try{ [].forEach.call(sh.cssRules, function(r){ t+=r.cssText+'\n'; }); }catch(e){} });
+  t+='.s{opacity:1!important;visibility:visible!important;transform:none!important}*{transition:none!important;animation:none!important}.rv{opacity:1!important;transform:none!important}';
+  try{ MINI_CSS=new CSSStyleSheet(); MINI_CSS.replaceSync(t); }catch(e){ MINI_CSS=t; }
+  return MINI_CSS;
+}
+function miniPinta(host){
+  if(host._ok) return; host._ok=1;
+  var i=+host.getAttribute('data-i'), src=SL[i]; if(!src) return;
+  var root=host.attachShadow({mode:'open'}), F=miniFolha();
+  if(typeof F==='string'){ var st=document.createElement('style'); st.textContent=F; root.appendChild(st); } else root.adoptedStyleSheets=[F];
+  var palco=document.createElement('div'); palco.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;transform:scale('+(host.clientWidth/1920)+');overflow:hidden;background:#070506';
+  var c=src.cloneNode(true);
+  [].forEach.call(c.querySelectorAll('[id]'), function(x){ x.removeAttribute('id'); }); c.removeAttribute('id');
+  [].forEach.call(c.querySelectorAll('video'), function(v){ v.removeAttribute('autoplay'); v.muted=true; v.preload='metadata'; });
+  [].forEach.call(c.querySelectorAll('img[data-asrc]'), function(im){ if(!im.getAttribute('src')) im.setAttribute('src', im.getAttribute('data-asrc')); });
+  c.classList.add('on'); c.classList.remove('out','anim','pre-f','pre-b','f','b');
+  var mx=src._max||0; for(var k=1;k<=24;k++) c.classList.toggle('b'+k, mx>=k);
+  [].forEach.call(c.querySelectorAll('[data-b]'), function(x){ x.classList.add('vis'); });
+  palco.appendChild(c); root.appendChild(palco);
+}
+function abreMinis(){
+  var m=document.getElementById('minis');
+  if(!m){
+    var st=document.createElement('style'); st.textContent=
+      '#minis{position:fixed;left:0;top:0;bottom:0;width:300px;z-index:8500;background:rgba(10,10,14,.96);border-right:1px solid rgba(255,255,255,.12);overflow-y:auto;transform:translateX(-102%);transition:transform .25s ease;font-family:var(--f),system-ui,sans-serif;box-shadow:12px 0 40px rgba(0,0,0,.5)}'+
+      '#minis.on{transform:none}#minis .mn-top{position:sticky;top:0;z-index:2;background:rgba(10,10,14,.98);padding:14px 16px 10px;font:700 12px/1.3 var(--f),sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.6)}'+
+      '#minis .mn-top b{color:#fff}#minis .mn{display:block;width:100%;height:auto!important;min-height:0!important;max-height:none!important;text-align:left;background:none;border:0;border-radius:0;padding:8px 14px 10px;cursor:pointer;color:#fff}'+
+      '#minis .mn:hover{background:rgba(255,255,255,.06)}#minis .mn.cur{background:rgba(255,61,69,.16)}'+
+      '#minis .mn-q{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#111;border:2px solid rgba(255,255,255,.12)}#minis .mn.cur .mn-q{border-color:var(--acc,#ff3d45)}'+
+      '#minis .mn-t{display:flex;gap:8px;margin-top:6px;font:500 12.5px/1.3 var(--f),sans-serif;color:rgba(255,255,255,.8)}#minis .mn-t span{flex:none;color:rgba(255,255,255,.45);font-weight:700}'+
+      '#minis .mn-bl{padding:12px 16px 4px;font:800 11px/1 var(--f),sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--acc,#ff3d45)}';
+    document.head.appendChild(st);
+    m=document.createElement('div'); m.id='minis'; document.body.appendChild(m);
+    m.addEventListener('click', function(e){ var b=e.target.closest('.mn'); if(!b) return; e.stopPropagation(); var i=+b.getAttribute('data-i'); fechaMinis(); closeOv(); go(i, 0, i>=cur?1:-1); });
+  }
+  var BLN={}; (DATA.blocos||[]).forEach(function(b){ BLN[b.n]=b.nome; });
+  var mostraBloco=!DATA.programas;      /* nas versões dos novos programas o nome da etapa não aparece (o lead vê a tela) */
+  var h='<div class="mn-top"><b>Slides</b> · clique para ir · Esc fecha</div>', n=0, ult=null;
+  for(var i=0;i<SL.length;i++){
+    if(!ativo(i)) continue; n++;
+    var s=SL[i], bl=+s.getAttribute('data-bloco');
+    if(mostraBloco && bl!==ult){ ult=bl; h+='<div class="mn-bl">'+bl+' · '+escQ(BLN[bl]||'')+'</div>'; }
+    h+='<button type="button" class="mn'+(i===cur?' cur':'')+'" data-i="'+i+'"><div class="mn-q" data-i="'+i+'"></div><div class="mn-t"><span>'+n+'</span>'+escQ(s.getAttribute('data-title')||'')+'</div></button>';
+  }
+  m.innerHTML=h; m.classList.add('on');
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ miniPinta(e.target); io.unobserve(e.target); } }); }, {root:m, rootMargin:'400px 0px'});
+  [].forEach.call(m.querySelectorAll('.mn-q'), function(q){ io.observe(q); });
+  var c=m.querySelector('.mn.cur'); if(c) c.scrollIntoView({block:'center'});
+}
 function quemAberto(){ var o=document.getElementById('ov-quem'); return !!(o && o.classList.contains('on')); }
 function abreQuem(){ telaQuem(); var o=document.getElementById('ov-quem'); if(!o) return; if(o.classList.contains('on')){ o.classList.remove('on'); return; } closeOv(); marcaQuem(); o.classList.add('on'); }
 function escolheQuem(id){
@@ -5271,7 +5329,7 @@ function initDeck(){
       case 'ArrowLeft': case 'PageUp': case 'ArrowUp': case 'Backspace': e.preventDefault(); if($('.ov.on')) return; prev(); break;
       case 'Home': go(0,0,-1); break;
       case 'End': go(SL.length-1,0,1); break;
-      case 'Escape': if(SL[cur] && /(^| )(av|dc|ds)-on( |$)/.test(SL[cur].className)){ SL[cur].classList.remove('av-on','dc-on','ds-on'); break; } if(para4()) break; if(voltaPainel()) break; if($('.cond.on')){ $('.cond.on').classList.remove('on'); break; } if($('.ov.on')) closeOv(); else if(acv) closeAcv(); else if($('#preto').classList.contains('on')) $('#preto').classList.remove('on'); break;
+      case 'Escape': if(minisAberto()){ fechaMinis(); break; } if(SL[cur] && /(^| )(av|dc|ds)-on( |$)/.test(SL[cur].className)){ SL[cur].classList.remove('av-on','dc-on','ds-on'); break; } if(para4()) break; if(voltaPainel()) break; if($('.cond.on')){ $('.cond.on').classList.remove('on'); break; } if($('.ov.on')) closeOv(); else if(acv) closeAcv(); else if($('#preto').classList.contains('on')) $('#preto').classList.remove('on'); else abreMinis(); break;
       case 'g': case 'G': toggleOv('ov-idx'); break;
       case 'o': case 'O': toggleOv('ov-obj'); break;
       case 'e': case 'E': toggleOv('ov-ex'); break;
@@ -5551,6 +5609,19 @@ window.addEventListener('keydown', function(e){
 })();
 /* 26/10: print largo (ex.: o cabeçalho do perfil no Instagram) aparece inteiro na fileira, sem o recorte do meio */
 document.addEventListener('load', function(e){ var t=e.target; if(t && t.tagName==='IMG' && t.naturalHeight && t.naturalWidth/t.naturalHeight>1.4){ var b=t.closest('.kp button'); if(b) b.classList.add('larga'); } }, true);
+/* 02/12/2026 (print do vídeo da Legacy IA com "Legacy IA" e "1,25× (padrão)" por cima da tela do vídeo): no player, o nome e os botões
+   somem 2 s depois do último movimento do mouse e voltam quando mexe; com o vídeo pausado ficam à vista */
+(function(){
+  var st=document.createElement('style'); st.textContent='#player .nm,#player .wa,#player .cc,#player .vel,#player .x{transition:opacity .35s}#player.quieto .nm,#player.quieto .wa,#player.quieto .cc,#player.quieto .vel,#player.quieto .x{opacity:0;pointer-events:none}#player.quieto{cursor:none}';
+  document.head.appendChild(st);
+  var t=null;
+  function acorda(){ var p=document.getElementById('player'); if(!p) return; p.classList.remove('quieto'); clearTimeout(t);
+    t=setTimeout(function(){ var v=p.querySelector('video'); if(p.classList.contains('on') && v && !v.paused) p.classList.add('quieto'); }, 2000); }
+  document.addEventListener('mousemove', acorda, true); document.addEventListener('play', acorda, true); document.addEventListener('pause', function(){ var p=document.getElementById('player'); if(p) p.classList.remove('quieto'); }, true);
+})();
+/* 02/12/2026 (print do preço com o canto "8 · Descida de preço" circulado): nas versões dos novos programas o nome da etapa no
+   canto de baixo não aparece (o lead vê a tela); a barra de progresso continua */
+(function(){ try{ var D=JSON.parse(document.getElementById('dados-slides').textContent); if(D.programas){ var st=document.createElement('style'); st.textContent='#prog .lab{display:none!important}'; document.head.appendChild(st); } }catch(e){} })();
 
 </script>
 </body>
