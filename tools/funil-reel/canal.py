@@ -208,8 +208,18 @@ def abordagem(F, pessoas, senha, at):
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
-    novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
-    print('Abordagem do time: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-meus-leads', 'index.html'), senha, template='template_abordagem.html')
+    # 02/12/2026: Abordagem e Acompanhamento viraram um painel só (🙋 Time, funil-acompanhamento/); o endereço antigo leva para lá
+    red = os.path.join(RAIZ, 'funil-abordagem', 'index.html')
+    html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Time</title>'
+            '<script>var h=location.hash.replace(/^#/,"");location.replace("../funil-acompanhamento/#leads"+(h?"-"+h:""))</script>'
+            '<meta http-equiv="refresh" content="0;url=../funil-acompanhamento/#leads"></head><body style="background:#050807;color:#eef3f2;font-family:sans-serif">'
+            '<p><a href="../funil-acompanhamento/#leads" style="color:#19c37d">Abrir o painel Time</a></p></body></html>')
+    try: velho = open(red, encoding='utf-8').read()
+    except Exception: velho = ''
+    if velho != html:
+        os.makedirs(os.path.dirname(red), exist_ok=True); open(red, 'w', encoding='utf-8').write(html)
+    print('Time · leads e prazos: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
 
 
 def reunioes(F):
@@ -267,7 +277,7 @@ def acompanhamento(F, pessoas, senha, at):
         L.append(row)
     D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or ''}, 'reu': reunioes(F), 'leads': L, 'fotos': {}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
-    print('Acompanhamento do time: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
+    print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
 
 
 def hub(F, mes, senha, resumo):

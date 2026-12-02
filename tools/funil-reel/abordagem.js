@@ -164,8 +164,8 @@ const PV=(()=>{
     const c=de(o);b.textContent=rotDe0(o);b.classList.toggle('ok',!!c&&c.q===eu());b.classList.toggle('lk',!!c&&c.q!==eu());if(row)row.classList.toggle('feito',!!c);b.title=c&&c.r?((c.pm?'Fica de vez':'Reunião')+(c.q!=='Time'?' · marcada por '+c.q:'')+(c.s?' · '+c.s:'')):c?('Abordado por '+c.q+jeito(c)+(quando(c)?' em '+quando(c):'')+(c.o==='lead center'?' · pelo Lead Center':'')+(eu()==='Admin'?' · toque para transferir, liberar ou desqualificar':'')):'Marcar que você abordou este lead (fica com você pelo seu prazo e muda no Lead Center)'})}
   window.addEventListener('pv',pintar);
   {let tm2=0;try{new MutationObserver(()=>{clearTimeout(tm2);tm2=setTimeout(()=>{try{botaoDash()}catch(e){}},120)}).observe(document.body,{childList:true,subtree:true})}catch(e){}}
-  setInterval(()=>{if(!document.hidden)carregar()},20000);   // 29/11/2026: de 20 em 20 s, para o lead sair da lista dos outros logo que alguém aborda
-  window.addEventListener("focus",()=>carregar());
+  setInterval(()=>{if(!document.hidden&&!window.__pvPausa)carregar()},20000);   // 29/11/2026: de 20 em 20 s, para o lead sair da lista dos outros logo que alguém aborda
+  window.addEventListener("focus",()=>{if(!window.__pvPausa)carregar()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;
