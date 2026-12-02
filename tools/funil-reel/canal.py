@@ -170,6 +170,9 @@ def montar(F, canal, mes, n, senha):
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
     if canal == 'todos': abordagem(F, out, senha, D['meta']['at'])
+    if canal == 'todos':
+        try: acompanhamento(F, out, senha, D['meta']['at'])
+        except Exception as e: print('aviso: painel de acompanhamento não gerado (%s)' % e)
     return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
 
 
@@ -207,6 +210,64 @@ def abordagem(F, pessoas, senha, at):
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
     print('Abordagem do time: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
+
+
+def reunioes(F):
+    """Todas as reuniões da aba Vendas (com ou sem SDR), cada uma com a gravação e as notas do Gemini do mesmo dia (±1)."""
+    from datetime import timedelta
+    H = []
+    for v in F['vendas']:
+        dt = None
+        for campo in ('Carimbo agendamento', 'Data'):
+            m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
+            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); break
+        dia = B.data_iso(v.get('Data'))
+        if not dia and not dt: continue
+        if (dt and dt.year < 2025) and not dia: continue
+        tel = re.sub(r'\D', '', v.get('Telefone', '')); t8 = tel[-8:]
+        sn = B.norm(v.get('Status'))
+        w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
+        o = {'w': w, 't': t8 if B.tel_ok(t8) else '', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60], 'q': B.sdr_nome(v.get('SDR')),
+             'c': (v.get('Closer') or '').strip(), 's': (v.get('Status') or '').strip(), 'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0,
+             'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else ''}
+        if sn == 'vendido': o['p'] = (v.get('Produtos') or '').strip()[:60]
+        if o['t'] and dia:
+            alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None
+            for g in F['grav'].get(o['t'], []):
+                try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d').date()
+                except Exception: continue
+                dd = abs((gd - alvo).days)
+                if dd <= 1 and (melhor is None or dd < melhor[0]): melhor = (dd, g)
+            if melhor: g = melhor[1]; o['g'] = [g[0][8:10] + '/' + g[0][5:7], g[1], (g[3] if len(g) > 3 else '')]
+        H.append({k: x for k, x in o.items() if x not in ('', None)} | {'a': o['a'], 'v': o['v']})
+    return H
+
+
+def acompanhamento(F, pessoas, senha, at):
+    """Painel 📈 Acompanhamento do time (funil-acompanhamento/): ficha de cada pessoa e mesa do Admin, pré-venda e venda separadas."""
+    hoje = datetime.now(B.BRT).date()
+    L = []
+    for p in pessoas:
+        if p.get('so'): continue
+        ct = p.get('ct') or {}; w = re.sub(r'\D', '', str(ct.get('w') or ''))
+        if not (w or p.get('u')): continue
+        fd = ''
+        m = re.match(r'(\d{2})/(\d{2})(?:/(\d{4}))?', str(p.get('fd') or ''))
+        if m:
+            try:
+                d = datetime(int(m[3] or hoje.year), int(m[2]), int(m[1])).date()
+                if d > hoje: d = d.replace(year=d.year - 1)
+                fd = d.isoformat()
+            except Exception: fd = ''
+        cid = ''
+        mm = re.search(r'/contacts/([^/?#]+)', str(ct.get('lk') or ''))
+        if mm and fd and (hoje - datetime.strptime(fd, '%Y-%m-%d').date()).days <= 120: cid = mm.group(1)
+        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid]
+        while row and row[-1] == '': row.pop()
+        L.append(row)
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or ''}, 'reu': reunioes(F), 'leads': L, 'fotos': {}}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
+    print('Acompanhamento do time: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
 
 
 def hub(F, mes, senha, resumo):
