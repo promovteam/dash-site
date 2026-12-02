@@ -7055,7 +7055,12 @@ function clintLink(l) {
 function ehCelular() {
   try { return /iphone|ipad|ipod|android/i.test(navigator.userAgent || '') || window.innerWidth <= 900; } catch (e) { return false; }
 }
+// 💬 02/12/2026 (Bruno: "em tudo já cair na conversa do lead e não no perfil"): no Lead Center a conversa abre em /atendimento?conversa=<id>
+function lcModo() { return /legado\.club/.test(String(LINK_BASE || '')); }
+function lcConversa(chatId) { return String(LINK_BASE || '').replace(/\/+$/, '').replace(/\/ir$/, '') + '/atendimento?conversa=' + encodeURIComponent(chatId); }
+function lcChatDe(l) { var t = ldTel8(l.tel || l.telefone), c = CLINT[t], g = CLINT_IDS[t]; return (c && c.success && c.chatId) || (g && g.c) || ''; }
 function clintLinkApp(l) {   // no celular, conversa ou negocio (o app so assume /chat/... e /deal/...)
+  if (lcModo()) { var ch = lcChatDe(l); if (ch) return lcConversa(ch); }
   if (ehCelular()) {
     var t8a = ldTel8(l.tel || l.telefone), c = CLINT[t8a], g = CLINT_IDS[t8a];
     if (c && c.success && c.chatId) return LINK_BASE + '/chat/' + c.chatId;
@@ -7068,6 +7073,7 @@ function clintLinkApp(l) {   // no celular, conversa ou negocio (o app so assume
 // no celular, so o endereco da conversa/negocio abre o app: se ainda nao sabemos qual e,
 // vale esperar o robo (3 a 10 s) em vez de mandar para o cadastro, que abre o navegador
 function clintPrecisaPerguntar(l) {
+  if (lcModo()) return !lcChatDe(l) && !!ldTel8(l.tel || l.telefone);   // Lead Center: sempre a conversa
   if (!ehCelular()) return false;
   var t8p = ldTel8(l.tel || l.telefone), c = CLINT[t8p], g = CLINT_IDS[t8p];
   return !((c && c.success && (c.chatId || c.negocioId)) || (g && (g.c || g.n)));
@@ -21694,6 +21700,37 @@ function _fichaPelaUrl() {
   if (mA) { var vaiA = function() { var it = document.querySelector('.nav-item[data-s="' + mA[1] + '"]'); if (it) it.click(); }; setTimeout(vaiA, 350); setTimeout(vaiA, 1800); }
 }
 try { _fichaPelaUrl(); } catch (e) {}
+document.addEventListener('click', function(ev) {
+  if (!lcModo() || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+  var a = ev.target && ev.target.closest && ev.target.closest('a[href*="/contacts/"]'); if (!a) return;
+  var h = a.getAttribute('href') || '', m = h.match(/legado\.club[^?#]*\/contacts\/([A-Za-z0-9_-]+)/); if (!m) return;
+  ev.preventDefault(); ev.stopPropagation();
+  var cid = m[1], w = null; try { w = window.open('', '_blank'); if (w) w.document.write('<title>Abrindo a conversa…</title><body style="background:#14171d;color:#e8ecf3;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">💬 Abrindo a conversa no Lead Center…</body>'); } catch (e) {}
+  var nome = 'lcCv' + Math.random().toString(36).slice(2, 8), feito = false, sc = document.createElement('script');
+  var fim = function(d) { if (feito) return; feito = true; try { sc.remove(); } catch (e) {} var u = (d && d.success && d.chatId) ? lcConversa(d.chatId) : h; if (w && !w.closed) { try { w.location.replace(u); } catch (e) { w.location = u; } } else location.href = u; };
+  window[nome] = fim; sc.onerror = function() { fim(null); };
+  sc.src = APPS_SCRIPT_URL + '?callback=' + nome + '&payload=' + encodeURIComponent(JSON.stringify({ action: 'clintLead', contatoId: cid }));
+  document.body.appendChild(sc); setTimeout(function() { fim(null); }, 30000);
+}, true);
+// 🎬 #grav=<telefone>&d=AAAA-MM-DD abre a gravação da reunião direto no player do dash (usado pelos painéis da pré-venda — 02/12/2026)
+function gravPelaUrl(tentativa) {
+  var hx = String(location.hash || ''), m = hx.match(/[#&]grav=(\d{8,13})/); if (!m) return;
+  var t8 = m[1].slice(-8), dm = hx.match(/[#&]d=(\d{4}-\d{2}-\d{2})/), alvo = dm ? new Date(dm[1] + 'T12:00:00').getTime() : Date.now();
+  var achar = function() {
+    var it = GRAV.itens || [], melhor = -1, dist = Infinity;
+    it.forEach(function(x, i) { if (String(x.tel || '').replace(/\D/g, '').slice(-8) !== t8) return; var dd = x.d ? Math.abs(new Date(String(x.d).slice(0, 10) + 'T12:00:00').getTime() - alvo) : 9e15; if (dd < dist) { dist = dd; melhor = i; } });
+    if (melhor < 0) return false;
+    GRAV.vis = it.slice(); gravAbrir(melhor); return true;
+  };
+  if ((GRAV.itens || []).length || gravDaMemoria(120)) { if (achar()) return; }
+  if ((tentativa || 0) > 0) { avisoRapido('Não achei a gravação dessa reunião'); return; }
+  fetch(APPS_SCRIPT_URL + '?payload=' + encodeURIComponent(JSON.stringify({ action: 'gravacoesLista', dias: 120 })), { redirect: 'follow' })
+    .then(function(r) { return r.json(); })
+    .then(function(d) { if (d && d.success) { GRAV.itens = d.itens || []; GRAV.closers = d.closers || {}; GRAV.pastas = d.pastas || {}; GRAV.raiz = d.raiz || ''; GRAV.dias = 120; GRAV.carregado = true; try { gravGuardar(120, d); } catch (eG) {} } gravPelaUrl(1); })
+    .catch(function() { avisoRapido('Não consegui buscar as gravações'); });
+}
+setTimeout(function() { try { gravPelaUrl(); } catch (e) {} }, 800);
+window.addEventListener('hashchange', function() { if (/[#&]grav=/.test(String(location.hash || ''))) { try { gravPelaUrl(); } catch (e) {} } });
 // a extensao da Clint reaproveita uma aba do dash ja aberta trocando so o #marcar=... (ou #ficha=...)
 window.addEventListener('hashchange', function() {
   var hx = String(location.hash || '');

@@ -189,5 +189,13 @@ const PV=(()=>{
   const respC=c=>c?(R[c]||null):null;
   // 🎯 metas (o Admin grava; todos veem)
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;jsonp({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
-  return {fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  // 💬 02/12/2026: todo botão do Lead Center (…/contacts/<id>) abre direto a CONVERSA do lead (o robô acha o atendimento)
+  const CONV={};
+  function abrirConversa(href,c,ev){const a=acesso();if(!a||!c)return false;ev.preventDefault();
+    if(CONV[c]){window.open(CONV[c],'_blank','noopener');return true}
+    const w=window.open('','_blank');try{w.document.write('<title>Abrindo a conversa…</title><body style="background:#0b0f14;color:#cfe;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0">💬 Abrindo a conversa no Lead Center…</body>')}catch(e){}
+    jsonp({action:'pvConversa',n:a.n,s:a.s,c},d=>{const u=d&&d.success&&d.url?d.url:href;if(d&&d.success&&d.url)CONV[c]=d.url;try{w.location.replace(u)}catch(e){location.href=u}});return true}
+  document.addEventListener('click',ev=>{if(ev.defaultPrevented||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;const l=ev.target.closest&&ev.target.closest('a[href*="/contacts/"]');if(!l)return;
+    const h=l.getAttribute('href')||'',m=h.match(/^https:\/\/[^/]*(legado\.club|clint\.digital)[^?#]*\/contacts\/([A-Za-z0-9_-]+)/);if(!m)return;abrirConversa(h,m[2],ev)},true);
+  return {abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
