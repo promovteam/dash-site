@@ -194,7 +194,7 @@ const dms=d=>d?new Date(d+'T12:00:00-03:00').getTime():0;
 const H=(D.reu||[]).map(h=>Object.assign({},h,{tdt:dms(h.dt),tem:h.em?new Date(h.em).getTime():0}));
 const ehSdr=(h,p)=>h.q&&(h.q===p.n||pn1(h.q)===pn1(p.n)),ehCl=(h,p)=>h.c&&pn1(h.c)===pn1(p.n);
 // ── índice dos leads (nome, @, origem, data do formulário, contato do Lead Center) ──
-const LX={t:{},u:{},c:{}};(D.leads||[]).forEach(l=>{const [w,u,n,org,fd,cid]=l,o={w,u,n,org,fd,cid,t:String(w||'').slice(-8)};if(o.t)LX.t[o.t]=o;if(u)LX.u['@'+u.toLowerCase()]=o;if(cid)LX.c[cid]=o});
+const LX={t:{},u:{},c:{}};(D.leads||[]).forEach(l=>{const [w,u,n,org,fd,cid,pf,dn]=l,o={w,u,n,org,fd,cid,pf,dn,t:String(w||'').slice(-8)};if(o.t)LX.t[o.t]=o;if(u)LX.u['@'+u.toLowerCase()]=o;if(cid)LX.c[cid]=o});
 const leadDe=a=>(a.k&&LX.u[a.k])||(a.t&&LX.t[a.t])||(a.c&&LX.c[a.c])||null;
 const nomeLead=(a,l)=>(l&&l.n)||a.nm||(l&&l.u?'@'+l.u:'')||(a.k&&a.k.startsWith('@')?a.k:'')||(a.t?'tel. final '+a.t.slice(-4):'Lead');
 // ── período ──
@@ -237,7 +237,7 @@ function serie(p,lado,m,base){const B=base||SEMS;return B.map(t0=>{const P0={t0,
   const Hd=H.filter(h=>ehCl(h,p)&&em(h.tdt,P0)&&!AG(h.s));return m==='reu'?Hd.filter(h=>h.a||NS(h.s)).length:m==='comp'?Hd.filter(h=>h.a).length:m==='ns'?Hd.filter(h=>NS(h.s)).length:m==='fat'?Math.round(Hd.filter(h=>h.v).reduce((s,h)=>s+(h.vl||0),0)/1000):Hd.filter(h=>h.v).length})}
 const somaS=a=>a.reduce((t,v)=>t.map((x,i)=>x+v[i]),Array(8).fill(0));
 // ── quadro (kanban) ──
-const COLS={pre:[['novo','Novos sem dono','#6cb6ff'],['assumi','Assumiu, sem conversa','#ffd166'],['sr','Mandou, sem resposta','#ff6b6b'],['resp','Respondeu','#2fd27a'],['reu','Reunião marcada','#b48cff'],['ns','No-show: remarcar','#ff9f6b'],['comp','Compareceu, não comprou','#ffd166'],['ent','Entrada ou bloqueio','#6cb6ff'],['vend','Vendido','#2fd27a']],
+const COLS={pre:[['novo','Novos sem dono','#6cb6ff'],['volta','🔁 Voltaram (já tinham preenchido)','#9aa3b2'],['assumi','Assumiu, sem conversa','#ffd166'],['sr','Mandou, sem resposta','#ff6b6b'],['resp','Respondeu','#2fd27a'],['reu','Reunião marcada','#b48cff'],['ns','No-show: remarcar','#ff9f6b'],['comp','Compareceu, não comprou','#ffd166'],['ent','Entrada ou bloqueio','#6cb6ff'],['vend','Vendido','#2fd27a']],
  clo:[['agend','Reunião marcada','#6cb6ff'],['nc','Compareceu, não comprou','#ffd166'],['ret','Retomando','#ff9f6b'],['ent','Entrada ou bloqueio','#b48cff'],['vend','Vendeu','#2fd27a'],['ns','No-show','#ff6b6b']]};
 const dias=ms=>{const d=Math.floor((Date.now()-ms)/DIA);return d<1?'hoje':d===1?'há 1 dia':'há '+d+' dias'};
 function itensPre(ps,P0,comNovos){const out=[],vis=new Set();
@@ -248,7 +248,7 @@ function itensPre(ps,P0,comNovos){const out=[],vis=new Set();
       out.push({c:col,a,l,p,n:nomeLead(a,l),o:(l&&l.org)||(a.o==='lead center'?'Lead Center':'Painel'),t:col==='resp'?'respondeu '+dias(c.cli).replace('há ',''):col==='sr'?(c&&c.tim?'sem resposta '+dias(c.tim):'mandou pelo Lead Center'):'assumiu '+dias(tem),late:(col==='sr'&&c&&c.tim&&Date.now()-c.tim>DIA)||(col==='assumi'&&Date.now()-tem>2*DIA)})})});
   if(comNovos){const dono=new Set();PV.lista().forEach(a=>{if(a.t)dono.add('t'+a.t);if(a.k)dono.add(a.k);if(a.c)dono.add('c'+a.c)});const hT=new Set(H.map(h=>h.t));
     Object.values(LX.t).filter(l=>l.fd&&em(dms(l.fd),P0)&&!dono.has('t'+l.t)&&!(l.u&&dono.has('@'+l.u.toLowerCase()))&&!(l.cid&&dono.has('c'+l.cid))&&!hT.has(l.t)).sort((a,b)=>b.fd.localeCompare(a.fd))
-      .forEach(l=>out.push({c:'novo',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:l.org||'',t:'chegou '+fmD(l.fd),late:Date.now()-dms(l.fd)>2*DIA}))}
+      .forEach(l=>out.push(l.pf?{c:'volta',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:(l.org||'')+(l.dn?(l.org?' · ':'')+'Lead Center: '+l.dn.split(' ')[0]:''),t:'voltou '+fmD(l.fd)+' · 1º formulário '+fmD(l.pf)+'/'+l.pf.slice(2,4),late:0}:{c:'novo',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:l.org||'',t:'chegou '+fmD(l.fd),late:Date.now()-dms(l.fd)>2*DIA}))}
   return out}
 function itensCl(ps,P0){const out=[];ps.forEach(p=>{H.filter(h=>ehCl(h,p)).forEach(h=>{const n=h.nm||nomeLead(h,LX.t[h.t]);
     if(AG(h.s)&&(h.tdt>=HOJE0||em(h.tdt,P0)))out.push({c:'agend',h,p,n,o:h.q?'marcou: '+h.q.split(' ')[0]:'',t:fmD(h.dt),late:0});

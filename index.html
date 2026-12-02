@@ -2999,7 +2999,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-01-1840';
+var VERSAO_DASH = '2026-12-02-1324';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -9394,6 +9394,8 @@ function ldFiltrar(rows) {
     else if (f.veio === 'form') { if (!/^diagnostico-/i.test(String(l.origem || ''))) return false; }
     else if (f.veio === 'ws') { if (!l._ws) { var _w = null; try { _w = wsDoTel(l.tel8 || l.tel); } catch (e) {} if (!_w || !_wsLeadDoWorkshop(_w)) return false; } }
     if (f.faixa.length && f.faixa.indexOf(l.faixa) === -1) return false;
+    if (f.volta === 'voltou' && !ldVoltouEm(l)) return false;   // 02/12/2026: leads que voltaram × novos de verdade
+    if (f.volta === 'novos' && ldVoltouEm(l)) return false;
     // filtro pela nota de qualificação A/B/C/D (Bruno 19/08/2026)
     if (f.classe.length) {
       var cl = classeDoLead(l);
@@ -9440,7 +9442,7 @@ function ldLimparF() {
 }
 function ldContaF() {
   return (LD_F.veio ? 1 : 0) + LD_F.origem.length + LD_F.faixa.length + LD_F.seg.length + LD_F.renda.length + LD_F.etapa.length + LD_F.etClint.length + LD_F.classe.length
-    + LD_F.dono.length + (LD_F.sit ? 1 : 0) + (LD_F.score ? 1 : 0) + (LD_F.novos ? 1 : 0);
+    + LD_F.dono.length + (LD_F.sit ? 1 : 0) + (LD_F.score ? 1 : 0) + (LD_F.novos ? 1 : 0) + (LD_F.volta ? 1 : 0);
 }
 // a barra de filtros fica escondida até o usuário pedir
 var LD_FILTROS_ABERTOS = false;
@@ -11625,7 +11627,16 @@ function seloChance(l, mini) {
     + (c.semDisp ? ' <span class="ld-tag" style="background:rgba(255,107,107,.14);color:#ff6b6b;border:1px solid rgba(255,107,107,.4);font-weight:800;" title="Marcou &quot;Não tenho disponibilidade&quot;: sem diagnóstico agora — nutrição e retomada">⛔ sem verba</span>' : '');
 }
 // selo de quem voltou a preencher: quem insiste está interessado
+// 02/12/2026: quem já tinha preenchido o formulário mais de 1 dia antes VOLTOU (não é lead novo). Devolve a data do 1º formulário (ms) ou 0.
+function ldVoltouEm(l) {
+  if (!l || !l.date || !l.outrasVezes || !l.outrasVezes.length) return 0;
+  var t = l.date.getTime(), m = 0;
+  l.outrasVezes.forEach(function(o) { var d = o && o.date ? new Date(o.date).getTime() : 0; if (d && d < t - 864e5 && (!m || d < m)) m = d; });
+  return m;
+}
 function seloVezes(l) {
+  var _v = ldVoltouEm(l);
+  if (_v) return ' <span class="ld-tag" style="background:rgba(110,168,255,.16);color:#8ab8ff;" title="Já tinha preenchido o formulário antes: é um lead que voltou, não um lead novo (' + (l.vezes || 2) + ' formulários)">🔁 voltou · 1º formulário em ' + new Date(_v).toLocaleDateString('pt-BR') + '</span>';
   if (!l || !l.vezes || l.vezes < 2) return '';
   return ' <span class="ld-tag" style="background:rgba(255,107,107,.16);color:#ff6b6b;" title="Preencheu o formulário ' + l.vezes + ' vezes — está atrás de você">🔁 ' + l.vezes + 'x preencheu</span>';
 }
@@ -15076,21 +15087,25 @@ function renderAvisoNovos() {
   // mostra os leads QUE CHEGARAM HOJE (mesmo número que a planilha mostra),
   // e não só os "desde a última visita" — pedido do Bruno 13/08/2026
   var hoje = ldDia(new Date());
-  var novos = LD.rows.filter(function(l){ return l.date >= hoje; });
+  var _hojeTodos = LD.rows.filter(function(l){ return l.date >= hoje; });
+  // 02/12/2026: quem já tinha preenchido antes aparece à parte ("voltaram"), não como lead novo
+  var voltaram = _hojeTodos.filter(function(l){ return !!ldVoltouEm(l); });
+  var novos = _hojeTodos.filter(function(l){ return !ldVoltouEm(l); });
   // comentários de hoje no post do diagnóstico — aparecem junto (pedido do Bruno 14/08/2026)
   var comHoje = (COMENT && COMENT.carregado && COMENT.rows.length)
     ? COMENT.rows.filter(function(x){ return x.date && x.date >= hoje; }).length : 0;
-  if (!novos.length && !comHoje) { el.innerHTML = ''; return; }
+  if (!novos.length && !voltaram.length && !comHoje) { el.innerHTML = ''; return; }
   var porQ = { alta: [], media: [], nda: [], sem: [] };
   novos.forEach(function(l){ (porQ[l.faixa] || porQ.sem).push(l); });
   var quentes = porQ.alta.length, mornos = porQ.media.length, resto = porQ.nda.length + porQ.sem.length;
   var pills = '';
-  if (quentes) pills += '<span class="nb-pill q" onclick="verLeadsNovos(\'alta\')">🔥 ' + quentes + ' perfil HT · R$2–4mil</span>';
-  if (mornos) pills += '<span class="nb-pill m" onclick="verLeadsNovos(\'media\')">🟡 ' + mornos + ' MQL · R$500–1mil</span>';
-  if (resto) pills += '<span class="nb-pill f" onclick="verLeadsNovos(\'\')">⚪ ' + resto + ' sem verba / sem resposta</span>';
+  if (quentes) pills += '<span class="nb-pill q" onclick="verLeadsNovos(\'alta\',\'novos\')">🔥 ' + quentes + ' perfil HT · R$2–4mil</span>';
+  if (mornos) pills += '<span class="nb-pill m" onclick="verLeadsNovos(\'media\',\'novos\')">🟡 ' + mornos + ' MQL · R$500–1mil</span>';
+  if (resto) pills += '<span class="nb-pill f" onclick="verLeadsNovos(\'sem_nda\',\'novos\')">⚪ ' + resto + ' sem verba / sem resposta</span>';
+  if (voltaram.length) pills += '<span class="nb-pill m" style="background:rgba(110,168,255,.10);border:1px solid rgba(110,168,255,.35);color:#8ab8ff;" title="Já tinham preenchido o formulário antes: são leads antigos que voltaram" onclick="verLeadsNovos(\'\',\'voltou\')">🔁 ' + voltaram.length + ' voltaram (já tinham preenchido)</span>';
   if (comHoje) pills += '<span class="nb-pill m" style="background:rgba(110,168,255,.16);border:1px solid rgba(110,168,255,.4);" onclick="verComentariosHoje()">💬 ' + comHoje + ' comentário' + (comHoje === 1 ? '' : 's') + ' no post</span>';
-  var titulo = novos.length
-    ? (novos.length === 1 ? 'Chegou 1 lead novo hoje' : 'Chegaram ' + novos.length + ' leads novos hoje') + (comHoje ? ' + ' + comHoje + ' comentário' + (comHoje === 1 ? '' : 's') : '')
+  var titulo = (novos.length || voltaram.length)
+    ? (novos.length === 1 ? 'Chegou 1 lead novo hoje' : 'Chegaram ' + novos.length + ' leads novos hoje') + (voltaram.length ? ' + ' + voltaram.length + ' voltaram' : '') + (comHoje ? ' + ' + comHoje + ' comentário' + (comHoje === 1 ? '' : 's') : '')
     : comHoje + ' comentário' + (comHoje === 1 ? '' : 's') + ' novo' + (comHoje === 1 ? '' : 's') + ' no post do diagnóstico';
   el.innerHTML = '<div class="novo-box">'
     + '<span class="nb-ico">📥</span>'
@@ -15209,9 +15224,10 @@ function gmAvisoVisto() {
   try { renderAvisoGm(); } catch (e) {}
 }
 // abre a aba Leads já filtrada nos que chegaram agora
-function verLeadsNovos(faixa) {
+function verLeadsNovos(faixa, modo) {
   ldLimparF();
-  if (faixa) LD_F.faixa = [faixa];
+  if (faixa === 'sem_nda') LD_F.faixa = ['nda', 'sem']; else if (faixa) LD_F.faixa = [faixa];
+  if (modo) LD_F.volta = modo;   // 02/12/2026: 'novos' = só quem preencheu pela 1ª vez · 'voltou' = quem já tinha preenchido antes
   LD_PER = 'hoje'; LD_RANGE = null;   // mesma conta do aviso: os leads de hoje
   var item = document.querySelector('.nav-item[data-s="leads"]');
   if (item) item.click();

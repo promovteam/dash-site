@@ -255,6 +255,15 @@ def reunioes(F):
 def acompanhamento(F, pessoas, senha, at):
     """Painel 📈 Acompanhamento do time (funil-acompanhamento/): ficha de cada pessoa e mesa do Admin, pré-venda e venda separadas."""
     hoje = datetime.now(B.BRT).date()
+    # 02/12/2026: 1º formulário de cada pessoa em todo o histórico (pelo telefone e pelo @), para marcar quem VOLTOU
+    pri_t, pri_u = {}, {}
+    for r in F.get('leads') or []:
+        try: ts = float(r.get('ts') or 0)
+        except Exception: ts = 0
+        if not ts: continue
+        t8 = r.get('t8') or ''; hh = B.handle(r.get('instagram'))
+        if B.tel_ok(t8) and (t8 not in pri_t or ts < pri_t[t8]): pri_t[t8] = ts
+        if hh and (hh not in pri_u or ts < pri_u[hh]): pri_u[hh] = ts
     L = []
     for p in pessoas:
         if p.get('so'): continue
@@ -271,7 +280,15 @@ def acompanhamento(F, pessoas, senha, at):
         cid = ''
         mm = re.search(r'/contacts/([^/?#]+)', str(ct.get('lk') or ''))
         if mm and fd and (hoje - datetime.strptime(fd, '%Y-%m-%d').date()).days <= 120: cid = mm.group(1)
-        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid]
+        pf, dn = '', ''
+        if fd:
+            t8p = w[-8:] if len(w) >= 8 else ''
+            ts1 = min([x for x in (pri_t.get(t8p), pri_u.get(p.get('u') or '')) if x] or [0])
+            if ts1:
+                d1 = datetime.fromtimestamp(ts1, B.BRT).date()
+                if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
+            if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
+        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30]]
         while row and row[-1] == '': row.pop()
         L.append(row)
     D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or ''}, 'reu': reunioes(F), 'leads': L, 'fotos': {}}
