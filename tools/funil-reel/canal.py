@@ -4,6 +4,7 @@ import os, re
 from datetime import datetime
 import build as B
 import mes as Mm
+import regras as RG
 
 RAIZ = os.path.join(B.AQUI, '..', '..')
 ETAPAS = ['ini', 'comp', 'mql', 'ht', 'marc', 'apar', 'vend']
@@ -22,43 +23,49 @@ def nome_ad(t):
     return re.sub(r'\s+', ' ', t)[:90]
 
 
-def origem(r):
-    src, of = B.norm(r.get('utm_source')), B.norm(r.get('origem_form'))
-    if src == 'bio': return 'Link na bio'
-    if src == 'manychat' or ('org' in of and src not in ('bio',)): return 'Comentário no Instagram (ManyChat)' if src == 'manychat' else 'Orgânico (outros)'
-    if of: return 'Anúncio pago'
-    return 'Outros'
+FUNIS = {'ads': ['pago'], 'bio': ['bio'], 'todos': ['pago', 'bio', 'manychat', 'sem']}
+NOME_FUNIL = {'pago': 'Anúncio pago', 'bio': 'Link na bio', 'manychat': 'Comentário no Instagram (ManyChat)', 'sem': 'Orgânico sem marcação'}
 
 
-def do_canal(r, canal):
-    src, of = B.norm(r.get('utm_source')), B.norm(r.get('origem_form'))
-    if canal == 'todos': return True
-    if canal == 'bio': return src == 'bio'
-    return bool(of) and 'org' not in of and src not in ('bio', 'manychat')   # anúncio pago (tráfego, VSL, diagnóstico v3/v4/v7…)
+def _vpor(F):
+    """Aba Vendas por telefone (8 últimos números), na ordem da planilha."""
+    if '_vpor' not in F:
+        F['_vpor'] = {}
+        for v in F['vendas']: F['_vpor'].setdefault(re.sub(r'\D', '', v.get('Telefone', ''))[-8:], []).append(v)
+    return F['_vpor']
 
 
-def reuniao(F, t8, desde_ts):
-    """Reunião com o mesmo telefone marcada a partir do dia do formulário (um dia de folga)."""
+def reuniao(F, t8, desde_ts, origens=None):
+    """Reunião com o mesmo telefone marcada a partir do dia do formulário (um dia de folga): a ficha do lead.
+    origens: só as linhas com essa ORIGEM (regras.orig_linha), como nos eventos. O valor soma todas as vendas."""
     if not B.tel_ok(t8): return None
     corte = datetime.fromtimestamp(desde_ts - 86400, B.BRT).date()
     o = None
-    for v in F['vendas']:
-        if re.sub(r'\D', '', v.get('Telefone', ''))[-8:] != t8: continue
+    for v in _vpor(F).get(t8, []):
+        if origens and RG.orig_linha(v.get('ORIGEM')) not in origens: continue
         dt = None
         for campo in ('Carimbo agendamento', 'Data'):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})', v.get(campo, '') or '')
             if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
         if dt and dt < corte: continue
-        sn = B.norm(v.get('Status'))
-        o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
-        o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
-        o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', '')
-        o['dt'] = B.data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if B.fixo(sn) else 0)
-        if sn == 'vendido': o['vl'] = B.valor_br(v.get('Valor')); o['p'] = (v.get('Produtos') or '').strip()[:60]
-    if o:
-        gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
-        if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]
+        o = _soma_linha(F, o, v)
+    if o: _grav(F, o, t8, corte)
     return o
+
+
+def _soma_linha(F, o, v):
+    sn = B.norm(v.get('Status'))
+    o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
+    o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
+    o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', '')
+    o['dt'] = B.data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if B.fixo(sn) else 0)
+    if sn == 'vendido': o['vl'] = round(o['vl'] + B.valor_br(v.get('Valor')), 2); o['p'] = (v.get('Produtos') or '').strip()[:60]
+    return o
+
+
+def _grav(F, o, t8, corte):
+    gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
+    if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]
 
 
 def criativos():
@@ -87,30 +94,16 @@ def chave_ad(t):
 
 
 def montar(F, canal, mes, n, senha):
+    """Painel por canal, com os números da Gestão de funis do dash (regras.py). Cada linha é uma pessoa NUM MÊS: quem mandou
+    formulário em dois meses aparece nos dois. Agendou, compareceu e comprou contam as reuniões da aba Vendas com a data da
+    reunião no mês e a ORIGEM do funil (inclusive de quem mandou o formulário antes; essas pessoas entram com "formulário antes")."""
     CRI = criativos() if canal == 'ads' else {}
     ms = Mm.meses_da_janela(mes, n)
-    ini = datetime.strptime(ms[0] + '-01', '%Y-%m-%d').replace(tzinfo=B.BRT).timestamp()
-    pessoas, ordem = {}, []
-    for r in F['leads']:
-        ts = float(r.get('ts') or 0)
-        if ts < ini or not do_canal(r, canal): continue
-        mesr = datetime.fromtimestamp(ts, B.BRT).strftime('%Y-%m')
-        if mesr not in ms: continue
-        h = B.handle(r.get('instagram')); t8 = r.get('t8')
-        k = ('t:' + t8) if B.tel_ok(t8) else ('h:' + h) if h else ('i:%d' % id(r))
-        g = pessoas.get(k)
-        if not g:
-            g = pessoas[k] = {'forms': [], 'k': k}; ordem.append(k)
-        g['forms'].append(r)
+    R = RG.preparar(F)
+    hoje = datetime.now(B.BRT).date().isoformat()
     grupos, gidx, out = [], {}, []
-    for k in ordem:
-        fs = pessoas[k]['forms']; ent = fs[0]
-        best = next((f for f in reversed(fs) if f.get('pesquisa_completa')), fs[-1])
-        h = next((B.handle(f.get('instagram')) for f in reversed(fs) if B.handle(f.get('instagram'))), '')
-        mesr = datetime.fromtimestamp(float(ent['ts']), B.BRT).strftime('%Y-%m')
-        if canal == 'bio': nome_g, sub_g = mesr, ''
-        elif canal == 'todos': nome_g, sub_g = origem(ent), ''
-        else: nome_g, sub_g = (nome_ad(ent.get('utm_content')) or '(anúncio sem nome)'), nome_ad(ent.get('utm_campaign'))
+
+    def grupo(mesr, nome_g, sub_g):
         gk = mesr + '|' + nome_g
         if gk not in gidx:
             cri = CRI.get(chave_ad(nome_g))
@@ -118,26 +111,57 @@ def montar(F, canal, mes, n, senha):
                 ka = chave_ad(nome_g)
                 cri = next((v for k2, v in CRI.items() if ka and len(ka) >= 8 and (k2.startswith(ka) or ka.startswith(k2))), None)
             gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': cri})
-        gi = gidx[gk]
-        inv_l, renda, atu, mod = B.rotulos(best)
-        comp = bool(best.get('pesquisa_completa'))
-        mql = comp and bool(inv_l) and inv_l != 'Sem disponibilidade'
-        ht = mql and inv_l in ('R$ 2–3 mil', 'R$ 3–4 mil')
-        t8 = best.get('t8') or ent.get('t8')
-        rv = reuniao(F, t8, float(ent['ts']))
-        e = {'ini': 1, 'comp': int(comp), 'mql': int(mql), 'ht': int(ht), 'marc': int(bool(rv)), 'apar': int(bool(rv and rv['a'])), 'vend': int(bool(rv and rv['v']))}
-        for x in ETAPAS: grupos[gi]['c'][x] += e[x]
-        if rv and rv['v']: grupos[gi]['fat'] += rv.get('vl') or 0
-        nome = str(best.get('nome') or '').strip()
-        if re.fullmatch(r'[\d\s+()-]*', nome): nome = ''
-        perfil = F['perfis'].get(h) if h else None
-        pf = ''
-        if perfil: pf = 'P' if (perfil.get('Nome') or '').strip() == '-' else ''
-        out.append({'u': h, 'n': nome, 'no': best.get('lead_faixa') or '', 'sc': best.get('lead_score'), 'inv': inv_l, 'rd': renda, 'at': atu,
-                    'fd': best.get('quando') or '', 'fts': int(float(best.get('ts') or 0)), 'nf': len(fs), 'g': gi, 'e': [e[x] for x in ETAPAS],
-                    'ct': B.contato(F, best), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
-                    'tst': 1 if B.teste(h, F, best) else 0, 'cmp': nome_ad(ent.get('utm_campaign'))[:80], 'ad': nome_ad(ent.get('utm_content')),
-                    'src': ent.get('utm_source') or '', 'org': origem(ent) if canal == 'todos' else ''})
+        return gidx[gk]
+
+    for mesr in ms:
+        a, m = int(mesr[:4]), int(mesr[5:7])
+        ini = datetime(a, m, 1, tzinfo=B.BRT).timestamp(); fim = datetime(a + (m == 12), m % 12 + 1, 1, tzinfo=B.BRT).timestamp()
+        for fu in FUNIS[canal]:
+            pes, rows = RG.funil_mes(F, ini, fim, fu)
+            por_t8 = {}
+            for v in rows: por_t8.setdefault(v['t8'] or ('r:%d' % v['i']), []).append(v)
+            for k in list(pes.keys()) + [k for k in por_t8 if k not in pes]:
+                p, rs = pes.get(k), sorted(por_t8.get(k, []), key=lambda v: v['t'])
+                base = p['forms'] if p else [f for f in R['por_k'].get(k, []) if f['ts'] < fim]   # sem formulário no mês: os de antes
+                ent = base[0] if base else None
+                best = next((f for f in reversed(base) if f.get('pesquisa_completa')), base[-1]) if base else None
+                h = next((B.handle(f.get('instagram')) for f in reversed(base) if B.handle(f.get('instagram'))), '')
+                com_ad = next((f for f in base if nome_ad(f.get('utm_content'))), ent)   # 1º formulário com nome de anúncio (igual ao dash)
+                if canal == 'bio': nome_g, sub_g = mesr, ''
+                elif canal == 'todos': nome_g, sub_g = NOME_FUNIL[fu], ''
+                elif com_ad: nome_g, sub_g = (nome_ad(com_ad.get('utm_content')) or '(anúncio sem nome)'), nome_ad(com_ad.get('utm_campaign'))
+                else: nome_g, sub_g = '(reunião sem formulário de anúncio)', ''
+                gi = grupo(mesr, nome_g, sub_g)
+                inv = p['inv'] if p else (best or {}).get('investimento') or ''
+                inv_l = B.rotulos({'investimento': inv})[0]
+                _, renda, atu, mod = B.rotulos(best) if best else ('', '', '', '')
+                v0 = rs[-1]['v'] if rs else {}
+                tel = re.sub(r'\D', '', str((best or {}).get('tel') or v0.get('Telefone') or ''))
+                t8 = tel[-8:] if tel else ''
+                if rs:   # a ficha mostra as reuniões deste mês e deste funil
+                    rv = None
+                    for v in rs: rv = _soma_linha(F, rv, v['v'])
+                    _grav(F, rv, t8, datetime.fromtimestamp(rs[0]['t'], B.BRT).date())
+                else:    # sem reunião no mês: a reunião de depois do formulário, pelo telefone (qualquer origem, só para a ficha)
+                    rv = reuniao(F, t8, float(ent['ts'])) if ent else None
+                e = [1 if p else 0, int(bool(p and p['comp'])), int(bool(p and p['mql'])), int(bool(p and p['ht'])),
+                     len(rs), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]
+                for x, y in zip(ETAPAS, e): grupos[gi]['c'][x] += y
+                fv = round(sum(v['vl'] for v in rs if v['sn'] == 'vendido'), 2)
+                grupos[gi]['fat'] += fv
+                nome = str((best or {}).get('nome') or '').strip() or (v0.get('Nome ') or v0.get('Nome') or '').strip()
+                if re.fullmatch(r'[\d\s+()-]*', nome): nome = ''
+                o = {'u': h, 'n': nome[:60], 'no': (best or {}).get('lead_faixa') or '', 'sc': (best or {}).get('lead_score'), 'inv': inv_l, 'rd': renda, 'at': atu,
+                     'fd': (best or {}).get('quando') or '', 'fts': int(float((best or {}).get('ts') or 0)), 'g': gi, 'e': e, 'pk': k,
+                     'nf': len([f for f in R['por_k'].get(k, []) if f['ts'] < fim]) if not k.startswith('r:') else 0,
+                     'ct': B.contato(F, best) if best else B.contato(F, {'t8': t8, 'tel': tel}), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
+                     'tst': 1 if best and B.teste(h, F, best) else 0, 'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')),
+                     'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu] if canal == 'todos' else '', '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
+                if rs:
+                    o['fv'] = fv; o['rr'] = sum(v['sn'] in RG.REAL for v in rs)
+                    o['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
+                if not p: o['fa'] = 1 if base else 2   # 1: formulário antes do mês; 2: sem formulário (só a reunião)
+                out.append(o)
     if canal == 'todos':
         com_form = {p['u'] for p in out if p['u']}
         for k2 in list(F['tels'].keys()): com_form.add(k2)
@@ -161,19 +185,38 @@ def montar(F, canal, mes, n, senha):
             pf = F['perfis'].get(u)
             try: seg = int(float(str(pf.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf and str(pf.get('Seguidores') or '').strip() else None
             except Exception: seg = None   # 👥 seguidores: o social selling escolhe por aqui quem abordar primeiro
-            out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
+            out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
     D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
-         'grupos': grupos, 'pessoas': out}
+         'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
-    if canal == 'todos': abordagem(F, out, senha, D['meta']['at'])
     if canal == 'todos':
-        try: acompanhamento(F, out, senha, D['meta']['at'])
+        um = por_pessoa(F, out)
+        abordagem(F, um, senha, D['meta']['at'])
+        try: acompanhamento(F, um, senha, D['meta']['at'])
         except Exception as e: print('aviso: painel de acompanhamento não gerado (%s)' % e)
-    return {'pessoas': len(out), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
+    return {'pessoas': len({p['pk'] for p in out}), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
+
+
+def por_pessoa(F, out):
+    """Uma linha por pessoa (a do mês mais recente) para o Time (Leads e prazos, Acompanhamento): ali vale a situação da pessoa,
+    então a reunião é a de depois do 1º formulário da janela, pelo telefone, como antes."""
+    um, ts0 = {}, {}
+    for p in out:
+        k = p['pk']
+        if p.get('_ts0') and (k not in ts0 or p['_ts0'] < ts0[k]): ts0[k] = p['_ts0']
+        um[k] = p
+    L = []
+    for k, p in um.items():
+        q = {x: v for x, v in p.items() if not x.startswith('_')}
+        if not p.get('so'):
+            rv = reuniao(F, p.get('_t8'), ts0[k]) if ts0.get(k) else p.get('rv')
+            q['rv'] = rv; q['e'] = p['e'][:4] + [int(bool(rv)), int(bool(rv and rv['a'])), int(bool(rv and rv['v']))]
+        L.append(q)
+    return L
 
 
 sdr_nome = B.sdr_nome

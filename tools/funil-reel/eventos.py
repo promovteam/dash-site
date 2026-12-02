@@ -52,7 +52,9 @@ def montar(F, senha):
         pago, pesq, apl = data(r.get('Ingresso pago em')), data(r.get('Pesquisa em')), data(r.get('Aplicou em'))
         # reunião a partir de 30 dias antes do 1º dia (ou do ingresso, se veio antes): a venda do evento começa antes dele
         desde = min([x.timestamp() for x in (pago,) if x] + [E['ts'] - 30 * 86400]) if E['ts'] else (pago.timestamp() if pago else 0)
-        rv = C.reuniao(F, t8, desde) if desde else None
+        # 02/12/2026: só reuniões e vendas com a ORIGEM deste tipo de evento na aba Vendas (ILD = presencial; Workshop e pré/pós workshop = online),
+        # como na Gestão de funis do dash: a venda do anúncio ou da bio não entra aqui, e a do evento não entra lá. O valor soma todas as vendas.
+        rv = C.reuniao(F, t8, desde, origens=('pres',) if E['tipo'] == 'p' else ('ws', 'pp')) if desde else None
         e = {'ins': 1, 'pag': int(bool(pago)), 'pes': int(bool(pesq)), 'apl': int(bool(apl)), 'marc': int(bool(rv)),
              'apar': int(bool(rv and rv['a'])), 'vend': int(bool(rv and rv['v']))}
         for x in ET: E['c'][x] += e[x]

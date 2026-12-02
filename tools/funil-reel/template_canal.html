@@ -305,14 +305,18 @@ document.querySelectorAll('#nav a[data-c]').forEach(a=>{if(a.dataset.c===M.canal
 document.getElementById('h-kick').textContent='PRÉ-VENDAS · '+(BIO?'LINK NA BIO DO INSTAGRAM':TOD?'TODOS OS CANAIS':'ANÚNCIOS PAGOS');
 document.getElementById('g-tit').innerHTML=BIO?'Por <em>mês</em>':TOD?'Por <em>origem</em>':'Por <em>anúncio</em>';
 let GV=[];
-const conta=L=>{const c={tod:L.length};ET.forEach(k=>c[k]=0);L.forEach(g=>ET.forEach((k,i)=>c[k]+=g.e[i]));return c};
+// 02/12/2026: os números seguem a Gestão de funis do dash. Lead = pessoa com formulário no mês (vários meses marcados: a pessoa conta uma vez);
+// agendou, compareceu e comprou = reuniões da aba Vendas com a data da reunião no período e a origem deste funil (somadas, uma por reunião)
+const conta=L=>{const c={tod:0,rr:0,fu:0,fat:0};ET.forEach(k=>c[k]=0);const P=new Map();
+  L.forEach(g=>{for(let i=4;i<7;i++)c[ET[i]]+=g.e[i];c.rr+=g.rr||0;c.fu+=g.fu||0;c.fat+=g.fv||0;const k=g.pk||g.u;let o=P.get(k);if(!o)P.set(k,o=[0,0,0,0]);for(let i=0;i<4;i++)o[i]|=g.e[i]});
+  c.tod=P.size;P.forEach(o=>{for(let i=0;i<4;i++)c[ET[i]]+=o[i]});return c};
 function funil(c){
   const cam=(TOD?['tod','ini','comp','mql','marc','apar','vend']:['ini','comp','mql','marc','apar','vend']).map(k=>({k,rot:NOME[k].toUpperCase(),n:c[k]}));
   const W=520,x0=60,topo=30,hh=70,gap=22,n=cam.length,wTop=410,wBot=210;let defs='',g='';
   cam.forEach((x,i)=>{const w1=wTop-(wTop-wBot)*i/(n-1),w2=wTop-(wTop-wBot)*(i+.85)/(n-1),y=topo+i*(hh+gap),cx=W/2,ry1=w1*.045,ry2=w2*.045,co=CORES[x.k];
     defs+=`<linearGradient id="g${i}" x1="0" x2="1"><stop offset="0" stop-color="${escur(co,.38)}"/><stop offset=".38" stop-color="${co}"/><stop offset=".62" stop-color="${co}" stop-opacity=".85"/><stop offset="1" stop-color="${escur(co,.3)}"/></linearGradient>`;
     const lado=`M${cx-w1/2} ${y} L${cx-w2/2} ${y+hh} A${w2/2} ${ry2} 0 0 0 ${cx+w2/2} ${y+hh} L${cx+w1/2} ${y} A${w1/2} ${ry1} 0 0 1 ${cx-w1/2} ${y} Z`;
-    const prev=i?cam[i-1].n:0,pc=i&&prev?Math.round(x.n/prev*100):null;
+    const prev=x.k==='apar'?c.rr:i?cam[i-1].n:0,pc=i&&prev?Math.round(x.n/prev*100):null;   // compareceu: % das reuniões que já aconteceram
     g+=`<g class="seg" data-e="${x.k}" role="button" tabindex="0"><title>${x.rot}: ${x.n}</title><ellipse cx="${cx}" cy="${y+hh+7}" rx="${w2/2}" ry="${ry2+3}" fill="#000" opacity=".55"/><path class="lado" d="${lado}" fill="url(#g${i})" stroke="${co}" stroke-opacity=".7"/><ellipse cx="${cx}" cy="${y}" rx="${w1/2}" ry="${ry1}" fill="${escur(co,.22)}" stroke="${co}" stroke-width="1.8"/>
       <text x="${cx}" y="${y+ry1+28}" text-anchor="middle" font-size="30" font-weight="800" fill="#0b0d0c">${fmt(x.n)}</text><text x="${cx}" y="${y+ry1+45}" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="1.5" fill="#151a18">${esc(x.rot)}</text>
       ${pc!=null?`<line x1="${cx-w1/2-8}" y1="${y+ry1+28}" x2="${x0+34}" y2="${y+ry1+28}" stroke="${co}" stroke-opacity=".5" stroke-dasharray="3 4"/><text x="${x0}" y="${y+ry1+34}" text-anchor="middle" font-size="19" font-weight="700" fill="${co}">${pc}%</text>`:''}</g>`});
@@ -337,7 +341,7 @@ const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso p
   s_ig:{t:'Só no Instagram',d:'comentaram ou pediram a análise e nunca mandaram formulário',f:g=>!!g.so},
   s_inc:{t:'Formulário incompleto',d:'começaram e pararam no meio',f:g=>g.e[0]&&!g.e[1]},
   s_comp:{t:'Formulário completo',d:'responderam tudo',f:g=>g.e[1]},
-  s_mql:{t:'MQL',d:'completaram e têm verba para investir',f:g=>g.e[2]},
+  s_mql:{t:'MQL',d:'disseram quanto investiriam (mesmo sem terminar o formulário)',f:g=>g.e[2]},
   s_nap:{t:'Não apareceram',d:'agendaram e não compareceram',f:g=>g.e[4]&&!g.e[5]&&!fut(g)},
   s_ncp:{t:'Não compraram',d:'agendaram e não compraram',f:g=>g.e[4]&&!g.e[6]&&!fut(g)}};
 FILA.sdr.f=(f=>g=>!g.so&&f(g))(FILA.sdr.f);
@@ -356,23 +360,24 @@ const FE={ini:['ainda','chamei','form','perfil','nota','zap'],comp:['ainda','cha
   quente:['chamei','form','perfil','nota','zap'],sdr:['chamei','form','perfil','nota','zap'],nap:['chamei','reu','perfil','nota'],
   tod:['ainda','chamei','form','perfil','nota','zap'],s_ig:['chamei','ig','seg'],s_inc:['ainda','chamei','nota','zap'],s_comp:['ainda','chamei','perfil','nota','zap'],s_mql:['ainda','chamei','perfil','nota','zap'],
   s_nap:['chamei','reu','perfil','nota'],s_ncp:['chamei','reu','perfil','nota']};
-function topo(c){const fat=GV.filter(g=>g.e[6]).reduce((a,g)=>a+((g.rv||{}).vl||0),0);
+function topo(c){const fat=c.fat;
   const k=(b,s,e)=>`<${e?'button type="button" data-e="'+e+'"':'div'} class="kpi"><b>${b}</b><span>${s}</span></${e?'button':'div'}>`;
-  document.getElementById('kpis').innerHTML=(TOD?k(fmt(c.tod),'pessoas no total','tod'):'')+k(fmt(c.ini),TOD?'preencheram o formulário':NOME.ini.toLowerCase(),'ini')+k(fmt(c.comp),'completaram','comp')+k(fmt(c.mql),'MQL ('+c.ht+' HT)','mql')+k(fmt(c.marc),'agendaram','marc')+k(fmt(c.vend),'compraram','vend')+k(brl(fat),'faturamento');
+  document.getElementById('kpis').innerHTML=(TOD?k(fmt(c.tod),'pessoas no total','tod'):'')+k(fmt(c.ini),TOD?'preencheram o formulário':NOME.ini.toLowerCase(),'ini')+k(fmt(c.comp),'completaram','comp')+k(fmt(c.mql),'MQL ('+c.ht+' HT)','mql')+k(fmt(c.marc),'agendaram'+(c.marc?' · '+fmt(c.rr)+' já aconteceram':''),'marc')+k(fmt(c.vend),'compraram','vend')+k(brl(fat),'faturamento');
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   const pr=(t,b,x)=>`<div class="card"><h3 style="font-size:24px">${t}<small>${b}</small></h3><p>${x}</p></div>`;
   let dest='';if(TOD){const ns=GV.filter(g=>g.so).length;dest=pr('INSTAGRAM','Sem formulário',`${fmt(ns)} pessoas só comentaram ou pediram a análise no Instagram e nunca mandaram o formulário.`)}else if(!BIO){const ag=agrupa();const top=[...ag].sort((a,b)=>b.c.mql-a.c.mql)[0];if(top)dest=pr('DESTAQUE','Anúncio que mais trouxe MQL',`${esc(top.nome)}: ${top.c.mql} MQL de ${top.c.ini} leads${top.c.vend?' · '+top.c.vend+' venda(s)':''}.`)}
-  document.getElementById('cards').innerHTML=pr('FORMULÁRIO','Leads e qualificação',`${fmt(c.ini)} leads, ${fmt(c.comp)} completaram (${pct(c.comp,c.ini)}) e ${fmt(c.mql)} são MQL (${pct(c.mql,c.comp)}), ${c.ht} com perfil HT.`)
-    +pr('REUNIÃO','Agenda e venda',`${fmt(c.marc)} agendaram (${pct(c.marc,c.mql)} dos MQL), ${fmt(c.apar)} compareceram e ${fmt(c.vend)} compraram${fat?', '+brl(fat):''}.`)+dest;
+  document.getElementById('cards').innerHTML=pr('FORMULÁRIO','Leads e qualificação',`${fmt(c.ini)} leads, ${fmt(c.comp)} completaram (${pct(c.comp,c.ini)}) e ${fmt(c.mql)} são MQL (${pct(c.mql,c.ini)} dos leads; MQL conta quem disse a verba mesmo sem terminar), ${c.ht} com perfil HT.`)
+    +pr('REUNIÃO','Agenda e venda',`${fmt(c.marc)} reuniões agendadas no período (${fmt(c.rr)} já aconteceram${c.fu?', '+fmt(c.fu)+' ainda vão acontecer':''}${c.marc-c.rr-c.fu>0?', '+fmt(c.marc-c.rr-c.fu)+' remarcadas ou sem resultado':''}). ${fmt(c.apar)} compareceram (${pct(c.apar,c.rr)} das que aconteceram) e ${fmt(c.vend)} compraram${fat?', '+brl(fat):''}.`)+dest;
 }
-function agrupa(){const m={};GV.forEach(g=>{const gr=Gs[g.g],k=BIO?gr.mes:gr.nome;const o=m[k]||(m[k]={n:0,nome:BIO?(MS.find(x=>x[0]===gr.mes)||['',gr.mes])[1]:gr.nome,sub:gr.sub,mes:gr.mes,c:{},fat:0,ids:new Set()});o.n++;ET.forEach((e,i)=>o.c[e]=(o.c[e]||0)+g.e[i]);if(g.e[6])o.fat+=((g.rv||{}).vl||0);o.ids.add(g.g)});return Object.values(m)}
+function agrupa(){const m={};GV.forEach(g=>{const gr=Gs[g.g],k=BIO?gr.mes:gr.nome;const o=m[k]||(m[k]={nome:BIO?(MS.find(x=>x[0]===gr.mes)||['',gr.mes])[1]:gr.nome,sub:gr.sub,mes:gr.mes,L:[],ids:new Set()});o.L.push(g);o.ids.add(g.g)});
+  return Object.values(m).map(o=>{const c=conta(o.L);o.c=c;o.n=c.tod;o.fat=c.fat;delete o.L;return o})}
 function grade(){
   const ords=[['mql','Mais MQL'],['ini','Mais leads'],['vend','Mais vendas'],['fat','Mais faturamento']];
   document.getElementById('ord').innerHTML=BIO||TOD?'':'<span>Ordem</span>'+ords.map(([k,t])=>`<button type="button" class="chip${S.ord===k?' on':''}" data-o="${k}">${t}</button>`).join('');
   let L=agrupa();L.sort(TOD?((a,b)=>b.n-a.n):BIO?((a,b)=>a.mes<b.mes?1:-1):((a,b)=>S.ord==='fat'?b.fat-a.fat:b.c[S.ord]-a.c[S.ord]));
   document.getElementById('grade').innerHTML=L.slice(0,120).map((o,i)=>{const cr=BIO||TOD?null:criDe(o.nome),l0=TOD?o.n:o.c.ini;
     const st=[[l0,TOD?'pessoas':'leads','#4dd4e6'],[o.c.mql,'MQL','#f6a350'],[o.c.marc,'agendou','#ffd166'],[o.c.apar,'apareceu','#b98aff'],[o.c.vend,'compras','#3ddc97']];
-    const fun=st.map(([v,t,co],j)=>`<div class="gf"><span>${t}</span><i><s style="width:${v?Math.max(2,Math.round(v/(l0||1)*100)):0}%;background:${co}"></s></i><b>${fmt(v)}</b><em>${j&&st[j-1][0]?Math.round(v/st[j-1][0]*100)+'%':''}</em></div>`).join('');
+    const fun=st.map(([v,t,co],j)=>`<div class="gf"><span>${t}</span><i><s style="width:${v?Math.max(2,Math.round(v/(l0||1)*100)):0}%;background:${co}"></s></i><b>${fmt(v)}</b><em${j&&v>st[j-1][0]?' title="Inclui reuniões de quem mandou o formulário em outro mês (a reunião conta no mês em que acontece)"':''}>${j&&st[j-1][0]?(v>st[j-1][0]?'*':Math.round(v/st[j-1][0]*100)+'%'):j&&v?'*':''}</em></div>`).join('');
     const cv=l0?(o.c.vend/l0*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
     const emb=cr&&cr.pg&&(cr.vd||cr.ps);   // criativo tocando dentro do card (player do Facebook), igual aos posts
     return `<div role="button" tabindex="0" class="gc${BIO||TOD?'':' tem-cri'}${emb?' emb':''}" data-ad="${esc(o.nome)}">${BIO||TOD?'':`<div class="cri">${emb?`<iframe data-src="${esc(fbSrc(cr))}" title="Criativo do anúncio" loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`:cr&&cr.f?`<img src="${esc(cr.f)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'<span class="sem">Sem criativo</span>'}<span class="tp">${cr&&cr.v?'Vídeo':cr?'Imagem':'—'}</span><span class="rk">#${i+1}</span>${cr&&cr.v&&!emb?'<span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>':''}</div>`}<div class="gb"><h4>${esc(BIO?o.nome.charAt(0).toUpperCase()+o.nome.slice(1):o.nome)}</h4>${o.sub?`<small title="${esc(o.sub)}">${esc(o.sub)}</small>`:''}
@@ -386,6 +391,7 @@ function lista(){
   document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
   const b=S.busca.trim().toLowerCase();
   let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n+' '+g.ad+' '+g.cmp).toLowerCase().includes(b)});
+  if(S.ms.length!==1){const U=new Map();L.forEach(g=>{const q=g.pk||g.u,a=U.get(q);if(!a||(g.fts||0)>(a.fts||0)||(g.e[4]&&!a.e[4]))U.set(q,g)});L=[...U.values()]}   // vários meses: uma vez cada pessoa
   if(k==='quente')L.forEach(g=>{if(!g._q)g._q=quente(g)});
   const ord={A:0,B:1,C:2,D:3},chM=new Map(),ch=g=>{let v=chM.get(g);if(v===undefined)chM.set(g,v=!!PV.de(g));return v};   // uma conta por lead (antes, milhões de vezes dentro da ordenação)
   L.sort(k==='quente'?((a,c)=>(ch(a)-ch(c))||(c._q.s-a._q.s)||((c.fts||0)-(a.fts||0))):((a,c)=>(ch(a)-ch(c))||(c.e[6]-a.e[6])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||(c.e[1]-a.e[1])||((ord[a.no]??9)-(ord[c.no]??9))||((c.fts||0)-(a.fts||0))));
@@ -398,11 +404,11 @@ function lista(){
       return cardHtml({i:ix,u:g.u,nome:'',sub:'comentou em '+dt(g.fts),badges:bd,tags:t,ct:null,ch:PV.de(g),det:'Abordar no direct: nunca mandou o formulário.'})}
     if(k==='quente'&&g._q)bd.push(`<span class="t hot" title="${esc(g._q.w.join(' · '))}">🔥 ${g._q.s}</span>`);
     if(g.no)bd.push(`<span class="t ${g.no}">${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);if(g.e[3])bd.push('<span class="t ht">HT</span>');
-    t.push(g.e[1]?'<span class="t ok">Formulário completo</span>':'<span class="t no">Parou no meio</span>');
+    t.push(g.fa===2?'<span class="t">Só a reunião (sem formulário)</span>':g.fa?'<span class="t">Reunião no mês · formulário antes</span>':g.e[1]?'<span class="t ok">Formulário completo</span>':'<span class="t no">Parou no meio</span>');
     if(g.inv)t.push(`<span class="t${g.e[3]?' ht':g.e[2]?' ok':' no'}">${esc(g.inv)}</span>`);
     if(g.rd)t.push(`<span class="t">Renda: ${esc(g.rd)}</span>`);if(g.nf>1)t.push(`<span class="t">mandou ${g.nf} vezes</span>`);
     const det=[(k==='quente'&&g._q?'<b style="color:#ff8a8a">Por quê:</b> '+esc(g._q.w.join(' · ')):''),(TOD&&g.org?'📍 '+esc(g.org):''),(g.ad&&!BIO&&(!TOD||/an[uú]ncio/i.test(g.org||''))?'📣 '+esc(g.ad)+(g.cmp?' · '+esc(g.cmp):''):''),(g.at?esc(g.at):'')].filter(Boolean).join('<br>');
-    return cardHtml({i:ix,u:g.u||'',nome:g.n,sub:'formulário '+esc(g.fd),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),det})}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
+    return cardHtml({i:ix,u:g.u||'',nome:g.n,sub:g.fd?'formulário '+esc(g.fd):'reunião '+esc((g.rv||{}).d||''),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),det})}).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
 }
 function fichaDe(g){
   if(g.so){fichaAbrir({lead:g,u:g.u,nome:'',badges:['<span class="t">📸 Só no Instagram</span>'],secoes:[['Instagram',[['Pediu a análise',g.pal?'Sim':'Não'],['Comentários',String(g.nc||0)],['Último comentário',g.fts?new Date(g.fts*1000).toLocaleDateString('pt-BR'):''],['Perfil',g.pf==='P'?'privado':''],['Seguidores',g.seg!=null?fmt(g.seg):'']]],['Formulário',[['Situação','Nunca mandou']]]]});return}
@@ -423,10 +429,10 @@ function render(){
   document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);grade();
   const nQ=GV.filter(ehQuente).filter(g=>!PV.de(g)).length,nS=GV.filter(FILA.sdr.f).filter(g=>!PV.de(g)).length,nN=GV.filter(FILA.nap.f).length;
-  if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Completaram e têm verba para investir.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
+  if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
     document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(GV.filter(FILA[k].f).length)}</b><span>${d}</span></button>`).join('')}
   else document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${fmt(nQ)}</b><span>Completaram, têm verba e são nosso perfil (nota A/B, HT, renda), mas nunca tiveram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Ainda não marcaram reunião (fora quem não tem verba).</span></button><button type="button" class="fila ss" data-fila="nap"><b>🔁 Agendou e não apareceu · ${fmt(nN)}</b><span>Marcaram e não compareceram: remarcar.</span></button>`;
-  document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). '+(BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
+  document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). '+(BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste ficam fora. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
 }
 document.addEventListener('click',ev=>{
   const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}

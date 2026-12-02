@@ -29,7 +29,9 @@ def valor_br(v):
 
 
 def norm(t):
-    return unicodedata.normalize('NFKD', str(t or '')).encode('ascii', 'ignore').decode().lower().strip()
+    """Igual ao v2norm do dash: sem acento, minúsculo, hífen vira espaço ("No-Show" = "no show") e espaços juntos."""
+    t = unicodedata.normalize('NFKD', str(t or '')).encode('ascii', 'ignore').decode().lower().replace('-', ' ')
+    return re.sub(r'\s+', ' ', t).strip()
 
 
 def aba(nome, cab0):
@@ -50,74 +52,130 @@ def iso(t):
         return None
 
 
-def base_site(desde):
+def _sb(caminho, paginas=60):
+    """Lê uma tabela da base do site (mesmo endereço e chave pública que o dash usa, lidos do index.html)."""
     idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
     m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
     if not m: sys.exit('não achei o endereço da base no index.html')
     url, key = m.group(1), m.group(2)
-    cols = 'created_at,instagram,nome,whatsapp,origem_form,utm_source,utm_campaign,utm_content,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
-    q = '%s/rest/v1/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))
     rows, i = [], 0
     while True:
-        req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Range-Unit': 'items', 'Range': '%d-%d' % (i, i + 999)})
+        req = urllib.request.Request(url + '/rest/v1' + caminho, headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Range-Unit': 'items', 'Range': '%d-%d' % (i * 1000, i * 1000 + 999)})
         with urllib.request.urlopen(req, timeout=90) as r:
             pg = json.loads(r.read().decode('utf-8'))
-        rows += pg; i += 1000
-        if len(pg) < 1000 or i > 60000: break
-    for r in rows:
-        dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
-        r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
-        r['tel'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or ''))
-        r['t8'] = r['tel'][-8:]
+        rows += pg; i += 1
+        if len(pg) < 1000 or i >= paginas: break
     return rows
 
 
-def base_antiga(desde, ate):
-    """Tabela antiga da base do site (diagnostico): jul/2026 até a base nova começar."""
-    idx = open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
-    m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", idx)
-    url, key = m.group(1), m.group(2)
-    cols = 'created_at,nome,whatsapp,instagram,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda'
-    q = '%s/rest/v1/diagnostico?select=%s&created_at=gte.%s&created_at=lt.%s&order=created_at.asc' % (url, cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'), ate.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
-    rows, i = [], 0
-    while True:
-        req = urllib.request.Request(q, headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Range-Unit': 'items', 'Range': '%d-%d' % (i, i + 999)})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            pg = json.loads(r.read().decode('utf-8'))
-        rows += pg; i += 1000
-        if len(pg) < 1000: break
+def site_linhas(rows, antiga=False):
+    """Linhas da base do site no formato dos painéis (data, telefone; na tabela antiga, os campos que ela não tem)."""
     for r in rows:
         dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
         r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
         r['tel'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or '')); r['t8'] = r['tel'][-8:]
-        r['renda'] = r.pop('fonte_renda', '') or ''; r['lead_faixa'] = ''; r['lead_score'] = None
-        r['etapa_formulario'] = 5 if r.get('investimento') else 0; r['atuacao'] = ''; r['modelo_negocio'] = ''
+        if antiga:
+            r['renda'] = r.pop('fonte_renda', '') or ''; r['lead_faixa'] = ''; r['lead_score'] = None
+            r['etapa_formulario'] = 5 if r.get('investimento') else 0; r['atuacao'] = ''; r['modelo_negocio'] = ''
     return rows
 
 
-def planilha_antiga(ate):
-    """Formulários antigos (aba de leads da planilha, gid 975100334) antes da base nova, no mesmo formato da base."""
-    url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&gid=975100334' % PLANILHA
-    with urllib.request.urlopen(url, timeout=240) as r:
-        linhas = list(csv.DictReader(io.StringIO(r.read().decode('utf-8'))))
-    out = []
+def base_site(desde):
+    cols = 'created_at,instagram,nome,whatsapp,origem,origem_form,utm_source,utm_campaign,utm_content,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
+    return site_linhas(_sb('/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))))
+
+
+def base_antiga(desde):
+    """Tabela antiga da base do site (diagnostico, desde jul/2026). Inteira, como o dash lê (as duas tabelas juntas)."""
+    cols = 'created_at,nome,whatsapp,instagram,origem,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda'
+    return site_linhas(_sb('/diagnostico?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ')), 10), antiga=True)
+
+
+def ld_data(v):
+    """Os 3 formatos de data da aba de leads, como o ldData do dash: "2025-07-29 16:43:59" (hora do Brasil),
+    "2026-08-13T11:53:23.670Z" (UTC) e "29/06/2026" ou "29/06/2026 14:05"."""
+    v = str(v or '').strip()
+    if not v: return None
+    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z)?', v)
+    if m: return datetime(*map(int, m.groups()[:6]), tzinfo=timezone.utc if m[7] else BRT)
+    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})', v)
+    if m: return datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=BRT)
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?', v)
+    if m:
+        try: return datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 0), int(m[5] or 0), tzinfo=BRT)
+        except ValueError: return None
+    return None
+
+
+def planilha_ler():
+    """Aba de leads da planilha (gid 975100334). Como o dash: o arquivo bruto (CSV de exportação), que traz as datas como texto;
+    se não der, o gviz (que deixa vazia a data dos leads de 13/07/2026 em diante: ela é estimada pelo vizinho, como no plano B do dash)."""
+    for url in ('https://docs.google.com/spreadsheets/d/%s/export?format=csv&gid=975100334' % PLANILHA,
+                'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&gid=975100334' % PLANILHA):
+        try:
+            with urllib.request.urlopen(url, timeout=240) as r:
+                linhas = list(csv.DictReader(io.StringIO(r.read().decode('utf-8'))))
+            if linhas and 'Qual o seu nome?' in linhas[0]: return linhas
+        except Exception as e:
+            print('aviso: aba de leads por %s indisponível (%s)' % ('exportação' if 'export' in url else 'gviz', e))
+    return []
+
+
+def planilha_linhas(linhas):
+    """Linhas da aba de leads no formato dos painéis. Data nos 3 formatos; sem data, a do vizinho (a aba guarda os leads em ordem de chegada)."""
+    rows = []
     for x in linhas:
-        try: dt = datetime.strptime((x.get('Data') or '')[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=BRT)
-        except Exception: continue
-        if dt >= ate or dt.year < 2025: continue
-        org = x.get('Origem') or ''
-        src = 'manychat' if 'mchat' in org.lower() else 'bio' if 'bio' in org.lower() else (x.get('Utm_Source') or '')
-        inv = x.get('Com isso em mente, quanto você estaria disposto a investir no seu projeto digital?') or ''
-        st = norm(x.get('Status da Pesquisa'))
-        out.append({'created_at': dt.astimezone(timezone.utc).isoformat(), 'ts': dt.timestamp(), 'quando': dt.strftime('%d/%m/%Y %H:%M'),
-                    'instagram': x.get('Qual @ do seu Instagram que vai receber análise?') or '', 'nome': x.get('Qual o seu nome?') or '',
-                    'tel': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or ''), 't8': re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')[-8:],
-                    'utm_campaign': x.get('Utm_Campaign') or '', 'utm_content': x.get('Utm_content') or '',
-                    'origem_form': 'diagnostico-org' if ('[org]' in org.lower() or 'bio' in org.lower()) else 'trafego', 'utm_source': src,
-                    'lead_score': None, 'lead_faixa': '', 'pesquisa_completa': bool(inv) or st in ('completa', 'true', 'completed'),
+        nome = (x.get('Qual o seu nome?') or '').strip(); tel0 = (x.get('Qual o seu número do WhatsApp?') or '').strip()
+        if not nome and not tel0: continue
+        rows.append([x, ld_data(x.get('Data')), False])
+    ult = None
+    for l in rows:
+        if l[1]: ult = l[1]
+        elif ult: l[1] = ult; l[2] = True
+    prox = None
+    for l in reversed(rows):
+        if l[1] and not l[2]: prox = l[1]
+        elif not l[1] and prox: l[1] = prox
+    out = []
+    for x, dt, _ in rows:
+        if not dt: continue
+        org = (x.get('Origem manual') or '').strip() or (x.get('Origem') or '').strip()
+        src = 'manychat' if re.search('mchat|manychat', org, re.I) else 'bio' if 'bio' in org.lower() else (x.get('Utm_Source') or '')
+        inv = (x.get('Com isso em mente, quanto você estaria disposto a investir no seu projeto digital?') or '').strip()
+        tel = re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')
+        fx = (x.get('Lead Faixa') or '').strip().upper()
+        out.append({'created_at': dt.astimezone(timezone.utc).isoformat(), 'ts': dt.timestamp(), 'quando': dt.astimezone(BRT).strftime('%d/%m/%Y %H:%M'),
+                    'instagram': x.get('Qual @ do seu Instagram que vai receber análise?') or '', 'nome': (x.get('Qual o seu nome?') or '').strip(),
+                    'tel': tel, 't8': tel[-8:], 'utm_campaign': x.get('Utm_Campaign') or '', 'utm_content': x.get('Utm_content') or '',
+                    'origem_form': 'trafego' if re.search('ads', org, re.I) else 'diagnostico-org', 'utm_source': src, 'origem_pl': org,
+                    'lead_score': None, 'lead_faixa': fx if fx in ('A', 'B', 'C', 'D') else '', 'pesquisa_completa': bool(inv),
                     'etapa_formulario': 5 if inv else 0, 'investimento': inv, 'renda': x.get('Como funciona a sua fonte de renda hoje?') or '',
                     'atuacao': '', 'modelo_negocio': '', 'antiga': 1})
     return out
+
+
+def juntar_leads(v3, ant, pl):
+    """Os formulários como o dash junta (_trfJuntarLD): base do site (tabela nova + antiga) e, da aba de leads, os de diagnóstico
+    de antes da base do site começar e os de depois cujo telefone não está na base."""
+    site = sorted(v3 + ant, key=lambda r: float(r['ts']))
+    if not site: return sorted(pl, key=lambda r: float(r['ts']))
+    t0 = site[0]['ts']
+    no_site = {tel8(r.get('tel')) for r in site} - {''}
+    extra = []
+    for r in pl:
+        if not re.search('diag', r.get('origem_pl') or '', re.I): continue
+        if r['ts'] >= t0:
+            t8 = tel8(r.get('tel'))
+            if not t8 or t8 in no_site: continue
+        extra.append(r)
+    return sorted(extra + site, key=lambda r: float(r['ts']))
+
+
+def tel8(t):
+    """Os 8 últimos números do telefone, sem o 55 do país (ldTel8 do dash)."""
+    d = re.sub(r'\D', '', str(t or ''))
+    if d.startswith('55') and len(d) > 10: d = d[2:]
+    return d[-8:] if len(d) >= 8 else ''
 
 
 def data_iso(t):
@@ -206,14 +264,13 @@ def carregar(leads_path=None):
         leads = json.load(open(leads_path))
         if isinstance(leads, dict): leads = leads.get('rows') or []
     else:
+        # 02/12/2026: como a Gestão de funis do dash junta os formulários (base do site, tabela nova e antiga, mais a aba de leads)
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
-        ini_nova = min((datetime.fromtimestamp(r['ts'], timezone.utc) for r in leads), default=datetime.now(timezone.utc))
-        try:
-            antigos = planilha_antiga(ini_nova)   # antes da base nova (ago/2026), a aba de leads da planilha (até 15/06/2026)
-            fim_pl = max((datetime.fromtimestamp(r['ts'], timezone.utc) for r in antigos), default=datetime(2026, 1, 1, tzinfo=timezone.utc))
-            meio = base_antiga(fim_pl, ini_nova)   # e a tabela antiga da base do site para o intervalo que sobra (jul–ago/2026)
-            leads = antigos + meio + leads
-        except Exception as e: print('aviso: formulários antigos indisponíveis (%s)' % e)
+        try: ant = base_antiga(datetime(2025, 1, 1, tzinfo=timezone.utc))
+        except Exception as e: print('aviso: tabela antiga da base indisponível (%s)' % e); ant = []
+        try: pl = planilha_linhas(planilha_ler())
+        except Exception as e: print('aviso: aba de leads indisponível (%s)' % e); pl = []
+        leads = juntar_leads(leads, ant, pl)
     leads.sort(key=lambda r: float(r.get('ts') or 0))
     F['leads'] = leads
     # 🔁 quem comentou em quais posts (para "já comentou em outros posts") e o rótulo de cada post
