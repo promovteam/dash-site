@@ -208,13 +208,12 @@ def abordagem(F, pessoas, senha, at):
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
-    novo = B.escrever(D, os.path.join(RAIZ, 'funil-meus-leads', 'index.html'), senha, template='template_abordagem.html')
-    # 02/12/2026: Abordagem e Acompanhamento viraram um painel só (🙋 Time, funil-acompanhamento/); o endereço antigo leva para lá
-    red = os.path.join(RAIZ, 'funil-abordagem', 'index.html')
+    # 02/12/2026: Abordagem e Acompanhamento viraram um painel só (🙋 Time, funil-acompanhamento/). A aba "Leads e prazos" é esta página,
+    # no endereço antigo (funil-abordagem/): aberta sozinha, ela mesma leva para o Time (#leads); dentro do Time, abre na aba
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
+    red = os.path.join(RAIZ, 'funil-meus-leads', 'index.html')   # endereço de passagem de 02/12: leva para o Time
     html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Time</title>'
-            '<script>var h=location.hash.replace(/^#/,"");location.replace("../funil-acompanhamento/#leads"+(h?"-"+h:""))</script>'
-            '<meta http-equiv="refresh" content="0;url=../funil-acompanhamento/#leads"></head><body style="background:#050807;color:#eef3f2;font-family:sans-serif">'
-            '<p><a href="../funil-acompanhamento/#leads" style="color:#19c37d">Abrir o painel Time</a></p></body></html>')
+            '<script>var h=location.hash.replace(/^#/,"");location.replace("../funil-acompanhamento/#leads"+(h?"-"+h:""))</script></head><body></body></html>')
     try: velho = open(red, encoding='utf-8').read()
     except Exception: velho = ''
     if velho != html:
