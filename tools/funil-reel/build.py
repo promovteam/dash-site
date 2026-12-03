@@ -606,11 +606,18 @@ def main():
     ap.add_argument('--mes', help='AAAA-MM: último mês do painel (funil-mes/), com um funil por post')
     ap.add_argument('--meses', type=int, default=3, help='quantos meses o painel cobre (padrão 3)')
     ap.add_argument('--ano', action='store_true', help='o painel cobre de janeiro até o mês de --mes')
+    ap.add_argument('--time', action='store_true', help='rápido: só o painel Time (Leads e prazos, Pré-venda, Venda) e Todos os leads; precisa de --mes')
     a = ap.parse_args()
     senha = os.environ.get('FUNIL_SENHA', '')
     if not senha:
         sys.exit('falta a variável FUNIL_SENHA')
     F = carregar(a.leads)
+    if a.time:   # 03/12/2026: atualização urgente do Time sem refazer os 530 posts e os outros funis
+        if not a.mes: sys.exit('--time precisa de --mes AAAA-MM')
+        if a.ano: a.meses = (int(a.mes[:4]) - int(INICIO[:4])) * 12 + int(a.mes[5:7]) - int(INICIO[5:7]) + 1
+        import canal
+        canal.montar(F, 'todos', a.mes, a.meses, senha)
+        return
     # 29/11/2026: --ano agora cobre TUDO desde o começo dos dados (jul/2025), não só desde janeiro
     if a.mes and a.ano: a.meses = (int(a.mes[:4]) - int(INICIO[:4])) * 12 + int(a.mes[5:7]) - int(INICIO[5:7]) + 1
     if a.mes:

@@ -27,6 +27,7 @@ Site: https://promovteam.github.io/dash-site/funil/ (entrada). Cada pasta `funil
 cd tools/funil-reel
 FUNIL_SENHA=<senha do Admin> FUNIL_MESTRE=<senha-mestra> python3 build.py --mes AAAA-MM --ano
 ```
+- **Só o Time, com pressa** (Leads e prazos, Pré-venda, Venda e Todos os leads): o mesmo comando com `--time` no fim. Leva uns 10 a 15 minutos e não refaz os posts nem os outros funis.
 - Leva de 20 a 30 minutos. **Espere terminar** antes de fazer commit (no meio, os painéis ficam com versões misturadas).
 - As senhas **não** ficam no repositório. Nunca escreva senha em arquivo, commit ou mensagem.
 - Se precisar da `cryptography`: `python3 -m pip install --upgrade --ignore-installed cryptography cffi`.
