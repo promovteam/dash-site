@@ -467,7 +467,11 @@ const ini=()=>{if(!S.per)return 0;const d=new Date();d.setHours(0,0,0,0);return 
 const EST=p=>p&&p.e?{mql:!!p.e[2],marc:!!p.e[4],apar:!!p.e[5],vend:!!p.e[6],vl:p.e[6]?((p.rv||{}).vl||0):0}:{mql:false,marc:false,apar:false,vend:false,vl:0};
 // cada abordagem: "Assumir" do painel (pn), mensagem pelo Lead Center (lc) ou reunião marcada pelo SDR na aba Vendas (rm)
 const CAT={pn:'🙋 Assumiu pelo painel',lc:'💬 Mensagem pelo Lead Center',rm:'📅 Marcou a reunião',rmc:'🤝 Reunião que você atendeu'};
-const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){e.marc=true;e.apar=e.apar||!!x.a.a;e.vend=e.vend||!!x.a.v;if(x.a.v&&!e.vl)e.vl=x.a.vl||0}return e};
+// 03/12/2026: abordagem pelo "Assumir"/Lead Center também conta a reunião marcada DEPOIS dela para o mesmo telefone (aba Vendas),
+// mesmo quando o lead não tem formulário (antes só valia a ficha do formulário, e "Reunião marcada" de hoje ficava 0)
+let _hT=null;const reuDepois=x=>{const t=x.a&&x.a.t;if(!t||x.cat==='rm')return null;if(!_hT){_hT={};HIST.forEach(h=>{if(h.a.t)(_hT[h.a.t]=_hT[h.a.t]||[]).push(h)})}let r=null;for(const h of _hT[t]||[]){if(h.ts>=x.ts-36e5&&(!r||h.ts<r.ts))r=h}return r};
+const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){e.marc=true;e.apar=e.apar||!!x.a.a;e.vend=e.vend||!!x.a.v;if(x.a.v&&!e.vl)e.vl=x.a.vl||0}
+  else{const h=reuDepois(x);if(h){e.marc=true;e.apar=e.apar||!!h.a.a;e.vend=e.vend||!!h.a.v;if(h.a.v&&!e.vl)e.vl=h.a.vl||0}}return e};
 // 👤 meus leads: o que está com a pessoa agora (abordagens no prazo: SDR 7 dias, social selling 14, closer 14 + reuniões que ainda seguram o lead)
 const SM={q:'',f:'',n:30,l:''};
 const itemB=v=>{const [g,i]=String(v).includes(':')?String(v).split(':'):['meus',v];return ((window._fxL||{})[g]||[])[+i]};
@@ -557,7 +561,8 @@ let A=[];
 const marcou=x=>!!x.a.mc&&!/^remarcad/i.test(String(x.a.s||'').trim());
 function base(){const t0=ini(),vis=new Set();
   const vivo=PV.lista().map(a=>({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p:leadDe(a)}));
-  vivo.forEach(x=>{if(x.a.t)vis.add(x.a.q+'|'+x.a.t)});
+  // 03/12/2026: a reunião marcada no período conta no período, mesmo que o lead tenha sido assumido antes (como "Marcou no período" do dash)
+  vivo.forEach(x=>{if(x.a.t&&x.ts>=t0)vis.add(x.a.q+'|'+x.a.t)});
   A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0).sort((x,y)=>y.ts-x.ts)}
 const nomeX=x=>x.p?(x.p.n||(x.p.u?'@'+x.p.u:'')):(x.a.nm||(x.a.t?'Telefone final '+x.a.t.slice(-4):(x.a.k||'lead')));
 // ☀️ seu dia (closer): o que fazer hoje, no topo da página
