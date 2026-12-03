@@ -17,6 +17,7 @@ Site: https://promovteam.github.io/dash-site/funil/ (entrada). Cada pasta `funil
 ## Peças
 - `build.py`: lê todas as fontes (`carregar()`): planilha do dash (abas IG Posts, IG Pedidos, IG Comentaram, IG Comentarios Post, IG Perfis, Vendas, Status Leads), base do site (formulários), Lead Center (pelo robô) e gravações. Gera e **criptografa** cada página (`escrever()`, `trancar()`: AES-GCM; a chave é embrulhada para cada pessoa com PBKDF2).
 - `regras.py`: as regras de contagem, **iguais às da Gestão de funis do dash** (o dash é a fonte da verdade). Mudou lá, muda aqui.
+- `card_lead.js`: **o card do lead, um só para todos os painéis** (Leads e prazos, Fazer agora, quadros do Time, funis, Comentários, post). O build coloca o arquivo no lugar de `/*__CARD_LEAD__*/` em cada template. Mude o card só aqui; não copie a função para dentro de um template. (`card.js`/`card.css` são antigos e não são usados.)
 - `abordagem.js`: módulo compartilhado (PV) injetado em todas as páginas: Assumir / Liberar / Transferir / Desqualificar / Pedir mais tempo, prazos, sem resposta, metas, conversa do Lead Center. Fala com o robô por JSONP (endereço `ROBO_PV` em `build.py`).
 - `robo/PreVenda.gs`, `robo/PreVendaLC.gs`: **cópia de referência** do código do robô (Google Apps Script). O robô de verdade fica no Apps Script; veja abaixo.
 - Papéis e prazos: `build.py` (`PAPEIS`, `USUARIOS`, `PRAZO_PAPEL`). SDR 7 dias, social selling 14, closer 14 depois da reunião; no-show libera 7 dias depois; venda, entrada e bloqueio ficam de vez.
