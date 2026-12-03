@@ -189,14 +189,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary)!important;bo
       <label>Programa contratado <span class="req">*</span></label>
       <select id="v-programa" required>
         <option value="">Selecione...</option>
-        <option>Spark Anual</option>
-        <option>Spark Semestral</option>
-        <option>Spark Anual + 2ª cadeira</option>
-        <option>Spark Semestral + 2ª cadeira</option>
-        <option>Growth</option>
-        <option>Growth + 2ª cadeira</option>
-        <option>Growth Semestral</option>
-        <option>Mentoria Legado Digital</option>
+        <option>Spark Pro</option>
+        <option>Spark Pro + 2ª cadeira</option>
+        <option>Spark Black</option>
+        <option>Spark Black + 2ª cadeira</option>
+        <option>Spark Ultra</option>
+        <option>Spark Ultra + 2ª cadeira</option>
+        <option>Legado Digital</option>
         <option>Legado Club</option>
       </select>
     </div>
@@ -488,14 +487,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary)!important;bo
       <label>Programa <span class="req">*</span></label>
       <select id="b-programa" required>
         <option value="">Selecione...</option>
-        <option>Spark Anual</option>
-        <option>Spark Semestral</option>
-        <option>Spark Anual + 2ª cadeira</option>
-        <option>Spark Semestral + 2ª cadeira</option>
-        <option>Growth</option>
-        <option>Growth + 2ª cadeira</option>
-        <option>Growth Semestral</option>
-        <option>Mentoria Legado Digital</option>
+        <option>Spark Pro</option>
+        <option>Spark Pro + 2ª cadeira</option>
+        <option>Spark Black</option>
+        <option>Spark Black + 2ª cadeira</option>
+        <option>Spark Ultra</option>
+        <option>Spark Ultra + 2ª cadeira</option>
+        <option>Legado Digital</option>
         <option>Legado Club</option>
       </select>
     </div>
@@ -1575,6 +1573,7 @@ function preencherColado(p) {   // p = 'c' (venda) ou 'b' (bloqueio)
 // ---- abre o Google Forms de verdade ja preenchido; a pessoa confere, anexa o comprovante e clica em Enviar la ----
 function _programaFormsF(p) {
   var t = _semAcento(p).replace(/\s+/g, ' ').trim(); if (!t) return '';
+  var nv = progNomeForms(p); if (nv) return nv;   // programas novos (03/12/2026)
   var base = /club/.test(t) ? 'Legado Club' : /legado/.test(t) ? 'Legado Digital' : /growth/.test(t) ? (/semest/.test(t) ? 'Growth semestral' : 'Growth anual') : (/spark/.test(t) && /semest/.test(t)) ? 'Spark semestral' : /spark/.test(t) ? 'Spark Anual' : String(p || '');
   if (/cadeira/.test(t) && !/^Legado/.test(base)) base += (base === 'Growth anual') ? '+ SEGUNDA CADEIRA' : ' + SEGUNDA CADEIRA';   // Legado não tem 2ª cadeira
   return base;
@@ -2267,7 +2266,43 @@ function _tokClint() { try { return localStorage.getItem('comPainelTok') || ''; 
 <script>
 // 💲 TABELA DE PREÇOS (Bruno 29/09/2026): Spark Anual 23.964 · Spark + 2ª cadeira 29.964 · Growth 43.164 · Growth + 2ª cadeira 50.364.
 // Escolheu o programa → o valor total já vem (se o closer digitar outro valor, a tela respeita e não troca mais).
-function precoTabela(p) {
+
+// 💲 03/12/2026 (Bruno): PROGRAMAS NOVOS — valor do ano (sempre 12x). "dentro" = fechou na reunião (é o padrão);
+// "fora" = fora da reunião, e é o valor do BOLETO. 2ª cadeira: +20% dentro, +40% fora. Legado Digital não tem 2ª cadeira.
+// Saíram das listas: Spark Anual, Spark Semestral, Growth e Growth Semestral (as vendas antigas continuam com o nome antigo).
+var PROG_TABELA = {
+  legado: { nome: 'Legado Digital', dentro: 4164,  fora: 5964 },
+  pro:    { nome: 'Spark Pro',      dentro: 11964, dentroD: 14364, fora: 14364, foraD: 20364 },
+  black:  { nome: 'Spark Black',    dentro: 23964, dentroD: 28764, fora: 29964, foraD: 41964 },
+  ultra:  { nome: 'Spark Ultra',    dentro: 35964, dentroD: 43164, fora: 41964, foraD: 58764 }
+};
+var PROG_LISTA = ['Spark Pro', 'Spark Pro + 2ª cadeira', 'Spark Black', 'Spark Black + 2ª cadeira', 'Spark Ultra', 'Spark Ultra + 2ª cadeira', 'Legado Digital', 'Legado Club'];
+function _progNorm(p) { return String(p || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+function progFamilia(p) {
+  var t = _progNorm(p);
+  if (/club/.test(t)) return 'club';
+  if (/ultra/.test(t)) return 'ultra';
+  if (/black/.test(t)) return 'black';
+  if (/spark\s*pro\b/.test(t)) return 'pro';
+  if (/legado/.test(t)) return 'legado';
+  return '';
+}
+function progPreco(p, fora) {   // 0 = não é programa novo
+  var f = progFamilia(p); if (f === 'club') return 997;
+  var x = PROG_TABELA[f]; if (!x) return 0;
+  var d = /cadeira|dupla/.test(_progNorm(p)) && x.dentroD;
+  return fora ? (d ? x.foraD : x.fora) : (d ? x.dentroD : x.dentro);
+}
+// nome que o Google Forms de vendas conhece (as opções novas precisam existir lá)
+function progNomeForms(p) {
+  var f = progFamilia(p); if (!f) return '';
+  if (f === 'club') return 'Legado Club';
+  if (f === 'legado') return 'Legado Digital';
+  return PROG_TABELA[f].nome + (/cadeira|dupla/.test(_progNorm(p)) ? ' + SEGUNDA CADEIRA' : '');
+}
+function _pgBoleto(idPg) { var s = document.getElementById(idPg); return !!(s && /boleto/i.test(s.value || '')); }
+function precoTabela(p, fora) {
+  var pn = progPreco(p, !!fora); if (pn) return pn;   // programas novos: dentro da reunião; no boleto, o valor de fora
   var t = _semAcento(p), d = /cadeira|dupla/.test(t);
   if (/club/.test(t)) return 997;   // Legado Club (anual) — 29/09/2026
   if (/growth/.test(t) && /semest/.test(t)) return 25000;   // Growth Semestral (30/09/2026) — sem 2ª cadeira
@@ -2277,17 +2312,25 @@ function precoTabela(p) {
 }
 (function () {
   var reais = function (n) { return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-  [['v-programa', 'v-valor'], ['b-programa', 'b-valor']].forEach(function (par) {
-    var sel = document.getElementById(par[0]), val = document.getElementById(par[1]);
+  [['v-programa', 'v-valor', 'v-pagamento'], ['b-programa', 'b-valor', 'b-pagamento']].forEach(function (par) {
+    var sel = document.getElementById(par[0]), val = document.getElementById(par[1]), pg = document.getElementById(par[2]);
     if (!sel || !val) return;
     var pore = function () {
-      var pr = precoTabela(sel.value);
+      var pr = precoTabela(sel.value, _pgBoleto(par[2]));
       if (!pr) { if (val.dataset.auto) { val.value = ''; delete val.dataset.auto; } return; }   // programa fora da tabela: tira o valor automático
       if (String(val.value || '').trim() && !val.dataset.auto) return;   // valor digitado pelo closer: não troca
       val.value = reais(pr); val.dataset.auto = '1';
       try { val.dispatchEvent(new Event('input')); } catch (e) {}
     };
     sel.addEventListener('change', pore);
+    if (pg) pg.addEventListener('change', pore);   // escolheu boleto (ou saiu do boleto): o valor automático troca junto
+    // programas novos são sempre em 12x (Bruno 03/12/2026: "Spark Black é 12x 1.997"): cartão ou boleto já vem em 12x, com a parcela calculada
+    var doze = function () { var b = par[0] === 'b-programa', ps = document.getElementById(b ? 'b-parcelas' : 'v-parcelas');
+      if (!ps || !progFamilia(sel.value) || !pg || !/cart|boleto/i.test(pg.value || '') || /recorr/i.test(pg.value || '')) return;
+      if (ps.value && ps.dataset.auto !== '1') return;   // parcelas escolhidas pelo closer: não troca
+      ps.value = '12x'; ps.dataset.auto = '1'; try { (b ? calcParcelaB : calcParcela)(); } catch (e) {} };
+    sel.addEventListener('change', function () { setTimeout(doze, 0); }); if (pg) pg.addEventListener('change', function () { setTimeout(doze, 0); });
+    (function (ps) { if (ps) ps.addEventListener('change', function (e) { if (e.isTrusted) delete ps.dataset.auto; }); })(document.getElementById(par[0] === 'b-programa' ? 'b-parcelas' : 'v-parcelas'));
     val.addEventListener('input', function (e) { if (e.isTrusted) delete val.dataset.auto; });
     if (!String(val.value || '').trim()) pore();   // abriu com o programa e sem valor
   });
@@ -2377,9 +2420,9 @@ function guruBotaoPagamento(cfg) {
   var $ = function (id) { return document.getElementById(id); };
   var val = $(cfg.valor); if (!val || typeof GAS_URL === 'undefined') return;
   var P = cfg.p, X = cfg.id;   // P = 'c-' (venda) ou 'b-' (bloqueio)
-  var fam = function (t) { t = _semAcento(t); var d = /cadeira|dupla/.test(t); return (/club/.test(t) ? 'club' : /legado/.test(t) ? 'legado' : /growth/.test(t) ? 'growth' : /spark/.test(t) ? (/semest/.test(t) ? 'semestral' : 'spark') : '') + (d ? '+2' : ''); };
-  // no bloqueio o produto é do programa em geral ("SPARK | BLOQUEIO" serve para Spark anual e semestral)
-  var famB = function (t) { return fam(t).replace('+2', '').replace('semestral', 'spark'); };
+  var fam = function (t) { t = _semAcento(t); var d = /cadeira|dupla/.test(t), fN = progFamilia(t); return (fN && fN !== 'legado' && fN !== 'club' ? fN : /club/.test(t) ? 'club' : /legado/.test(t) ? 'legado' : /growth/.test(t) ? 'growth' : /spark/.test(t) ? (/semest/.test(t) ? 'semestral' : 'spark') : '') + (d ? '+2' : ''); };
+  // no bloqueio o produto é do programa em geral ("SPARK | BLOQUEIO" serve para todo Spark: Pro, Black, Ultra, anual e semestral)
+  var famB = function (t) { return fam(t).replace('+2', '').replace(/^(semestral|pro|black|ultra)$/, 'spark'); };
   var reais = function (n) { return 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
   var num = function (t) { t = String(t || '').replace(/[^\d,.]/g, ''); if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/[.,]/g, ''); return parseFloat(t) || 0; };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -2451,7 +2494,7 @@ function guruBotaoPagamento(cfg) {
   }
   function mostrar() {
     var f = cfg.bloqueio ? famB(g(cfg.programa)) : fam(g(cfg.programa));
-    var v = num(g(cfg.valor)), tab = cfg.bloqueio ? 0 : (precoTabela(g(cfg.programa)) || 0);
+    var v = num(g(cfg.valor)), tab = cfg.bloqueio ? 0 : (precoTabela(g(cfg.programa), _pgBoleto(cfg.programa === 'b-programa' ? 'b-pagamento' : 'v-pagamento')) || 0);
     var perto = function (a, b) { return a > 0 && b > 0 && Math.abs(a - b) < 1; };
     var nota = function (o) { return (perto(o.valor, v) ? 4 : 0) + (perto(o.valor, tab) ? 2 : 0) - (/c[oó]pia/i.test(o.oferta || '') ? 1 : 0); };
     var lista = GURU_CHECKOUTS.map(function (c) { return { programa: c.programa, oferta: c.rotulo, url: c.url, valor: 0, bloqueio: !!c.bloqueio }; }).concat(_guruOfertasCache || [])

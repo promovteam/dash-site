@@ -2151,7 +2151,7 @@ html.vtela-on, html.vtela-on body { overflow:hidden !important; }
     <div class="dtl-card">
       <div class="g-label">💼 Comercial</div>
       <div class="ag-campo"><label>Produto</label>
-        <select class="edit-in edit-sel ag-in" id="ag-prod" onchange="produtoMudou(this.value)"><option>Programa Spark Anual</option><option>Programa Spark Semestral</option><option>Programa Growth</option><option>Programa Growth Semestral</option><option>Mentoria Legado Digital</option><option>Entrevista WLD João Stecca</option></select>
+        <select class="edit-in edit-sel ag-in" id="ag-prod" onchange="produtoMudou(this.value)"><option>Spark Pro</option><option>Spark Pro + 2ª cadeira</option><option>Spark Black</option><option>Spark Black + 2ª cadeira</option><option>Spark Ultra</option><option>Spark Ultra + 2ª cadeira</option><option>Legado Digital</option><option>Legado Club</option><option>Entrevista WLD João Stecca</option></select>
       </div>
       <div class="ag-campo"><label>SDR</label>
         <select class="edit-in edit-sel ag-in" id="ag-sdr"><option>—</option></select>
@@ -2163,7 +2163,7 @@ html.vtela-on, html.vtela-on body { overflow:hidden !important; }
     </div>
     <div class="dtl-card">
       <div class="g-label">💰 Valores</div>
-      <div class="ag-campo"><label>Valor</label><input class="edit-in ag-in" id="ag-valor" placeholder="Ex: 23.964,00"></div>
+      <div class="ag-campo"><label>Valor</label><input class="edit-in ag-in" id="ag-valor" placeholder="Ex: 23.964,00 (valor dentro da reunião)"></div>
       <div class="ag-campo"><label>Forma pgto.</label>
         <select class="edit-in edit-sel ag-in" id="ag-forma"><option>—</option><option>À vista</option><option>Cartão</option><option>Recorrente</option><option>Entrada + boleto</option></select>
       </div>
@@ -2608,8 +2608,8 @@ function fecharLead(){
 var _ficha = [
   {ico:'📱', nome:'Telefone / WhatsApp',  valor:'(21) 99368-3149'},
   {ico:'📷', nome:'Instagram',            valor:'@carla.mendes', tipo:'insta'},
-  {ico:'🎯', nome:'Produto de interesse', valor:'Programa Spark Anual',
-    opcoes:['Programa Spark Anual','Programa Spark Anual + 2ª cadeira','Programa Spark Semestral','Programa Growth Anual','Programa Growth Semestral','Mentoria Legado Digital']},
+  {ico:'🎯', nome:'Produto de interesse', valor:'Spark Black',
+    opcoes:['Spark Pro','Spark Pro + 2ª cadeira','Spark Black','Spark Black + 2ª cadeira','Spark Ultra','Spark Ultra + 2ª cadeira','Legado Digital','Legado Club']},
   {ico:'📅', nome:'Reunião',              valor:'amanhã · 09h · Bruno Pardim'},
   {ico:'🧲', nome:'Origem',               valor:'Instagram',
     opcoes:['Instagram','Indicação','Recuperação','Ads','Orgânico','Workshop']},
@@ -2841,8 +2841,43 @@ window.addEventListener('resize', function() {
 // tabela de preços dos programas — o valor entra sozinho ao escolher o produto
 // 29/09/2026 (Bruno: "os valores dos programas não mudou, mude"): Spark Anual 23.964 (+ 2ª cadeira 29.964) · Growth 43.164 (+ 2ª cadeira 50.364)
 // 30/09/2026 (Bruno): Growth Semestral R$ 25.000 — não tem 2ª cadeira
+
+// 💲 03/12/2026 (Bruno): PROGRAMAS NOVOS — valor do ano (sempre 12x). "dentro" = fechou na reunião (é o padrão);
+// "fora" = fora da reunião, e é o valor do BOLETO. 2ª cadeira: +20% dentro, +40% fora. Legado Digital não tem 2ª cadeira.
+// Saíram das listas: Spark Anual, Spark Semestral, Growth e Growth Semestral (as vendas antigas continuam com o nome antigo).
+var PROG_TABELA = {
+  legado: { nome: 'Legado Digital', dentro: 4164,  fora: 5964 },
+  pro:    { nome: 'Spark Pro',      dentro: 11964, dentroD: 14364, fora: 14364, foraD: 20364 },
+  black:  { nome: 'Spark Black',    dentro: 23964, dentroD: 28764, fora: 29964, foraD: 41964 },
+  ultra:  { nome: 'Spark Ultra',    dentro: 35964, dentroD: 43164, fora: 41964, foraD: 58764 }
+};
+var PROG_LISTA = ['Spark Pro', 'Spark Pro + 2ª cadeira', 'Spark Black', 'Spark Black + 2ª cadeira', 'Spark Ultra', 'Spark Ultra + 2ª cadeira', 'Legado Digital', 'Legado Club'];
+function _progNorm(p) { return String(p || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+function progFamilia(p) {
+  var t = _progNorm(p);
+  if (/club/.test(t)) return 'club';
+  if (/ultra/.test(t)) return 'ultra';
+  if (/black/.test(t)) return 'black';
+  if (/spark\s*pro\b/.test(t)) return 'pro';
+  if (/legado/.test(t)) return 'legado';
+  return '';
+}
+function progPreco(p, fora) {   // 0 = não é programa novo
+  var f = progFamilia(p); if (f === 'club') return 997;
+  var x = PROG_TABELA[f]; if (!x) return 0;
+  var d = /cadeira|dupla/.test(_progNorm(p)) && x.dentroD;
+  return fora ? (d ? x.foraD : x.fora) : (d ? x.dentroD : x.dentro);
+}
+// nome que o Google Forms de vendas conhece (as opções novas precisam existir lá)
+function progNomeForms(p) {
+  var f = progFamilia(p); if (!f) return '';
+  if (f === 'club') return 'Legado Club';
+  if (f === 'legado') return 'Legado Digital';
+  return PROG_TABELA[f].nome + (/cadeira|dupla/.test(_progNorm(p)) ? ' + SEGUNDA CADEIRA' : '');
+}
 var PRECOS = { spark: 23964, sparkDupla: 29964, sparkSemestral: 13000, growth: 43164, growthDupla: 50364, growthSemestral: 25000, legado: 3596.40, legadoClub: 997 };
 function precoDoProduto(prod) {
+  var pn = progPreco(prod, false); if (pn) return pn;   // programas novos: valor dentro da reunião (03/12/2026)
   var p = v2norm(prod || ''), dupla = p.indexOf('cadeira') !== -1 || p.indexOf('dupla') !== -1;
   if (p.indexOf('club') !== -1) return PRECOS.legadoClub;   // Legado Club (26/09/2026: vendido a R$ 997 — antes caía no preço do Legado Digital)
   if (p.indexOf('legado') !== -1) return PRECOS.legado;
@@ -3054,7 +3089,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-03-1627';
+var VERSAO_DASH = '2026-12-03-1838';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -4051,7 +4086,7 @@ function montarOpcoesAgenda() {
     el.innerHTML = (comVazio ? '<option>—</option>' : '') + vals.map(function(v){ return '<option>' + v + '</option>'; }).join('');
     if (atual && vals.indexOf(atual) !== -1) el.value = atual;
   }
-  fill('ag-prod', v2mais(v2usados('produto'), ['Entrevista WLD João Stecca', 'Programa Growth Semestral']));   // a entrevista e o Growth Semestral (30/09/2026) entram mesmo antes de aparecer 5 vezes na planilha
+  fill('ag-prod', PROG_LISTA.concat(['Entrevista WLD João Stecca']));   // 03/12/2026: só os programas novos (os antigos saíram da lista; as reuniões antigas guardam o nome)   // a entrevista e o Growth Semestral (30/09/2026) entram mesmo antes de aparecer 5 vezes na planilha
   // a lista deixa de ser fixa: quem aparece na planilha entra sozinho
   // (era por isso que o Ismael não aparecia — ele estava na planilha, não no código)
   fill('ag-sdr', v2mais(OPCOES_PLANILHA.sdr, v2usados('sdr', 1)), true);
@@ -5229,6 +5264,7 @@ var FORM_VENDA_CAMPOS = {
 function _programaForms(p) {
   var t = v2norm(p);
   if (!t) return '';
+  var nv = progNomeForms(p); if (nv) return nv;   // programas novos (03/12/2026)
   var base = /club/.test(t) ? 'Legado Club' : /legado/.test(t) ? 'Legado Digital' : /growth/.test(t) ? (/semest/.test(t) ? 'Growth semestral' : 'Growth anual') : /spark/.test(t) && /semest/.test(t) ? 'Spark semestral' : /spark/.test(t) ? 'Spark Anual' : '';
   if (!base) return '';
   return base + (/cadeira/.test(t) && !/^Legado/.test(base) ? (base === 'Growth anual' ? '+ SEGUNDA CADEIRA' : ' + SEGUNDA CADEIRA') : '');
@@ -5651,6 +5687,7 @@ function abrirFormVendaReuniao() {
 // preco mais comum de um programa na aba Vendas (quando a reuniao nao tem valor)
 // 💲 tabela de preços (Bruno 29/09/2026): Spark Anual 23.964 · Spark + 2ª cadeira 29.964 · Growth 43.164 · Growth + 2ª cadeira 50.364
 function precoTabela(produto) {
+  var pn = progPreco(produto, false); if (pn) return pn;   // programas novos: dentro da reunião (03/12/2026)
   var t = v2norm(produto), d = /cadeira|dupla/.test(t);
   if (/club/.test(t)) return 997;   // Legado Club (anual) — 29/09/2026
   if (/growth/.test(t) && /semest/.test(t)) return 25000;   // Growth Semestral (30/09/2026) — sem 2ª cadeira
@@ -12915,7 +12952,7 @@ function crmEscolhaPerfil(x) {
     + '</div>'
     + '<div class="crm-perfil-tit" style="margin-top:8px;">qual produto tem perfil?</div>'
     + '<div class="crm-perfil-ops">'
-    + CRM_PRODUTOS.map(function(p) {
+    + CRM_PRODUTOS.filter(function(p) { return !p.velho || v2norm(p.v) === v2norm(x.produto || ''); }).map(function(p) {
         var on = v2norm(p.v) === v2norm(x.produto || '');
         return '<span class="crm-perfil-op' + (on ? ' on' : '') + '" style="--c:' + p.cor + ';"'
           + ' onclick="event.stopPropagation();comentMarcar(\'' + (x.insta || '') + '\',\'produto\',\'' + p.v + '\');">'
@@ -13033,6 +13070,7 @@ function _etqDesenha(insta) {
   CRM_PRODUTOS.forEach(function(p) {
     if (!p.v) return;
     var on = v2norm(x.produto || '') === v2norm(p.v);
+    if (p.velho && !on) return;
     h += '<span class="crm-etq" style="cursor:pointer;font-size:.72rem;padding:5px 11px;background:' + p.cor + (on ? '33' : '14') + ';color:' + p.cor + ';border:1px solid ' + p.cor + (on ? '' : '44') + ';"'
       + ' onclick="etqMarcaUnica(\'' + insta + '\',\'produto\',\'' + (on ? '' : p.v) + '\')">' + (on ? '✓ ' : '') + p.rot + '</span>';
   });
@@ -13083,10 +13121,13 @@ function crmEtqCriar(insta) {
   crmEtqToggle(insta, t);   // já aplica na pessoa (e redesenha a janelinha)
 }
 // produto com perfil: escolha no cartão aberto (coluna "Produto" na planilha)
-var CRM_PRODUTOS = [
-  { v: 'Spark',          rot: '⚡ Spark',          cor: '#3ddc97' },
-  { v: 'Growth',         rot: '🚀 Growth',         cor: '#b98aff' },
+var CRM_PRODUTOS = [   // 03/12/2026: programas novos; Spark e Growth (velho) só aparecem em quem já estava marcado e no filtro
   { v: 'Legado Digital', rot: '🏛️ Legado Digital', cor: '#f6a350' },
+  { v: 'Spark Pro',      rot: '⚡ Spark Pro',      cor: '#3ddc97' },
+  { v: 'Spark Black',    rot: '🖤 Spark Black',    cor: '#6ea8ff' },
+  { v: 'Spark Ultra',    rot: '🚀 Spark Ultra',    cor: '#b98aff' },
+  { v: 'Spark',          rot: '⚡ Spark',          cor: '#3ddc97', velho: true },
+  { v: 'Growth',         rot: '🚀 Growth',         cor: '#b98aff', velho: true },
   { v: '',               rot: '⚪ sem produto',     cor: '#8b8fa3' }
 ];
 // a pessoa da planilha que PARECE ser este comentarista, mas com o @ diferente
@@ -36564,6 +36605,7 @@ function rkoVendaDe(u, l, t) {   // devolve o índice da venda (ou -1)
 }
 function rkoProdVenda(x) {   // nome curto do produto vendido (planilha > formulário de pagamento)
   var t = String((x.r && x.r.produto) || (x.pg && x.pg.programa) || ''), n = v2norm(t);
+  var fN = progFamilia(t); if (fN && fN !== 'club') return PROG_TABELA[fN].nome;   // programas novos (03/12/2026)
   if (/spark/.test(n)) return /semestr/.test(n) ? 'Spark Semestral' : /anual/.test(n) ? 'Spark Anual' : 'Spark';
   if (/growth/.test(n)) return 'Growth';
   if (/club/.test(n)) return 'Legado Club';
