@@ -245,7 +245,7 @@ def historico(F):
 
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'inv', 'rd', 'no', 'so')
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so')   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
@@ -331,7 +331,7 @@ def acompanhamento(F, pessoas, senha, at):
                 d1 = datetime.fromtimestamp(ts1, B.BRT).date()
                 if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
             if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
-        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30]]
+        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '']   # 03/12/2026: investimento, renda e nota para a ficha do Time
         while row and row[-1] == '': row.pop()
         L.append(row)
     D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or ''}, 'reu': reunioes(F), 'leads': L,

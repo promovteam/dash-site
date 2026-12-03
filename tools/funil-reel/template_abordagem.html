@@ -366,6 +366,11 @@ h1{font-size:clamp(30px,4.6vw,54px)}
 <div class="wrap">
   <nav class="nav" id="nav"><a href="../funil/">← Escolher painel</a><a href="../funil-mes/">💬 Comentários nos posts</a><a href="../funil-anuncios/">📣 Anúncios</a><a href="../funil-bio/">🔗 Link na bio</a><a href="../funil-leads/">👥 Todos os leads</a><a href="../funil-eventos/">🎟️ Eventos</a><a href="../funil-acompanhamento/" class="on">🙋 Time</a></nav>
   <div id="hoje"></div>
+  <section class="sec" id="nv-sec" hidden>
+    <div class="sech"><h2>🆕 Chegaram e <em>ninguém chamou</em></h2><p class="nota" style="margin:0" id="nv-sub"></p></div>
+    <div class="grp" id="nv-f" style="margin-bottom:12px"></div>
+    <div class="lista mgrid" id="nv"></div>
+  </section>
   <section class="sec" id="res-sec" style="margin:0 0 18px" hidden>
     <div class="sech"><h2>Resumo <em>do dia</em></h2><p class="nota" style="margin:0" id="res-sub"></p></div>
     <div class="ral" id="res-al"></div>
@@ -596,7 +601,25 @@ function hojePre(el,eu){const dia=n=>new Date(Date.now()-3*3600e3+n*86400000).to
   const ctx={eu,adm:false,varios:papeis(eu).length>1};
   const lin=(z,i)=>cardMeu(X[i],'fila',i,eu,ctx,[`<span class="t fz-m ${z.cor}">${esc(z.mot)}${z.sub?' · '+esc(z.sub):''}</span>`]);
   const fila=`<div class="fz-w"><div class="fz-h"><b>✅ Fazer agora</b><small>${n?n+(n===1?' tarefa':' tarefas')+' · em ordem de prioridade':'nada pendente'}</small></div>${n?'<div class="lista mgrid">'+F.slice(0,lim).map(lin).join('')+'</div>':'<div class="fz-ok">Tudo em dia: ninguém esperando você agora. 🎉</div>'}${n>lim?`<button type="button" class="fz-mais" data-fzt="1">ver todas as ${n} tarefas</button>`:hojePre.todos&&n>6?`<button type="button" class="fz-mais" data-fzt="0">mostrar só as 6 primeiras</button>`:''}</div>`;
-  el.innerHTML=hojeCab()+linhaMeta(eu)+fila+(ped?hlT({cls:'n',ic:'clock',n:ped,txt:(ped===1?'pedido':'pedidos')+' de mais tempo esperando o Admin'}):'')+'</div></section>'}
+  const nN=novosDe('hoje').length,nvL=nN?hlT({cls:'b',hj:'nv',ic:'hand',n:nN,txt:nN===1?'lead chegou hoje e ninguém chamou':'leads chegaram hoje e ninguém chamou',sub:'Toque para ver e assumir.'}):'';
+  el.innerHTML=hojeCab()+linhaMeta(eu)+nvL+fila+(ped?hlT({cls:'n',ic:'clock',n:ped,txt:(ped===1?'pedido':'pedidos')+' de mais tempo esperando o Admin'}):'')+'</div></section>'}
+// 🆕 03/12/2026: leads que mandaram o formulário e ninguém do time chamou ainda (sem dono no painel, sem mensagem do time no Lead Center).
+// É aqui que a SDR acha e assume os leads novos. A lista vem do build (de hora em hora); o dono e as mensagens vêm do robô, ao vivo.
+const SN={f:'hoje',n:12};
+const NVP=[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias']];
+function nvJanela(f){const d=new Date();d.setHours(0,0,0,0);const h=d.getTime();return f==='hoje'?[h,h+864e5]:f==='ontem'?[h-864e5,h]:[h-6*864e5,h+864e5]}
+function novosDe(f){const [a,b]=nvJanela(f);return P.filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]})()).sort((x,y)=>y.fts-x.fts)}
+function novos(){const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;
+  const L=novosDe(SN.f),agora=Date.now(),qd=ms=>{const m=Math.round((agora-ms)/6e4);return m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
+  document.getElementById('nv-f').innerHTML=NVP.map(([k,t])=>`<button type="button" class="chip${SN.f===k?' on':''}" data-nvf="${k}">${t} <small>${novosDe(k).length}</small></button>`).join('');
+  document.getElementById('nv-sub').textContent=L.length?L.length+(L.length===1?' lead chegou e ninguém chamou':' leads chegaram e ninguém chamou')+'. Assuma e chame pelo Lead Center. A lista atualiza de hora em hora; quem assumir sai na hora.':'Ninguém esperando: todos os leads deste período já têm alguém.';
+  const X=L.slice(0,SN.n).map(p=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:p.fts*1000}));window._fxL=Object.assign(window._fxL||{},{nv:X});
+  document.getElementById('nv').innerHTML=X.map((x,ix)=>{const p=x.p,r=PV.respC(PV.cid(p)),t=[`<span class="t st-sem">🆕 chegou ${qd(x.ts)}</span>`];
+    if(r&&r[0])t.push(`<span class="t sr">💬 escreveu no Lead Center, ninguém respondeu</span>`);if(p.org)t.push(`<span class="t or">📍 ${esc(p.org)}</span>`);if(p.inv)t.push(`<span class="t">💰 ${esc(p.inv)}</span>`);if(PV.dq(p))t.push(`<span class="t nc">🚫 já foi desqualificado</span>`);
+    return cardHtml({fx:'nv:'+ix,u:p.u||'',nome:p.n||(p.u?'@'+p.u:'Lead'),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',badges:p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],tags:t,reu:null,ct:p.ct,ch:null})
+      .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,eu==='Admin'?'':`<button type="button" class="ab ok" data-nva="${ix}">🙋 Assumir</button>`)
+      .replace(p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')
+    +(L.length>SN.n?`<button type="button" class="chip" data-nvm="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SN.n)} restantes)</button>`:'')}
 // ✅ fila "Fazer agora" (03/12/2026): cada lead uma vez, na tarefa mais urgente. Só usa o que o painel já tem (robô + aba Vendas):
 // 1 respondeu e espera você · 2 reunião de hoje/amanhã para confirmar · 3 no-show para remarcar · 4 sai de você até amanhã · 5 follow-up (sem resposta há 1 dia ou mais) · 6 assumiu há 2 h e não mandou nada
 // endereço do Lead Center tirado dos links que o build já manda (o mesmo que os cards usam)
@@ -722,6 +745,7 @@ function render(){
   try{timeFun()}catch(e){console.error(e)}
   try{meus()}catch(e){}
   try{pool()}catch(e){}
+  try{novos()}catch(e){console.error(e)}
   // 03/12/2026: quem não é Admin vê os próprios leads logo depois do Seu dia; os números do time vêm depois
   if(PV.eu()&&PV.eu()!=='Admin'){const cb=document.querySelector('.cab');['meus-sec','pool-sec'].forEach(id=>{const e=document.getElementById(id);if(e&&cb&&e.compareDocumentPosition(cb)&Node.DOCUMENT_POSITION_PRECEDING)cb.parentNode.insertBefore(e,cb)})}
   try{hoje()}catch(e){}
@@ -848,7 +872,11 @@ document.addEventListener('click',ev=>{
   if(b.dataset.fs!==undefined){abrirCj(cjFun(b.dataset.fq,b.dataset.fm),b.dataset.fs);return}   // 🔻 etapa do funil
   if(b.dataset.gg!==undefined){abrirCj(cjGrp(b.dataset.gq,b.dataset.gg),b.dataset.gk||'');return}   // 🙋 com a pessoa / 🤝 para outros
   if(b.dataset.vq!==undefined){SM.q=b.dataset.vq;SM.n=30;meus();document.getElementById('meus-sec').scrollIntoView({behavior:'smooth'});return}
+  if(b.dataset.nvf!==undefined){SN.f=b.dataset.nvf;SN.n=12;novos();return}
+  if(b.dataset.nvm!==undefined){SN.n+=24;novos();return}
+  if(b.dataset.nva!==undefined){const x=((window._fxL||{}).nv||[])[+b.dataset.nva];if(x)PV.cliqueO(b,x.p);return}
   if(b.dataset.fzt!==undefined){hojePre.todos=b.dataset.fzt==='1';hoje();return}
+  if(b.dataset.hj==='nv'){SN.f='hoje';novos();document.getElementById('nv-sec').scrollIntoView({behavior:'smooth'});return}
   if(b.dataset.hj==='meta'){SM.q=PV.eu();meus();document.getElementById('fun').scrollIntoView({behavior:'smooth'});return}
   if(b.dataset.hj){if(b.dataset.hj!=='pool'){SM.f=b.dataset.hj==='venc'?'venc':b.dataset.hj==='sr'?'sr':'';SM.l=temVenda(PV.eu())?'venda':'';SM.n=30;meus();document.getElementById('meus-sec').scrollIntoView({behavior:'smooth'})}else{SP.f='livre';SP.n=30;pool();document.getElementById('pool-sec').scrollIntoView({behavior:'smooth'})}return}
   if(b.dataset.go){document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth',block:'start'});return}
