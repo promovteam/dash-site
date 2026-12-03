@@ -1,0 +1,50 @@
+# Painéis da pré-venda: como funciona e como mexer sem quebrar
+
+Site: https://promovteam.github.io/dash-site/funil/ (entrada). Cada pasta `funil*/` na raiz do repositório é um painel **gerado**: não edite à mão, edite os arquivos desta pasta (`tools/funil-reel/`) e gere de novo.
+
+## Painéis
+| Pasta | Painel | Gerado por |
+|---|---|---|
+| `funil/` | Entrada (escolher painel) | `canal.py: hub()` + `template_hub.html` |
+| `funil-acompanhamento/` | 🙋 **Time** (painel principal do time: Leads e prazos, Pré-venda, Venda, ficha de cada pessoa, mesa do Admin) | `canal.py: acompanhamento()` + `template_acompanhamento.html` |
+| `funil-abordagem/` | Aba "Leads e prazos" do Time (aberta sozinha, leva para o Time) | `canal.py: abordagem()` + `template_abordagem.html` |
+| `funil-anuncios/`, `funil-bio/`, `funil-leads/` | Funis de anúncios, link na bio, todos os leads | `canal.py: montar()` + `template_canal.html` |
+| `funil-mes/` | Comentários nos posts (um funil por post e o do mês) | `mes.py` + `template_mes.html` |
+| `funil-eventos/` | Eventos (ILD presencial, workshops online) | `eventos.py` + `template_eventos.html` |
+| `funil-reel/` | Um post | `build.py: montar_post()` + `template.html` |
+| `funil-meus-leads/` | Só redireciona para o Time (endereço antigo) | `canal.py` |
+
+## Peças
+- `build.py`: lê todas as fontes (`carregar()`): planilha do dash (abas IG Posts, IG Pedidos, IG Comentaram, IG Comentarios Post, IG Perfis, Vendas, Status Leads), base do site (formulários), Lead Center (pelo robô) e gravações. Gera e **criptografa** cada página (`escrever()`, `trancar()`: AES-GCM; a chave é embrulhada para cada pessoa com PBKDF2).
+- `regras.py`: as regras de contagem, **iguais às da Gestão de funis do dash** (o dash é a fonte da verdade). Mudou lá, muda aqui.
+- `abordagem.js`: módulo compartilhado (PV) injetado em todas as páginas: Assumir / Liberar / Transferir / Desqualificar / Pedir mais tempo, prazos, sem resposta, metas, conversa do Lead Center. Fala com o robô por JSONP (endereço `ROBO_PV` em `build.py`).
+- `robo/PreVenda.gs`, `robo/PreVendaLC.gs`: **cópia de referência** do código do robô (Google Apps Script). O robô de verdade fica no Apps Script; veja abaixo.
+- Papéis e prazos: `build.py` (`PAPEIS`, `USUARIOS`, `PRAZO_PAPEL`). SDR 7 dias, social selling 14, closer 14 depois da reunião; no-show libera 7 dias depois; venda, entrada e bloqueio ficam de vez.
+
+## Gerar os painéis
+```
+cd tools/funil-reel
+FUNIL_SENHA=<senha do Admin> FUNIL_MESTRE=<senha-mestra> python3 build.py --mes AAAA-MM --ano
+```
+- Leva de 20 a 30 minutos. **Espere terminar** antes de fazer commit (no meio, os painéis ficam com versões misturadas).
+- As senhas **não** ficam no repositório. Nunca escreva senha em arquivo, commit ou mensagem.
+- Se precisar da `cryptography`: `python3 -m pip install --upgrade --ignore-installed cryptography cffi`.
+- Não faça commit de `tools/funil-reel/__pycache__/` (desfaça com `git checkout -- tools/funil-reel/__pycache__`).
+
+### Atualização automática
+Uma tarefa agendada roda o build **toda hora, aos 43 minutos**, e publica as pastas `funil*` na `main`. Por isso:
+- Para mudar só código, basta fazer commit dos arquivos desta pasta: a próxima rodada gera os painéis.
+- Evite gerar e publicar perto dos :43. Se o push for recusado: `git pull --rebase --autostash -X theirs origin main` e push de novo.
+
+## Testar antes de publicar
+Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwright. Para não depender do robô, simule as respostas com `page.route(/script\.google/, ...)` devolvendo JSONP (`callback({...})`). Teste no computador (1280) e no celular (390), com Admin, um SDR, a Sarah (social selling + closer) e um closer: sem erros de página e sem rolagem para o lado.
+
+## O robô (Google Apps Script)
+- Projeto "Robô Dash Promov" (o mesmo do dash). As ações da pré-venda passam por `pvRota` (PreVenda.js): `pvAbordagens`, `pvAbordar`, `pvDesfazer`, `pvTransferir`, `pvConversa` (link da conversa no Lead Center), `pvMensagens` (mensagens do lead, com áudio e foto). A linha que roteia está em Código.js, no `doGet`, logo depois de ler o `payload`.
+- Instalação com clasp: **sempre `clasp pull` antes de mexer**, depois `clasp push -f`, `clasp version` e `clasp deploy -i <id da implantação> -V <versão>`. Em 02/12/2026 uma sessão instalou a partir de uma cópia antiga e apagou a pré-venda inteira: os painéis pararam até juntarem as versões de novo.
+- Duas implantações: a do dash (`APPS_SCRIPT_URL` no `index.html`) e a dos painéis (`ROBO_PV` em `build.py`). Depois de instalar, teste `pvAbordagens` com um login e confira que um nome sem acesso é recusado.
+
+## Regras de convivência
+1. Uma sessão por vez mexendo na mesma parte (painéis ou robô).
+2. Sempre `git pull` (e `clasp pull` no robô) antes de começar.
+3. Números: qualquer mudança de contagem tem que continuar batendo com a Gestão de funis do dash. Confira dezembro e novembro de Anúncios e Link na bio antes de publicar.
