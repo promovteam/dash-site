@@ -193,8 +193,15 @@ const PV=(()=>{
   const CONV={};
   function abrirConversa(href,c,ev){const a=acesso();if(!a||!c)return false;ev.preventDefault();
     if(CONV[c]){window.open(CONV[c],'_blank','noopener');return true}
-    const w=window.open('','_blank');try{w.document.write('<title>Abrindo a conversa…</title><body style="background:#0b0f14;color:#cfe;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0">💬 Abrindo a conversa no Lead Center…</body>')}catch(e){}
-    jsonp({action:'pvConversa',n:a.n,s:a.s,c},d=>{const u=d&&d.success&&d.url?d.url:href;if(d&&d.success&&d.url)CONV[c]=d.url;try{w.location.replace(u)}catch(e){location.href=u}});return true}
+    // 03/12/2026: no iPhone a aba do painel "dorme" quando a nova aba abre, e a resposta do robô nunca chegava (ficava em "Abrindo a conversa…").
+    // Agora quem pergunta ao robô é a própria aba nova; se ele não responder em 8 s, abre o contato no Lead Center mesmo assim.
+    const w=window.open('','_blank');if(!w){location.href=href;return true}
+    const J=x=>JSON.stringify(x).replace(/</g,'\\u003c');
+    const src=URL+'?callback=pvAbre&payload='+encodeURIComponent(JSON.stringify({action:'pvConversa',n:a.n,s:a.s,c}));
+    try{w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abrindo a conversa…</title><body style="background:#0b0f14;color:#cfe;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center;padding:0 16px">💬 Abrindo a conversa no Lead Center…<script>var ir=function(u){try{location.replace(u)}catch(e){location.href=u}},alvo='+J(href)+',feito=0;'+
+      'function pvAbre(d){if(feito)return;feito=1;ir(d&&d.success&&d.url?d.url:alvo)}setTimeout(function(){if(!feito){feito=1;ir(alvo)}},8000);<\/script><script src="'+src.replace(/"/g,'&quot;')+'" onerror="pvAbre(null)"><\/script>');w.document.close()}
+    catch(e){try{w.location.replace(href)}catch(e2){location.href=href}}
+    return true}
   document.addEventListener('click',ev=>{if(ev.defaultPrevented||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;const l=ev.target.closest&&ev.target.closest('a[href*="/contacts/"]');if(!l)return;
     const h=l.getAttribute('href')||'',m=h.match(/^https:\/\/[^/]*(legado\.club|clint\.digital)[^?#]*\/contacts\/([A-Za-z0-9_-]+)/);if(!m)return;abrirConversa(h,m[2],ev)},true);
   return {abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
