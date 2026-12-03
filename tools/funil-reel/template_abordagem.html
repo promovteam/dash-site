@@ -589,17 +589,20 @@ function linhaMeta(q){const mt=(PV.metas()||{})[q];if(!mt||!(mt.abd||mt.reu||mt.
   return `<button type="button" class="hl hl-meta" data-hj="meta"><span class="hl-t"><span class="lbl" style="color:var(--g3)">${ic('target')} Meta ${MP[mt.periodo]||''}</span><span class="mrr">${an}</span><small>Toque para ver o ritmo de cada meta.</small></span><span class="chv">${ic('chev')}</span></button>`}
 function hojePre(el,eu){const dia=n=>new Date(Date.now()-3*3600e3+n*86400000).toISOString().slice(0,10),ped=PV.pedidos().filter(x=>x.q===eu).length;
   const F=filaDe(eu);window._filaL=F;const n=F.length,lim=hojePre.todos?n:6;
-  const lin=(x,i)=>{const w=x.w?`<a class="ab wa" href="https://wa.me/${esc(x.w)}" target="_blank" rel="noopener">WhatsApp</a>`:x.lk?`<a class="ab lc" href="${esc(x.lk)}" target="_blank" rel="noopener">Lead Center</a>`:'';
+  // 03/12/2026: o time conversa pelo Lead Center: o botão abre direto a conversa do lead lá; WhatsApp só quando o lead não tem contato no Lead Center
+  const lin=(x,i)=>{const w=x.lk?`<a class="ab lc" href="${esc(x.lk)}" target="_blank" rel="noopener">Lead Center</a>`:x.w?`<a class="ab wa" href="https://wa.me/${esc(x.w)}" target="_blank" rel="noopener">WhatsApp</a>`:'';
     return `<article class="fz ${x.cor}" data-fx="fila:${i}" tabindex="0" role="button" aria-label="${esc(x.nome)}: ${esc(x.mot)}. Abrir a ficha"><i></i><span class="fz-t"><b>${esc(x.nome)}</b><span><em>${esc(x.mot)}</em>${x.sub?' · '+esc(x.sub):''}</span></span>${w}</article>`};
   const fila=`<div class="fz-w"><div class="fz-h"><b>✅ Fazer agora</b><small>${n?n+(n===1?' tarefa':' tarefas')+' · em ordem de prioridade':'nada pendente'}</small></div>${n?F.slice(0,lim).map(lin).join(''):'<div class="fz-ok">Tudo em dia: ninguém esperando você agora. 🎉</div>'}${n>lim?`<button type="button" class="fz-mais" data-fzt="1">ver todas as ${n} tarefas</button>`:hojePre.todos&&n>6?`<button type="button" class="fz-mais" data-fzt="0">mostrar só as 6 primeiras</button>`:''}</div>`;
   el.innerHTML=hojeCab()+linhaMeta(eu)+fila+(ped?hlT({cls:'n',ic:'clock',n:ped,txt:(ped===1?'pedido':'pedidos')+' de mais tempo esperando o Admin'}):'')+'</div></section>'}
 // ✅ fila "Fazer agora" (03/12/2026): cada lead uma vez, na tarefa mais urgente. Só usa o que o painel já tem (robô + aba Vendas):
 // 1 respondeu e espera você · 2 reunião de hoje/amanhã para confirmar · 3 no-show para remarcar · 4 sai de você até amanhã · 5 follow-up (sem resposta há 1 dia ou mais) · 6 assumiu há 2 h e não mandou nada
+// endereço do Lead Center tirado dos links que o build já manda (o mesmo que os cards usam)
+const lcBase=()=>{if(lcBase.v!==undefined)return lcBase.v;const l=(D.pessoas||[]).map(p=>(p.ct||{}).lk||'').find(h=>/^https:\/\/.+\/contacts\//.test(h));return lcBase.v=l?l.replace(/\/contacts\/.*$/,''):''};
 function filaDe(eu){const agora=Date.now(),H1=3600e3,dia=n=>new Date(agora-3*H1+n*86400000).toISOString().slice(0,10),hj=dia(0),am=dia(1),out=[],vis=new Set();
   const quando=ms=>{const m=Math.round((agora-ms)/60000);return m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
   const chv=x=>{const p=x.p,t=x.a.t||(p?PV.t8(p):''),c=x.a.c||(p?PV.cid(p):''),k=p&&p.u?'@'+p.u.toLowerCase():x.a.k||'';return [t&&'t'+t,c&&'c'+c,k].filter(Boolean)};
   const pus=(x,o)=>{const ks=chv(x);if(ks.some(k=>vis.has(k)))return;ks.forEach(k=>vis.add(k));const p=x.p,ct=(p&&p.ct)||{};
-    out.push(Object.assign({x,nome:nomeX(x),w:String(ct.w||x.a.w||'').replace(/\D/g,''),lk:ct.lk||''},o))};
+    const c=x.a.c||(p?PV.cid(p):'');out.push(Object.assign({x,nome:nomeX(x),w:String(ct.w||x.a.w||'').replace(/\D/g,''),lk:/^https:/.test(ct.lk||'')?ct.lk:c&&lcBase()?lcBase()+'/contacts/'+encodeURIComponent(c):''},o))};
   const I=meusItens(eu).filter(x=>!x.pm);
   // 1) respondeu depois da última mensagem do time (ou nunca recebeu resposta nossa)
   I.forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&r[0]&&(!r[1]||r[0]>r[1]))pus(x,{o:1,cor:'r',mot:'respondeu '+quando(r[0])+', sua vez',sub:'o lead está esperando',ord:r[0]})});
