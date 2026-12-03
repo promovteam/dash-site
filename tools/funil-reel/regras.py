@@ -14,8 +14,8 @@ import re
 from datetime import datetime
 import build as B
 
-TIRAR_TESTES = True   # lead de teste (regra _glTeste do dash: "teste" no nome ou no @, telefone de mentira tipo 99999999) não entra na conta.
-#                       A Gestão de funis do dash não tira: por isso os painéis podem ter alguns leads a menos que ela (nov/26: 4 no anúncio, 5 na bio).
+TIRAR_TESTES = False  # 03/12/2026 (pedido do gestor: "não deixe os números serem diferentes do dash"): lead de teste conta, como na
+#                       Gestão de funis do dash, que não tira. Para tirar os testes, tem que tirar nos dois lugares (aqui e no dash).
 REAL = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'no show', 'estorno'}   # a reunião aconteceu (teve resultado)
 COMP = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'estorno'}               # compareceu
 HT = ('R$ 2–3 mil', 'R$ 3–4 mil')

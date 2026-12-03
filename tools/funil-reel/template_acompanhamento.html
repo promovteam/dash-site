@@ -203,6 +203,11 @@ const pnome=p=>p.n.split(' ')[0];
 const av=(p,cl='')=>`<span class="av ${cl}" style="background:${p.c}">${esc(p.n[0])}</span>`;
 // ── reuniões (aba Vendas) ──
 const NS=s=>/no.?show/i.test(s||''),AG=s=>/agendad|remarc/i.test(s||''),EST=s=>/estorno/i.test(s||'');
+// 03/12/2026: as mesmas contas da Gestão de funis do dash (aba SDR, rlCalc): reunião = agendada ou com resultado (AG_SET), pelo dia da reunião;
+// marcou = carimbo do agendamento no período, sem as remarcadas (_trfSdrFez)
+const SN=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const AG_SET=['no show','remarcada 2 reuniao','nao vendido','bloqueio de oferta','entrada','vendido','estorno','reuniao agendada'];
+const EH_REU=h=>AG_SET.includes(SN(h.s)),MARCOU=h=>!!h.mc&&!/^remarcad/.test(SN(h.s));
 const dms=d=>d?new Date(d+'T12:00:00-03:00').getTime():0;
 const H=(D.reu||[]).map(h=>Object.assign({},h,{tdt:dms(h.dt),tem:h.em?new Date(h.em).getTime():0}));
 const ehSdr=(h,p)=>h.q&&(h.q===p.n||pn1(h.q)===pn1(p.n)),ehCl=(h,p)=>h.c&&pn1(h.c)===pn1(p.n);
@@ -231,11 +236,17 @@ function mPre(p,P0){const L=PV.lista().filter(a=>a.q===p.n),La=L.filter(a=>em(ne
   let resp=0,sr=0;La.forEach(a=>{const c=conv(a);if(c&&c.resp)resp++;else if(c&&c.sr)sr++});
   // 02/12/2026: um funil, uma data. Reuniões, compareceram, no-show e vendas contam pela DATA DA REUNIÃO (compareceram + no-show nunca passam
   // das reuniões); "marcadas no período" (pelo dia em que a reunião foi marcada) é outro número, mostrado à parte
-  const Hm=H.filter(h=>ehSdr(h,p)),mp=Hm.filter(h=>em(h.tem,P0)).length,Hd=Hm.filter(h=>em(h.tdt,P0)),marc=Hd.length;
+  const Hm=H.filter(h=>ehSdr(h,p)),mp=Hm.filter(h=>em(h.tem,P0)&&MARCOU(h)).length,Hd=Hm.filter(h=>em(h.tdt,P0)),marc=Hd.filter(EH_REU).length;
   const comp=Hd.filter(h=>h.a).length,ns=Hd.filter(h=>NS(h.s)).length,vs=Hd.filter(h=>h.v),vend=vs.length,fat=vs.reduce((s,h)=>s+(h.vl||0),0);
   const parados=L.filter(a=>{const c=conv(a);return c&&!c.cli&&!c.tim&&a.o==='painel'&&Date.now()-new Date(a.em).getTime()>2*DIA}).length;
   const desq=(PV.desq()||[]).filter(x=>(x.q===p.n||x.por===p.n)&&em(new Date(x.em).getTime()||0,P0)).length;
-  return {ass:La.length,com:L.length,resp,sr,tresp:pc(resp,resp+sr),marc,mp,comp,ns,tns:pc(ns,comp+ns),tcomp:pc(comp,comp+ns),vend,fat,parados,desq}}
+  return {ass:La.length,com:carteira(p).length,resp,sr,tresp:pc(resp,resp+sr),marc,mp,comp,ns,tns:pc(ns,comp+ns),tcomp:pc(comp,comp+ns),vend,fat,parados,desq}}
+// ── com a pessoa agora: a MESMA conta do "Meus leads" e da Carteira (Leads e prazos, meusItens), sem os que ficam de vez ──
+function carteira(p){const q=p.n,vis=new Set(),out=[],agora=Date.now(),fimDe=(h,d)=>new Date(h.dt+'T23:59:59-03:00').getTime()+d,porDt=(x,y)=>(y.dt||'').localeCompare(x.dt||'');
+  PV.lista().filter(a=>a.q===q).forEach(a=>{if(a.t)vis.add(a.t);out.push(a)});
+  H.filter(h=>ehSdr(h,p)&&h.t&&!(h.a&&!h.pm&&!h.v&&h.c&&pn1(h.c)!==pn1(q))).sort(porDt).forEach(h=>{if(vis.has(h.t))return;vis.add(h.t);if(h.pm||!h.dt)return;if(fimDe(h,NS(h.s)?7*DIA:PV.prazo(q))<agora)return;out.push(h)});
+  H.filter(h=>ehCl(h,p)&&h.a&&!h.pm&&!EST(h.s)&&h.t&&h.dt).sort(porDt).forEach(h=>{if(vis.has(h.t)||fimDe(h,14*DIA)<agora)return;vis.add(h.t);out.push(h)});
+  return out}
 // ── números de um closer ──
 function mCl(p,P0){const Hc=H.filter(h=>ehCl(h,p)),Hd=Hc.filter(h=>em(h.tdt,P0)&&!AG(h.s));
   const comp=Hd.filter(h=>h.a).length,ns=Hd.filter(h=>NS(h.s)).length,vs=Hd.filter(h=>h.v),vend=vs.length,fat=vs.reduce((s,h)=>s+(h.vl||0),0);
@@ -248,7 +259,7 @@ function mCl(p,P0){const Hc=H.filter(h=>ehCl(h,p)),Hd=Hc.filter(h=>em(h.tdt,P0)&
 const SEG0=(()=>{const d=new Date(HOJE0),w=(d.getDay()+6)%7;return HOJE0-w*DIA})();
 const SEMS=Array.from({length:8},(_,i)=>SEG0-(7-i)*7*DIA),SEMS0=SEMS.map(t=>t-56*DIA);
 function serie(p,lado,m,base){const B=base||SEMS;return B.map(t0=>{const P0={t0,t1:t0+7*DIA};if(lado==='pre'){const Hm=H.filter(h=>ehSdr(h,p));
-    if(m==='mp')return Hm.filter(h=>em(h.tem,P0)).length;const Hd=Hm.filter(h=>em(h.tdt,P0));return m==='marc'?Hd.length:m==='comp'?Hd.filter(h=>h.a).length:m==='ns'?Hd.filter(h=>NS(h.s)).length:Hd.filter(h=>h.v).length}
+    if(m==='mp')return Hm.filter(h=>em(h.tem,P0)&&MARCOU(h)).length;const Hd=Hm.filter(h=>em(h.tdt,P0));return m==='marc'?Hd.filter(EH_REU).length:m==='comp'?Hd.filter(h=>h.a).length:m==='ns'?Hd.filter(h=>NS(h.s)).length:Hd.filter(h=>h.v).length}
   const Hd=H.filter(h=>ehCl(h,p)&&em(h.tdt,P0)&&!AG(h.s));return m==='reu'?Hd.filter(h=>h.a||NS(h.s)).length:m==='comp'?Hd.filter(h=>h.a).length:m==='ns'?Hd.filter(h=>NS(h.s)).length:m==='fat'?Math.round(Hd.filter(h=>h.v).reduce((s,h)=>s+(h.vl||0),0)/1000):Hd.filter(h=>h.v).length})}
 const somaS=a=>a.reduce((t,v)=>t.map((x,i)=>x+v[i]),Array(8).fill(0));
 // ── quadro (kanban) ──

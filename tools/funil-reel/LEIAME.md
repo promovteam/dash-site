@@ -48,3 +48,11 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 1. Uma sessão por vez mexendo na mesma parte (painéis ou robô).
 2. Sempre `git pull` (e `clasp pull` no robô) antes de começar.
 3. Números: qualquer mudança de contagem tem que continuar batendo com a Gestão de funis do dash. Confira dezembro e novembro de Anúncios e Link na bio antes de publicar.
+
+## Uma conta só para cada número (03/12/2026)
+- A aba Vendas é lida pela **espelho "Vendas (dash) — não mexer"**, como o dash (filtro na aba original não corta linhas); sem ela, lê a aba Vendas.
+- Leads de teste **contam** (`TIRAR_TESTES = False`), como na Gestão de funis do dash. Para tirar, tem que tirar no dash também.
+- **Reuniões** (de uma pessoa ou do time): pelo dia da reunião, situação agendada ou com resultado (`AG_SET` do dash). **Marcou reunião / reuniões marcadas / meta de reuniões marcadas**: pelo carimbo do agendamento, sem as remarcadas (`_trfSdrFez` do dash). Compareceu = `RE_SET`; venda = Vendido; "não compraram" nunca inclui estorno.
+- **Leads com a pessoa agora**: uma função só (`meusItens` em Leads e prazos, `carteira` no Time), sem os que ficam de vez.
+- O histórico (`canal.historico`) traz também as reuniões sem SDR, para a conta do closer bater com o dash; o que é de SDR filtra pelo nome da pessoa.
+- O próprio dash tem contas diferentes entre telas (Placar conta marcadas e vendas pelo carimbo e exige formulário de pagamento; a Visão Geral conta todas as linhas). Os painéis seguem a Gestão de funis.

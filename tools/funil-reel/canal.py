@@ -227,11 +227,11 @@ def historico(F):
     H = []
     for v in F['vendas']:
         q = sdr_nome(v.get('SDR'))
-        if not q: continue
-        dt = None
+        if not q and not (v.get('Closer') or '').strip(): continue   # 03/12/2026: reunião sem SDR entra também (conta do closer, como no dash)
+        dt, mc = None, 0
         for campo in ('Carimbo agendamento', 'Data'):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
-            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); break
+            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); mc = 1 if campo.startswith('Carimbo') else 0; break
         if not dt or dt.year < 2025: continue
         t8 = re.sub(r'\D', '', v.get('Telefone', ''))[-8:]
         sn = B.norm(v.get('Status'))
@@ -239,7 +239,7 @@ def historico(F):
         w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
         H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
-                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0})
+                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc})
     return H
 
 
@@ -269,10 +269,10 @@ def reunioes(F):
     from datetime import timedelta
     H = []
     for v in F['vendas']:
-        dt = None
+        dt, mc = None, 0
         for campo in ('Carimbo agendamento', 'Data'):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
-            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); break
+            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); mc = 1 if campo.startswith('Carimbo') else 0; break
         dia = B.data_iso(v.get('Data'))
         if not dia and not dt: continue
         if (dt and dt.year < 2025) and not dia: continue
@@ -281,7 +281,7 @@ def reunioes(F):
         w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
         o = {'w': w, 't': t8 if B.tel_ok(t8) else '', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60], 'q': B.sdr_nome(v.get('SDR')),
              'c': (v.get('Closer') or '').strip(), 's': (v.get('Status') or '').strip(), 'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0,
-             'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else ''}
+             'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else '', 'mc': mc}
         if sn == 'vendido': o['p'] = (v.get('Produtos') or '').strip()[:60]
         if o['t'] and dia:
             alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None

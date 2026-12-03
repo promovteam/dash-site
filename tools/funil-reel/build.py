@@ -258,7 +258,7 @@ def ficha(r, st, vd):
 def carregar(leads_path=None):
     """Lê todas as fontes uma vez (para um post ou para o mês inteiro)."""
     F = {'posts': aba('IG Posts', 'Post') or [], 'pedidos': aba('IG Pedidos', 'Perfil') or [], 'comentaram': aba('IG Comentaram', 'Perfil') or [],
-         'todos': aba('IG Comentarios Post', 'Perfil'), 'vendas': aba('Vendas', 'Nome') or [], 'status': aba('Status Leads', 'Tel8'),
+         'todos': aba('IG Comentarios Post', 'Perfil'), 'vendas': aba('Vendas (dash) — não mexer', 'Nome') or aba('Vendas', 'Nome') or [], 'status': aba('Status Leads', 'Tel8'),
          'perfis': {r['Perfil'].lstrip('@').lower(): r for r in (aba('IG Perfis', 'Perfil') or [])}}
     if leads_path:
         leads = json.load(open(leads_path))

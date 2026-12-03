@@ -494,7 +494,7 @@ function meusItens(q){const vis=new Set(),out=[],agora=Date.now();
     let fim=null;if(!x.a.pm){if(!x.a.dt)return;const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+(/no.?show/i.test(x.a.s||'')?7*86400000:PV.prazo(q));if(ate<agora)return;fim=Math.ceil((ate-agora)/86400000)}
     out.push(Object.assign({},x,{fim,pm:x.a.pm?1:0}))});
   // vendedor: reuniões em que ele foi o closer, o lead compareceu e não comprou (fica 14 dias depois da reunião para retomar)
-  HIST.filter(x=>x.a.c&&pn(x.a.c)===pn(q)&&x.a.a&&!x.a.pm&&x.a.t&&x.a.dt).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||'')).forEach(x=>{if(vis.has(x.a.t))return;
+  HIST.filter(x=>x.a.c&&pn(x.a.c)===pn(q)&&x.a.a&&!x.a.pm&&!/estorno/i.test(x.a.s||'')&&x.a.t&&x.a.dt).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||'')).forEach(x=>{if(vis.has(x.a.t))return;
     const ate=new Date(x.a.dt+'T23:59:59-03:00').getTime()+14*86400000;if(ate<agora)return;vis.add(x.a.t);out.push(Object.assign({},x,{fim:Math.ceil((ate-agora)/86400000),pm:0,cl:1}))});
   return out}
 // 🎯 pré-venda (não teve reunião, faltou, ou reunião ainda por acontecer) × 🤝 venda (compareceu à reunião)
@@ -516,7 +516,7 @@ const SP={f:'livre',n:30};
 function pool(){const eu=PV.eu(),sec=document.getElementById('pool-sec');sec.hidden=temPre(eu)&&!temVenda(eu);if(sec.hidden)return;
   const ult={},fix=new Set(),agora=Date.now();
   HIST.forEach(x=>{if(!x.a.t)return;if(x.a.pm)fix.add(x.a.t);const u=ult[x.a.t];if(!u||(x.a.dt||'')>(u.a.dt||''))ult[x.a.t]=x});
-  const L0=Object.values(ult).filter(x=>x.a.a&&!x.a.pm&&!fix.has(x.a.t)).map(x=>{const ate=x.a.dt?new Date(x.a.dt+'T23:59:59-03:00').getTime()+14*86400000:0;
+  const L0=Object.values(ult).filter(x=>x.a.a&&!x.a.pm&&!/estorno/i.test(x.a.s||'')&&!fix.has(x.a.t)).map(x=>{const ate=x.a.dt?new Date(x.a.dt+'T23:59:59-03:00').getTime()+14*86400000:0;
     const o=x.p||{u:'',n:x.a.nm,ct:x.a.w?{w:x.a.w}:null,rv:{m:1}};const viva=PV.lista().find(a=>a.t&&a.t===x.a.t)||PV.de(x.p||{u:'',ct:{w:x.a.w}});
     return Object.assign({},x,{o,livre:!viva&&ate<agora,dono:viva?viva.q:(ate>=agora?(x.a.c||'closer'):''),fim:ate>=agora?Math.ceil((ate-agora)/86400000):null})}).sort((a,b)=>(b.a.dt||'').localeCompare(a.a.dt||''));
   const pn=s=>String(s||'').toLowerCase().split(' ')[0],meu=x=>!!eu&&pn(x.a.c)===pn(eu);   // reuniões que a própria pessoa atendeu: quem ela já conhece
@@ -548,7 +548,7 @@ function meus(){const eu=PV.eu(),pre=temPre(eu),ven=temVenda(eu),pp=pre&&ven?'am
   const fn={venc:x=>x.fim!=null&&x.fim<=2,sr:x=>x.rp&&x.rp.sr,sem:x=>x.st[0]==='sem',ns:x=>x.st[0]==='ns',nv:x=>x.st[0]==='nv',ag:x=>x.st[0]==='ag',fix:x=>x.st[0]==='fix'};
   document.getElementById('meus-f').innerHTML=MF.filter(([k])=>!k||I.some(fn[k])).map(([k,t])=>`<button type="button" class="chip${SM.f===k?' on':''}" data-mf="${k}">${t} <small>${(k?I.filter(fn[k]):I).length}</small></button>`).join('');
   let L=SM.f?I.filter(fn[SM.f]):I;L.sort((a,b)=>(a.fim??999)-(b.fim??999));
-  document.getElementById('meus-sub').textContent=(SM.q!==eu?SM.q:'Você')+' tem '+fmt(I.length)+' lead'+(I.length===1?'':'s')+' agora. '+(pp==='closer'?'Cada card mostra quantos dias o lead ainda fica com você (14 depois da reunião). Depois ele fica livre para outro closer assumir; se precisar, peça mais tempo.':pp==='sdr'&&!papeis(SM.q).includes('ss')?'Cada lead fica com você 7 dias depois do Assumir ou da reunião. Antes de acabar, toque em Mais tempo.':'Cada card mostra quantos dias ainda faltam (SDR 7 dias, social selling 14, closer 14 depois da reunião; venda, entrada e bloqueio ficam de vez).');
+  document.getElementById('meus-sub').textContent=(SM.q!==eu?SM.q:'Você')+' tem '+fmt(I.filter(x=>!x.pm).length)+' lead'+(I.filter(x=>!x.pm).length===1?'':'s')+' agora'+(I.some(x=>x.pm)?' (fora '+I.filter(x=>x.pm).length+' que ficam de vez)':'')+'. '+(pp==='closer'?'Cada card mostra quantos dias o lead ainda fica com você (14 depois da reunião). Depois ele fica livre para outro closer assumir; se precisar, peça mais tempo.':pp==='sdr'&&!papeis(SM.q).includes('ss')?'Cada lead fica com você 7 dias depois do Assumir ou da reunião. Antes de acabar, toque em Mais tempo.':'Cada card mostra quantos dias ainda faltam (SDR 7 dias, social selling 14, closer 14 depois da reunião; venda, entrada e bloqueio ficam de vez).');
   window._meus=L.slice(0,SM.n);window._fxL={meus:window._meus};
   document.getElementById('meus').innerHTML=L.length?window._meus.map((x,ix)=>{const p=x.p,t=[];
     t.push(`<span class="t${x.fim!=null&&x.fim<=2?' venc':''}">${x.fim==null?'♾️ fica de vez':'⏳ '+Math.max(x.fim,0)+(x.fim===1?' dia':' dias')+' com '+(SM.q!==eu?esc(SM.q):'você')}</span>`);
@@ -562,10 +562,12 @@ const HIST=(D.hist||[]).map(a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t
 {const sem=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(),T0=Object.keys(M.papeis||{});
  HIST.forEach(x=>{const q=x.a.q;if(!q||T0.includes(q)||/\s/.test(q.trim()))return;const f=T0.filter(n=>sem(n).split(' ')[0]===sem(q));if(f.length===1)x.a.q=f[0]})}
 let A=[];
+// 03/12/2026: "marcou reunião" como na Gestão de funis do dash (aba SDR): pelo carimbo do agendamento, sem as remarcadas
+const marcou=x=>!!x.a.mc&&!/^remarcad/i.test(String(x.a.s||'').trim());
 function base(){const t0=ini(),vis=new Set();
   const vivo=PV.lista().map(a=>({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p:leadDe(a)}));
   vivo.forEach(x=>{if(x.a.t)vis.add(x.a.q+'|'+x.a.t)});
-  A=vivo.concat(HIST.filter(x=>!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0).sort((x,y)=>y.ts-x.ts)}
+  A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0).sort((x,y)=>y.ts-x.ts)}
 const nomeX=x=>x.p?(x.p.n||(x.p.u?'@'+x.p.u:'')):(x.a.nm||(x.a.t?'Telefone final '+x.a.t.slice(-4):(x.a.k||'lead')));
 // ☀️ seu dia (closer): o que fazer hoje, no topo da página
 function hoje(){const eu=PV.eu(),el=document.getElementById('hoje');if(eu==='Admin'){el.innerHTML='';return}if(!temVenda(eu)){hojePre(el,eu);return}
@@ -605,7 +607,7 @@ function filaDe(eu){const agora=Date.now(),H1=3600e3,dia=n=>new Date(agora-3*H1+
     const c=x.a.c||(p?PV.cid(p):'');out.push(Object.assign({x,nome:nomeX(x),w:String(ct.w||x.a.w||'').replace(/\D/g,''),lk:/^https:/.test(ct.lk||'')?ct.lk:c&&lcBase()?lcBase()+'/contacts/'+encodeURIComponent(c):''},o))};
   const I=meusItens(eu).filter(x=>!x.pm);
   // 1) respondeu depois da última mensagem do time (ou nunca recebeu resposta nossa)
-  I.forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&r[0]&&(!r[1]||r[0]>r[1]))pus(x,{o:1,cor:'r',mot:'respondeu '+quando(r[0])+', sua vez',sub:'o lead está esperando',ord:r[0]})});
+  I.forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&r[0]&&(!r[1]||r[0]>=r[1]))pus(x,{o:1,cor:'r',mot:'respondeu '+quando(r[0])+', sua vez',sub:'o lead está esperando',ord:r[0]})});
   // 2) reuniões que ela marcou para hoje e amanhã (agendada ou remarcada): confirmar
   HIST.filter(x=>x.a.q===eu&&(x.a.dt===hj||x.a.dt===am)&&/agendad|remarc/i.test(x.a.s||'')).forEach(x=>pus(x,{o:2,cor:'o',mot:'reunião '+(x.a.dt===hj?'HOJE':'amanhã')+': confirmar',sub:x.a.c?'closer '+x.a.c.split(' ')[0]:'',ord:x.a.dt===hj?0:1}));
   // 3) no-show ainda com ela: remarcar
@@ -613,7 +615,7 @@ function filaDe(eu){const agora=Date.now(),H1=3600e3,dia=n=>new Date(agora-3*H1+
   // 4) sai dela até amanhã (sem reunião marcada)
   I.filter(x=>x.fim!=null&&x.fim<=1&&x.cat!=='rm').forEach(x=>pus(x,{o:4,cor:'b',mot:x.fim<=0?'sai de você hoje':'sai de você amanhã',sub:'chame ou peça mais tempo',ord:x.fim}));
   // 5) follow-up: o time mandou por último há 1 dia ou mais e o lead não respondeu
-  I.forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&r[1]&&!(r[0]>r[1])&&agora-r[1]>=86400000)pus(x,{o:5,cor:'n',mot:'sem resposta '+quando(r[1]),sub:'hora do follow-up',ord:-r[1]})});
+  I.forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&r[1]&&r[0]<r[1]&&agora-r[1]>=86400000)pus(x,{o:5,cor:'n',mot:'sem resposta '+quando(r[1]),sub:'hora do follow-up',ord:-r[1]})});
   // 6) assumiu há mais de 2 h e ainda não tem nenhuma mensagem (só quando o robô já leu a conversa: sem dado não conta)
   I.filter(x=>x.cat==='pn'||x.cat==='lc').forEach(x=>{const r=PV.respC(x.a.c||(x.p?PV.cid(x.p):''));if(r&&!r[0]&&!r[1]&&agora-x.ts>2*H1)pus(x,{o:6,cor:'n',mot:'assumiu '+quando(x.ts)+' e não mandou nada',sub:'',ord:x.ts})});
   return out.sort((a,b)=>a.o-b.o||a.ord-b.ord)}
@@ -645,10 +647,10 @@ function grupos(q){const I=meusItens(q),pq=pn1(q),t0=ini(),a=d0(),h=diaIso(Date.
   const com=[G('ab','🙋 Abordados no painel',C.filter(x=>x.cat==='pn'&&!eraDe(x.a))),G('lc','💬 Mensagem pelo Lead Center',C.filter(x=>x.cat==='lc')),G('rc','↔️ Recebidos de outra pessoa',C.filter(x=>x.cat==='pn'&&!!eraDe(x.a))),
     G('rm','📅 Reuniões marcadas',C.filter(x=>x.cat==='rm'&&!x.cl)),G('cl','🤝 Reuniões atendidas (não comprou)',C.filter(x=>!!x.cl))];
   const fx=G('fx','♾️ Ficam de vez (venda, entrada, bloqueio)',I.filter(x=>x.pm),'fx');
-  const out=[G('marq','📅 Reuniões marcadas para closers',HIST.filter(x=>x.a.q===q&&x.a.c&&pn1(x.a.c)!==pq&&x.ts>=t0)),
+  const out=[G('marq','📅 Reuniões marcadas para closers',HIST.filter(x=>x.a.q===q&&x.a.c&&pn1(x.a.c)!==pq&&x.ts>=t0&&marcou(x))),
     G('pas','↔️ Passados para outra pessoa',PV.lista().filter(z=>eraDe(z)===q&&z.q!==q).map(vivo)),
     G('rec','♻️ Desqualificou e outro recuperou',PV.lista().filter(z=>z.rd===q&&z.q!==q).map(vivo)),
-    G('aten','🤝 Reuniões de SDRs atendidas',temVenda(q)?HIST.filter(x=>x.a.c&&pn1(x.a.c)===pq&&x.a.q!==q&&(x.a.a||x.a.v)&&x.a.dt&&(!a||x.a.dt>=a)&&x.a.dt<=h):[])].map(g=>(g[3]='out',g));
+    G('aten','🤝 Reuniões de SDRs atendidas',temVenda(q)?HIST.filter(x=>x.a.q&&x.a.c&&pn1(x.a.c)===pq&&x.a.q!==q&&(x.a.a||x.a.v)&&x.a.dt&&(!a||x.a.dt>=a)&&x.a.dt<=h):[])].map(g=>(g[3]='out',g));
   return {com,fx,out,nCom:C.length,nOut:out.reduce((s,g)=>s+g[2].length,0)}}
 function grSub(k,L,q){const n=f=>L.filter(f).length,j=a=>a.filter(Boolean).join(' · '),c=(f,um,v)=>{const x=n(f);return x?x+' '+(x===1?um:v):''};
   const comCl=x=>x._q&&pn1(x._q)===pn1(x.a.c)&&!x.a.pm;
@@ -662,7 +664,7 @@ const MP={dia:'de hoje',semana:'da semana',mes:'do mês'};
 function iniMeta(p){const d=new Date();d.setHours(0,0,0,0);if(p==='semana'){const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w)}else if(p==='mes')d.setDate(1);return d.getTime()}
 function feitoMeta(q,p){const t0=iniMeta(p),a0=diaIso(t0),hj=diaIso(Date.now()),pq=pn1(q),cl=temVenda(q)&&!temPre(q);
   const viv=PV.lista().filter(z=>z.q===q&&new Date(z.em).getTime()>=t0&&!/mais tempo|transferido/.test(z.o||'')).length;
-  const marc=HIST.filter(x=>x.a.q===q&&x.ts>=t0);
+  const marc=HIST.filter(x=>x.a.q===q&&x.ts>=t0&&marcou(x));
   const reuCl=HIST.filter(x=>x.a.c&&pn1(x.a.c)===pq&&x.a.dt&&x.a.dt>=a0&&x.a.dt<=hj);
   const base=cl?reuCl:HIST.filter(x=>x.a.q===q&&x.a.dt&&x.a.dt>=a0&&x.a.dt<=hj);
   return {abd:viv+marc.length,reu:cl?reuCl.length:marc.length,comp:base.filter(x=>x.a.a).length,vend:base.filter(x=>x.a.v).length,fat:base.reduce((s,x)=>s+(x.a.v?x.a.vl||0:0),0)}}
