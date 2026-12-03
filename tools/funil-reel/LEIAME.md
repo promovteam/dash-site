@@ -6,7 +6,7 @@ Site: https://promovteam.github.io/dash-site/funil/ (entrada). Cada pasta `funil
 | Pasta | Painel | Gerado por |
 |---|---|---|
 | `funil/` | Entrada (escolher painel) | `canal.py: hub()` + `template_hub.html` |
-| `funil-acompanhamento/` | 🙋 **Time** (painel principal do time: Leads e prazos, Pré-venda, Venda, ficha de cada pessoa, mesa do Admin) | `canal.py: acompanhamento()` + `template_acompanhamento.html` |
+| `funil-acompanhamento/` | 🙋 **Time** (painel principal do time). Desde 03/12/2026 são duas abas: **🎯 Pré-venda** (Leads e prazos com os **📊 Números** embaixo: este mesmo painel aberto em modo `?num=1` dentro da página) e **💰 Venda** | `canal.py: acompanhamento()` + `template_acompanhamento.html` |
 | `funil-abordagem/` | Aba "Leads e prazos" do Time (aberta sozinha, leva para o Time) | `canal.py: abordagem()` + `template_abordagem.html` |
 | `funil-anuncios/`, `funil-bio/`, `funil-leads/` | Funis de anúncios, link na bio, todos os leads | `canal.py: montar()` + `template_canal.html` |
 | `funil-mes/` | Comentários nos posts (um funil por post e o do mês) | `mes.py` + `template_mes.html` |
