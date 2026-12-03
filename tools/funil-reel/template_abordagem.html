@@ -610,7 +610,20 @@ function hojePre(el,eu){const dia=n=>new Date(Date.now()-3*3600e3+n*86400000).to
 const SN={f:'hoje',n:12};
 const NVP=[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias']];
 function nvJanela(f){const d=new Date();d.setHours(0,0,0,0);const h=d.getTime();return f==='hoje'?[h,h+864e5]:f==='ontem'?[h-864e5,h]:[h-6*864e5,h+864e5]}
-function novosDe(f){const [a,b]=nvJanela(f);return P.filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]})()).sort((x,y)=>y.fts-x.fts)}
+// ⚡ ao vivo: formulários das últimas 30 horas direto da base do site, a cada minuto (o lead aparece em até 1 min, sem esperar o build)
+let VIVO=[];
+const invRot=v=>{const i=String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s/g,'');return /disponib/.test(i)?'Sem disponibilidade':/2mila|r\$2mil/.test(i)?'R$ 2–3 mil':/3mila|r\$3mil|r\$4mil/.test(i)?'R$ 3–4 mil':/r\$1milpor/.test(i)?'R$ 1 mil':/500ar\$1/.test(i)?'R$ 500–1 mil':/500/.test(i)?'R$ 500':String(v||'').slice(0,30)};
+const hdl=v=>{let h=String(v||'').trim().toLowerCase().replace(/^.*instagram\.com\//,'').replace(/^@+\s*/,'');if(h.includes('@')&&!/@[^@]*\./.test(h))h=h.replace(/@/g,'_');return h.split(/[\/\s?#&@]/)[0].replace(/^\.+|\.+$/g,'')};
+function buscarVivo(){const sb=M.sb;if(!sb||!sb.url)return;const desde=new Date(Date.now()-30*3600e3).toISOString();
+  fetch(sb.url+'/rest/v1/diagnostico_v3?select=created_at,instagram,nome,whatsapp,origem,utm_source,investimento,renda,lead_faixa&created_at=gte.'+encodeURIComponent(desde)+'&order=created_at.desc&limit=300',{headers:{apikey:sb.key,Authorization:'Bearer '+sb.key}})
+   .then(r=>r.ok?r.json():[]).then(rows=>{const tem=new Set();P.forEach(p=>{const t=PV.t8(p);if(t)tem.add('t'+t);if(p.u)tem.add('@'+p.u)});const vis=new Set();
+     VIVO=(rows||[]).map(r=>{const d=String(r.whatsapp||'').replace(/\D/g,''),w=d.length>=10&&d.length<=11?'55'+d:d,u=hdl(r.instagram),og=String(r.origem||''),src=String(r.utm_source||'').toLowerCase();
+       return {u,n:String(r.nome||'').trim().slice(0,60),ct:w?{w}:null,fts:Math.floor(new Date(r.created_at).getTime()/1000),inv:invRot(r.investimento),rd:r.renda||'',no:r.lead_faixa||'',vivo:1,
+         org:/^\s*https?:/i.test(og)?'Anúncio pago':/manychat|mchat/.test(src)?'Comentário no Instagram (ManyChat)':/bio/.test(src)?'Link na bio':'Orgânico'}})
+       .filter(p=>{const t=p.ct?String(p.ct.w).slice(-8):'',k=t?'t'+t:p.u?'@'+p.u:'';if(!k||tem.has(k)||(p.u&&tem.has('@'+p.u))||vis.has(k))return false;vis.add(k);return true});
+     novos();try{hoje()}catch(e){}}).catch(()=>{})}
+setInterval(()=>{if(!document.hidden)buscarVivo()},60000);setTimeout(buscarVivo,1500);
+function novosDe(f){const [a,b]=nvJanela(f);return P.concat(VIVO).filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]})()).sort((x,y)=>y.fts-x.fts)}
 setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hidden)novos()}catch(e){}},30000);
 function novos(){const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;
   const L=novosDe(SN.f),agora=Date.now(),qd=ms=>{const m=Math.round((agora-ms)/6e4);return m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};

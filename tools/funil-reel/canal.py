@@ -251,6 +251,12 @@ def abordagem(F, pessoas, senha, at):
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
+    # 03/12/2026: endereço e chave PÚBLICA da base do site (os mesmos que o dash usa no navegador): a lista "Chegaram e ninguém chamou"
+    # busca os formulários novos a cada minuto, sem esperar a atualização de hora em hora
+    try:
+        m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
+        if m: D['meta']['sb'] = {'url': m.group(1), 'key': m.group(2)}
+    except Exception: pass
     # 02/12/2026: Abordagem e Acompanhamento viraram um painel só (🙋 Time, funil-acompanhamento/). A aba "Leads e prazos" é esta página,
     # no endereço antigo (funil-abordagem/): aberta sozinha, ela mesma leva para o Time (#leads); dentro do Time, abre na aba
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
