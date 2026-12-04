@@ -6,7 +6,7 @@ Site: https://promovteam.github.io/dash-site/funil/ (entrada). Cada pasta `funil
 | Pasta | Painel | Gerado por |
 |---|---|---|
 | `funil/` | Entrada (escolher painel) | `canal.py: hub()` + `template_hub.html` |
-| `funil-acompanhamento/` | 🙋 **Time** (painel principal do time). Desde 03/12/2026 são duas abas: **🎯 Pré-venda** (Leads e prazos com os **📊 Números** embaixo: este mesmo painel aberto em modo `?num=1` dentro da página) e **💰 Venda** | `canal.py: acompanhamento()` + `template_acompanhamento.html` |
+| `funil-acompanhamento/` | 🙋 **Time** (painel principal do time). Desde 04/12/2026 são duas abas, cada uma num lugar só e sem repetição: **🎯 Pré-venda** (em cima só "Chegaram e ninguém chamou"; embaixo os **📊 Números**) e **💰 Venda** (em cima o "Seu dia" do closer e "Não compraram"; embaixo os números da venda). As duas são a página `funil-abordagem/` (a Venda com `#venda`); os números são este painel aberto em modo `?num=1` dentro dela. SDR vê só Pré-venda, closer só Venda, Sarah e Admin as duas | `canal.py: acompanhamento()` + `template_acompanhamento.html` |
 | `funil-abordagem/` | Aba "Leads e prazos" do Time (aberta sozinha, leva para o Time) | `canal.py: abordagem()` + `template_abordagem.html` |
 | `funil-anuncios/`, `funil-bio/`, `funil-leads/` | Funis de anúncios, link na bio, todos os leads | `canal.py: montar()` + `template_canal.html` |
 | `funil-mes/` | Comentários nos posts (um funil por post e o do mês) | `mes.py` + `template_mes.html` |
