@@ -251,6 +251,10 @@ def abordagem(F, pessoas, senha, at):
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
+    try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
+        m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
+        if m: D['meta']['gas'] = m.group(1)
+    except Exception: pass
     # 03/12/2026: endereço e chave PÚBLICA da base do site (os mesmos que o dash usa no navegador): a lista "Chegaram e ninguém chamou"
     # busca os formulários novos a cada minuto, sem esperar a atualização de hora em hora
     try:
