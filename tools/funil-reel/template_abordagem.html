@@ -651,12 +651,16 @@ function buscarVivo(){const sb=M.sb;if(!sb||!sb.url)return;const desde=new Date(
        .filter(p=>{const t=p.ct?String(p.ct.w).slice(-8):'',k=t?'t'+t:p.u?'@'+p.u:'';if(!k||tem.has(k)||(p.u&&tem.has('@'+p.u))||vis.has(k))return false;vis.add(k);return true});
      novos();try{hoje()}catch(e){}}).catch(()=>{})}
 setInterval(()=>{if(!document.hidden)buscarVivo()},60000);setTimeout(buscarVivo,1500);
-function novosDe(f){const [a,b]=nvJanela(f);return P.concat(VIVO).filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]})()).sort((x,y)=>y.fts-x.fts)}
+// 04/12/2026: quem chamou direto pelo Lead Center (sem "Assumir" no painel) também conta como chamado: lead que já saiu das etapas
+// de entrada no Lead Center (Base, Base IA, Base Geral) foi trabalhado por alguém (Qualificação, Conexão, Desqualificado, No-show…)
+const etapaLc=p=>{const x=PV.lcDe(p);return (x&&x.etapa)||(p.ct&&p.ct.etapa)||''};
+const jaTrabalhado=p=>{const e=String(etapaLc(p)).toLowerCase().normalize('NFD').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();return !!e&&!/^base( ia| geral)?$/.test(e)};
+function novosDe(f){const [a,b]=nvJanela(f);return P.concat(VIVO).filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]})()&&!jaTrabalhado(p)).sort((x,y)=>y.fts-x.fts)}
 setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hidden)novos()}catch(e){}},30000);
 function novos(){const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;
   const L=novosDe(SN.f),agora=Date.now(),qd=ms=>{const m=Math.round((agora-ms)/6e4);return m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
   document.getElementById('nv-f').innerHTML=NVP.map(([k,t])=>`<button type="button" class="chip${SN.f===k?' on':''}" data-nvf="${k}">${t} <small>${novosDe(k).length}</small></button>`).join('');
-  document.getElementById('nv-sub').textContent=L.length?L.length+(L.length===1?' lead chegou e ninguém chamou':' leads chegaram e ninguém chamou')+'. Assuma e chame pelo Lead Center. A lista atualiza de hora em hora; quem assumir sai na hora.':'Ninguém esperando: todos os leads deste período já têm alguém.';
+  document.getElementById('nv-sub').textContent=L.length?L.length+(L.length===1?' lead chegou e ninguém chamou':' leads chegaram e ninguém chamou')+'. Assuma e chame pelo Lead Center. Sai da lista quem alguém assumir, quem receber mensagem do time ou quem já andou de etapa no Lead Center.':'Ninguém esperando: todos os leads deste período já têm alguém.';
   const X=L.slice(0,SN.n).map(p=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:p.fts*1000}));window._fxL=Object.assign(window._fxL||{},{nv:X});
   document.getElementById('nv').innerHTML=X.map((x,ix)=>{const p=x.p,r=PV.respC(PV.cid(p)),min=(agora-x.ts)/6e4,t=[min<5?`<span class="t nv5">⚡ chegou ${qd(x.ts)} · responda em ${Math.max(1,Math.ceil(5-min))} min</span>`:min<60*24?`<span class="t nvx">⏱️ chegou ${qd(x.ts)} · passou dos 5 min</span>`:`<span class="t st-sem">🆕 chegou ${qd(x.ts)}</span>`];
     if(r&&r[0])t.push(`<span class="t sr">💬 escreveu no Lead Center, ninguém respondeu</span>`);if(p.org)t.push(`<span class="t or">📍 ${esc(p.org)}</span>`);if(p.inv)t.push(`<span class="t">💰 ${esc(p.inv)}</span>`);if(PV.dq(p))t.push(`<span class="t nc">🚫 já foi desqualificado</span>`);
