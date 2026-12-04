@@ -254,7 +254,7 @@ def abordagem(F, pessoas, senha, at):
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: (p[k][:70] if k in ('ad', 'cmp') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time()}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)
@@ -354,7 +354,7 @@ def acompanhamento(F, pessoas, senha, at):
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: gas = m.group(1)
     except Exception: pass
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas}, 'reu': reunioes(F), 'leads': L,
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time()}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
     print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))

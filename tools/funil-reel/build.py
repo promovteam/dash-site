@@ -648,6 +648,22 @@ PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a 
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
 # acesso com prazo: entra na lista só até a hora marcada (a atualização de hora em hora tira depois)
 ACESSO_ATE = {}   # 30/11/2026: Ismael saiu (acesso retirado)
+# 📸 04/12/2026: foto de cada pessoa do time nos cards (dono do lead) e no ranking. Pode ser o @ do Instagram (a foto vem da aba IG Perfis)
+# ou o endereço de uma imagem (https://…). Sem foto, aparece um círculo com as iniciais na cor da pessoa.
+FOTO_TIME = {'Selina': '', 'Luana': '', 'João Victor': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
+
+
+def fotos_time():
+    out = {}
+    for n, v in FOTO_TIME.items():
+        v = (v or '').strip()
+        if v.startswith('http'): out[n] = v
+        elif v:
+            fid = FOTOS.get(v.lstrip('@').lower())
+            if fid: out[n] = 'https://lh3.googleusercontent.com/d/' + fid + '=w160'
+    return out
+
+
 USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
 _CHAVES = {}
 
