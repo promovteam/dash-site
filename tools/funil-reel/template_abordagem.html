@@ -391,6 +391,9 @@ h1{font-size:clamp(30px,4.6vw,54px)}
 .rkb-top{display:flex;gap:14px;align-items:center;padding:12px;border-radius:16px;background:rgba(0,0,0,.2)}.rkb-top small{display:block;color:var(--yellow);font-size:12px;font-weight:700}.rkb-top b{display:block;font-size:17px}.rkb-top span{font:800 22px Inter,sans-serif;color:var(--yellow)}.rkb-top.vz{color:var(--text2);font-size:13px}
 .rkb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.rkb li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px}.rkb li.eu{background:rgba(34,201,131,.1);box-shadow:inset 0 0 0 1px rgba(34,201,131,.4)}.rkb li b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rkb li b small{color:var(--text2);font-weight:400}.rkb .rkm{width:28px;font-size:18px;text-align:center;color:var(--text2);font-weight:800}.rkv{font:800 16px Inter,sans-serif;font-variant-numeric:tabular-nums}
 @media(max-width:899px){.rkr{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px}.rkr>.rkb{flex:0 0 86%!important;min-width:0!important;scroll-snap-align:start}}
+.rkb-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rkb-3>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid transparent;text-align:center;min-width:0}.rkb-3>div.on{border-color:rgba(255,209,102,.45);background:rgba(255,209,102,.08)}
+.rkb-3 small{font:700 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow)}.rkb-3 b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rkb-3 span{font:800 17px Inter,sans-serif;color:var(--yellow)}.rkb-3 span.vz{font:500 12px Inter,sans-serif;color:var(--text2)}.rkb-3 i{font-style:normal;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--text2)}
+.rkb-p{margin:0;font-size:11.5px;color:var(--text2);text-align:right}
 </style>
 <div class="wrap">
   <nav class="nav" id="nav"><a href="../funil/">← Escolher painel</a><a href="../funil-mes/">💬 Comentários nos posts</a><a href="../funil-anuncios/">📣 Anúncios</a><a href="../funil-bio/">🔗 Link na bio</a><a href="../funil-leads/">👥 Todos os leads</a><a href="../funil-eventos/">🎟️ Eventos</a><a href="../funil-acompanhamento/" class="on">🙋 Time</a></nav>
@@ -713,27 +716,32 @@ function avisoTela(t){let b=document.getElementById('av-faixa');if(!b){b=documen
 // 🏆 04/12/2026 (pedido: "ranking do dia"): marcou reunião (5), chamou em até 5 min depois do formulário (2), assumiu (1), só hoje
 const RK={per:'hoje'};
 // 🏆 04/12/2026 (pedido: "vários rankings que eu passo para o lado: marcação (o principal), comparecimento, pessoas chamadas, respostas…, com a foto de cada um")
+function rkDados(per,mv,pes){const d=new Date();d.setHours(0,0,0,0);const hj=d.getTime(),ini=per==='semana'?hj-((d.getDay()+6)%7)*864e5:per==='mes'?new Date(d.getFullYear(),d.getMonth(),1).getTime():hj,iso=t=>{const x=new Date(t);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+  const de=iso(ini),ate=iso(hj),pn=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').split(' ')[0],z=()=>Object.fromEntries(pes.map(q=>[q,0]));
+  if(mv){const vd=z(),ft=z(),cp=z(),re=z();
+    HIST.forEach(x=>{const a=x.a;if(!a.c||!a.dt||a.dt<de||a.dt>ate)return;const q=pes.find(n=>pn(n)===pn(a.c));if(!q)return;if(/agendad/i.test(a.s||'')&&!a.a)return;re[q]++;if(a.a)cp[q]++;if(a.v){vd[q]++;ft[q]+=a.vl||0}});
+    return [vd,ft,Object.fromEntries(pes.map(q=>[q,cp[q]?Math.round(vd[q]/cp[q]*100):0])),cp,re]}
+  const mc=z(),cp=z(),ch=z(),rs=z(),rp=z();
+  HIST.forEach(x=>{const a=x.a;if(!a.q||mc[a.q]==null)return;if(marcou(x)&&x.ts>=ini)mc[a.q]++;if(a.a&&a.dt&&a.dt>=de&&a.dt<=ate)cp[a.q]++});
+  PV.lista().forEach(a=>{if(!a.q||ch[a.q]==null)return;const t=new Date(a.em).getTime();if(t>=ini){ch[a.q]++;const p=leadDe(a);if(p&&p.fts&&t>=p.fts*1000&&t-p.fts*1000<=5*60e3)rp[a.q]++}const r=a.c?PV.respC(a.c):null;if(r&&r[0]&&r[0]>=ini)rs[a.q]++});
+  return [mc,cp,ch,rs,rp]}
+// 🏆 04/12/2026 (pedidos: "vários rankings que passo para o lado, com foto" e "coloque por dia, semana e mês"): cada quadro mostra o campeão do dia,
+// da semana e do mês lado a lado (para parabenizar) e, embaixo, a lista completa do período escolhido
 function ranking(){const sec=document.getElementById('rk-sec'),eu=PV.eu(),mv=MV();sec.hidden=!(eu==='Admin'||(mv?temVenda(eu):temPre(eu)));if(sec.hidden)return;
-  const d=new Date();d.setHours(0,0,0,0);const hj=d.getTime(),ini=RK.per==='semana'?hj-((d.getDay()+6)%7)*864e5:RK.per==='mes'?new Date(d.getFullYear(),d.getMonth(),1).getTime():hj,iso=t=>{const x=new Date(t);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-  const de=iso(ini),ate=iso(hj),pn=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').split(' ')[0],md=['🥇','🥈','🥉'],perT={hoje:'hoje',semana:'nesta semana',mes:'neste mês'}[RK.per];
+  const md=['🥇','🥈','🥉'],PER=[['hoje','Dia'],['semana','Semana'],['mes','Mês']];
   document.getElementById('rk-t').innerHTML=mv?'🏆 Ranking <em>dos closers</em>':'🏆 Ranking <em>da pré-venda</em>';
-  document.getElementById('rk-sub').textContent='Arraste para o lado para ver os outros rankings. O primeiro é o principal.';
-  document.getElementById('rk-f').innerHTML=[['hoje','Hoje'],['semana','Semana'],['mes','Mês']].map(([k,t])=>`<button type="button" class="chip${RK.per===k?' on':''}" data-rkp="${k}">${t}</button>`).join('');
-  const pes=Object.keys(M.papeis||{}).filter(mv?temVenda:temPre),z=()=>Object.fromEntries(pes.map(q=>[q,0])),B=[];
-  if(mv){const vd=z(),ft=z(),cp=z(),re=z(),ns=z();
-    HIST.forEach(x=>{const a=x.a;if(!a.c||!a.dt||a.dt<de||a.dt>ate)return;const q=pes.find(n=>pn(n)===pn(a.c));if(!q)return;if(/agendad/i.test(a.s||'')&&!a.a)return;re[q]++;if(a.a)cp[q]++;else if(/no.?show/i.test(a.s||''))ns[q]++;if(a.v){vd[q]++;ft[q]+=a.vl||0}});
-    const tx=Object.fromEntries(pes.map(q=>[q,cp[q]?Math.round(vd[q]/cp[q]*100):0]));
-    B.push(['💰','Vendas',vd,v=>v],['💵','Faturamento',ft,v=>brl(v)],['🎯','Conversão (vendas ÷ compareceram)',tx,v=>v+'%'],['🤝','Compareceram',cp,v=>v],['📅','Reuniões atendidas',re,v=>v])}
-  else{const mc=z(),cp=z(),ch=z(),rs=z(),rp=z();
-    HIST.forEach(x=>{const a=x.a;if(!a.q||mc[a.q]==null)return;if(marcou(x)&&x.ts>=ini)mc[a.q]++;if(a.a&&a.dt&&a.dt>=de&&a.dt<=ate)cp[a.q]++});
-    PV.lista().forEach(a=>{if(!a.q||ch[a.q]==null)return;const t=new Date(a.em).getTime();if(t>=ini){ch[a.q]++;const p=leadDe(a);if(p&&p.fts&&t>=p.fts*1000&&t-p.fts*1000<=5*60e3)rp[a.q]++}
-      const r=a.c?PV.respC(a.c):null;if(r&&r[0]&&r[0]>=ini)rs[a.q]++});
-    B.push(['📅','Reuniões marcadas',mc,v=>v],['🤝','Compareceram (das que marcou)',cp,v=>v],['🙋','Pessoas chamadas',ch,v=>v],['💬','Responderam',rs,v=>v],['⚡','Chamou em até 5 min',rp,v=>v])}
-  const box=([ic,t,V,f],bi)=>{const L=pes.map(q=>[q,V[q]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),top=L[0]&&L[0][1]?L[0]:null;
-    return `<div class="rkb${bi===0?' prin':''}"><div class="rkb-h"><span>${ic}</span><div><b>${esc(t)}</b><small>${perT}${bi===0?' · principal':''}</small></div></div>
-      ${top?`<div class="rkb-top">${avTime(top[0],64)}<div><small>🎉 Parabéns</small><b>${esc(top[0])}</b><span>${f(top[1])}</span></div></div>`:'<div class="rkb-top vz">Ninguém pontuou ainda '+perT+'.</div>'}
-      <ol>${L.map(([q,v],i)=>`<li class="${q===eu?'eu':''}"><span class="rkm">${v&&i<3?md[i]:(i+1)+'º'}</span>${avTime(q,30)}<b>${esc(q)}${q===eu?' <small>(você)</small>':''}</b><span class="rkv">${f(v)}</span></li>`).join('')}</ol></div>`};
-  document.getElementById('rkd').innerHTML=`<div class="kb rkr">${B.map(box).join('')}</div>`}
+  document.getElementById('rk-sub').textContent='Em cada quadro: o campeão do dia, da semana e do mês. A lista embaixo é do período escolhido. Arraste para o lado para ver os outros rankings.';
+  document.getElementById('rk-f').innerHTML='<span class="rot">Lista do</span>'+PER.map(([k,t])=>`<button type="button" class="chip${RK.per===k?' on':''}" data-rkp="${k}">${t}</button>`).join('');
+  const pes=Object.keys(M.papeis||{}).filter(mv?temVenda:temPre),DD=Object.fromEntries(PER.map(([k])=>[k,rkDados(k,mv,pes)]));
+  const T=mv?[['💰','Vendas',v=>v],['💵','Faturamento',v=>brl(v)],['🎯','Conversão (vendas ÷ compareceram)',v=>v+'%'],['🤝','Compareceram',v=>v],['📅','Reuniões atendidas',v=>v]]
+    :[['📅','Reuniões marcadas',v=>v],['🤝','Compareceram (das que marcou)',v=>v],['🙋','Pessoas chamadas',v=>v],['💬','Responderam',v=>v],['⚡','Chamou em até 5 min',v=>v]];
+  const ord=V=>pes.map(q=>[q,V[q]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  const box=([ic,t,f],bi)=>{const L=ord(DD[RK.per][bi]),perT=PER.find(p=>p[0]===RK.per)[1].toLowerCase();
+    return `<div class="rkb${bi===0?' prin':''}"><div class="rkb-h"><span>${ic}</span><div><b>${esc(t)}</b><small>${bi===0?'principal':'&nbsp;'}</small></div></div>
+      <div class="rkb-3">${PER.map(([k,nm])=>{const top=ord(DD[k][bi])[0];return `<div class="${RK.per===k?'on':''}"><small>${nm}</small>${top&&top[1]?`${avTime(top[0],48)}<b>${esc(top[0].split(' ')[0])}</b><span>${f(top[1])}</span>`:'<i>—</i><b>&nbsp;</b><span class="vz">ninguém</span>'}</div>`}).join('')}</div>
+      <ol>${L.map(([q,v],i)=>`<li class="${q===eu?'eu':''}"><span class="rkm">${v&&i<3?md[i]:(i+1)+'º'}</span>${avTime(q,30)}<b>${esc(q)}${q===eu?' <small>(você)</small>':''}</b><span class="rkv">${f(v)}</span></li>`).join('')}</ol>
+      <p class="rkb-p">Lista do ${perT}</p></div>`};
+  document.getElementById('rkd').innerHTML=`<div class="kb rkr">${T.map(box).join('')}</div>`}
 const CHAMOU=new Set();const chamouAgora=p=>CHAMOU.has(PV.t8(p)||p.u||'');
 // 🗂️ 04/12/2026 (pedido: "a base é um lugar que eles clicam para buscar lead para trabalhar que não estão sendo trabalhados"):
 // todos os leads LIVRES (ninguém com eles no painel, sem mensagem do time no Lead Center, sem reunião marcada à frente, não compraram), para assumir
