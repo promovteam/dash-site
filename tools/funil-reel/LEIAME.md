@@ -70,3 +70,9 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
    não tem dono. E a etapa/dono do Lead Center não servem para isso: a automação de lá põe a Selina como dona e muda a etapa para Conexão/Qualificação sozinha.
 4. **Rodízio quando o prazo vence** (lead vai para a próxima SDR em vez de "Equipe Promov"): aguarda as regras do gestor.
 
+
+## Design, ficha e base (04/12/2026)
+- `design.css`: a camada de design do Time inteiro (cores iguais nas duas páginas, movimento, foco, gavetas). O build coloca no lugar de `/*__DESIGN__*/` no `<style>` de `template_abordagem.html` e `template_acompanhamento.html`.
+- `card_lead.js` agora tem também `perfilLead` (nota A–D, perfil, de onde veio, atendimento) e `caminhoLead` (linha do tempo: formulários, Assumir/Lead Center, mensagens, reunião marcada, resultado). As duas fichas usam os mesmos.
+- Pré-venda: "🗂️ Base de leads livres" (`livres()`): ninguém com o lead no painel, sem mensagem do time no Lead Center, sem reunião marcada à frente, não comprou. Nota A primeiro. "Minha base" virou "📌 Meus leads".
+- Venda: a agenda é montada no painel com `getCalendarEvents` do robô (o mesmo do dash), ao vivo. Grade por horário no computador, lista no celular.

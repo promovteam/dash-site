@@ -587,6 +587,7 @@ def escrever(D, saida, senha, template='template.html', extra=''):
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read())   # 03/12/2026: o card do lead é um só (card_lead.js)
+    tpl = tpl.replace('/*__DESIGN__*/', open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read())   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
     impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + abordagem_js()).encode()).hexdigest()[:16]
     try: atual = open(saida, encoding='utf-8').read()

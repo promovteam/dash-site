@@ -157,6 +157,10 @@ def montar(F, canal, mes, n, senha):
                      'ct': B.contato(F, best) if best else B.contato(F, {'t8': t8, 'tel': tel}), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
                      'tst': 1 if best and B.teste(h, F, best) else 0, 'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')),
                      'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu] if canal == 'todos' else '', '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
+                o['mod'] = mod; o['pc'] = 1 if (best or {}).get('pesquisa_completa') else (0 if best else None)   # 04/12/2026: para o perfil da ficha
+                pf_ = F['perfis'].get(h) if h else None
+                try: o['seg'] = int(float(str(pf_.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf_ and str(pf_.get('Seguidores') or '').strip() else None
+                except Exception: o['seg'] = None
                 if rs:
                     o['fv'] = fv; o['rr'] = sum(v['sn'] in RG.REAL for v in rs)
                     o['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
@@ -245,11 +249,11 @@ def historico(F):
 
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so')   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
-        P.append({k: p[k] for k in campos if p.get(k) not in (None, '', 0)} | {'e': p['e']})
+        P.append({k: (p[k][:70] if k in ('ad', 'cmp') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
     D = {'meta': {'at': at, 'papeis': B.PAPEIS}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
@@ -341,7 +345,8 @@ def acompanhamento(F, pessoas, senha, at):
                 d1 = datetime.fromtimestamp(ts1, B.BRT).date()
                 if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
             if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
-        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '']   # 03/12/2026: investimento, renda e nota para a ficha do Time
+        row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '',
+               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '']   # 04/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
         while row and row[-1] == '': row.pop()
         L.append(row)
     gas = ''
