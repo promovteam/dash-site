@@ -87,3 +87,15 @@ const AV_COR=['#22c983','#6ea8ff','#b48cff','#ffd166','#ff8fc0','#f6a350','#3ddc
 function avTime(n,tam,tit){n=String(n||'').trim();if(!n)return '';tam=tam||26;const ft=((D.meta||{}).ft||{})[n],h=[...n].reduce((a,c)=>a+c.charCodeAt(0),0),cor=AV_COR[h%AV_COR.length],ini=n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
   const st=`width:${tam}px;height:${tam}px;border-radius:50%;flex:none;display:inline-grid;place-items:center;font:800 ${Math.round(tam*.4)}px Inter,sans-serif;color:#0b1220;background:${cor};box-shadow:0 0 0 2px var(--panel,#0d1412),0 0 0 3.5px ${cor};vertical-align:middle;overflow:hidden`;
   return `<span class="avt" style="${st}" title="${esc(tit||n)}" aria-label="${esc(tit||n)}">${ft?`<img src="${esc(ft)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:''}<span style="position:${ft?'absolute':'static'}">${ft?'':esc(ini)}</span></span>`}
+// ↔️ 04/12/2026 (pedido: "que seja lateral com o cursor"): o quadro de colunas rola de lado arrastando com o mouse, com setas nas pontas
+(function(){if(window.__kbArr)return;window.__kbArr=1;let dr=null,sup=false;
+  const marca=w=>{const k=w.querySelector('.kb');if(!k)return;w.classList.toggle('pe',k.scrollLeft>4);w.classList.toggle('pd',k.scrollLeft+k.clientWidth<k.scrollWidth-4)};
+  const arruma=()=>document.querySelectorAll('.kb').forEach(k=>{if(k.parentNode.classList.contains('kbw'))return marca(k.parentNode);const w=document.createElement('div');w.className='kbw';k.parentNode.insertBefore(w,k);
+    w.innerHTML='<button type="button" class="kbs e" aria-label="Colunas da esquerda">‹</button><button type="button" class="kbs d" aria-label="Colunas da direita">›</button>';w.insertBefore(k,w.children[1]);
+    k.addEventListener('scroll',()=>marca(w),{passive:true});w.querySelectorAll('.kbs').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();k.scrollBy({left:(b.classList.contains('d')?1:-1)*k.clientWidth*.8,behavior:'smooth'})}));
+    k.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&e.shiftKey){k.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});marca(w)});
+  let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(arruma,60)}).observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('resize',()=>document.querySelectorAll('.kbw').forEach(marca));
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const k=e.target.closest&&e.target.closest('.kb');if(!k||k.scrollWidth<=k.clientWidth+2||e.target.closest('a,button,input,select'))return;dr={k,x:e.clientX,sl:k.scrollLeft,mov:false}});
+  document.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-dr.x;if(!dr.mov&&Math.abs(dx)>6){dr.mov=true;dr.k.classList.add('arrasta')}if(dr.mov)dr.k.scrollLeft=dr.sl-dx});
+  document.addEventListener('pointerup',()=>{if(!dr)return;if(dr.mov){sup=true;setTimeout(()=>sup=false,50)}dr.k.classList.remove('arrasta');dr=null});
+  document.addEventListener('click',e=>{if(sup){e.stopPropagation();e.preventDefault();sup=false}},true)})();
