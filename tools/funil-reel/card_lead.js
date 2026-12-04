@@ -111,3 +111,19 @@ function lcPorTel(tel,nome){const g=(D.meta||{}).gas,base=((D.meta||{}).lc||'htt
     if(id)ir(base+'/contacts/'+encodeURIComponent(id));else{try{w.document.body.innerHTML='⚠️ '+nm+' ainda não está no Lead Center. Abrindo a lista…'}catch(x){}setTimeout(()=>ir(base+'/chat'),1500)}};
   s.onerror=()=>window[cb](null);s.src=g+'?callback='+cb+'&payload='+encodeURIComponent(JSON.stringify({action:'clintLead',telefone:String(tel||'')}));document.body.appendChild(s);setTimeout(()=>{if(!feito)window[cb](null)},20000)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lct]');if(!b)return;e.preventDefault();e.stopPropagation();lcPorTel(b.dataset.lct,b.dataset.lcn)},true);
+// ⏱️ 04/12/2026 (pedido: "mensagem chegar para a pessoa nos primeiros 5, no máximo 10 minutos, para quem pegar"): o cronômetro da 1ª mensagem
+// a: abordagem do robô (em = quando assumiu, c = contato do Lead Center). Some quando o time manda mensagem depois de assumir.
+function msgPrazo(a){if(!a||!a.em||a.o==='lead center'||/closer|reuni/.test(a.o||''))return null;const t0=new Date(a.em).getTime();if(!t0)return null;const r=a.c&&typeof PV!=='undefined'?PV.respC(a.c):null;
+  if(r&&r[1]&&r[1]>=t0-60e3)return null;const m=(Date.now()-t0)/6e4;if(m>24*60)return null;return {m,st:m<5?'ok':m<10?'5':'10'}}
+function msgTag(a){const p=msgPrazo(a);if(!p)return '';const mm=Math.floor(p.m);
+  return p.st==='ok'?`<span class="t nv5">⚡ mande a 1ª mensagem: faltam ${Math.max(1,Math.ceil(5-p.m))} min</span>`:p.st==='5'?`<span class="t" style="background:rgba(246,163,80,.18);color:#f6a350;font-weight:700">⏳ ${mm} min sem mensagem: mande até 10 min</span>`:`<span class="t nvx">🔴 ${mm<60?mm+' min':Math.floor(mm/60)+' h'} sem mensagem depois de assumir</span>`}
+// aviso para quem assumiu: aos 5 e aos 10 minutos sem mensagem (aviso do aparelho + faixa na tela), uma vez cada
+function avisoMsg(){if(typeof PV==='undefined')return;const eu=PV.eu();if(!eu||eu==='Admin')return;let vis={};try{vis=JSON.parse(localStorage.getItem('avisoMsg')||'{}')}catch(x){}const ag=Date.now();
+  Object.keys(vis).forEach(k=>{if(ag-vis[k]>864e5)delete vis[k]});
+  PV.lista().filter(a=>a.q===eu).forEach(a=>{const p=msgPrazo(a);if(!p||p.st==='ok'||p.m>60)return;const k=(a.t||a.k||a.c)+'|'+p.st;if(vis[k])return;vis[k]=ag;
+    const nm=a.nm||(a.k?String(a.k):'')||('final '+String(a.t||'').slice(-4)),tx=p.st==='5'?`⏳ ${nm}: 5 min sem mensagem. Mande agora (máximo 10 min).`:`🔴 ${nm}: passou de 10 min sem mensagem!`;
+    try{if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(p.st==='5'?'⏳ Mande a 1ª mensagem':'🔴 Lead sem mensagem há 10 min',{body:tx,tag:'msg-'+k})}catch(x){}
+    let b=document.getElementById('av-msg');if(!b){b=document.createElement('button');b.type='button';b.id='av-msg';b.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9000;max-width:min(560px,92vw);border-radius:999px;padding:11px 18px;font:700 14px Inter,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.5);cursor:pointer;animation:dz-sobe .3s ease both';b.onclick=()=>b.remove();document.body.appendChild(b)}
+    b.style.background=p.st==='5'?'linear-gradient(135deg,#3a2a08,#2a1a05)':'linear-gradient(135deg,#3a0d0d,#2a0606)';b.style.border='1px solid '+(p.st==='5'?'#f6a350':'#ff6b6b');b.style.color=p.st==='5'?'#ffd6a6':'#ffc2c2';b.textContent=tx;clearTimeout(avisoMsg.t);avisoMsg.t=setTimeout(()=>{try{b.remove()}catch(x){}},30000)});
+  try{localStorage.setItem('avisoMsg',JSON.stringify(vis))}catch(x){}}
+if(!window.__avMsg){window.__avMsg=setInterval(()=>{try{avisoMsg()}catch(x){}},30000);setTimeout(()=>{try{avisoMsg()}catch(x){}},6000)}
