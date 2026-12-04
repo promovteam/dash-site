@@ -15,7 +15,11 @@ const PV=(()=>{
   const PRAZO=7*86400000,PZ=__PRAZOS__;
   const prazo=q=>(PZ[q]||7)*86400000,PAP=__PAPEIS__,papeisDe=n=>PAP[n]||[];   // prazo padrão da pessoa (sem papel escolhido): social selling e closer 14 dias, SDR 7; o robô manda o "ate" certo de cada lead
   const resta=c=>{if(!c||c.pm)return null;const f=c.ate?new Date(c.ate).getTime():c.em?new Date(c.em).getTime()+prazo(c.q):0;return f?Math.ceil((f-Date.now())/86400000):null};
-  function guardar(l){if(!Array.isArray(l))return;l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
+  // 04/12/2026: o robô grava o nome do Lead Center quando a pessoa chama por lá ("Luanna"); no painel ela é "Luana". Junta pelo primeiro
+  // nome (sem acento, sem letra dobrada, sem h no fim): os leads dela voltam para a base dela
+  const chN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().split(/\s+/)[0].replace(/h$/,'').replace(/(.)\1+/g,'$1');
+  const nomeTime=q=>{if(!q||PAP[q])return q;const k=chN(q),f=Object.keys(PAP).filter(n=>chN(n)===k);return f.length===1?f[0]:q};
+  function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
   function reu(o){const r=o.rv||o.vd||null;if(!(r&&(r.m||r.s||r.d)))return null;
@@ -25,7 +29,7 @@ const PV=(()=>{
     const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:/no.?show/i.test(r.s||'')?7*86400000:prazo(q));if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
-  function guardarDq(l){if(!Array.isArray(l))return;DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
+  function guardarDq(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x){if(x.q)x.q=nomeTime(x.q);if(x.por)x.por=nomeTime(x.por)}});DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
   // 29/11/2026: as chaves de cada lead (@, telefone, contato) ficam guardadas: ordenar 55 mil leads pelo "Assumir" chamava as expressões regulares milhões de vezes
   const KC=new WeakMap(),chs=o=>{let v=KC.get(o);if(!v){v=[chave(o),t8(o),cid(o)];KC.set(o,v)}return v};
   function dq(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&DM.k[k])return DM.k[k];if(t&&DM.t[t])return DM.t[t];return(c&&DM.c[c])||null}

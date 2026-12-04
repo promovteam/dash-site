@@ -58,3 +58,15 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - **Leads com a pessoa agora**: uma função só (`meusItens` em Leads e prazos, `carteira` no Time), sem os que ficam de vez.
 - O histórico (`canal.historico`) traz também as reuniões sem SDR, para a conta do closer bater com o dash; o que é de SDR filtra pelo nome da pessoa.
 - O próprio dash tem contas diferentes entre telas (Placar conta marcadas e vendas pelo carimbo e exige formulário de pagamento; a Visão Geral conta todas as linhas). Os painéis seguem a Gestão de funis.
+
+## Pendente no robô (04/12/2026, pedido do gestor; precisa de clasp, com `clasp pull` antes)
+1. **Luana no Lead Center é "Luanna".** Em `PreVenda.gs`, `PV_DONO_LC` não tem a Luana: quando ela usa "Assumir", o dono no Lead Center não muda
+   ("sem usuário no Lead Center"), e as conversas dela entram na aba com o nome "Luanna" (269 leads em 03/12). Trocar para
+   `var PV_DONO_LC = { 'Selina': 'Selina Souza', 'Luana': 'Luanna', 'Ismael': 'Ismael Lazaro', 'João Victor': 'João Victor', 'Bruno Pardim': 'Bruno Pardim', 'Sarah': 'Sara' };`
+   O painel já junta "Luanna" com "Luana" na tela (`abordagem.js: nomeTime`), mas o robô continua gravando o nome de lá.
+2. **Assumir lead que ainda não tem contato ligado no painel** (lead novo, que aparece ao vivo em "Chegaram e ninguém chamou"): o `pvAbordar` só troca o
+   dono no Lead Center quando recebe o contato (`c`). Procurar o contato pelo telefone quando vier só o telefone.
+3. **Saber quem chamou de verdade:** o `pvVigiaRapido` só registra mensagem de quem está em `PV_DONO_LC`; mensagem mandada pelo usuário "Equipe Promov"
+   não tem dono. E a etapa/dono do Lead Center não servem para isso: a automação de lá põe a Selina como dona e muda a etapa para Conexão/Qualificação sozinha.
+4. **Rodízio quando o prazo vence** (lead vai para a próxima SDR em vez de "Equipe Promov"): aguarda as regras do gestor.
+
