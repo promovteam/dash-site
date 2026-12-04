@@ -254,7 +254,7 @@ def abordagem(F, pessoas, senha, at):
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: (p[k][:70] if k in ('ad', 'cmp') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time()}, 'pessoas': P, 'hist': historico(F)}
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or ''}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)
