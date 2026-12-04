@@ -310,7 +310,7 @@ function serie(p,lado,m,base){const B=base||SEMS;return B.map(t0=>{const P0={t0,
   const Hd=H.filter(h=>ehCl(h,p)&&em(h.tdt,P0)&&!AG(h.s));return m==='reu'?Hd.filter(h=>h.a||NS(h.s)).length:m==='comp'?Hd.filter(h=>h.a).length:m==='ns'?Hd.filter(h=>NS(h.s)).length:m==='fat'?Math.round(Hd.filter(h=>h.v).reduce((s,h)=>s+(h.vl||0),0)/1000):Hd.filter(h=>h.v).length})}
 const somaS=a=>a.reduce((t,v)=>t.map((x,i)=>x+v[i]),Array(8).fill(0));
 // ── quadro (kanban) ──
-const COLS={pre:[['novo','Novos sem dono','#6cb6ff'],['volta','🔁 Voltaram (já tinham preenchido)','#9aa3b2'],['assumi','Assumiu, sem conversa','#ffd166'],['sr','Mandou, sem resposta','#ff6b6b'],['resp','Respondeu','#2fd27a'],['reu','Reunião marcada','#b48cff'],['ns','No-show: remarcar','#ff9f6b'],['real','✅ Realizada','#2fd27a']],   // 03/12/2026 (pedido): para a SDR, vendido/não vendido/entrada viram "Realizada"
+const COLS={pre:[['base','🗂️ Base: puxe para trabalhar','#3ef0a8'],['novo','Novos sem dono','#6cb6ff'],['volta','🔁 Voltaram (já tinham preenchido)','#9aa3b2'],['assumi','Assumiu, sem conversa','#ffd166'],['sr','Mandou, sem resposta','#ff6b6b'],['resp','Respondeu','#2fd27a'],['reu','Reunião marcada','#b48cff'],['ns','No-show: remarcar','#ff9f6b'],['real','✅ Realizada','#2fd27a']],   // 03/12/2026 (pedido): para a SDR, vendido/não vendido/entrada viram "Realizada"
  clo:[['agend','Reunião marcada','#6cb6ff'],['nc','Compareceu, não comprou','#ffd166'],['ret','Retomando','#ff9f6b'],['ent','Entrada ou bloqueio','#b48cff'],['vend','Vendeu','#2fd27a'],['ns','No-show','#ff6b6b']]};
 const dias=ms=>{const d=Math.floor((Date.now()-ms)/DIA);return d<1?'hoje':d===1?'há 1 dia':'há '+d+' dias'};
 function itensPre(ps,P0,comNovos){const out=[],vis=new Set();
@@ -322,7 +322,17 @@ function itensPre(ps,P0,comNovos){const out=[],vis=new Set();
   if(comNovos){const dono=new Set();PV.lista().forEach(a=>{if(a.t)dono.add('t'+a.t);if(a.k)dono.add(a.k);if(a.c)dono.add('c'+a.c)});const hT=new Set(H.map(h=>h.t));
     Object.values(LX.t).filter(l=>l.fd&&em(dms(l.fd),P0)&&!dono.has('t'+l.t)&&!(l.u&&dono.has('@'+l.u.toLowerCase()))&&!(l.cid&&dono.has('c'+l.cid))&&!hT.has(l.t)).sort((a,b)=>b.fd.localeCompare(a.fd))
       .forEach(l=>out.push(l.pf?{c:'volta',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:(l.org||'')+(l.dn?(l.org?' · ':'')+'Lead Center: '+l.dn.split(' ')[0]:''),t:'voltou '+fmD(l.fd)+' · 1º formulário '+fmD(l.pf)+'/'+l.pf.slice(2,4),late:0}:{c:'novo',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:l.org||'',t:'chegou '+fmD(l.fd),late:Date.now()-dms(l.fd)>2*DIA}))}
+  if(NUM)baseItens().forEach(x=>out.push(x));
   return out}
+// 🗂️ 04/12/2026 (pedido: "no quadro, um lugar chamado Base onde ele puxa leads; quando puxar já vem para cá e anda sozinho pelo Lead Center"):
+// a 1ª coluna do quadro são os leads LIVRES dos últimos 90 dias (sem dono, sem mensagem do time, sem reunião), nota A primeiro.
+// "🙋 Puxar" = Assumir: o lead vai para "Assumiu, sem conversa" e, com a conversa no Lead Center, passa sozinho para "Mandou" e "Respondeu".
+const NOTA_ORD={A:0,B:1,C:2,D:3};
+function baseItens(){if(baseItens.c&&Date.now()-baseItens.t<20000)return baseItens.c;const dono=new Set();PV.lista().forEach(a=>{if(a.t)dono.add('t'+a.t);if(a.k)dono.add(a.k);if(a.c)dono.add('c'+a.c)});const hT=new Set(H.map(h=>h.t)),lim=Date.now()-90*DIA;
+  const L=Object.values(LX.t).filter(l=>{if(!l.fd||dms(l.fd)<lim||l.jr||dono.has('t'+l.t)||(l.u&&dono.has('@'+l.u.toLowerCase()))||(l.cid&&dono.has('c'+l.cid))||hT.has(l.t))return false;const r=l.cid&&PV.respC?PV.respC(l.cid):null;return !(r&&r[1])})
+    .sort((a,b)=>((NOTA_ORD[String(a.no||'').toUpperCase()]??4)-(NOTA_ORD[String(b.no||'').toUpperCase()]??4))||b.fd.localeCompare(a.fd))
+    .map(l=>({c:'base',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:[l.org,l.inv].filter(Boolean).join(' · '),t:'livre · chegou '+fmD(l.fd),late:0}));
+  baseItens.c=L;baseItens.t=Date.now();return L}
 function itensCl(ps,P0){const out=[];ps.forEach(p=>{H.filter(h=>ehCl(h,p)).forEach(h=>{const n=h.nm||nomeLead(h,LX.t[h.t]);
     if(AG(h.s)&&(h.tdt>=HOJE0||em(h.tdt,P0)))out.push({c:'agend',h,p,n,o:h.q?'marcou: '+h.q.split(' ')[0]:'',t:fmD(h.dt),late:0});
     else if(!em(h.tdt,P0))return;else if(NS(h.s))out.push({c:'ns',h,p,n,o:h.q?'SDR '+h.q.split(' ')[0]:'',t:'faltou '+fmD(h.dt),late:0});
@@ -343,9 +353,9 @@ function cardTime(x,lid,dono){const {t,l,w,cid}=ctDe(x),h=x.h,tg=[];
     // 04/12/2026: o Admin passa o lead para outra pessoa (ou libera) por aqui; num lead sem dono não aparece (o Admin não assume)
     .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,(()=>{const c=PV.de({u:(l&&l.u)||'',ct:{w:w||t,lk:cid?'/contacts/'+cid:''},rv:h?{m:1,a:h.a,v:h.v,s:h.s,dt:h.dt,sd:h.q,c:h.c,pm:h.pm}:null});
       if(ADM())return c&&!c.pm?`<button type="button" class="ab lk" data-lop="${lid}">↔️ Transferir ou liberar${c.q&&c.q!=='Time'?' · '+esc(c.q.split(' ')[0]):''}</button>`:'';
-      return `<button type="button" class="ab ok" data-lop="${lid}">${c?(c.q===PV.eu()?'✓ Seu · opções':'🔒 '+esc(c.q.split(' ')[0])):'🙋 Assumir'}</button>`})())
+      return `<button type="button" class="ab ok" data-lop="${lid}">${c?(c.q===PV.eu()?'✓ Seu · opções':'🔒 '+esc(c.q.split(' ')[0])):x.c==='base'?'🙋 Puxar para mim':'🙋 Assumir'}</button>`})())
     .replace(l&&l.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}
-const board=(L,lado,dono)=>`<div class="kb">${COLS[lado].filter(([c])=>!(NUM&&(c==='novo'||c==='volta'))).map(([c,t,cor])=>{const all=L.filter(x=>x.c===c),lim=EXP[lado+c]||8,cs=all.slice(0,lim);return `<section class="col" style="--c:${cor}"><h3><span><i></i>${t}</span><b>${all.length}</b></h3>${cs.map(x=>cardTime(x,LID.push(x)-1,dono)).join('')||'<div class="vz">nenhum</div>'}${all.length>lim?`<button type="button" class="mais" data-exp="${lado+c}">ver mais ${Math.min(30,all.length-lim)}${all.length-lim>30?' (faltam '+fmt(all.length-lim)+')':''}</button>`:''}${lim>8?`<button type="button" class="mais" data-exp="${lado+c}" data-menos="1">mostrar menos</button>`:''}</section>`}).join('')}</div>`;
+const board=(L,lado,dono)=>`<div class="kb">${COLS[lado].filter(([c])=>!(NUM&&(c==='novo'||c==='volta'))&&!(!NUM&&c==='base')).map(([c,t,cor])=>{const all=L.filter(x=>x.c===c),lim=EXP[lado+c]||8,cs=all.slice(0,lim);return `<section class="col" style="--c:${cor}"><h3><span><i></i>${t}</span><b>${all.length}</b></h3>${cs.map(x=>cardTime(x,LID.push(x)-1,dono)).join('')||'<div class="vz">nenhum</div>'}${all.length>lim?`<button type="button" class="mais" data-exp="${lado+c}">ver mais ${Math.min(30,all.length-lim)}${all.length-lim>30?' (faltam '+fmt(all.length-lim)+')':''}</button>`:''}${lim>8?`<button type="button" class="mais" data-exp="${lado+c}" data-menos="1">mostrar menos</button>`:''}</section>`}).join('')}</div>`;
 // ── peças ──
 const kpi=(lab,val,d,cls='',extra='')=>`<div class="k ${cls}"><span>${lab}</span><div class="num">${val}</div>${extra}${d?`<small class="d ${d[1]}">${d[0]}</small>`:''}</div>`;
 const breveK=(lab,txt)=>`<div class="k breve"><span>${lab}</span><div class="num">em breve</div><small class="d mut">${txt}</small></div>`;
@@ -494,7 +504,7 @@ function telaTimeClo(){const CL=doLado('clo'),P0=per(),D0=Object.fromEntries(CL.
 // ── desenho ──
 function lerHash(){try{const hx=location.hash.slice(1);if(/^leads(-|$)/.test(hx)){st.area='leads';LSUB=hx.slice(6);return true}const [a,w]=hx.split('-');if(a==='pre'&&!NUM){st.area='leads';LSUB='';return true}if(a==='venda'&&!NUM){st.area='venda';return true}if(a==='geracao'&&!NUM){st.area='geracao';return true}if(a==='pre'||a==='venda'){st.area=a==='venda'?'clo':'pre';st.who=w&&P.some(p=>p.id===w)?w:'todos';return true}}catch(e){}return false}
 if(!lerHash())st.area=NUM?'pre':'leads';
-function render(){LID.length=0;const ar=areasDe();
+function render(){LID.length=0;baseItens.c=null;const ar=areasDe();
   document.getElementById('av').innerHTML=PV.ok()?'':`<div class="aviso">${PV.erro()?'⚠️ Sem conexão com o robô agora ('+esc(PV.erro())+'). Reuniões e vendas aparecem; o que depende do "Assumir" volta quando ele responder.':'Carregando quem está com cada lead…'}</div>`;
   document.getElementById('rod').textContent='Reuniões e vendas: aba Vendas da planilha do dash, atualizado '+(M.at||'')+'. Quem está com cada lead e as respostas: robô, ao vivo.';
   if(!ar.length){document.getElementById('area').innerHTML='';document.getElementById('ppl').innerHTML='';app.innerHTML='<div class="hd"><div class="who"><div><h1>Acompanhamento</h1><p>Este painel é para quem é da pré-venda ou da venda.</p></div></div></div>';return}
