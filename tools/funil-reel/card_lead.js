@@ -58,3 +58,27 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   if(!ev.length)return '';ev.sort((a,b)=>a.ts-b.ts||(a.ic==='📝'?-1:b.ic==='📝'?1:0));
   const dias=Math.floor((Date.now()-ev[0].ts)/864e5);
   return `<div class="cm"><p class="cm-r">${dias<=0?'Primeiro contato hoje':dias===1?'Primeiro contato ontem':`${dias} dias desde o primeiro contato`} · ${ev.length} ${ev.length===1?'passo':'passos'}</p>${ev.map(e=>`<div class="cm-e${e.fut?' fut':''}" style="--c:${e.cor}"><i>${e.ic}</i><div><b>${esc(e.tx)}</b><small>${fdt(e.ts)}${e.sub?' · '+esc(e.sub):''}</small></div></div>`).join('')}</div>`}
+// 🪟 04/12/2026 (pedido: marcar, remarcar e lançar resultado sem sair do painel): abre o PRÓPRIO dash numa janela por cima do painel.
+// É o mesmo código do dash (agenda, planilha, Lead Center e avisos no WhatsApp continuam iguais); o painel só mostra e chama as funções dele.
+// url: endereço do dash (ex.: '../?painel=agenda#marcar=55…'); pronto(w): roda quando o dash carregou (w = window do dash); fechou(): ao fechar
+function dashOv(url,pronto,fechou){let ov=document.getElementById('dashov');
+  if(!document.getElementById('dashov-css')){const s=document.createElement('style');s.id='dashov-css';s.textContent=`#dashov{position:fixed;inset:0;z-index:9999;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;animation:dz-fade .2s ease both}
+#dashov .dov{width:min(1200px,100%);height:min(92vh,980px);background:#0b0f14;border:1px solid rgba(150,255,215,.16);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:dz-sobe .3s cubic-bezier(.2,.8,.2,1) both}
+#dashov .dovh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(150,255,215,.12);font:600 14px Inter,sans-serif;color:#eef4f2}#dashov .dovh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dashov .dovh small{color:#93a39e;font-weight:400}
+#dashov .dovh button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#eef4f2;border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+#dashov iframe{flex:1;width:100%;border:0;background:#0b0f14}#dashov .dovw{position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;color:#93a39e;font:13px Inter,sans-serif}
+@media(max-width:700px){#dashov{padding:0}#dashov .dov{height:100%;border-radius:0;border:0}}`;document.head.appendChild(s)}
+  if(ov)ov.remove();ov=document.createElement('div');ov.id='dashov';ov.innerHTML=`<div class="dov" role="dialog" aria-label="Dash"><div class="dovh"><span>📅 Dash <small id="dov-st">· carregando…</small></span><button type="button" id="dov-x">✕ Fechar</button></div><iframe title="Dash" allow="clipboard-write; fullscreen"></iframe></div>`;
+  document.body.appendChild(ov);const f=ov.querySelector('iframe'),st=ov.querySelector('#dov-st');
+  const fim=()=>{ov.remove();document.removeEventListener('keydown',esc_);if(fechou)try{fechou()}catch(x){}},esc_=e=>{if(e.key==='Escape')fim()};
+  ov.querySelector('#dov-x').onclick=fim;ov.addEventListener('click',e=>{if(e.target===ov)fim()});document.addEventListener('keydown',esc_);
+  f.addEventListener('load',()=>{let n=0;const w=f.contentWindow;(function espera(){n++;let ok=false;try{ok=!!(w.AG&&typeof w.carregarAgenda==='function'&&w.V2&&w.V2.carregado)}catch(x){}
+    if(ok){st.textContent='';if(pronto)try{pronto(w,st)}catch(x){console.error(x);st.textContent='· pronto'}return}
+    if(n===12)st.textContent='· se pedir senha, entre com a sua senha do dash (só a primeira vez neste aparelho)';if(n<120)setTimeout(espera,500)})()},{once:true});
+  f.src=url;return ov}
+// no dash dentro da janela: abre o menu de uma reunião (mudar status / remarcar) achando o evento pelo id do Google Agenda
+function dashEvento(w,st,e,acao){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(e.date+'T12:00:00'));w.carregarAgenda()}catch(x){}
+  (function acha(){n++;let i=-1;try{i=(w._v2evs||[]).findIndex(v=>v.id===e.id)}catch(x){}
+    if(i>=0){try{if(acao==='remarcar'){w._evAtual=w._v2evs[i];w.abrirRemarcarEvento();st.textContent='· escolha o novo horário livre na grade'}
+      else{w.abrirMenuEvento({stopPropagation(){},clientX:Math.max(20,w.innerWidth/2-130),clientY:80},i);st.textContent='· escolha o resultado da reunião'}}catch(x){st.textContent='· abra a reunião na grade do dash'}return}
+    if(n<40)setTimeout(acha,500);else st.textContent='· não achei a reunião: abra pela grade do dash'})()}
