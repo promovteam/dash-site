@@ -195,7 +195,11 @@ const PV=(()=>{
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;jsonp({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
   // 💬 02/12/2026: todo botão do Lead Center (…/contacts/<id>) abre direto a CONVERSA do lead (o robô acha o atendimento)
   const CONV={};
-  function abrirConversa(href,c,ev){const a=acesso();if(!a||!c)return false;ev.preventDefault();
+  // 04/12/2026: o endereço de atendimento que o robô devolvia (pvConversa) caía em "Página não encontrada" no Lead Center.
+  // Agora o botão abre o contato pelo mesmo endereço que o dash usa (…/ir/contacts/ID), que leva à conversa dele.
+  function abrirConversa(href,c,ev){ev.preventDefault();window.open(href,'_blank','noopener');return true;
+    // (o caminho antigo, pelo robô, fica abaixo sem uso)
+    const a=acesso();if(!a||!c)return false;
     if(CONV[c]){window.open(CONV[c],'_blank','noopener');return true}
     // 03/12/2026: no iPhone a aba do painel "dorme" quando a nova aba abre, e a resposta do robô nunca chegava (ficava em "Abrindo a conversa…").
     // Agora quem pergunta ao robô é a própria aba nova; se ele não responder em 8 s, abre o contato no Lead Center mesmo assim.
