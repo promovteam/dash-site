@@ -27,7 +27,13 @@ def rotulo(nome, prog, d1):
 # (_trfDadosWsConta): edição = tipo (presencial/online) + mês da edição; Inscritos = têm ingresso; presença do 1º dia e do dia do pitch pela
 # tabela fixa do dash (TRF_WS_PRES_FIXA) ou pela planilha; Aplicaram = preencheram a aplicação (e quantas pagaram); aplicação feita antes da
 # edição começar conta na edição daquela data; reuniões = linhas da aba Vendas com origem Workshop/ILD (sem pré/pós), na edição da pessoa.
-PRES_FIXA = {'o:jul/26': [277, 239], 'o:ago/26': [425, 324], 'o:set/26': [482, 408], 'o:out/26': [465, 407], 'o:nov/26': [235, 169]}   # = TRF_WS_PRES_FIXA do dash
+# 06/12/2026 (pedido: "pega isso do Lovable"): os números do sistema do Workshop (Lovable · Central de Métricas e eventos), que é a fonte da
+# presença (participant_attendance por aula) e das aplicações (interview_applications; pagas = purchased_at). A planilha "Workshop (Lovable)"
+# não tem a presença desde agosto e está atrás nas aplicações. pd = presentes [1º dia, dia do pitch] (evento de 1 dia: um número só);
+# apl = [aplicaram, pagaram]. Lido em 05/12/2026 23h. Para atualizar: a mesma consulta no banco do Lovable (ver LEIAME).
+LOVABLE = {'o:jul/26': {'pd': [277, 239], 'apl': [108, 63]}, 'o:ago/26': {'pd': [425, 324], 'apl': [108, 52]}, 'o:set/26': {'pd': [482, 408], 'apl': [122, 67]},
+           'o:out/26': {'pd': [465, 407], 'apl': [112, 47]}, 'o:nov/26': {'pd': [235, 169], 'apl': [58, 24]}, 'o:dez/26 sábado': {'pd': [138], 'apl': [31, 17]}}
+PRES_FIXA = {k: v['pd'] for k, v in LOVABLE.items()}
 ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend', 'real', 'apg']   # ins/pes ficam nos dados (filas e ficha); o funil usa pag, presença, apl, marc, real, apar, vend
 MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
@@ -64,7 +70,7 @@ def montar(F, senha):
     for E in ed.values():
         E['d1t'] = E['d1t'] or E['d2t']; E['d2t'] = E['d2t'] or E['d1t']
         E['d1'] = datetime.fromtimestamp(E['d1t'], B.BRT).strftime('%d/%m/%Y') if E['d1t'] else ''; E['ts'] = int(E['d1t'])
-        E['fut'] = 1 if E['d2t'] and E['d2t'] >= h0 else 0
+        E['fut'] = 1 if E['d1t'] and E['d1t'] > h0 else 0   # 06/12/2026: no dia do evento ele já conta (antes ficava "em breve" até o fim do último dia)
         E['um'] = 1 if E['d1t'] and E['d1t'] == E['d2t'] else 0   # evento de 1 dia: uma etapa de presença só
     todas = sorted(ed.values(), key=lambda e: e['d1t'])
     def ed_na_data(tipo, ts):
@@ -142,6 +148,8 @@ def montar(F, senha):
         f = PRES_FIXA.get(E['k'])
         E['pd'] = f if f else ([E['p1'], E['p2']] if E['p1'] >= max(1, E['c']['pag'] * .1) and not E['fut'] else None)   # presença quase não registrada: sem a etapa
         if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
+        lv = LOVABLE.get(E['k'])
+        if lv and lv.get('apl'): E['lapl'] = lv['apl']   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
     eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
     for x in eds:
         for kk in ('d1t', 'd2t', 'p1', 'p2'): x.pop(kk, None)

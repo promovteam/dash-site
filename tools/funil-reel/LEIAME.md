@@ -80,3 +80,7 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - Pré-venda: "🏆 Ranking do dia" (`ranking()`: reunião marcada 5, chamou em até 5 min 2, assumiu 1) e "🔔 aviso de lead A" (`avisoA()`: lead nota A sem ninguém há 5 min; aviso do aparelho com o painel aberto + faixa na tela).
 - Fotos do time: `FOTO_TIME` no build.py (@ do Instagram, que puxa a foto da aba IG Perfis, ou endereço https de uma imagem). `avTime` (card_lead.js) mostra a foto, ou as iniciais na cor da pessoa, no card (dono do lead: `cardHtml({dono})`) e no ranking.
 - Ranking (`ranking()`): Hoje/Semana/Mês. Pré-venda: marcou reunião 5, chamou em até 5 min 2, assumiu 1. Venda (aba Venda): venda 10, compareceu 3, pela data da reunião.
+
+## Eventos: números do Lovable (06/12/2026)
+- `eventos.py`: o funil segue o Funil do workshop da Gestão de funis do dash (Inscritos › Presentes no 1º dia › Presentes no dia do pitch › Aplicaram › Marcada › Realizada › Compareceu › Entrou). Evento de 1 dia (ex.: "Dezembro 2026 (Sábado)") tem uma etapa de presença só e é uma edição separada.
+- `LOVABLE` (eventos.py): presença por dia e aplicações (total, pagas) de cada edição, lidas do banco do Lovable "Workshop - Central de Métricas e eventos" (tabelas workshops, classes, participant_attendance, interview_applications). A planilha "Workshop (Lovable)" não tem a presença desde agosto e está atrás nas aplicações. Atualize a tabela depois de cada edição (consulta: presentes distintos por aula; aplicações por workshop, pagas = purchased_at preenchido).
