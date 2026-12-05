@@ -119,7 +119,8 @@ def montar(F, senha):
              'ca': (r.get('Compra (aplicação)') or '').strip(), 'iv': (r.get('Investimento (aplicação)') or '').strip(),
              'rc': (r.get('Receita (diagnóstico)') or '').strip(), 'crm': (r.get('CRM do workshop') or '').strip(),
              'tp': (r.get('Temperatura') or '').strip(), 'pr': pres, 'gz': 1 if B.norm(r.get('Grupo WhatsApp')) == 'sim' else 0,
-             'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '', 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
+             'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '',
+             'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
         out.append({k: v for k, v in o.items() if v not in (None, '', 0, [])} | {'e': o['e'], 'ed': o['ed']})
     for r in linhas:
         if r.get('Programa') not in ('ILD', 'WLD'): continue
@@ -145,8 +146,8 @@ def montar(F, senha):
         tel = re.sub(r'\D', '', v0.get('Telefone') or '')
         out.append({'n': (v0.get('Nome ') or v0.get('Nome') or '').strip()[:60], 'ed': k, 'e': [e[x] for x in ET], 'rv': rv, 'ct': B.contato(F, {'t8': t8, 'tel': tel}) if not t8.startswith('n:') else None, 't8': t8 if B.tel_ok(t8) else '', 'mv': 'reunião do evento, fora da lista de inscritos'})
     for E in ed.values():   # presença: a tabela fixa do dash (sem presença na planilha) ou a da planilha
-        f = PRES_FIXA.get(E['k'])
-        E['pd'] = f if f else ([E['p1'], E['p2']] if E['p1'] >= max(1, E['c']['pag'] * .1) and not E['fut'] else None)   # presença quase não registrada: sem a etapa
+        f = PRES_FIXA.get(E['k']); pl = E['p1'] >= max(1, E['c']['pag'] * .1) and not E['fut']   # a presença da planilha (quando o robô preencher) vale mais que a tabela fixa
+        E['pd'] = [E['p1'], E['p2']] if pl else (f if f else None)
         if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
         lv = LOVABLE.get(E['k'])
         if lv and lv.get('apl'): E['lapl'] = lv['apl']   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
