@@ -7,7 +7,6 @@ from datetime import datetime
 import build as B
 import canal as C
 
-ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend']
 MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 
@@ -24,55 +23,130 @@ def rotulo(nome, prog, d1):
     return '%s %s' % (base, n) if n else base
 
 
+# 06/12/2026 (pedido: "não tem a etapa de pesquisa, o funil é este" — o Funil do workshop da Gestão de funis do dash): as MESMAS regras do dash
+# (_trfDadosWsConta): edição = tipo (presencial/online) + mês da edição; Inscritos = têm ingresso; presença do 1º dia e do dia do pitch pela
+# tabela fixa do dash (TRF_WS_PRES_FIXA) ou pela planilha; Aplicaram = preencheram a aplicação (e quantas pagaram); aplicação feita antes da
+# edição começar conta na edição daquela data; reuniões = linhas da aba Vendas com origem Workshop/ILD (sem pré/pós), na edição da pessoa.
+PRES_FIXA = {'o:jul/26': [277, 239], 'o:ago/26': [425, 324], 'o:set/26': [482, 408], 'o:out/26': [465, 407], 'o:nov/26': [235, 169]}   # = TRF_WS_PRES_FIXA do dash
+ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend', 'real', 'apg']   # ins/pes ficam nos dados (filas e ficha); o funil usa pag, presença, apl, marc, real, apar, vend
+MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+
+def mes_ed(nome, d2):
+    m = re.search(r'(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(\d{4})', nome or '', re.I)
+    q = re.search(r'\(([^)]+)\)', nome or '')   # 06/12/2026: "Dezembro 2026 (Sábado)" é outro evento (de 1 dia): não junta com o Dezembro
+    if m: return m[1][:3].lower() + '/' + m[2][2:] + (' ' + q[1].lower() if q else '')
+    return (MESES[d2.month - 1] + '/' + str(d2.year)[2:]) if d2 else ''
+
+
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
-    hoje = datetime.now(B.BRT)
-    ed, slug_nome = {}, Counter()
+    hoje = datetime.now(B.BRT); h0 = datetime(hoje.year, hoje.month, hoje.day, tzinfo=B.BRT).timestamp()
+    dia0 = lambda d: datetime(d.year, d.month, d.day, tzinfo=B.BRT).timestamp()
+    ed = {}
     for r in linhas:
         if r.get('Programa') not in ('ILD', 'WLD'): continue   # MCP é produto, não evento
-        w = (r.get('Workshop') or '').strip()
-        if not w: continue
-        if w not in ed:
-            d1 = data(r.get('1º dia')); d2 = data(r.get('2º dia')) or d1
-            ed[w] = {'k': 'e%d' % len(ed), 'nome': w, 'r': rotulo(w, r.get('Programa'), d1), 'tipo': 'p' if r.get('Programa') == 'ILD' else 'o',
-                     'd1': d1.strftime('%d/%m/%Y') if d1 else '', 'ts': int(d1.timestamp()) if d1 else 0,
-                     'fut': 1 if d2 and d2.date() >= hoje.date() else 0, 'c': {e: 0 for e in ET}, 'fat': 0}
-        sl = (r.get('Edições') or '').split()
-        if len(sl) == 1: slug_nome[(sl[0], w)] += 1
-    por_slug = {}
-    for (s, w), n in slug_nome.most_common():
-        por_slug.setdefault(s, w)
-    out = []
+        if not (data(r.get('Ingresso pago em')) or data(r.get('Aplicou em'))): continue
+        d1 = data(r.get('1º dia')); d2 = data(r.get('2º dia')) or d1
+        m = mes_ed(r.get('Workshop'), d2)
+        if not m: continue
+        pres = r.get('Programa') == 'ILD'; k = ('p:' if pres else 'o:') + m
+        if k not in ed:
+            cid = ''
+            if pres:
+                mm = re.search(r'digital\s+(.+?)\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)', r.get('Workshop') or '', re.I)
+                if mm: cid = mm[1]
+            ed[k] = {'k': k, 'nome': (r.get('Workshop') or '').strip(), 'r': ('ILD ' + (cid or 'Presencial') if pres else 'Workshop') + ' ' + m, 'tipo': 'p' if pres else 'o',
+                     'd1t': dia0(d1) if d1 else 0, 'd2t': dia0(d2) if d2 else 0, 'c': {e: 0 for e in ET}, 'fat': 0, 'p1': 0, 'p2': 0}
+        E = ed[k]
+        if d1 and not E['d1t']: E['d1t'] = dia0(d1)
+        if d2 and not E['d2t']: E['d2t'] = dia0(d2)
+    for E in ed.values():
+        E['d1t'] = E['d1t'] or E['d2t']; E['d2t'] = E['d2t'] or E['d1t']
+        E['d1'] = datetime.fromtimestamp(E['d1t'], B.BRT).strftime('%d/%m/%Y') if E['d1t'] else ''; E['ts'] = int(E['d1t'])
+        E['fut'] = 1 if E['d2t'] and E['d2t'] >= h0 else 0
+        E['um'] = 1 if E['d1t'] and E['d1t'] == E['d2t'] else 0   # evento de 1 dia: uma etapa de presença só
+    todas = sorted(ed.values(), key=lambda e: e['d1t'])
+    def ed_na_data(tipo, ts):
+        for e in reversed(todas):
+            if e['tipo'] == tipo and e['d1t'] and e['d1t'] <= ts: return e
+        return None
+    # reuniões com origem do evento (aba Vendas), na edição da pessoa (ou na edição da data da reunião)
+    porT, reus = {}, {}
     for r in linhas:
-        w = (r.get('Workshop') or '').strip()
-        if w not in ed: continue
-        E = ed[w]
         t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        if r.get('Programa') in ('ILD', 'WLD') and t8: porT[t8] = r
+    for v in F['vendas']:
+        o = C.RG.orig_linha(v.get('ORIGEM'))
+        if o not in ('ws', 'pres'): continue
+        dt = data(v.get('Data'))
+        if not dt: continue
+        ild = o == 'pres'; tipo = 'p' if ild else 'o'
+        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; x = porT.get(t8); e = None
+        if x and (x.get('Programa') == 'ILD') == ild:
+            d2x = data(x.get('2º dia')) or data(x.get('1º dia')); e = ed.get(('p:' if ild else 'o:') + mes_ed(x.get('Workshop'), d2x))
+        if e and x and dia0(dt) < e['d1t'] and not re.search(r'pre', B.norm(v.get('ORIGEM'))):
+            eA = ed_na_data(tipo, dia0(dt))
+            if eA: e = eA
+        if not e: e = ed_na_data(tipo, dia0(dt))
+        if not e: continue
+        reus.setdefault((e['k'], t8 or 'n:' + B.norm(v.get('Nome ') or v.get('Nome'))), []).append(v)
+    out, usados = [], set()
+    def pessoa(E, r, t8, aplica, fantasma=False):
         tel = re.sub(r'\D', '', r.get('Telefone') or '')
         pago, pesq, apl = data(r.get('Ingresso pago em')), data(r.get('Pesquisa em')), data(r.get('Aplicou em'))
-        # reunião a partir de 30 dias antes do 1º dia (ou do ingresso, se veio antes): a venda do evento começa antes dele
-        desde = min([x.timestamp() for x in (pago,) if x] + [E['ts'] - 30 * 86400]) if E['ts'] else (pago.timestamp() if pago else 0)
-        # 02/12/2026: só reuniões e vendas com a ORIGEM deste tipo de evento na aba Vendas (ILD = presencial; Workshop e pré/pós workshop = online),
-        # como na Gestão de funis do dash: a venda do anúncio ou da bio não entra aqui, e a do evento não entra lá. O valor soma todas as vendas.
-        rv = C.reuniao(F, t8, desde, origens=('pres',) if E['tipo'] == 'p' else ('ws', 'pp')) if desde else None
-        e = {'ins': 1, 'pag': int(bool(pago)), 'pes': int(bool(pesq)), 'apl': int(bool(apl)), 'marc': int(bool(rv)),
-             'apar': int(bool(rv and rv['a'])), 'vend': int(bool(rv and rv['v']))}
+        rs = reus.get((E['k'], t8), []) if (E['k'], t8) not in usados else []; usados.add((E['k'], t8)); rv = None
+        for v in rs: rv = C._soma_linha(F, rv, v)
+        sns = [B.norm(v.get('Status')) for v in rs]
+        real = int(any(x in C.RG.REAL for x in sns)); apar = int(any(x in C.RG.COMP for x in sns)); vend = int(any(x == 'vendido' for x in sns))
+        p1 = B.norm(r.get('Presença D1')) == 'sim' and E['d1t'] <= h0; p2 = B.norm(r.get('Presença D2')) == 'sim' and E['d1t'] <= h0
+        apg = 1 if aplica and re.match(r'comprou', B.norm(r.get('Compra (aplicação)'))) else 0
+        e = {'ins': 1, 'pag': int(bool(pago)) or (1 if fantasma else 0), 'pes': int(bool(pesq)), 'apl': 1 if aplica else 0, 'marc': int(bool(rs)), 'apar': apar, 'vend': vend, 'real': real, 'apg': apg}
         for x in ET: E['c'][x] += e[x]
+        E['p1'] += 1 if p1 else 0; E['p2'] += 1 if p2 else 0
         if rv and rv['v']: E['fat'] += rv.get('vl') or 0
-        outras = sorted({ed[por_slug[s]]['k'] for s in (r.get('Edições') or '').split() if s in por_slug and por_slug[s] != w and por_slug[s] in ed})
-        pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
-        nome = (r.get('Nome') or '').strip()
-        o = {'u': B.handle(r.get('Instagram')), 'n': nome, 'ed': E['k'], 'e': [e[x] for x in ET], 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
+        pres = ''.join(str(i + 1) for i, kk in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(kk)) == 'sim')
+        o = {'u': B.handle(r.get('Instagram')), 'n': (r.get('Nome') or '').strip(), 'ed': E['k'], 'e': [e[x] for x in ET], 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
              'rv': rv, 'pg': pago.strftime('%d/%m') if pago else '', 'pq': pesq.strftime('%d/%m') if pesq else '',
              'ap': apl.strftime('%d/%m') if apl else '', 'fx': (r.get('Pesquisa: faixa') or '').strip()[:1],
              'nt': (r.get('Pesquisa: nota') or '').strip(), 'as': (r.get('Aplicação (status)') or '').strip(),
              'ca': (r.get('Compra (aplicação)') or '').strip(), 'iv': (r.get('Investimento (aplicação)') or '').strip(),
              'rc': (r.get('Receita (diagnóstico)') or '').strip(), 'crm': (r.get('CRM do workshop') or '').strip(),
              'tp': (r.get('Temperatura') or '').strip(), 'pr': pres, 'gz': 1 if B.norm(r.get('Grupo WhatsApp')) == 'sim' else 0,
-             'mcp': (r.get('MCP comprado em') or '')[:5], 'ou': outras, 't8': t8 if B.tel_ok(t8) else ''}
+             'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '', 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
         out.append({k: v for k, v in o.items() if v not in (None, '', 0, [])} | {'e': o['e'], 'ed': o['ed']})
-    eds = sorted(ed.values(), key=lambda x: -x['ts'])
+    for r in linhas:
+        if r.get('Programa') not in ('ILD', 'WLD'): continue
+        pago, apl = data(r.get('Ingresso pago em')), data(r.get('Aplicou em'))
+        if not (pago or apl): continue
+        d2 = data(r.get('2º dia')) or data(r.get('1º dia'))
+        E = ed.get(('p:' if r.get('Programa') == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), d2))
+        if not E: continue
+        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        aplica = bool(apl)
+        if apl and dia0(apl) < E['d1t']:   # aplicou antes desta edição: a aplicação vale para a edição daquela data
+            aplica = False
+            e0 = ed_na_data(E['tipo'], dia0(apl))
+            if e0 and e0 is not E: pessoa(e0, r, t8, True, fantasma=True)
+        pessoa(E, r, t8, aplica)
+    for (k, t8), rs in reus.items():   # reunião de quem não está na lista do evento (o dash conta também)
+        if (k, t8) in usados: continue
+        E = ed[k]; v0 = rs[-1]; sns = [B.norm(v.get('Status')) for v in rs]; rv = None
+        for v in rs: rv = C._soma_linha(F, rv, v)
+        e = {'ins': 0, 'pag': 0, 'pes': 0, 'apl': 0, 'marc': 1, 'apar': int(any(x in C.RG.COMP for x in sns)), 'vend': int(any(x == 'vendido' for x in sns)), 'real': int(any(x in C.RG.REAL for x in sns)), 'apg': 0}
+        for x in ET: E['c'][x] += e[x]
+        if rv and rv['v']: E['fat'] += rv.get('vl') or 0
+        tel = re.sub(r'\D', '', v0.get('Telefone') or '')
+        out.append({'n': (v0.get('Nome ') or v0.get('Nome') or '').strip()[:60], 'ed': k, 'e': [e[x] for x in ET], 'rv': rv, 'ct': B.contato(F, {'t8': t8, 'tel': tel}) if not t8.startswith('n:') else None, 't8': t8 if B.tel_ok(t8) else '', 'mv': 'reunião do evento, fora da lista de inscritos'})
+    for E in ed.values():   # presença: a tabela fixa do dash (sem presença na planilha) ou a da planilha
+        f = PRES_FIXA.get(E['k'])
+        E['pd'] = f if f else ([E['p1'], E['p2']] if E['p1'] >= max(1, E['c']['pag'] * .1) and not E['fut'] else None)   # presença quase não registrada: sem a etapa
+        if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
+    eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
+    for x in eds:
+        for kk in ('d1t', 'd2t', 'p1', 'p2'): x.pop(kk, None)
     D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M')}, 'eds': eds, 'pessoas': out}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %s' % (len(out), len(eds), 'atualizado' if novo else 'sem mudança'))
+    for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · realizada %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
     return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o')}

@@ -244,9 +244,9 @@ h1{font-size:clamp(30px,4.6vw,54px)}
 const D=JSON.parse(document.getElementById('dados').textContent),M=D.meta||{},fmt=n=>Number(n||0).toLocaleString('pt-BR');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
-const ET=['ins','pag','pes','apl','marc','apar','vend'],IX={};ET.forEach((k,i)=>IX[k]=i);
-const NOME={ins:'Inscritos',pag:'Ingresso pago',prs:'Presentes no evento',pes:'Fizeram a pesquisa',apl:'Aplicaram',marc:'Agendaram reunião',apar:'Compareceram',vend:'Compraram'};
-const COR={ins:'#c9d1d3',pag:'#6ea8ff',prs:'#5eead4',pes:'#7fd1ff',apl:'#f6a350',marc:'#ffd166',apar:'#b98aff',vend:'#3ddc97'};
+const ET=['ins','pag','pes','apl','marc','apar','vend','real','apg'],IX={};ET.forEach((k,i)=>IX[k]=i);
+const NOME={ins:'Na lista',pag:'Inscritos',pd1:'Presentes no 1º dia',pd2:'Presentes no dia do pitch',prs:'Presentes',pes:'Fizeram a pesquisa',apl:'Aplicaram',marc:'Marcada',real:'Realizada',apar:'Compareceu',vend:'Entrou',apg:'Pagaram a aplicação'};
+const COR={ins:'#c9d1d3',pag:'#6ea8ff',pd1:'#5eead4',pd2:'#38bdf8',prs:'#5eead4',real:'#f0c674',apg:'#f6a350',pes:'#7fd1ff',apl:'#f6a350',marc:'#ffd166',apar:'#b98aff',vend:'#3ddc97'};
 const EDS=D.eds||[],ED={};EDS.forEach(e=>ED[e.k]=e);const G=D.pessoas||[];
 const S={tipo:'',eds:[],et:'',f:{},busca:''};
 const edsVis=()=>EDS.filter(e=>!S.tipo||e.tipo===S.tipo);
@@ -276,14 +276,16 @@ function filtra(){const sel=new Set(edsSel());GV=G.filter(g=>sel.has(g.ed))}
 // para os leads que alguém do time assumiu ou com quem conversou (resp). Os outros só terão quando o robô mandar isso para todos.
 function ultMsg(ct){const m=String((ct||{}).lk||'').match(/\/contacts\/([^/?#]+)/),r=m&&PV.respC?PV.respC(m[1]):null;if(!r||!(r[0]||r[1]))return '';const t=Math.max(r[0]||0,r[1]||0),d=new Date(t);
   return '💬 última mensagem '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')+(r[0]&&r[0]>=(r[1]||0)?' (do lead)':' (do time)')}
-const FUN=['ins','pag','prs','pes','apl','marc','apar','vend'];
+// 06/12/2026 (pedido: "o funil é este" — o Funil do workshop da Gestão de funis do dash): Inscritos (ingresso pago) › presentes no 1º dia ›
+// presentes no dia do pitch (evento de 1 dia: uma etapa só) › aplicaram › marcada › realizada › compareceu › entrou. Sem a etapa da pesquisa.
+const funDe=c=>['pag',...(c.pdOk?(c.pdUm?['pd1']:['pd1','pd2']):[]),'apl','marc','real','apar','vend'];
 const PRES={prs:{t:'✅ Presentes no evento',d:'presença registrada no evento',f:g=>!!g.pr},pd1:{t:'✅ Presentes no dia 1',d:'presença no dia 1',f:g=>(g.pr||'').includes('1')},pd2:{t:'✅ Presentes no dia 2',d:'presença no dia 2',f:g=>(g.pr||'').includes('2')},pd3:{t:'✅ Presentes no dia 3',d:'presença no dia 3',f:g=>(g.pr||'').includes('3')}};
-function conta(L){const c={};ET.forEach((k,i)=>c[k]=L.reduce((s,g)=>s+(g.e[i]?1:0),0));c.prs=L.filter(g=>g.pr).length;c.pd1=L.filter(PRES.pd1.f).length;c.pd2=L.filter(PRES.pd2.f).length;c.pd3=L.filter(PRES.pd3.f).length;c.fat=L.reduce((s,g)=>s+(g.e[6]?((g.rv||{}).vl||0):0),0);return c}
+function conta(L){const c={};ET.forEach((k,i)=>c[k]=L.reduce((s,g)=>s+(g.e[i]?1:0),0));c.prs=L.filter(g=>g.pr).length;c.pd1=L.filter(PRES.pd1.f).length;c.pd2=L.filter(PRES.pd2.f).length;c.pd3=L.filter(PRES.pd3.f).length;{const ks=[...new Set(L.map(g=>g.ed))].filter(k=>ED[k]),pe=ks.map(k=>ED[k]);c.pdOk=pe.length>0&&pe.every(e=>e.pd);c.pdUm=c.pdOk&&pe.every(e=>e.um);c.pd1=pe.reduce((s,e)=>s+((e.pd||[])[0]||0),0);c.pd2=pe.reduce((s,e)=>s+((e.pd||[])[1]||0),0)}c.fat=L.reduce((s,g)=>s+(g.e[6]?((g.rv||{}).vl||0):0),0);return c}
 function nomeSel(){if(!S.eds.length)return S.tipo==='p'?'Todos os presenciais':S.tipo==='o'?'Todos os online':'Todas as edições';const n=S.eds.map(k=>ED[k].r);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' edições'}
 const escur=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 // funil 3D igual ao dos outros painéis
 function funil(c){
-  const cam=FUN.map(k=>({k,rot:NOME[k].toUpperCase(),n:c[k]}));
+  const cam=funDe(c).map(k=>({k,rot:(k==='pd1'&&c.pdUm?'Presentes':NOME[k]).toUpperCase(),n:c[k]}));
   const W=520,x0=60,topo=30,hh=70,gap=22,n=cam.length,wTop=410,wBot=210;let defs='',g='';
   cam.forEach((x,i)=>{const w1=wTop-(wTop-wBot)*i/(n-1),w2=wTop-(wTop-wBot)*(i+.85)/(n-1),y=topo+i*(hh+gap),cx=W/2,ry1=w1*.045,ry2=w2*.045,co=COR[x.k];
     defs+=`<linearGradient id="g${i}" x1="0" x2="1"><stop offset="0" stop-color="${escur(co,.38)}"/><stop offset=".38" stop-color="${co}"/><stop offset=".62" stop-color="${co}" stop-opacity=".85"/><stop offset="1" stop-color="${escur(co,.3)}"/></linearGradient>`;
@@ -302,7 +304,7 @@ function render(){
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
   const k=(v,t,e)=>`<button type="button" class="kpi"${e?` data-e="${e}"`:''}><b>${v}</b><span>${t}</span></button>`;
-  document.getElementById('kpis').innerHTML=k(fmt(c.ins),'inscritos','ins')+k(fmt(c.pag),'pagaram o ingresso','pag')+k(fmt(c.prs),'presentes'+(c.pag&&c.prs<c.pag*.1?' <small style="display:block;color:#ffd166;font-size:11px">⚠️ presença quase não registrada</small>':'')+(c.pd2||c.pd3?` <small style="display:block;opacity:.75;font-size:11px">D1 ${fmt(c.pd1)} · D2 ${fmt(c.pd2)}${c.pd3?' · D3 '+fmt(c.pd3):''}</small>`:''),'prs')+k(fmt(c.apl),'aplicaram','apl')+k(fmt(c.marc),'agendaram','marc')+k(fmt(c.vend),'compraram','vend')+k(brl(c.fat),'faturamento');
+  document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+k(fmt(c.apl),'aplicaram'+` <small style="display:block;opacity:.75;font-size:11px">${fmt(c.apg)} pagaram</small>`,'apl')+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento');
   const top=c.ins||1;
   funil(c);
   document.getElementById('filas').innerHTML=Object.entries(FILA).map(([key,f])=>{const n=GV.filter(f.f).length,ab=GV.filter(g=>f.f(g)&&!PV.de(g)).length;return `<button type="button" class="fila${key==='qnt'?' hot':key==='nap'||key==='ncp'?' ss':''}" data-fila="${key}"><b>${f.t} · ${fmt(n)}</b><span>${f.d.charAt(0).toUpperCase()+f.d.slice(1)}. ${fmt(ab)} ainda sem abordagem.</span></button>`}).join('');
