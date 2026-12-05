@@ -130,6 +130,18 @@ const PV=(()=>{
       box.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo})})};
     if(m.querySelector('#pvm-lib'))m.querySelector('#pvm-lib').onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
+  // 🚫 05/12/2026 (pedido: desqualificar direto, sem assumir antes): para lead LIVRE (Base, "Chegaram e ninguém chamou").
+  // O robô só desqualifica lead com dono: aqui o painel assume e, logo em seguida, desqualifica com o motivo escolhido.
+  function dqLivre(b,o){const a=acesso();if(!a)return;if(a.n==='Admin'){alert('O acesso Admin só olha. Entre com o seu nome para desqualificar.');return}
+    if(!ok){alert('Carregando a lista do robô… tente de novo em instantes.');return}
+    if(de(o)){cliqueO(b,o);return}   // já tem dono: usa o menu normal (transferir, liberar, desqualificar)
+    document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Desqualificar"><b>🚫 Desqualificar ${nome}</b><p>Por quê? O lead sai da base e fica na lista de desqualificados (outra pessoa pode recuperar depois). Fica registrado que foi você.</p><div class="pvm-b">${MOT.map(x=>`<button type="button" class="ab" data-mo="${x}">${x}</button>`).join('')}</div><button type="button" class="ab" id="pvm-x">Cancelar</button></div>`;
+    document.body.appendChild(m);const fecha=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    m.querySelectorAll('[data-mo]').forEach(bt=>bt.onclick=()=>{fecha();const txt=b.textContent;b.disabled=true;b.textContent='Desqualificando…';const base0={n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},pp=papeisDe(a.n).includes('sdr')?'sdr':(papeisDe(a.n)[0]||'');
+      jsonp(Object.assign({},base0,{action:'pvAbordar',papel:pp}),d=>{if(d.lista)guardar(d.lista);if(!d.success){b.disabled=false;b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'.':'Não deu: '+(d.error||'erro'));avisa();return}
+        jsonp(Object.assign({},base0,{action:'pvDesfazer',desq:1,motivo:bt.dataset.mo}),d2=>{b.disabled=false;b.textContent=txt;if(d2.lista)guardar(d2.lista);if(d2.desq)guardarDq(d2.desq);
+          if(!d2.success)alert('O lead ficou com você, mas não deu para desqualificar: '+(d2.error||'erro')+'. Use "Seu · opções" > Desqualificar.');else aviso('🚫 Desqualificado ('+bt.dataset.mo+'). Saiu da base.');avisa()})})})}
   // quem é SDR e social selling escolhe como está abordando (7 ou 14 dias)
   function escolherPapel(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');   // mostra qual lead e quanto tempo cada jeito dá, com botões grandes para o celular
@@ -212,5 +224,5 @@ const PV=(()=>{
     return true}
   document.addEventListener('click',ev=>{if(ev.defaultPrevented||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;const l=ev.target.closest&&ev.target.closest('a[href*="/contacts/"]');if(!l)return;
     const h=l.getAttribute('href')||'',m=h.match(/^https:\/\/[^/]*(legado\.club|clint\.digital)[^?#]*\/contacts\/([A-Za-z0-9_-]+)/);if(!m)return;abrirConversa(h,m[2],ev)},true);
-  return {abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {dqLivre,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
