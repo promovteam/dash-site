@@ -81,13 +81,13 @@ def site_linhas(rows, antiga=False):
 
 
 def base_site(desde):
-    cols = 'created_at,instagram,nome,whatsapp,origem,origem_form,utm_source,utm_campaign,utm_content,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio'
+    cols = 'created_at,instagram,nome,whatsapp,origem,origem_form,utm_source,utm_campaign,utm_content,lead_score,lead_faixa,pesquisa_completa,etapa_formulario,investimento,renda,atuacao,modelo_negocio,objetivos,seguidores'
     return site_linhas(_sb('/diagnostico_v3?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ'))))
 
 
 def base_antiga(desde):
     """Tabela antiga da base do site (diagnostico, desde jul/2026). Inteira, como o dash lê (as duas tabelas juntas)."""
-    cols = 'created_at,nome,whatsapp,instagram,origem,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda'
+    cols = 'created_at,nome,whatsapp,instagram,origem,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda,objetivos,seguidores'
     return site_linhas(_sb('/diagnostico?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ')), 10), antiga=True)
 
 
@@ -651,6 +651,14 @@ ACESSO_ATE = {}   # 30/11/2026: Ismael saiu (acesso retirado)
 # 📸 04/12/2026: foto de cada pessoa do time nos cards (dono do lead) e no ranking. Pode ser o @ do Instagram (a foto vem da aba IG Perfis)
 # ou o endereço de uma imagem (https://…). Sem foto, aparece um círculo com as iniciais na cor da pessoa.
 FOTO_TIME = {'Selina': '', 'Luana': '', 'João Victor': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
+
+
+def gas_url():
+    """O endereço do robô do dash (o mesmo do index.html), para os painéis procurarem o lead no Lead Center pelo telefone."""
+    try:
+        m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read())
+        return m.group(1) if m else ''
+    except Exception: return ''
 
 
 def fotos_time():

@@ -157,6 +157,8 @@ def montar(F, canal, mes, n, senha):
                      'ct': B.contato(F, best) if best else B.contato(F, {'t8': t8, 'tel': tel}), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
                      'tst': 1 if best and B.teste(h, F, best) else 0, 'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')),
                      'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu] if canal == 'todos' else '', '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
+                ob_ = (best or {}).get('objetivos'); ob_ = ob_ if isinstance(ob_, list) else ([x.strip() for x in str(ob_).strip('[]').replace('"', '').split(',') if x.strip()] if ob_ else [])
+                o['obj'] = [str(x).strip()[:70] for x in ob_ if str(x).strip()][:5]; o['sgf'] = str((best or {}).get('seguidores') or '')[:30]   # 05/12/2026: objetivos e seguidores do formulário
                 o['mod'] = mod; o['pc'] = 1 if (best or {}).get('pesquisa_completa') else (0 if best else None)   # 04/12/2026: para o perfil da ficha
                 pf_ = F['perfis'].get(h) if h else None
                 try: o['seg'] = int(float(str(pf_.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf_ and str(pf_.get('Seguidores') or '').strip() else None
@@ -192,7 +194,7 @@ def montar(F, canal, mes, n, senha):
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
-    D = {'meta': {'canal': canal, 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
+    D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
@@ -243,18 +245,21 @@ def historico(F):
         w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
         H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
-                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc})
+                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:200], 'p': (v.get('Produtos') or '').strip()[:60], 'og': (v.get('ORIGEM') or '').strip()[:40]})
     return H
 
 
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
         P.append({k: (p[k][:70] if k in ('ad', 'cmp') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or ''}, 'pessoas': P, 'hist': historico(F)}
+    OBJ = []   # objetivos do formulário: a lista de frases vai uma vez só; cada pessoa leva os números delas
+    for q in P:
+        if q.get('obj'): q['obj'] = [OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1) for x in q['obj']]
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)
@@ -295,7 +300,7 @@ def reunioes(F):
         w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
         o = {'w': w, 't': t8 if B.tel_ok(t8) else '', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60], 'q': B.sdr_nome(v.get('SDR')),
              'c': (v.get('Closer') or '').strip(), 's': (v.get('Status') or '').strip(), 'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0,
-             'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else '', 'mc': mc}
+             'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else '', 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:200], 'og': (v.get('ORIGEM') or '').strip()[:40]}
         if sn == 'vendido': o['p'] = (v.get('Produtos') or '').strip()[:60]
         if o['t'] and dia:
             alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None
@@ -321,6 +326,8 @@ def acompanhamento(F, pessoas, senha, at):
         t8 = r.get('t8') or ''; hh = B.handle(r.get('instagram'))
         if B.tel_ok(t8) and (t8 not in pri_t or ts < pri_t[t8]): pri_t[t8] = ts
         if hh and (hh not in pri_u or ts < pri_u[hh]): pri_u[hh] = ts
+    OBJ = []
+    oi = lambda x: OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1)   # objetivos: a frase vai uma vez só (D.meta.objs)
     L = []
     for p in pessoas:
         if p.get('so'): continue
@@ -346,7 +353,7 @@ def acompanhamento(F, pessoas, senha, at):
                 if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
             if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
         row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '',
-               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '']   # 04/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
+               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '', '.'.join(str(oi(x)) for x in (p.get('obj') or [])), p.get('sgf') or '']   # 04/12 e 05/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
         while row and row[-1] == '': row.pop()
         L.append(row)
     gas = ''
@@ -354,7 +361,7 @@ def acompanhamento(F, pessoas, senha, at):
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: gas = m.group(1)
     except Exception: pass
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time()}, 'reu': reunioes(F), 'leads': L,
+    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
     print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
