@@ -8,7 +8,7 @@ import build as B
 
 RAIZ = os.path.join(B.AQUI, '..', '..', 'funil-mes')
 MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-ETAPAS = ['com', 'pal', 'ini', 'comp', 'mql', 'ht', 'marc', 'apar', 'vend']
+ETAPAS = ['com', 'pal', 'ini', 'comp', 'mql', 'ht', 'marc', 'apar', 'vend', 'real']   # 06/12/2026: 'real' (Realizada) no fim, como na Gestão de funis
 
 
 def estado(r):
@@ -20,7 +20,7 @@ def estado(r):
     mql = comp and bool(inv) and 'disponib' not in inv.lower()
     vd = (l[12] if l and len(l) > 12 else None) or {}
     o.update({'ini': 1 if novo else 0, 'comp': 1 if comp else 0, 'mql': 1 if mql else 0, 'ht': 1 if mql and ('2–3' in inv or '3–4' in inv) else 0,
-              'marc': 1 if vd.get('m') else 0, 'apar': 1 if vd.get('a') else 0, 'vend': 1 if vd.get('v') else 0})
+              'marc': 1 if vd.get('m') else 0, 'apar': 1 if vd.get('a') else 0, 'vend': 1 if vd.get('v') else 0, 'real': 1 if vd.get('r') else 0})
     return o
 
 
@@ -79,7 +79,7 @@ def montar(F, mes, senha, n=3):
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
                        'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': c, 'pos': len(D['pos'])})
-    M_AG = sum(1 << ETAPAS.index(k) for k in ('marc', 'apar', 'vend'))
+    M_AG = sum(1 << ETAPAS.index(k) for k in ('marc', 'apar', 'vend', 'real'))
     for g in pessoas.values():
         com_reu = [pb for pb in g['p'] if pb[1] & M_AG]
         if len(com_reu) > 1:

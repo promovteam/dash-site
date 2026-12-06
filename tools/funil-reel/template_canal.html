@@ -277,8 +277,10 @@ function fichaAbrir(o){
 
 const ET=['ini','comp','mql','ht','marc','apar','vend'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const BIO=M.canal==='bio',TOD=M.canal==='todos';
-const NOME={tod:'Todos os leads',ini:BIO?'Leads pela bio':TOD?'Preencheram o formulário':'Leads de anúncio',comp:'Completaram',mql:'MQL',ht:'Perfil HT',marc:'Agendou reunião',apar:'Compareceu',vend:'Comprou'};
-const CORES={tod:'#6ea8ff',ini:'#4dd4e6',comp:'#ff8fab',mql:'#f6a350',ht:'#ffb257',marc:'#ffd166',apar:'#b98aff',vend:'#3ddc97'};
+// 06/12/2026 (pedido: "o mesmo para todos os funis"): as etapas e os nomes da Gestão de funis do dash: … › Marcada › Realizada › Compareceu › Entrou
+const NOME={tod:'Todos os leads',ini:BIO?'Iniciou o formulário (bio)':TOD?'Iniciou o formulário':'Iniciou o formulário (anúncio)',comp:'Formulário completo',mql:'MQL',ht:'Perfil HT',marc:'Marcada',real:'Realizada',apar:'Compareceu',vend:'Entrou'};
+const EXTRA={real:{t:'Realizada',d:'o dia da reunião chegou e o resultado foi lançado',f:g=>(g.rr||0)>0}};
+const CORES={tod:'#6ea8ff',ini:'#4dd4e6',comp:'#ff8fab',mql:'#f6a350',ht:'#ffb257',marc:'#ffd166',real:'#f0c674',apar:'#b98aff',vend:'#3ddc97'};
 const escur=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 const Gs=D.grupos,G=D.pessoas,MS=M.meses||[];
 const S={ms:[],et:'',f:{},busca:'',grupo:null,ord:'mql',ad:''};
@@ -298,7 +300,7 @@ const conta=L=>{const c={tod:0,rr:0,fu:0,fat:0};ET.forEach(k=>c[k]=0);const P=ne
   L.forEach(g=>{for(let i=4;i<7;i++)c[ET[i]]+=g.e[i];c.rr+=g.rr||0;c.fu+=g.fu||0;c.fat+=g.fv||0;const k=g.pk||g.u;let o=P.get(k);if(!o)P.set(k,o=[0,0,0,0]);for(let i=0;i<4;i++)o[i]|=g.e[i]});
   c.tod=P.size;P.forEach(o=>{for(let i=0;i<4;i++)c[ET[i]]+=o[i]});return c};
 function funil(c){
-  const cam=(TOD?['tod','ini','comp','mql','marc','apar','vend']:['ini','comp','mql','marc','apar','vend']).map(k=>({k,rot:NOME[k].toUpperCase(),n:c[k]}));
+  c.real=c.rr;const cam=(TOD?['tod','ini','comp','mql','marc','real','apar','vend']:['ini','comp','mql','marc','real','apar','vend']).map(k=>({k,rot:NOME[k].toUpperCase(),n:c[k]}));
   const W=520,x0=60,topo=30,hh=70,gap=22,n=cam.length,wTop=410,wBot=210;let defs='',g='';
   cam.forEach((x,i)=>{const w1=wTop-(wTop-wBot)*i/(n-1),w2=wTop-(wTop-wBot)*(i+.85)/(n-1),y=topo+i*(hh+gap),cx=W/2,ry1=w1*.045,ry2=w2*.045,co=CORES[x.k];
     defs+=`<linearGradient id="g${i}" x1="0" x2="1"><stop offset="0" stop-color="${escur(co,.38)}"/><stop offset=".38" stop-color="${co}"/><stop offset=".62" stop-color="${co}" stop-opacity=".85"/><stop offset="1" stop-color="${escur(co,.3)}"/></linearGradient>`;
@@ -372,7 +374,7 @@ function grade(){
   try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const f=e.target;if(!f.src)f.src=f.dataset.src;io.unobserve(f)}}),{rootMargin:'300px'});document.querySelectorAll('#grade .cri iframe[data-src]').forEach(f=>io.observe(f))}catch(e){}
 }
 function lista(){
-  const k=S.et,i=IX[k],fl=FILA[k];if(i==null&&!fl)return;
+  const k=S.et,i=IX[k],fl=FILA[k]||EXTRA[k];if(i==null&&!fl)return;
   let base=GV.filter(g=>fl?fl.f(g):g.e[i]);
   if(S.grupo)base=base.filter(g=>(BIO?Gs[g.g].mes:Gs[g.g].nome)===S.grupo.k);
   document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
@@ -405,7 +407,7 @@ function fichaDe(g){
     [BIO||TOD?'Origem':'Anúncio',[['Canal',BIO?'Link na bio do Instagram':TOD?g.org:'Anúncio pago'],['Anúncio',BIO?'':g.ad],['Campanha',BIO?'':g.cmp],['Fonte',g.src]]],
     ...(g._q?[['Por que está nos quentes',g._q.w.map(x=>['porque',x])]]:[])]});
 }
-function abrir(k,grupo){if(IX[k]==null&&!FILA[k])return;S.et=k;S.grupo=grupo||null;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{if(!grupo)history.replaceState(null,'','#etapa-'+k)}catch(e){}}
+function abrir(k,grupo){if(IX[k]==null&&!FILA[k]&&!EXTRA[k])return;S.et=k;S.grupo=grupo||null;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden';try{if(!grupo)history.replaceState(null,'','#etapa-'+k)}catch(e){}}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';S.et='';S.grupo=null;try{history.replaceState(null,'',location.pathname)}catch(e){}try{render()}catch(e){}}
 function render(){
   const cr=S.ad?criDe(S.ad):null,gAd=S.ad?Gs.find(x=>x.nome===S.ad):null;
