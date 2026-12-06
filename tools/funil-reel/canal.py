@@ -249,6 +249,26 @@ def historico(F):
     return H
 
 
+def eventos_por_tel():
+    """06/12/2026 (pedido: "todas as informações do lead do evento no dash"): a participação de cada pessoa nos eventos (aba Workshop (Lovable)),
+    pelo telefone: [edição, ingresso pago em, dias presentes, aplicou em, situação da aplicação]. A mais recente de cada pessoa."""
+    out = {}
+    try:
+        for r in B.aba('Workshop (Lovable)', 'Tel8') or []:
+            if r.get('Programa') not in ('ILD', 'WLD'): continue
+            t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+            if not B.tel_ok(t8): continue
+            nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
+            pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
+            ca = B.norm(r.get('Compra (aplicação)'))
+            ev = [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('Ingresso pago em') or '')[:10], pres, (r.get('Aplicou em') or '')[:10],
+                  'paga' if ca.startswith('comprou') else ('aguardando pagamento' if ca else ''), (r.get('1º dia') or '')[:10]]
+            if any(ev[1:5]) and (t8 not in out or ev[5][6:10] + ev[5][3:5] + ev[5][:2] > out[t8][5][6:10] + out[t8][5][3:5] + out[t8][5][:2]): out[t8] = ev
+    except Exception as e:
+        print('aviso: eventos para a ficha indisponíveis (%s)' % e)
+    return {k: v[:5] for k, v in out.items()}
+
+
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
     campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
@@ -259,6 +279,10 @@ def abordagem(F, pessoas, senha, at):
     OBJ = []   # objetivos do formulário: a lista de frases vai uma vez só; cada pessoa leva os números delas
     for q in P:
         if q.get('obj'): q['obj'] = [OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1) for x in q['obj']]
+    EV = eventos_por_tel()
+    for q in P:
+        w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
+        if len(w) >= 8 and w[-8:] in EV: q['ev'] = EV[w[-8:]]
     D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
@@ -326,6 +350,7 @@ def acompanhamento(F, pessoas, senha, at):
         t8 = r.get('t8') or ''; hh = B.handle(r.get('instagram'))
         if B.tel_ok(t8) and (t8 not in pri_t or ts < pri_t[t8]): pri_t[t8] = ts
         if hh and (hh not in pri_u or ts < pri_u[hh]): pri_u[hh] = ts
+    EV = eventos_por_tel()
     OBJ = []
     oi = lambda x: OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1)   # objetivos: a frase vai uma vez só (D.meta.objs)
     L = []
@@ -353,7 +378,7 @@ def acompanhamento(F, pessoas, senha, at):
                 if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
             if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
         row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '',
-               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '', '.'.join(str(oi(x)) for x in (p.get('obj') or [])), p.get('sgf') or '']   # 04/12 e 05/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
+               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '', '.'.join(str(oi(x)) for x in (p.get('obj') or [])), p.get('sgf') or '', '|'.join(EV.get(w[-8:], [])) if len(w) >= 8 else '']   # 04/12 e 05/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
         while row and row[-1] == '': row.pop()
         L.append(row)
     gas = ''
