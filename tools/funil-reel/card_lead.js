@@ -76,7 +76,11 @@ html.mini .modal-overlay.open,html.mini .modal-overlay.open *,html.mini .lead-me
 html.mini body>[style*="position:fixed"]:not([style*="display:none"]):not([style*="display: none"]),html.mini body>[style*="position:fixed"]:not([style*="display:none"]):not([style*="display: none"]) *,
 html.mini body>[style*="position: fixed"]:not([style*="display:none"]):not([style*="display: none"]),html.mini body>[style*="position: fixed"]:not([style*="display:none"]):not([style*="display: none"]) *,
 html.mini .modal-overlay[style*="flex"],html.mini .modal-overlay[style*="flex"] *{visibility:visible!important}
-html.mini .modal-overlay.open,html.mini .modal-overlay[style*="flex"]{background:transparent!important;backdrop-filter:none!important}html.mini #ag-banner-remarcar,html.mini [data-dmx]{display:none!important}`;
+html.mini .modal-overlay.open,html.mini .modal-overlay[style*="flex"]{background:transparent!important;backdrop-filter:none!important}html.mini #ag-banner-remarcar,html.mini [data-dmx],html.mini #vsf-btn,html.mini #gm-toasts{display:none!important}
+html.mini .modal-overlay.open,html.mini .modal-overlay[style*="flex"]{padding:10px!important;align-items:center!important}
+html.mini .modal-overlay.open>*,html.mini .modal-overlay[style*="flex"]>*{max-height:calc(100vh - 20px)!important;max-width:calc(100vw - 20px)!important;overflow-y:auto!important;overscroll-behavior:contain}
+html.mini body>[style*="position: fixed"]>*,html.mini body>[style*="position:fixed"]>*{max-height:calc(100vh - 20px);max-width:calc(100vw - 20px);overflow-y:auto}
+@media(max-width:720px){html.mini .modal-overlay.open>*{width:100%!important;border-radius:16px!important;padding:16px!important}}`;
 function dashMiniPrep(){if(DM.f)return;const f=document.createElement('iframe');f.id='dashmini';f.title='Agenda do dash';f.src='../';f.setAttribute('allowtransparency','true');f.setAttribute('aria-hidden','true');
   f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:9998;background:transparent;color-scheme:normal;visibility:hidden;pointer-events:none';document.body.appendChild(f);DM.f=f;
   {let n=0;(function espera(){n++;let ok=false;const w=f.contentWindow;try{ok=!!(w.AG&&typeof w.carregarAgenda==='function'&&w.V2&&w.V2.carregado&&w.document.getElementById('tipo-popup'))}catch(x){}
@@ -90,6 +94,10 @@ function dashUsa(acao,fechou,url){dashMiniPrep();if(!DM.ok&&!DM.erro)dmAviso('�
   const vai=()=>{dmAviso('');if(!DM.ok)return dashOv(url||'../?painel=agenda',acao,fechou);
     const f=DM.f,w=f.contentWindow,d=w.document,H=d.documentElement,st={set textContent(t){if(/não|nao|⚠/.test(t))dmAviso(t.replace(/^·\s*/,''))},get textContent(){return ''}};
     [...d.body.children].forEach(x=>{x.removeAttribute('data-dmx');try{const c=w.getComputedStyle(x);if(c.position==='fixed'&&c.display!=='none'&&!x.classList.contains('modal-overlay')&&!x.classList.contains('lead-menu'))x.setAttribute('data-dmx','1')}catch(e){}});
+    // a parte visível da página: dentro do painel do Time, a barra de abas de cima cobre o começo; o formulário fica só na área que se vê
+    {let y0=0,h=innerHeight;try{const fe=window.frameElement;if(fe&&window.parent!==window){const r=fe.getBoundingClientRect(),pd=window.parent.document,tb=pd.querySelector('.top,header');
+        const hb=tb&&getComputedStyle(tb).position.match(/fixed|sticky/)?tb.getBoundingClientRect().bottom:0;y0=Math.max(0,hb-r.top);h=Math.min(r.bottom,window.parent.innerHeight)-r.top-y0}}catch(e){}
+      f.style.top=y0+'px';f.style.height=Math.max(320,Math.min(innerHeight-y0,h))+'px';f.style.bottom='auto'}
     H.classList.add('mini');f.style.visibility='visible';f.style.pointerEvents='auto';f.removeAttribute('aria-hidden');
     try{acao(w,st)}catch(x){console.error(x)}
     const tem=()=>{if(d.querySelector('.modal-overlay.open,.lead-menu.open'))return true;return [...d.body.children].some(x=>!x.hasAttribute('data-dmx')&&x.id!=='ag-banner-remarcar'&&x.id!=='aviso-rapido'&&/position:\s*fixed/.test(x.getAttribute('style')||'')&&!/display:\s*none/.test(x.getAttribute('style')||'')&&x.offsetParent!==undefined&&getComputedStyle(x).display!=='none')||[...d.querySelectorAll('.modal-overlay')].some(x=>/flex|block/.test(x.style.display||''))};
