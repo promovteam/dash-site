@@ -94,19 +94,26 @@ function dashUsa(acao,fechou,url){dashMiniPrep();if(!DM.ok&&!DM.erro)dmAviso('�
     try{acao(w,st)}catch(x){console.error(x)}
     const tem=()=>{if(d.querySelector('.modal-overlay.open,.lead-menu.open'))return true;return [...d.body.children].some(x=>!x.hasAttribute('data-dmx')&&x.id!=='ag-banner-remarcar'&&x.id!=='aviso-rapido'&&/position:\s*fixed/.test(x.getAttribute('style')||'')&&!/display:\s*none/.test(x.getAttribute('style')||'')&&x.offsetParent!==undefined&&getComputedStyle(x).display!=='none')||[...d.querySelectorAll('.modal-overlay')].some(x=>/flex|block/.test(x.style.display||''))};
     let viu=false,vz=0;const t0=Date.now(),iv=setInterval(()=>{const t=tem();if(t){viu=true;vz=0;return}vz++;
-      if((viu&&vz>=3)||(!viu&&Date.now()-t0>25000)){clearInterval(iv);H.classList.remove('mini');f.style.visibility='hidden';f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');dmAviso('');if(!viu)dmAviso('⚠️ Não abriu: tente de novo ou use o dash');setTimeout(()=>dmAviso(''),viu?0:4000);if(fechou)try{fechou()}catch(x){}}},300)};
+      if((viu&&vz>=3)||(!viu&&Date.now()-t0>25000)){clearInterval(iv);H.classList.remove('mini');f.style.visibility='hidden';f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');dmAviso('');if(!viu){dmAviso('⚠️ Não abriu: tente de novo ou use o dash');setTimeout(()=>dmAviso(''),4000)}if(fechou)try{fechou(w)}catch(x){}}},300)};
   if(DM.ok||DM.erro)vai();else DM.fila.push(vai)}
 function dmAcha(w,e,cb,st){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(e.date+'T12:00:00'));w.carregarAgenda()}catch(x){}
   (function acha(){n++;let i=-1;try{i=(w._v2evs||[]).findIndex(v=>v.id===e.id)}catch(x){}if(i>=0)return cb(i);if(n<40)setTimeout(acha,400);else if(st)st.textContent='⚠️ Não achei a reunião no dash'})()}
 // ✏️ 08/12/2026 (pedido: "quero mudar os dados aqui dentro"): a ficha da reunião do dash (a mesma do dash, que salva campo a campo na planilha) abre em modo de edição por cima do painel
+// a busca é a do próprio dash (leadDoEvento: telefone, e-mail, Instagram, nome e data, na planilha inteira)
+// ⚡ 08/12/2026 (pedido: "quero que a mudança seja na hora"): quando a janela do dash fecha, o painel lê a reunião como ficou no dash
+// e chama window.aoMudarReuniao(novo, antigo) da página, que atualiza os números, a ficha e a agenda na mesma hora
+function dmIso(d){return d&&d.getFullYear?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
+function dmReu(w,r){let t='';try{t=w.ldTel8(r.telefone)}catch(e){t=String(r.telefone||'').replace(/\D/g,'').slice(-8)}
+  return {t,dt:dmIso(r.date),nm:r.nome||'',s:r.status||'',c:r.closer||'',q:r.sdr||'',p:r.produto||'',vl:+r.valor||0,fp:r.forma||'',og:r.origem||'',ob:r.obs||''}}
+function dmMudou(w,r,old){if(!r||!window.aoMudarReuniao)return;try{window.aoMudarReuniao(dmReu(w,r),old)}catch(e){console.error(e)}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dedit]');if(!b)return;ev.preventDefault();ev.stopPropagation();const x=(window._dEd||[])[+b.dataset.dedit];if(!x)return;
-  const nN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim(),dref=x.dt?x.dt.slice(8,10)+'/'+x.dt.slice(5,7)+'/'+x.dt.slice(0,4):'';
   try{const fx=document.getElementById('ficha');if(fx)fx.hidden=true}catch(e){}
-  dashUsa((w,st)=>{let n=0;(function vai(){n++;const R=w._v2reg||[];let i=-1;
-      const t8=r=>{try{return w.ldTel8(r.telefone)}catch(e){return String(r.telefone||'').replace(/\D/g,'').slice(-8)}},dr=r=>{try{return w.v2dataRef(r)}catch(e){return ''}};
-      if(x.t)i=R.findIndex(r=>t8(r)===x.t&&(!dref||dr(r)===dref));if(i<0&&x.t)i=R.findIndex(r=>t8(r)===x.t);if(i<0&&x.n)i=R.findIndex(r=>nN(r.nome)===nN(x.n)&&(!dref||dr(r)===dref));
-      if(i>=0){try{w.abrirLead(i);setTimeout(()=>{try{if(!w._modoEdicao)w.alternarEdicao()}catch(e){}},250)}catch(e){st.textContent='⚠️ Não abriu a ficha no dash'}return}
-      if(n<30)return setTimeout(vai,500);st.textContent='⚠️ Não achei esta reunião na planilha do dash'})()})},true);
+  let reg=null,old=null;
+  dashUsa((w,st)=>{const abre=r=>{reg=r;old=dmReu(w,r);const k=w.v2reg(r);w.abrirLead(k);setTimeout(()=>{try{if(!w._modoEdicao)w.alternarEdicao()}catch(e){}},250)};
+    const busca=evx=>{let n=0;(function vai(){n++;let r=null;try{if(w.V2&&w.V2.rows&&w.V2.rows.length)r=w.leadDoEvento(evx)}catch(e){}
+      if(r){try{abre(r)}catch(e){st.textContent='⚠️ Não abriu a ficha no dash'}return}if(n<30)return setTimeout(vai,500);st.textContent='⚠️ Não achei esta reunião na planilha do dash'})()};
+    if(x.ev&&x.ev.id)dmAcha(w,x.ev,i=>busca(w._v2evs[i]),{set textContent(t){busca(x.ev)}});else busca(x.ev||{title:x.n,tel8:x.t,date:x.dt})},
+   w=>dmMudou(w,reg,old))},true);
 function dashOv(url,pronto,fechou){let ov=document.getElementById('dashov');
   if(!document.getElementById('dashov-css')){const s=document.createElement('style');s.id='dashov-css';s.textContent=`#dashov{position:fixed;inset:0;z-index:9999;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;animation:dz-fade .2s ease both}
 #dashov .dov{width:min(1200px,100%);height:min(92vh,980px);background:#0b0f14;border:1px solid rgba(150,255,215,.16);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:dz-sobe .3s cubic-bezier(.2,.8,.2,1) both}
