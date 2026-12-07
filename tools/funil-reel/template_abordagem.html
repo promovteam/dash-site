@@ -416,6 +416,7 @@ h1{font-size:clamp(30px,4.6vw,54px)}
 .mtm{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--border)}.mtm.on{border-color:rgba(34,201,131,.5);box-shadow:inset 0 0 0 1px rgba(34,201,131,.25)}
 .mtm-h{display:flex;align-items:center;gap:10px}.mtm-h>div{flex:1;min-width:0}.mtm-h b{display:block;font-size:15px}.mtm-h small{color:var(--text2);font-size:12px}.mtm-s{font:700 11.5px Inter,sans-serif;padding:3px 9px;border-radius:999px;white-space:nowrap}.mtm-s.ok{background:rgba(34,201,131,.15);color:#3ef0a8}.mtm-s.mei{background:rgba(255,209,102,.15);color:#ffd166}.mtm-s.atr{background:rgba(255,107,107,.15);color:#ff8a8a}
 .mtm-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.mtm-l{display:flex;align-items:center;gap:8px}.mtm-l .an{width:46px;height:46px;flex:none}.mtm-l span{display:block;font-size:12px;color:var(--text2)}.mtm-l b{font-size:14px;font-variant-numeric:tabular-nums}.mtm-l b small{color:var(--text2);font-weight:500}
+.pdat{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:4px}.pdat label{font-size:13px;color:var(--text2);display:inline-flex;gap:6px;align-items:center}.pdat input{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:6px 8px;font:inherit;color-scheme:dark;cursor:pointer}
 .rkcal{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:4px}.rkcal label{font-size:13px;color:var(--text2);display:inline-flex;gap:6px;align-items:center}.rkcal input{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:6px 10px;font:14px Inter,sans-serif;color-scheme:dark}
 /* 📺 modo TV do ranking */
 #tvh{display:none}html:not(.tv) #tvnv{display:none!important}html.tv .wrap>:not(.tv-vis):not(#tvh){display:none!important}html.tv .tv-vis{display:flex!important}
@@ -655,7 +656,12 @@ P.forEach((p,i)=>{if(p.u)IDX['@'+p.u.toLowerCase()]=i;const t=PV.t8(p);if(t)IDX[
 const leadDe=a=>{let i=a.k?IDX[a.k]:undefined;if(i==null&&a.t)i=IDX['t'+a.t];if(i==null&&a.c)i=IDX['c'+a.c];return i==null?null:P[i]};
 const S={per:'7',quem:'',busca:'',f:''};
 const PER=[['0','Hoje'],['7','7 dias'],['30','30 dias'],['','Tudo']];
-const ini=()=>{if(!S.per)return 0;const d=new Date();d.setHours(0,0,0,0);return d.getTime()-Number(S.per)*86400000+(S.per==='0'?0:86400000)};
+// 📅 08/12/2026 (pedido: "coloque filtro de data"): além de Hoje/7/30/Tudo, um período escolhido no calendário (S.per='per', S.de, S.ate)
+const fimT=()=>S.per==='per'&&S.ate?new Date(S.ate+'T00:00:00').getTime()+864e5:Infinity;
+const perNome=()=>S.per==='per'?(S.de&&S.ate?S.de.slice(8,10)+'/'+S.de.slice(5,7)+' a '+S.ate.slice(8,10)+'/'+S.ate.slice(5,7):'período'):(PER.find(p=>p[0]===S.per)||['',''])[1];
+const perChips=()=>PER.map(([k,t])=>`<button type="button" class="chip${S.per===k?' on':''}" data-per="${k}">${t}</button>`).join('')+`<button type="button" class="chip${S.per==='per'?' on':''}" data-per="per">📅 Escolher período</button>`
+  +(S.per==='per'?`<span class="pdat"><label>de <input type="date" data-pd="de" value="${S.de||''}"></label><label>até <input type="date" data-pd="ate" value="${S.ate||''}"></label></span>`:'');
+const ini=()=>{if(S.per==='per')return S.de?new Date(S.de+'T00:00:00').getTime():0;if(!S.per)return 0;const d=new Date();d.setHours(0,0,0,0);return d.getTime()-Number(S.per)*86400000+(S.per==='0'?0:86400000)};
 const EST=p=>p&&p.e?{mql:!!p.e[2],marc:!!p.e[4],apar:!!p.e[5],vend:!!p.e[6],vl:p.e[6]?((p.rv||{}).vl||0):0}:{mql:false,marc:false,apar:false,vend:false,vl:0};
 // cada abordagem: "Assumir" do painel (pn), mensagem pelo Lead Center (lc) ou reunião marcada pelo SDR na aba Vendas (rm)
 const CAT={pn:'🙋 Assumiu pelo painel',lc:'💬 Mensagem pelo Lead Center',rm:'📅 Marcou a reunião',rmc:'🤝 Reunião que você atendeu'};
@@ -770,8 +776,8 @@ const marcou=x=>!!x.a.mc&&!/^remarcad/i.test(String(x.a.s||'').trim());
 function base(){const t0=ini(),vis=new Set();
   const vivo=PV.lista().map(a=>({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p:leadDe(a)}));
   // 03/12/2026: a reunião marcada no período conta no período, mesmo que o lead tenha sido assumido antes (como "Marcou no período" do dash)
-  vivo.forEach(x=>{if(x.a.t&&x.ts>=t0)vis.add(x.a.q+'|'+x.a.t)});
-  A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0).sort((x,y)=>y.ts-x.ts)}
+  const t1=fimT();vivo.forEach(x=>{if(x.a.t&&x.ts>=t0&&x.ts<t1)vis.add(x.a.q+'|'+x.a.t)});
+  A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0&&x.ts<t1).sort((x,y)=>y.ts-x.ts)}
 const nomeX=x=>x.p?(x.p.n||(x.p.u?'@'+x.p.u:'')):(x.a.nm||(x.a.t?'Telefone final '+x.a.t.slice(-4):(x.a.k||'lead')));
 // ☀️ seu dia (closer): o que fazer hoje, no topo da página
 function hoje(){const eu=PV.eu(),el=document.getElementById('hoje');if(eu==='Admin'){el.innerHTML='';return}if(!temVenda(eu)){hojePre(el,eu);return}
@@ -1233,7 +1239,7 @@ const ETF={pre:[['ab','Abordados',()=>true],['resp','Responderam',respondeu],['m
   cl:[['reu','Reuniões',()=>true],['apar','Compareceu',x=>!!(x.a.a||x.a.v)],['vend','Comprou',x=>!!x.a.v]]};
 const FCOR={ab:'#c9d1d3',reu:'#c9d1d3',resp:'#6ea8ff',marc:'#ffd166',apar:'#f6a350',vend:'#19c37d'},FW={5:[100,86,72,58,46],4:[100,84,68,54],3:[100,78,58]};
 const modos=q=>{const m=[];if(temPre(q)||!temVenda(q))m.push('pre');if(temVenda(q))m.push('cl');return m};
-function funItens(q,m){if(m!=='cl')return A.filter(x=>x.a.q===q);const a=d0(),h=diaIso(Date.now());
+function funItens(q,m){if(m!=='cl')return A.filter(x=>x.a.q===q);const a=d0(),h=S.per==='per'&&S.ate?S.ate:diaIso(Date.now());
   return HIST.filter(x=>x.a.c&&pn1(x.a.c)===pn1(q)&&x.a.dt&&(!a||x.a.dt>=a)&&x.a.dt<=h).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||''))}
 const funVl=(I,m)=>I.reduce((s,x)=>s+(m==='cl'?(x.a.v?x.a.vl||0:0):estX(x).vl),0);
 function funHtml(q,m,mini){const I=funItens(q,m),E=ETF[m],ns=E.map(([,,f])=>I.filter(f).length),W=FW[E.length];
@@ -1248,12 +1254,12 @@ function quemTem(x){const p=x.p,t=x.a.t||(p?PV.t8(p):''),c=(x.cat!=='rm'&&x.a.c)
 const comDono=(x,g)=>{const h=quemTem(x);return Object.assign({},x,{_g:g},h?{dono:h.q===PV.eu()?'você':h.q,_q:h.q,fim:h.fim}:{dono:'',livre:1})};
 const eraDe=a=>(String(a.o||'').match(/era de (.+?)\)/)||[])[1]||'';
 // 🙋 com a pessoa agora (no prazo; soma = "No prazo agora" da Carteira) × 🤝 o que ela fez para outros (reuniões no período; passados e recuperados: agora)
-function grupos(q){const I=meusItens(q),pq=pn1(q),t0=ini(),a=d0(),h=diaIso(Date.now()),vivo=z=>({a:z,cat:z.o==='lead center'?'lc':'pn',ts:new Date(z.em).getTime()||0,p:leadDe(z)});
+function grupos(q){const I=meusItens(q),pq=pn1(q),t0=ini(),t1=fimT(),a=d0(),h=S.per==='per'&&S.ate?S.ate:diaIso(Date.now()),vivo=z=>({a:z,cat:z.o==='lead center'?'lc':'pn',ts:new Date(z.em).getTime()||0,p:leadDe(z)});
   const C=I.filter(x=>!x.pm),G=(k,rot,L,cls)=>[k,rot,L.map(x=>comDono(x,k)),cls||''];
   const com=[G('ab','🙋 Abordados no painel',C.filter(x=>x.cat==='pn'&&!eraDe(x.a))),G('lc','💬 Mensagem pelo Lead Center',C.filter(x=>x.cat==='lc')),G('rc','↔️ Recebidos de outra pessoa',C.filter(x=>x.cat==='pn'&&!!eraDe(x.a))),
     G('rm','📅 Reuniões marcadas',C.filter(x=>x.cat==='rm'&&!x.cl)),G('cl','🤝 Reuniões atendidas (não comprou)',C.filter(x=>!!x.cl))];
   const fx=G('fx','♾️ Ficam de vez (venda, entrada, bloqueio)',I.filter(x=>x.pm),'fx');
-  const out=[G('marq','📅 Reuniões marcadas para closers',HIST.filter(x=>x.a.q===q&&x.a.c&&pn1(x.a.c)!==pq&&x.ts>=t0&&marcou(x))),
+  const out=[G('marq','📅 Reuniões marcadas para closers',HIST.filter(x=>x.a.q===q&&x.a.c&&pn1(x.a.c)!==pq&&x.ts>=t0&&x.ts<t1&&marcou(x))),
     G('pas','↔️ Passados para outra pessoa',PV.lista().filter(z=>eraDe(z)===q&&z.q!==q).map(vivo)),
     G('rec','♻️ Desqualificou e outro recuperou',PV.lista().filter(z=>z.rd===q&&z.q!==q).map(vivo)),
     G('aten','🤝 Reuniões de SDRs atendidas',temVenda(q)?HIST.filter(x=>x.a.q&&x.a.c&&pn1(x.a.c)===pq&&x.a.q!==q&&(x.a.a||x.a.v)&&x.a.dt&&(!a||x.a.dt>=a)&&x.a.dt<=h):[])].map(g=>(g[3]='out',g));
@@ -1308,8 +1314,8 @@ function editarMeta(q){const mt=(PV.metas()||{})[q]||{periodo:'semana'};document
   m.querySelector('#mt-ok').onclick=()=>{const g=k=>+(m.querySelector('#mt-'+k).value||0);m.querySelector('#mt-msg').textContent='Salvando…';
     PV.salvarMeta(q,{periodo:m.querySelector('#mt-per').value,abd:g('abd'),reu:g('reu'),comp:g('comp'),vend:g('vend'),fat:g('fat')},d=>{if(d.success){m.remove();try{render()}catch(e){}}else m.querySelector('#mt-msg').textContent='Não deu: '+(d.error||'erro')})}}
 function funPessoa(){const el=document.getElementById('fun'),q=SM.q;if(!el)return;if(!q){el.innerHTML='';return}
-  const eu=PV.eu(),voc=q===eu,ms=MV()?modos(q).filter(m=>m==='cl'):modos(q).filter(m=>m!=='cl'||!temPre(q)||!MV()),G=grupos(q),per=(PER.find(p=>p[0]===S.per)||['',''])[1].toLowerCase();
-  const chips=PER.map(([k,t])=>`<button type="button" class="chip${S.per===k?' on':''}" data-per="${k}">${t}</button>`).join('');
+  const eu=PV.eu(),voc=q===eu,ms=MV()?modos(q).filter(m=>m==='cl'):modos(q).filter(m=>m!=='cl'||!temPre(q)||!MV()),G=grupos(q),per=perNome().toLowerCase();
+  const chips=perChips();
   const fun=ms.map(m=>{const I=funItens(q,m),vl=funVl(I,m),nv=I.filter(m==='cl'?ETF.cl[ETF.cl.length-1][2]:x=>estX(x).vend).length;
     return (ms.length>1?`<p class="fun-m">${m==='cl'?ic('users')+' Como closer':ic('target')+' Pré-venda'}</p>`:'')+funHtml(q,m)+`<p class="fun-v">${ic('coin')}${nv?`<b>${brl(vl)}</b> em ${fmt(nv)} ${nv===1?'venda':'vendas'}`:'Nenhuma venda '+(per==='tudo'?'ainda':'em '+per)}</p>`}).join('');
   const com=G.com.filter(g=>g[2].length),out=G.out.filter(g=>g[2].length);
@@ -1322,8 +1328,8 @@ function funPessoa(){const el=document.getElementById('fun'),q=SM.q;if(!el)retur
     <p class="nota">Reuniões: ${esc(per)}. Passados e recuperados: o que está com a outra pessoa agora. Toque para ver com quem está cada lead.</p></div></div>`}
 // 👥 Admin: um cartão por pessoa com o funil pequeno (clicável), o que está com ela e o que fez para outros
 function timeFun(){const sec=document.getElementById('tf-sec');sec.hidden=PV.eu()!=='Admin';if(sec.hidden)return;
-  const RT={sdr:'🎯 SDR',ss:'💬 Social selling',closer:'🤝 Closer'},per=(PER.find(p=>p[0]===S.per)||['',''])[1].toLowerCase();
-  document.getElementById('tf-per').innerHTML=PER.map(([k,t])=>`<button type="button" class="chip${S.per===k?' on':''}" data-per="${k}">${t}</button>`).join('');
+  const RT={sdr:'🎯 SDR',ss:'💬 Social selling',closer:'🤝 Closer'},per=perNome().toLowerCase();
+  document.getElementById('tf-per').innerHTML=perChips();
   document.getElementById('tf').innerHTML=Object.keys(M.papeis||{}).map(q=>{const ms=modos(q),G=grupos(q);
     return `<div class="tf"><div class="tf-h"><b>${esc(q)}</b><span class="tf-r">${papeis(q).map(p=>`<span>${esc((RT[p]||p).replace(/^\S+\s/,''))}</span>`).join('')}</span></div>`
       +ms.map(m=>{const I=funItens(q,m),nv=I.filter(ETF[m][ETF[m].length-1][2]).length;return (ms.length>1?`<p class="fun-m">${m==='cl'?ic('users')+' Como closer':ic('target')+' Pré-venda'}</p>`:'')+funHtml(q,m,1)+(nv?`<p class="fun-v">${ic('coin')}<b>${brl(funVl(I,m))}</b> em ${fmt(nv)} ${nv===1?'venda':'vendas'}</p>`:'')}).join('')
@@ -1331,7 +1337,7 @@ function timeFun(){const sec=document.getElementById('tf-sec');sec.hidden=PV.eu(
       <button type="button" class="ab tf-ver" data-vq="${esc(q)}">Ver os leads de ${esc(q.split(' ')[0])} <span class="chv" style="transform:rotate(90deg)">${ic('chev')}</span></button></div>`}).join('')}
 // abre a lista (modal) de uma etapa do funil ou de um grupo; refeita a cada atualização do robô
 function abrirCj(mk,f){S.cj=mk;S.quem='';S.dono='';S.f=f||'';S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden'}
-function cjFun(q,m){return ()=>{const per=(PER.find(p=>p[0]===S.per)||['',''])[1].toUpperCase();return {tit:(q===PV.eu()?'Seu funil':'Funil de '+q),kick:(m==='cl'?'COMO CLOSER':'PRÉ-VENDA')+' · '+per,itens:funItens(q,m).map(x=>comDono(x,'')),fs:ETF[m]}}}
+function cjFun(q,m){return ()=>{const per=perNome().toUpperCase();return {tit:(q===PV.eu()?'Seu funil':'Funil de '+q),kick:(m==='cl'?'COMO CLOSER':'PRÉ-VENDA')+' · '+per,itens:funItens(q,m).map(x=>comDono(x,'')),fs:ETF[m]}}}
 function cjGrp(q,gg){return ()=>{const G=grupos(q),L=gg==='com'?G.com.concat([G.fx]):G.out,voc=q===PV.eu();
   return {tit:gg==='com'?(voc?'Com você agora':'Com '+q+' agora'):(voc?'Você fez para outros':q+' fez para outros'),kick:gg==='com'?'AGORA':'PARA OUTROS',itens:L.flatMap(g=>g[2]),fs:[gg==='com'?['','No prazo',x=>x._g!=='fx']:['','Todos',()=>true]].concat(L.filter(g=>g[2].length).map(([k,rot])=>[k,rot.replace(/ \(.*\)$/,''),x=>x._g===k]))}}}
 function render(){
@@ -1362,7 +1368,7 @@ function render(){
       return cardHtml({fx:'dq:'+ix,u:p.u||'',nome:p.n||x.nm||'lead',sub:x.t?'tel. final '+esc(x.t.slice(-4)):'',tags:[`<span class="t no">🚫 ${esc(x.mo)}</span>`,`<span class="t">por ${esc(x.q)} · ${PV.quando(x)}</span>`].concat(p.org?[`<span class="t">📍 ${esc(p.org)}</span>`]:[]),reu:reuInfo(p.rv),ct:p.ct,ch:null})
         .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,PV.eu()==='Admin'?'':`<button type="button" class="ab ok" data-rec="${ix}">♻️ Recuperar</button>`).replace(p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join(''):'<p class="vazio">Ninguém desqualificado.</p>'}catch(e){}
   document.getElementById('h-sub').textContent='DADOS DE '+String(M.at||'').toUpperCase()+' · “ABORDEI” AO VIVO';
-  document.getElementById('per').innerHTML=PER.map(([k,t])=>`<button type="button" class="chip${S.per===k?' on':''}" data-per="${k}">${t}</button>`).join('');
+  document.getElementById('per').innerHTML=perChips();
   const av=document.getElementById('aviso');
   av.innerHTML=PV.ok()?'':`<div class="aviso">${PV.erro()?'⚠️ Sem conexão com o registro do “Assumir” agora ('+esc(PV.erro())+'). Os leads que você pegou no Assumir podem não aparecer; a página tenta de novo sozinha.':'Carregando as abordagens do time…'}</div>`;
   const c={n:0,pn:0,lc:0,rm:0,mql:0,marc:0,apar:0,vend:0,vl:0};
@@ -1411,7 +1417,7 @@ function resumo(){const sec=document.getElementById('res-sec');sec.hidden=PV.eu(
     T('sr')?`<button type="button" class="chip r" data-rq="*sr">${ic('chat')}${T('sr')} sem resposta do lead</button>`:'',
     zz.length?`<span class="chip r">${ic('moon')}Sem abordar hoje: ${zz.map(r=>esc(r.q)).join(', ')}</span>`:`<span class="chip">${ic('check')}Toda a pré-venda abordou hoje</span>`].join('')
     +R.map(r=>[r.q,ritmoMeta(r.q)]).filter(([,m])=>m&&m.rit==='atr').map(([q,m])=>`<button type="button" class="chip r" data-vq="${esc(q)}">${ic('target')}${esc(q)} atrás da meta ${esc(m.per)}</button>`).join('');
-  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—',per=(PER.find(p=>p[0]===S.per)||['',''])[1].toLowerCase();
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—',per=perNome().toLowerCase();
   const c={marc:0,apar:0,vend:0};A.forEach(x=>{const e=estX(x);['marc','apar','vend'].forEach(k=>{if(e[k])c[k]++})});
   const ab=A.filter(x=>x.cat!=='rm'),abR=ab.filter(x=>estX(x).marc).length;
   document.getElementById('res-sub').textContent=`Hoje: ${fmt(T('hoje'))} abordage${T('hoje')===1?'m':'ns'}. Em ${per}: ${ab.length?pct(abR,ab.length)+' dos “Assumir” e Lead Center já têm reunião; ':''}das reuniões, ${pct(c.apar,c.marc)} compareceram e ${pct(c.vend,c.apar)} das que compareceram compraram. Toque numa pessoa para ver e transferir os leads dela.`;
@@ -1430,7 +1436,7 @@ function lista(){
   if(cj){const f=cj.fs.find(z=>z[0]===S.f);if(f)X=X.filter(f[2])}
   else if(!S.dono&&FLF[S.f])X=X.filter(FLF[S.f]);
   if(b)X=X.filter(x=>(nomeX(x)+' '+((x.p||{}).u||'')+' '+(x.a.t||'')).toLowerCase().includes(b));
-  document.getElementById('m-kick').textContent=fmt(X.length)+(X.length===1?' LEAD':' LEADS')+(cj?' · '+cj.kick:S.dono?' · CARTEIRA ATUAL':' · '+(PER.find(p=>p[0]===S.per)||['',''])[1].toUpperCase());
+  document.getElementById('m-kick').textContent=fmt(X.length)+(X.length===1?' LEAD':' LEADS')+(cj?' · '+cj.kick:S.dono?' · CARTEIRA ATUAL':' · '+perNome().toUpperCase());
   document.getElementById('ltit').textContent=cj?cj.tit:TODOS[S.dono]?TODOS[S.dono][0]:S.dono||S.quem;
   const max=400;X=X.slice(0,max);
   window._lista=X.map(x=>x.p||{u:'',n:nomeX(x),e:null,ct:null,t8:x.a.t});
@@ -1515,12 +1521,12 @@ document.addEventListener('click',ev=>{
   if(b.dataset.mr!==undefined){SM.r=b.dataset.mr;SM.f='';SM.n=30;meus();return}
   if(b.dataset.mf!==undefined){SM.f=b.dataset.mf;SM.n=30;meus();return}
   if(b.dataset.mais){SM.n+=30;meus();return}
-  if(b.dataset.per!==undefined){S.per=b.dataset.per;render();return}
+  if(b.dataset.per!==undefined){S.per=b.dataset.per;if(S.per==='per'&&!S.de){const h=new Date(),i0=x=>x.toLocaleDateString('sv-SE');S.de=i0(new Date(h.getFullYear(),h.getMonth(),1));S.ate=i0(h)}render();return}
   if(b.dataset.fl!==undefined){S.f=b.dataset.fl;lista();return}
   if(b.dataset.ch!==undefined){PV.clique(b);return}
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.fz[data-fx]')){e.preventDefault();e.target.click();return}const fi=document.getElementById('ficha');if(e.key==='Escape'&&fi&&!fi.hidden){fi.hidden=true;return}if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar()});
-document.addEventListener('change',e=>{if(e.target.id==='rk-de'||e.target.id==='rk-ate'){RK[e.target.id==='rk-de'?'de':'ate']=e.target.value;if(RK.de&&RK.ate&&RK.de>RK.ate){const t=RK.de;RK.de=RK.ate;RK.ate=t}ranking()}});
+document.addEventListener('change',e=>{const pd=e.target.dataset&&e.target.dataset.pd;if(pd&&e.target.value){S[pd]=e.target.value;if(S.de&&S.ate&&S.de>S.ate){const t=S.de;S.de=S.ate;S.ate=t}render();return}if(e.target.id==='rk-de'||e.target.id==='rk-ate'){RK[e.target.id==='rk-de'?'de':'ate']=e.target.value;if(RK.de&&RK.ate&&RK.de>RK.ate){const t=RK.de;RK.de=RK.ate;RK.ate=t}ranking()}});
 document.getElementById('lv-busca').addEventListener('input',e=>{clearTimeout(SL._bt);SL._bt=setTimeout(()=>{SL.b=e.target.value;SL.q=24;livres()},200)});
 document.getElementById('meus-busca').addEventListener('input',e=>{clearTimeout(SM._bt);SM._bt=setTimeout(()=>{SM.b=e.target.value;SM.n=60;meus()},200)});   // 🔍 lupa da base
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
