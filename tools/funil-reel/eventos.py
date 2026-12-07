@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import datetime
 import build as B
 import canal as C
+import central
 
 MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -47,6 +48,7 @@ def mes_ed(nome, d2):
 
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
+    CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
     hoje = datetime.now(B.BRT); h0 = datetime(hoje.year, hoje.month, hoje.day, tzinfo=B.BRT).timestamp()
     dia0 = lambda d: datetime(d.year, d.month, d.day, tzinfo=B.BRT).timestamp()
     ed = {}
@@ -121,6 +123,10 @@ def montar(F, senha):
              'tp': (r.get('Temperatura') or '').strip(), 'pr': pres, 'gz': 1 if B.norm(r.get('Grupo WhatsApp')) == 'sim' else 0,
              'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '',
              'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
+        cx = CX.get(E['k'], {}).get(t8) if t8 else None
+        if cx:
+            o['cx'] = cx
+            if cx.get('pr') and not o['pr']: o['pr'] = '1'
         out.append({k: v for k, v in o.items() if v not in (None, '', 0, [])} | {'e': o['e'], 'ed': o['ed']})
     for r in linhas:
         if r.get('Programa') not in ('ILD', 'WLD'): continue
