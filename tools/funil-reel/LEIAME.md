@@ -84,3 +84,8 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 ## Eventos: números do Lovable (06/12/2026)
 - `eventos.py`: o funil segue o Funil do workshop da Gestão de funis do dash (Inscritos › Presentes no 1º dia › Presentes no dia do pitch › Aplicaram › Marcada › Realizada › Compareceu › Entrou). Evento de 1 dia (ex.: "Dezembro 2026 (Sábado)") tem uma etapa de presença só e é uma edição separada.
 - `LOVABLE` (eventos.py): presença por dia e aplicações (total, pagas) de cada edição, lidas do banco do Lovable "Workshop - Central de Métricas e eventos" (tabelas workshops, classes, participant_attendance, interview_applications). A planilha "Workshop (Lovable)" não tem a presença desde agosto e está atrás nas aplicações. Atualize a tabela depois de cada edição (consulta: presentes distintos por aula; aplicações por workshop, pagas = purchased_at preenchido).
+
+## 07/12/2026: agenda e ranking na TV
+- Agenda (aba Venda): na ficha da reunião, botões de status (Vendido, Não vendido, Entrada, Bloqueio, No-show, Agendada). Eles abrem o dash por cima e usam a própria função do dash (`mudarStatusEvento`), que grava na agenda e na planilha e abre o formulário de envio das informações.
+- Agenda: clicar num horário livre da grade abre a escolha do tipo de reunião do dash (`abrirTipoV2`) já com o closer, o dia e a hora. O botão "📅 Escolher dia" abre o calendário.
+- Ranking: só no modo TV (`funil-abordagem/#tv`), na aba "🏆 Ranking" do Time. Ele troca sozinho a cada 15 s entre pré-venda e closers, e entre dia, semana e mês. Clicar na tela liga a tela cheia. O ranking saiu das páginas Pré-venda e Venda.
