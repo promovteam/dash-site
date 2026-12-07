@@ -3089,7 +3089,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-07-1304';
+var VERSAO_DASH = '2026-12-07-1312';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -36807,6 +36807,29 @@ function rkoConvHtml(n, base, mql, curto) {   // curto = no pódio: só o ícone
     + '<span class="f" title="preencheram o formulário"><small>📝' + r('Formulário') + '</small><b>' + rkoN(base) + '</b><em>' + (n ? rkoPct(base, n) + '%' : '—') + '</em></span><i aria-hidden="true">›</i>'
     + '<span class="m" title="MQL (marcou algum investimento)"><small>🏅' + r('MQL') + '</small><b>' + rkoN(mql) + '</b><em>' + (base ? rkoPct(mql, base) + '%' : '—') + '</em></span></div>';
 }
+// 📋 07/12/2026 (Bruno): resumo do período filtrado no topo do ranking — posts (vídeo, carrossel, total), leads, seguidores e alcance
+function rkoResumoHtml(D) {
+  var ps = (IGO.posts || []).filter(function(p) { return p.date && p.date.getTime() >= D.ini && p.date.getTime() < D.fim; });
+  var nV = ps.filter(function(p) { return p.tipo === 'VIDEO'; }).length, nC = ps.filter(function(p) { return p.tipo === 'CAROUSEL_ALBUM'; }).length, nF = ps.length - nV - nC;
+  var leads = 0, mql = 0, base = 0; RKO_CFG.funis.forEach(function(f) { var F = D.funis[f.k]; if (F) { leads += F.n || 0; mql += F.mql || 0; base += F.base || 0; } });
+  var alc = 0, vw = 0; ps.forEach(function(p) { var o = IGM[rkoBioLink(p.link)]; if (o) { alc += o.al || 0; vw += o.vw || 0; } });
+  var E = rkoSegVideos(D), carr = 0, carrN = 0; ps.forEach(function(p) { if (p.tipo === 'VIDEO') return; var v = segDe(p.link); if (v != null) { carr += v; carrN++; } });
+  var di = function(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }, perfil = null, liq = 0, tem = 0;
+  try { if (SGD.carregado) { for (var t = D.ini; t < Math.min(D.fim, Date.now() + 864e5); t += 864e5) { var x = SGD.dias[di(t + 432e5)]; if (x) { tem++; liq += x.g || 0; if (x.seg) perfil = x.seg; } } } else sgdCarregar(); } catch (e) {}
+  var um = function(v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); };
+  var q = function(rot, val, sub, cor) { return '<div class="rko-res-q"' + (cor ? ' style="--c:' + cor + '"' : '') + '><span>' + rot + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+  return '<style>.rko-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}.rko-res-q{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;border-top:3px solid var(--c,rgba(255,255,255,.12))}.rko-res-q span{font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)}.rko-res-q b{font-size:1.45rem;font-weight:800;line-height:1.1}.rko-res-q small{font-size:.7rem;color:var(--text2)}</style>'
+    + '<div class="rko-res" aria-label="Resumo do período">'
+    + q('Posts no período', rkoN(ps.length), rkoN(nV) + ' vídeos · ' + rkoN(nC) + ' carrosséis' + (nF ? ' · ' + rkoN(nF) + ' fotos' : ''), '#f6a350')
+    + q('🎬 Vídeos', rkoN(nV), nV && ps.length ? Math.round(nV / ps.length * 100) + '% dos posts' : '', '#ff6b9a')
+    + q('🖼️ Carrosséis', rkoN(nC), nC && ps.length ? Math.round(nC / ps.length * 100) + '% dos posts' : '', '#6ea8ff')
+    + q('Leads gerados', rkoN(leads), (ps.length ? um(leads / ps.length) + ' por post · ' : '') + rkoN(mql) + ' MQL', '#3ddc97')
+    + q('👥 Seguidores ganhos', SGD.carregado && tem ? rkoN(E.ok ? E.bruto : 0) : '…', SGD.carregado && tem ? 'novos no perfil · saldo ' + (liq >= 0 ? '+' : '') + rkoN(liq) + ' (com quem deixou de seguir)' : 'lendo os seguidores por dia', '#c4b5fd')
+    + q('👥 Pelos carrosséis', SEGP.ok ? rkoN(carr) : '…', carrN ? 'exato do Instagram · ' + rkoN(carrN) + ' com número (7 dias)' : 'chega 7 dias depois do post', '#6ea8ff')
+    + q('👥 Pelos vídeos', E.ok ? '~' + rkoN(E.resto) : '…', 'estimativa: novos − carrosséis', '#ff6b9a')
+    + q('👁 Alcance dos posts', alc ? rkoN(alc) : '—', (vw ? rkoN(vw) + ' visualizações' : '') + (perfil ? (vw ? ' · ' : '') + 'perfil com ' + rkoN(perfil) + ' seguidores' : ''), '#5eead4')
+    + '</div>';
+}
 function rkoGeralHtml(D) {
   var lista = Object.keys(RKO_CFG.pessoas).map(function(q) {
     var n = 0, meta = 0, hoje = 0, mql = 0, base = 0, partes = [];
@@ -37252,7 +37275,7 @@ function renderRankOrg() {
     + '<input type="date" id="rko-ate" value="' + (RKO.ate || '') + '" style="background:transparent;color:var(--text);border:0;font:inherit;font-size:.74rem;color-scheme:dark"><button type="button" class="chart-chip" onclick="rkoPerCustom()">Aplicar</button></span>'
     + (D.custom ? '<small style="color:var(--text2);margin-left:auto">' + D.rot + ' · ' + D.dias + ' dias · metas proporcionais (' + (Math.round(D.dias / 30 * 10) / 10).toString().replace('.', ',') + '× a do mês)</small>' : '') + '</div>';
   if (D.custom ? D.ini < EVO_INI_T : RKO.mes < RKO_INICIO) h += '<div class="rko-aviso">' + (D.custom ? 'Este período começa antes de ' + rkoMesRot(RKO_INICIO) + ', quando o ranking começou: até lá as palavras ainda não eram de cada pessoa, e “Plano”, “Zoom” e “Evento” não eram lidas. Use como referência.</div>' : 'O ranking começou em ' + rkoMesRot(RKO_INICIO) + '. Antes disso as palavras ainda não eram de cada pessoa, e “Plano”, “Zoom” e “Evento” não eram lidas: este mês serve só de referência.</div>');
-  h += rkoGeralHtml(D);
+  h += rkoResumoHtml(D) + rkoGeralHtml(D);
   if (!D.custom && RKO.mes === atual) { try { h += rkoProducaoHtml(); } catch (eP) {} }
   h += '<div class="rko-sec"><h3>Meta do time por funil</h3><span class="rko-meta">a régua enche até a meta G</span></div><div class="rko-funis">' + RKO_CFG.funis.map(function(f) { return rkoFunilHtml(D, f); }).join('') + '</div>';
   if (!D.custom) { try { h += rkoRitmoHtml(D); } catch (eRt) {} }
