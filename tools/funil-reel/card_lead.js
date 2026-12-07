@@ -176,3 +176,10 @@ setTimeout(()=>{try{document.querySelectorAll('[data-legor]').forEach(e=>e.inner
 // 💬 05/12/2026: a data da última mensagem no Lead Center (do lead ou do time), quando o robô tem (leads assumidos ou com conversa do time)
 function ultMsgLC(ct){try{const m=String((ct||{}).lk||'').match(/\/contacts\/([^/?#]+)/),r=m&&typeof PV!=='undefined'&&PV.respC?PV.respC(m[1]):null;if(!r||!(r[0]||r[1]))return '';const t=Math.max(r[0]||0,r[1]||0),d=new Date(t);
   return '💬 última mensagem '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')+(r[0]&&r[0]>=(r[1]||0)?' (do lead)':' (do time)')}catch(x){return ''}}
+// ✅ 07/12/2026 (pedido: "que dê para mudar o status aqui dentro e coloque também o envio de informações"): muda o status da reunião pela ficha.
+// Quem grava é o próprio dash (mudarStatusEvento): Google Agenda + planilha; em Vendido/Entrada/Bloqueio/Não vendido o dash abre o formulário
+// de envio das informações (venda, bloqueio, motivo) na janela por cima do painel.
+function dashStatus(w,st,e,stt){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(e.date+'T12:00:00'));w.carregarAgenda()}catch(x){}
+  (function acha(){n++;let i=-1;try{i=(w._v2evs||[]).findIndex(v=>v.id===e.id)}catch(x){}
+    if(i>=0){try{w._evAtual=w._v2evs[i];w.mudarStatusEvento(stt);st.textContent=/vendido|entrada|bloqueio/.test(stt)?'· preencha as informações e envie':'· status gravado ✓ (agenda e planilha)'}catch(x){st.textContent='· não deu: use a grade do dash'}return}
+    if(n<40)setTimeout(acha,500);else st.textContent='· não achei a reunião: abra pela grade do dash'})()}
