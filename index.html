@@ -10897,7 +10897,10 @@ function renderDisparos() {
   el.innerHTML = h;
 }
 
+// 👥 seguidores do post orgânico do cartão (chave 'POST:título|link')
+function anSeg(k) { var s0 = String(k || ''); if (s0.indexOf('POST:') !== 0) return null; return segDe(s0.slice(s0.lastIndexOf('|') + 1)); }
 function renderAnuncios() {
+  try { segpCarregar(); } catch (eS) {}
   var el = document.getElementById('an-corpo');
   if (!el) return;
   try { if (!POSTS_ORG.carregado) carregarPostsOrganicos(); } catch (ePo) {}   // capas dos posts já ao abrir a aba (28/09/2026)
@@ -11055,6 +11058,7 @@ function renderAnuncios() {
   if (AN_TIPO === 'sem') chaves = _semImagem;   // nos outros filtros os sem imagem continuam na lista, mas por ÚLTIMO (ordenação mais abaixo)
   if (AN_SO === 'mql') chaves = chaves.filter(function(k){ return an[k].mql > 0; });
   else if (AN_SO === 'venda') chaves = chaves.filter(function(k){ return an[k].vd > 0; });
+  else if (AN_SO === 'seg') chaves = chaves.filter(function(k){ return (anSeg(k) || 0) > 0; });
   else if (AN_SO === 'reuniao') chaves = chaves.filter(function(k){ return an[k].re > 0; });
   else if (AN_SO === 'agend') chaves = chaves.filter(function(k){ return an[k].ag > 0; });
   var ordFn = { vendas:function(a,b){return an[b].vd-an[a].vd||an[b].ag-an[a].ag},
@@ -11063,6 +11067,7 @@ function renderAnuncios() {
                 fat:function(a,b){return an[b].fat-an[a].fat},
                 leads:function(a,b){return an[b].n-an[a].n},
                 ped:function(a,b){return ((an[b].ig||{}).pedidos||0)-((an[a].ig||{}).pedidos||0)},
+                seg:function(a,b){return (anSeg(b)||0)-(anSeg(a)||0)},
                 gasto:function(a,b){return ((metaPor[_chaveAnuncio(b)]||{}).gasto||0)-((metaPor[_chaveAnuncio(a)]||{}).gasto||0)} }[AN_ORD_EFETIVA()] || null;
   if (ordFn) chaves.sort(ordFn);
   if (AN_TIPO !== 'sem') chaves = chaves.filter(_temImagem).concat(chaves.filter(function(k){ return !_temImagem(k); }));   // quem não tem imagem vai para o fim (Bruno 10/09/2026)
@@ -11075,7 +11080,7 @@ function renderAnuncios() {
     + '<span class="hint">o criativo que trouxe cada lead · a venda aparece no criativo mesmo quando fechou em outro funil (Gestão de funis › Valor gerado entre funis)</span><span style="flex:1;"></span>'
     + '<span class="an-fila an-ord"><span class="hint">ordenar:</span>'
     // 28/09/2026 (Bruno: "faturamento - número de vendas - reuniões - agendamentos - pedidos")
-    + [['fat','💰 Faturamento'],['vendas','Nº de vendas'],['reuni','Reuniões'],['agend','Agendamentos'],['ped','📷 Pedidos'],['leads','Leads'],['gasto','Investimento']].map(function(o){
+    + [['fat','💰 Faturamento'],['vendas','Nº de vendas'],['reuni','Reuniões'],['agend','Agendamentos'],['ped','📷 Pedidos'],['seg','👥 Seguidores'],['leads','Leads'],['gasto','Investimento']].map(function(o){
         return '<span class="chart-chip' + (_ordEf===o[0]?' on':'') + '" style="cursor:pointer;" onclick="AN_ORD=\'' + o[0] + '\';renderAnuncios();">' + o[1] + '</span>'; }).join('')
     + '</span></div>'
     + '<div class="an-filtros" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center;">'
@@ -11083,7 +11088,7 @@ function renderAnuncios() {
     + '<span class="an-fila">' + [['pago','💰 Tráfego pago'],['organico','🌱 Orgânico'],['sem','🔗 Sem imagem' + (_semImagem.length ? ' (' + _semImagem.length + ')' : '')]].map(function(o){
         return '<span class="chart-chip' + (AN_TIPO===o[0]?' on':'') + '" style="cursor:pointer;" onclick="AN_TIPO=\'' + o[0] + '\';AN_QUANTOS=40;renderAnuncios();">' + o[1] + '</span>'; }).join('') + '</span>'
     + '<span class="an-fila"><span style="width:10px;"></span>'
-    + [['','Tudo'],['mql','⭐ só com MQL'],['agend','📅 só com agendamento'],['reuniao','✅ só com reunião'],['venda','💰 só com venda']].map(function(o){
+    + [['','Tudo'],['mql','⭐ só com MQL'],['agend','📅 só com agendamento'],['reuniao','✅ só com reunião'],['venda','💰 só com venda'],['seg','👥 só com seguidores']].map(function(o){
         return '<span class="chart-chip' + (AN_SO===o[0]?' on':'') + '" style="cursor:pointer;" onclick="AN_SO=\'' + o[0] + '\';AN_QUANTOS=40;renderAnuncios();">' + o[1] + '</span>'; }).join('')
     + '</span></div>';
   // 03/10/2026 (Bruno: "sobre o valor do tráfego, consegue separar o que é diagnóstico do que é workshop?")
@@ -11186,7 +11191,10 @@ function renderAnuncios() {
                   + '<b style="color:' + cor + ';font-size:.95rem;display:block;">' + valor + '</b>'
                   + '<span style="font-size:.55rem;color:var(--text-secondary);font-weight:700;">' + rot + '</span></div>';
               };
+              var sgv = a.ig ? anSeg(k) : null;
               return (a.ig ? caixa('igPediu', a.ig.pedidos, 'PEDIDOS', '#b98aff', 'rgba(185,138,255,.1)', 'ver quem pediu diagnóstico/análise no post') : '')
+                + (a.ig ? '<div title="' + (sgv != null ? 'Seguidores que este post trouxe (Instagram, 7 dias depois do post)' : 'Sem número: Reel (o Instagram não informa) ou post com menos de 7 dias') + '" style="flex:1;text-align:center;padding:6px 3px;border-radius:9px;background:rgba(196,181,253,.1);">'
+                  + '<b style="color:#c4b5fd;font-size:.95rem;display:block;">' + (sgv != null ? sgv : '—') + '</b><span style="font-size:.55rem;color:var(--text-secondary);font-weight:700;">SEGUID.</span></div>' : '')
                 + caixa('n', a.n, 'LEADS', '#6ea8ff', 'rgba(110,168,255,.1)', 'ver os leads')
                 + caixa('mql', a.mql, 'MQL', '#f6a350', 'rgba(246,163,80,.1)', 'ver os MQL')
                 + caixa('q', a.q, 'HT', '#ff6b6b', 'rgba(255,107,107,.1)', 'ver os HT')
@@ -36372,9 +36380,33 @@ function rkoMesAndar(ch, n) { var d = new Date(+ch.slice(0, 4), +ch.slice(5, 7) 
 // Um lead pela bio entre a foto k e a k+1: peso do post = acumulado(k+1) − acumulado(k). Depois da última foto: usa a última janela.
 // =====================================================================================================
 var RKO_BIO = { snaps: null, fonte: '', ped: false, erro: '' };
+// 👥 07/12/2026 (Bruno): seguidores que cada post trouxe. Vem do Instagram (métrica "follows" do post), gravada pelo robô na aba "Conteudo D7"
+// quando o post completa 7 dias. O Instagram só informa isso para carrossel/foto: Reels ficam sem número (—). Post com menos de 7 dias: ainda sem número.
+var SEGP = { m: {}, ok: false, ped: false };
+function segpCarregar() {
+  if (SEGP.ok || SEGP.ped || typeof _ildGv !== 'function') return; SEGP.ped = true;
+  var fim = function() { SEGP.ped = false; SEGP.ok = true; _rkoMemo = {};
+    try { if (typeof telaVisivel !== 'function' || telaVisivel('s-rankorg')) renderRankOrg(); } catch (e) {}
+    try { if (document.getElementById('an-corpo') && telaVisivel('s-anuncios')) renderAnuncios(); } catch (e2) {} };
+  try {
+    _ildGv('sheet=' + encodeURIComponent('Conteudo D7'), '', function(r) {
+      try { var T = _ildTab(r), cL = T ? _ildIx(T, /^link$/) : -1, cS = T ? _ildIx(T, /^seguidores ganhos/) : -1;
+        if (T && cL >= 0 && cS >= 0) T.rows.forEach(function(x) { var c = rkoBioLink(x[cL]), v = x[cS]; if (!c || v === '' || v == null) return; SEGP.m[c] = +v || 0; }); } catch (e) {}
+      fim();
+    });
+  } catch (e) { fim(); }
+}
+function segDe(link) { var c = rkoBioLink(link); return c && Object.prototype.hasOwnProperty.call(SEGP.m, c) ? SEGP.m[c] : null; }
+function segHtml(link, tipo) {
+  var v = segDe(link);
+  if (v != null) return '<small style="display:block;font-size:.68rem;color:#c4b5fd;margin-top:1px" title="Seguidores que este post trouxe (Instagram, contado 7 dias depois do post)">👥 +' + rkoN(v) + ' seguidores</small>';
+  if (!SEGP.ok) return '';
+  return '<small style="display:block;font-size:.66rem;color:var(--text2);opacity:.7;margin-top:1px" title="' + (tipo === 'video' || tipo === 'VIDEO' ? 'O Instagram não informa seguidores por Reel' : 'O número chega quando o post completa 7 dias') + '">👥 ' + (tipo === 'video' || tipo === 'VIDEO' ? 'Reel: sem número de seguidores' : 'seguidores: depois de 7 dias') + '</small>';
+}
 // 📊 IGM: os números de cada post no Instagram (a leitura mais recente) — código do post → { vw, al, cu, cm, sv, sh, pf, bio, tm, tipo, em }
 var IGM = {};
 function rkoBioCarregar() {
+  try { segpCarregar(); } catch (eS) {}
   if (RKO_BIO.snaps || RKO_BIO.ped) return; RKO_BIO.ped = true;
   var fim = function(sn, fonte) { RKO_BIO.ped = false; RKO_BIO.snaps = sn || []; RKO_BIO.fonte = fonte || ''; _rkoMemo = {};
     _rkoBioRatMemo = {}; _ctdIdx = null;
@@ -36734,7 +36766,8 @@ function rkoGeralHtml(D) {
   var lista = Object.keys(RKO_CFG.pessoas).map(function(q) {
     var n = 0, meta = 0, hoje = 0, mql = 0, base = 0, partes = [];
     RKO_CFG.funis.forEach(function(f) { f.de.forEach(function(d) { if (d.q !== q) return; var r = D.funis[f.k].q[q]; n += r.n; meta += d.meta || 0; hoje += r.hoje; mql += r.mql; base += r.base; partes.push({ f: f, d: d, r: r }); }); });
-    return { q: q, n: n, meta: meta, hoje: hoje, mql: mql, base: base, pct: meta ? rkoPct(n, meta) : null, partes: partes };
+    var seg = 0, segN = 0; Object.keys(D.posts || {}).forEach(function(k) { var P = D.posts[k]; if (!P || P.lk === 'story' || rkoDonoP(P) !== q) return; var v = segDe(P.lk); if (v != null) { seg += v; segN++; } });
+    return { q: q, n: n, meta: meta, hoje: hoje, mql: mql, base: base, pct: meta ? rkoPct(n, meta) : null, partes: partes, seg: seg, segN: segN };
   });
   lista.sort(RKO.ordem === 'leads' ? function(a, b) { return b.n - a.n || (b.pct || 0) - (a.pct || 0); } : function(a, b) { return rkoOrdemMeta(a, b, a.pct, b.pct) || b.n - a.n; });
   var totBase = lista.reduce(function(a, x) { return a + (x.base || 0); }, 0);
@@ -36750,7 +36783,7 @@ function rkoGeralHtml(D) {
     if (pos === 5) h += '</div><div class="rko-demais">';   // do 5º lugar em diante: uma fila embaixo do palco
     if (pos >= 5) {
       h += '<article class="rko-d" style="--cor:' + p.cor + '"><span class="rko-d-pos">' + (zerado ? '—' : pos + 'º') + '</span>' + rkoAvatar(x.q, 46)
-        + '<div class="rko-d-t"><b>' + dspEsc(p.nome) + '</b><small>' + x.partes.map(function(pt) { return pt.f.ico + ' ' + dspEsc(pt.d.palavra) + ' ' + rkoN(pt.r.n); }).join(' · ') + ' · 📝 ' + rkoN(x.base) + ' formulário' + (x.mql ? ' · 🏅 ' + x.mql + ' MQL' : '') + '</small></div>'
+        + '<div class="rko-d-t"><b>' + dspEsc(p.nome) + '</b><small>' + x.partes.map(function(pt) { return pt.f.ico + ' ' + dspEsc(pt.d.palavra) + ' ' + rkoN(pt.r.n); }).join(' · ') + ' · 📝 ' + rkoN(x.base) + ' formulário' + (x.mql ? ' · 🏅 ' + x.mql + ' MQL' : '') + (SEGP.ok ? ' · 👥 ' + rkoN(x.seg) + ' seguidores' : '') + '</small></div>'
         + '<div class="rko-d-n">' + (x.pct != null ? '<b>' + x.pct + '<i>%</i></b><small>' + rkoN(x.n) + ' de ' + rkoN(x.meta) + ' leads</small>' : '<b>' + rkoN(x.n) + '</b><small>lead' + (x.n === 1 ? '' : 's') + ' · meta a definir</small>') + (x.hoje ? '<em>+' + x.hoje + ' hoje</em>' : '') + '</div></article>';
       return;
     }
@@ -36762,6 +36795,7 @@ function rkoGeralHtml(D) {
       + (x.pct != null ? '<div class="rko-p-pct"><b>' + x.pct + '<i>%</i></b><span>da meta pessoal</span></div>' : '<div class="rko-p-pct"><b>' + rkoN(x.n) + '</b><span>leads · meta a definir</span></div>')
       + (x.pct != null ? '<div class="rko-p-leads"><b>' + rkoN(x.n) + '</b> de ' + rkoN(x.meta) + ' leads' + (x.hoje ? '<em>+' + x.hoje + ' hoje</em>' : '') + '</div>' : (x.hoje ? '<div class="rko-p-leads"><em>+' + x.hoje + ' hoje</em></div>' : ''))
       + '<div class="rko-p-funis">' + x.partes.map(function(pt) { return '<span title="' + dspEsc(pt.f.nome) + ' · palavra ' + dspEsc(pt.d.palavra) + '"><small>' + pt.f.ico + ' ' + dspEsc(pt.d.palavra) + '</small><b>' + rkoN(pt.r.n) + (pt.d.meta ? '<i>/' + rkoN(pt.d.meta) + '</i>' : '') + '</b></span>'; }).join('')
+      + '<span title="Seguidores que os posts de ' + dspEsc(p.nome.split(' ')[0]) + ' trouxeram no mês (Instagram, 7 dias depois de cada post; Reels não têm esse número)' + (x.segN ? ' · ' + x.segN + ' post' + (x.segN === 1 ? '' : 's') + ' com número' : '') + '"><small>👥 Seguidores</small><b>' + (SEGP.ok ? rkoN(x.seg) : '…') + '</b></span>'
       + '</div>' + rkoConvHtml(x.n, x.base, x.mql, true)
       + '<div class="rko-p-degrau" aria-hidden="true"><b>' + (zerado ? '' : pos) + '</b></div></article>';
   });
@@ -36783,7 +36817,7 @@ function rkoTipoPost(lk) { if (lk === 'story') return 'story'; var t = ((IGO.pos
 function rkoTipoPostSel(t) { RKO.tipoPost = t; renderRankOrg(); }
 function rkoPostsTodos() { RKO.postsTodos = !RKO.postsTodos; renderRankOrg(); }
 // 🔀 25/11/2026 (Bruno: "ranquear por faturamento, por MQL, por lead, por criador"): ordem e filtro de criador da lista de posts
-var RKO_ORD_POST = [['n', '💬 Leads'], ['mql', '🏅 MQL'], ['fat', '💰 Faturamento'], ['base', '📝 Formulários'], ['bio', '🔗 Leads pela bio'], ['vw', '👁 Visualizações'], ['t', '🕒 Mais recentes']];
+var RKO_ORD_POST = [['n', '💬 Leads'], ['mql', '🏅 MQL'], ['fat', '💰 Faturamento'], ['seg', '👥 Seguidores'], ['base', '📝 Formulários'], ['bio', '🔗 Leads pela bio'], ['vw', '👁 Visualizações'], ['t', '🕒 Mais recentes']];
 function rkoOrdPost(k) { RKO.ordPost = k; renderRankOrg(); }
 function rkoCriadorPost(q) { RKO.criadorPost = RKO.criadorPost === q ? '' : q; renderRankOrg(); }
 function rkoDonoP(P) {   // dono do post: quem teve a palavra mais comentada nele; sem comentários, a palavra que a legenda pede
@@ -36797,6 +36831,7 @@ function rkoValPost(P, k) {
   if (k === 'mql') return (P.mql || 0) + (P.bioM || 0);
   if (k === 'base') return P.base || 0;
   if (k === 'bio') return P.bioL || 0;
+  if (k === 'seg') return segDe(P.lk) || 0;
   if (k === 'vw') { var o = IGM[rkoBioLink(P.lk)]; return o && o.vw || 0; }
   if (k === 't') { var i = (IGO.postDe || {})[P.lk] || {}; return i.date ? i.date.getTime() : 0; }
   return P.n || 0;
@@ -36806,7 +36841,7 @@ function rkoPostsHtml2(D) {
   var todos = Object.keys(D.posts).map(function(k) { var P = D.posts[k]; P.tipo = rkoTipoPost(P.lk); return P; }).sort(function(a, b) { return b.n - a.n; });
   if (!todos.length) return '';
   var ROT = { video: '🎬 Vídeos', carrossel: '🖼️ Carrosséis', foto: '📷 Fotos', story: '📱 Stories', outro: 'Outros' }, G = {};
-  todos.forEach(function(P) { var g = G[P.tipo] || (G[P.tipo] = { posts: 0, n: 0, base: 0, mql: 0, vend: 0, fat: 0 }); g.posts++; g.n += P.n; g.base += P.base || 0; g.mql += P.mql || 0; g.vend += P.vend || 0; g.fat += P.fat || 0; g.prods = g.prods || {}; Object.keys(P.prods || {}).forEach(function(k) { g.prods[k] = (g.prods[k] || 0) + P.prods[k]; }); g.bioL = (g.bioL || 0) + (P.bioL || 0); g.bioF = (g.bioF || 0) + (P.bioF || 0); g.bioCli = (g.bioCli || 0) + (P.bioCli || 0); });
+  todos.forEach(function(P) { var g = G[P.tipo] || (G[P.tipo] = { posts: 0, n: 0, base: 0, mql: 0, vend: 0, fat: 0 }); g.posts++; var sv = P.lk === 'story' ? null : segDe(P.lk); if (sv != null) { g.seg = (g.seg || 0) + sv; g.segN = (g.segN || 0) + 1; } g.n += P.n; g.base += P.base || 0; g.mql += P.mql || 0; g.vend += P.vend || 0; g.fat += P.fat || 0; g.prods = g.prods || {}; Object.keys(P.prods || {}).forEach(function(k) { g.prods[k] = (g.prods[k] || 0) + P.prods[k]; }); g.bioL = (g.bioL || 0) + (P.bioL || 0); g.bioF = (g.bioF || 0) + (P.bioF || 0); g.bioCli = (g.bioCli || 0) + (P.bioCli || 0); });
   var ordK = RKO.ordPost === 'fat' && !VF ? 'n' : (RKO.ordPost || 'n'), cri = RKO.criadorPost && RKO_CFG.pessoas[RKO.criadorPost] ? RKO.criadorPost : '';
   todos.sort(function(a, b) { return rkoValPost(b, ordK) - rkoValPost(a, ordK) || (b.n || 0) - (a.n || 0); });
   var sel = RKO.tipoPost && G[RKO.tipoPost] ? RKO.tipoPost : '', ps = todos.filter(function(P) { return (!sel || P.tipo === sel) && (!cri || rkoDonoP(P) === cri); }), lim = RKO.postsTodos ? 60 : 10;
@@ -36825,6 +36860,7 @@ function rkoPostsHtml2(D) {
       + '<small style="font-size:.7rem;opacity:.8">' + rkoN(g.base) + ' preencheram · <b style="color:#3ddc97">' + rkoN(g.mql) + ' MQL</b>' + (g.n ? ' (' + rkoPct(g.mql, g.n) + '%)' : '') + '</small>'
       + (VF ? '<small style="font-size:.7rem;opacity:.9">💰 <b style="color:#f6a350">' + rkoR(g.fat) + '</b> em ' + rkoN(g.vend) + ' venda' + (g.vend === 1 ? '' : 's') + (g.posts ? ' · ' + rkoR(g.fat / g.posts) + ' por post' : '') + '</small>' : '<small style="font-size:.7rem;opacity:.9">🛒 ' + rkoN(g.vend) + ' venda' + (g.vend === 1 ? '' : 's') + '</small>')
       + (g.vend ? '<small style="font-size:.68rem;opacity:.75">' + dspEsc(rkoProdsTxt(g.prods)) + '</small>' : '')
+      + (t === 'video' ? '<small style="font-size:.7rem;color:#c4b5fd;opacity:.8">👥 o Instagram não informa seguidores por Reel</small>' : t === 'story' ? '' : '<small style="font-size:.7rem;color:#c4b5fd">👥 <b>' + (SEGP.ok ? rkoN(g.seg || 0) : '…') + '</b> seguidores' + (g.segN ? ' · ' + um((g.seg || 0) / g.segN) + ' por post (' + g.segN + ' com número)' : '') + '</small>')
       + (g.bioCli || g.bioL ? '<small style="font-size:.7rem;color:#6ea8ff">🔗 ' + rkoN(g.bioCli || 0) + (RKO_BIO.fonte === 'cliques' ? ' cliques na bio' : ' visitas ao perfil') + ' · ~' + rkoBioUm(g.bioL || 0) + ' leads' + (g.bioF && VF ? ' · ~' + rkoR(g.bioF) : '') + '</small>' : '') + '</button>'; }).join('');
   var h = '<div class="rko-sec"><h3>Leads, MQL' + (VF ? ' e faturamento' : ' e vendas') + ' por post</h3><span class="rko-meta">no mês · ' + (VF ? '💰 = quem comentou e depois comprou · ' : '') + ' 🔗 = link da bio (rateio) · toque num tipo para filtrar · clique no post para abrir no Instagram</span></div>'
     + rkoBioResumoHtml(D) + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px">' + resumo + '</div>' + barra
@@ -36834,7 +36870,7 @@ function rkoPostsHtml2(D) {
     var donos = Object.keys(P.q).sort(function(a, b) { return P.q[b] - P.q[a]; }), story = P.lk === 'story';
     h += (story ? '<div class="rko-post">' : '<a class="rko-post" href="' + dspEsc(P.lk) + '" target="_blank" rel="noopener">') + '<span class="rko-pos">' + (i + 1) + 'º</span>'
       + (story ? '<span class="rko-post-t"><b>📱 Respostas aos stories</b><small>no direct, com a palavra</small></span>'
-        : '<span class="rko-post-t"><b>' + dspEsc(leg ? leg.slice(0, 90) + (leg.length > 90 ? '…' : '') : 'Post sem legenda') + '</b><small>' + [dt, { video: 'vídeo', carrossel: 'carrossel', foto: 'foto' }[P.tipo] || ''].filter(Boolean).join(' · ') + '</small>' + igmHtml(P.lk) + rkoBioPostHtml(P) + '</span>')
+        : '<span class="rko-post-t"><b>' + dspEsc(leg ? leg.slice(0, 90) + (leg.length > 90 ? '…' : '') : 'Post sem legenda') + '</b><small>' + [dt, { video: 'vídeo', carrossel: 'carrossel', foto: 'foto' }[P.tipo] || ''].filter(Boolean).join(' · ') + '</small>' + igmHtml(P.lk) + segHtml(P.lk, P.tipo) + rkoBioPostHtml(P) + '</span>')
       + '<span class="rko-post-q">' + donos.map(function(q) { return '<span class="rko-chip" style="--cor:' + RKO_CFG.pessoas[q].cor + '">' + rkoAvatar(q, 20) + dspEsc(RKO_CFG.pessoas[q].nome.split(' ')[0]) + ' <b>' + P.q[q] + '</b></span>'; }).join('') + '</span>'
       + '<span class="rko-conta" title="leads = comentaram a palavra · preencheram o formulário · MQL = marcou algum investimento"><b>' + rkoN(P.n) + '</b><small>lead' + (P.n === 1 ? '' : 's') + ' · ' + rkoN(P.base || 0) + ' form. · <b style="color:#3ddc97">' + rkoN(P.mql || 0) + ' MQL</b>' + (P.vend && VF ? ' · <b style="color:#f6a350" title="' + dspEsc('Compraram depois de comentar: ' + (P.quemVd || []).join(', ')) + '">💰 ' + rkoR(P.fat) + '</b> <span style="color:#f6a350;opacity:.85">' + dspEsc(rkoProdsTxt(P.prods)) + '</span>' : '') + '</small></span>' + (story ? '</div>' : '</a>');
   });
