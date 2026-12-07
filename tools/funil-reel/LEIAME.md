@@ -128,3 +128,4 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - Temas de som (08/12/2026, "Batman, Coringa"): 🦸 Super-herói (`tvPow` + metais) e 🃏 Vilão (`tvOrgao` + `tvRisada`, risada com formantes), no estilo dos pedidos, sem copiar música protegida.
 - Som padrão da TV (08/12/2026): 🚨 Sirene, escolhida pelo gestor. Fica como padrão uma vez (`tvTemaV`=2); depois vale o que for escolhido na TV.
 - Temas modernos (08/12/2026, "parece tudo de 200 anos atrás"): 🚀 EDM Drop (riser + supersaw com sidechain + 808), 🔥 Trap 808 (hi-hats, clap, 808), 📯 Buzina de DJ (air horn com eco), 📱 Notificação de app (plucks com eco). Timbres: `tvPluck`, `tvSaw`, `tv808`, `tvHat`, `tvClap`, `tvRiser`, `tvAirhorn`, `tvEco`.
+- 🚓 Viatura de polícia (08/12/2026): `tvViatura` (onda quadrada + distorção + corneta; wail, yelp, hi-lo e whoop) + `tvRadio` (chiado do rádio).

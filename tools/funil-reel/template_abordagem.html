@@ -1137,6 +1137,10 @@ const TEMAS={
     n:(A,t)=>{tvPluck(A,[1318.5],t,.35,.22);tvPluck(A,[1975.5],t+.1,.6,.2)},
     m:(A,t)=>{[1046.5,1318.5,1567.98,2093].forEach((f,i)=>tvPluck(A,[f],t+i*.075,.6,.17))},
     v:(A,t)=>{[1046.5,1318.5,1567.98,2093,2637].forEach((f,i)=>tvPluck(A,[f],t+i*.07,.8,.16));tvPluck(A,[523.25,659.25,783.99,1046.5],t+.5,1.6,.12);tvSino(A,3136,t+.5,1.4,.14)}},
+  policia:{nome:'🚓 Viatura de polícia',   // 08/12/2026 (pedido: "de carro de polícia")
+    n:(A,t)=>{tvViatura(A,t,'whoop',.5);tvViatura(A,t+.45,'whoop',.5)},
+    m:(A,t)=>{tvRadio(A,t,.35);tvViatura(A,t+.4,'yelp',1.6)},
+    v:(A,t)=>{tvViatura(A,t,'wail',2.2);tvViatura(A,t+2.2,'yelp',1.4);tvViatura(A,t+3.6,'hilo',1.4);tvViatura(A,t+5,'whoop',.45);tvRadio(A,t+5.5,.4)}},
   so_voz:{nome:'🗣️ Só a voz',n:()=>{},m:()=>{},v:()=>{}}};
 // 🚨 sirene: duas ondas (serra + quadrada) com o tom subindo e descendo; 'wail' = lenta (bombeiro), 'yelp' = rápida (polícia)
 function tvSirene(A,t,dur,tipo,vol){const per=tipo==='yelp'?.18:.9,lo=tipo==='yelp'?650:520,hi=tipo==='yelp'?1500:1350;
@@ -1172,6 +1176,16 @@ function tvRiser(A,t,dur,vol){const n=Math.floor(A.sampleRate*dur),b=A.createBuf
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.95);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.02);s.connect(f).connect(g);tvSai(A,g,0);s.start(t);const o=A.createOscillator(),og=A.createGain();o.type='sawtooth';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(1600,t+dur);og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(vol*.08,t+dur*.95);og.gain.exponentialRampToValueAtTime(.0001,t+dur+.02);o.connect(og);tvSai(A,og,0);o.start(t);o.stop(t+dur+.05)}
 function tvAirhorn(A,t,dur){const P=dur>1?[0,.18,.36,.54]:[0,.16];P.forEach((d,j)=>{const u=j===P.length-1?Math.max(.3,dur-d):.14;[466.16,470,233.08,700].forEach((f,i)=>{const o=A.createOscillator(),lp=A.createBiquadFilter(),g=A.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f*.88,t+d);o.frequency.exponentialRampToValueAtTime(f,t+d+.05);lp.type='lowpass';lp.frequency.value=3500;
   g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.07,t+d+.01);g.gain.setValueAtTime(.07,t+d+u-.03);g.gain.exponentialRampToValueAtTime(.0001,t+d+u);o.connect(lp).connect(g);tvSai(A,g,(i-1.5)*.3);tvEco(A,g,.23,.25);o.start(t+d);o.stop(t+d+u+.05)})})}
+// 🚓 sirene eletrônica de viatura: onda quadrada num alto-falante de corneta (distorção + filtro), tipos wail / yelp / hi-lo / whoop
+function tvViatura(A,t,tipo,dur){const o=A.createOscillator(),ws=A.createWaveShaper(),c=new Float32Array(512);for(let i=0;i<512;i++){const x=i/256-1;c[i]=Math.tanh(x*4)}ws.curve=c;
+  const hp=A.createBiquadFilter(),bp=A.createBiquadFilter(),g=A.createGain();hp.type='highpass';hp.frequency.value=420;bp.type='peaking';bp.frequency.value=1700;bp.gain.value=8;bp.Q.value=1.2;o.type='square';const F=o.frequency;
+  if(tipo==='wail'){F.setValueAtTime(600,t);for(let x=t;x<t+dur;x+=2){F.linearRampToValueAtTime(1350,x+1);F.linearRampToValueAtTime(600,x+2)}}
+  else if(tipo==='yelp'){F.setValueAtTime(650,t);for(let x=t;x<t+dur;x+=.24){F.linearRampToValueAtTime(1500,x+.12);F.linearRampToValueAtTime(650,x+.24)}}
+  else if(tipo==='hilo'){for(let x=t,k=0;x<t+dur;x+=.45,k++)F.setValueAtTime(k%2?740:960,x)}
+  else{F.setValueAtTime(280,t);F.exponentialRampToValueAtTime(1100,t+dur*.75);F.exponentialRampToValueAtTime(700,t+dur)}   // whoop / "bloop"
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.03);g.gain.setValueAtTime(.16,t+dur-.06);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(ws).connect(hp).connect(bp).connect(g);tvSai(A,g,0);tvEco(A,g,.11,.2);o.start(t);o.stop(t+dur+.05)}
+function tvRadio(A,t,dur){tvRuido(A,t,.06,2500,.5,0);const n=Math.floor(A.sampleRate*dur),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*.5;const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=1800;f.Q.value=2;g.gain.setValueAtTime(.12,t);g.gain.setValueAtTime(.0001,t+dur);s.connect(f).connect(g);tvSai(A,g,0);s.start(t);tvRuido(A,t+dur,.05,2500,.5,0)}   // "chhk" do rádio
 window.__TEMAS=TEMAS;
 function tvSom(v,fala){const A=tvAudio();const toca=()=>{const t=A.currentTime+.06,T=TEMAS[SOMT.tema]||TEMAS.sino;try{(v==='v'?T.v:v==='m'?T.m:T.n)(A,t)}catch(e){console.error(e)}};
   if(!SOMT.voz)fala='';
