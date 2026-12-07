@@ -3089,7 +3089,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-07-1209';
+var VERSAO_DASH = '2026-12-07-1256';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -45009,7 +45009,29 @@ function _trfRenderWs(el) {
         var d = _wsCel(r.c[im]); if (d instanceof Date) mc[t] = d; if (ie >= 0) { var es = String(((r.c[ie] || {}).v) || '').trim(); if (es) ed[t] = es.split(/[\s,]+/); } }); WSL.edDe = ed; WSL.mcpEm = mc; } } catch (e) {}
     return orig.apply(this, arguments); };
   novo._trf = 1; window.__gvizWS = novo; } catch (e) {} })();
-var TRF_MCP_PRECO = 300;   // valor de cada SCP (Bruno, 11/11/2026)
+var TRF_MCP_PRECO = 289;   // reserva: preço de lista do SCP (07/12/2026 · Bruno: "é vendido por cerca de R$ 289"); a conta usa o valor real do checkout (SCPCK)
+// 💳 07/12/2026 (Bruno): o valor de cada venda do SCP vem do CHECKOUT (varia com Pix, parcelado…): planilha do funil, aba "02 - Vendas perpetuo"
+// (vendas da Eduzz, a mesma do VSL Intelligence; só preço, data, produto e status — o e-mail do comprador nunca é lido).
+// Compra = cobrança paga a partir de R$ 100; as cobranças menores (parcela, ajuste) somam na receita mas não contam como compra.
+// A Guru (Mercado Pago) ainda não entra: o robô precisa aprender o produto do SCP na Guru.
+var SCPCK = { ok: false, ped: false, v: [] };
+function scpCkCarregar() {
+  if (SCPCK.ok || SCPCK.ped || typeof VI_PLAN === 'undefined') return; SCPCK.ped = true;
+  var u = 'https://docs.google.com/spreadsheets/d/' + VI_PLAN + '/gviz/tq?tqx=out:json&headers=1&gid=' + VI_ABA_VENDAS + '&tq=' + encodeURIComponent('select A,B,C,E,F') + '&_=' + Date.now();
+  fetch(u, { credentials: 'omit', cache: 'no-store' }).then(function(x) { return x.text(); }).then(function(t) {
+    var j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)), v = [];
+    (j.table.rows || []).forEach(function(x) { var c = x.c || [], pr = c[0] && typeof c[0].v === 'number' ? c[0].v : 0, m = c[1] && /Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+))?/.exec(String(c[1].v || ''));
+      var prod = String((c[2] || {}).v || ''), st = String((c[3] || {}).v || '').toLowerCase(), moe = String((c[4] || {}).v || '');
+      if (!m || !pr || (st && st !== 'paid') || (moe && moe !== 'BRL') || !/conte.do pedag|mcp|scp/i.test(prod)) return;
+      v.push({ t: new Date(+m[1], +m[2], +m[3], +(m[4] || 12), +(m[5] || 0)).getTime(), p: pr, ck: 'eduzz' }); });
+    SCPCK.v = v; SCPCK.ok = true; SCPCK.ped = false;
+    try { if (telaVisivel('s-trafego') && typeof renderTrafego === 'function') renderTrafego(); } catch (e) {}
+  }).catch(function() { SCPCK.ped = false; });
+}
+function scpCk(P) {   // vendas do checkout no período: { ok, n (compras), rec (receita real), cob (cobranças) }
+  if (!SCPCK.ok) { try { scpCkCarregar(); } catch (e) {} return { ok: false }; }
+  var o = { ok: true, n: 0, rec: 0, cob: 0 }; SCPCK.v.forEach(function(x) { if (x.t < P.ini || x.t >= P.fim) return; o.cob++; o.rec += x.p; if (x.p >= 100) o.n++; }); return o;
+}
 function _trfDadosMcp() {   // ⚡ guardado pela assinatura (período, modo, app do workshop, planilha de vendas, planilha de leads e resposta da Meta)
   var P = _trfPer(), ok = typeof WSL !== 'undefined' && WSL.carregado, M = _trfMeta(P), ldR = (typeof LD !== 'undefined' && LD.rows) || null;
   var hoje = new Date(), d0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
@@ -45053,7 +45075,8 @@ function _trfDadosMcpConta(P, M) {
 // subiu para a mentoria (ticket, ROAS, liquidez, tempo até subir…). Ascensão = venda de mentoria (status Vendido) da compra do SCP em diante,
 // por qualquer origem. Liquidez = quanto do valor vendido entra no caixa no 1º mês (à vista/Pix e cartão entram inteiros; recorrência e
 // boleto: a entrada + a 1ª parcela), a mesma conta da tela Pagamentos.
-function _trfAscensaoHtml(D, z, recMcp) {
+function _trfAscensaoHtml(D, z, recMcp, nScp) {
+  nScp = nScp || z.insc;
   var porTel = _trfIdxV2().porTel, P = D.P, vend = 0, caixa = 0, dias = [], formas = {}, nVend = 0;
   (D.todas || []).forEach(function(p) { if (!p.pag) return;
     var rs = (porTel[p.t8] || []).filter(function(r) { if (r.sn !== 'vendido' || !r.date) return false; var t = r.date.getTime(); return t >= p.t - 864e5 && (!D.ev || (t >= P.ini && t < P.fim)); });
@@ -45069,12 +45092,12 @@ function _trfAscensaoHtml(D, z, recMcp) {
   var mix = Object.keys(formas).sort(function(a, b) { return formas[b] - formas[a]; }).map(function(k) { return (ROT[k] || k) + ' ' + pc(formas[k], vend); }).join(' · ');
   return '<div class="panel trf-bloco" id="trf-asc"><div class="trf-bt"><h3>📈 Ascensão: depois que o cliente do SCP sobe para a mentoria</h3><span class="trf-sub">' + (D.ev ? 'o que aconteceu em ' : 'quem comprou em ') + _trfE(P.rot) + '</span></div>'
     + '<div class="trf-kpis">'
-    + _trfKpi('Ascenderam', _trfN(n), pc(n, z.insc) + ' de quem comprou o SCP', n ? 'vd' : '')
+    + _trfKpi('Ascenderam', _trfN(n), pc(n, nScp) + ' de quem comprou o SCP', n ? 'vd' : '')
     + _trfKpi('Receita da ascensão', _trfRs(val), recMcp ? _trfRs(val / recMcp).replace('R$ ', 'R$ ') + ' em mentoria para cada R$ 1 de SCP' : 'mentorias vendidas', '')
     + _trfKpi('Ticket médio da ascensão', n ? _trfRs(val / n) : '—', 'mentoria vendida ÷ quem subiu', '')
     + _trfKpi('ROAS da ascensão', g ? x(val / g) : '—', 'mentoria ÷ investido · total (SCP + mentoria) ' + (g ? x((recMcp + val) / g) : '—'), g && val / g >= 1 ? 'bom' : '')
     + _trfKpi('CAC do cliente que subiu', n && g ? _trfRs(g / n) : '—', 'investido ÷ quem subiu', '')
-    + _trfKpi('Receita por comprador do SCP', z.insc ? _trfRs((recMcp + val) / z.insc) : '—', '(SCP + mentoria) ÷ quem comprou o SCP', '')
+    + _trfKpi('Receita por comprador do SCP', nScp ? _trfRs((recMcp + val) / nScp) : '—', '(SCP + mentoria) ÷ quem comprou o SCP', '')
     + _trfKpi('Liquidez', vend ? pc(caixa, vend) : '—', vend ? _trfRs(caixa) + ' entram no 1º mês de ' + _trfRs(vend) + ' vendidos' : 'caixa do 1º mês ÷ vendido', '')
     + _trfKpi('Tempo até subir', med != null ? med + (med === 1 ? ' dia' : ' dias') : '—', med != null ? 'média da compra do SCP à 1ª mentoria · mediana ' + mediana + ' dias' : 'da compra do SCP à mentoria', '')
     + _trfKpi('Reunião → mentoria', pc(n, z.apar), _trfN(z.apar) + ' compareceram à reunião, ' + _trfN(n) + ' compraram', '')
@@ -45087,15 +45110,15 @@ function _trfRenderMcp(el) {
   if (!okWs) { try { if (!WSL.buscando) carregarWS(); } catch (e) {} }
   if (!okWs) _trfVigiar('ws'); if (!V2.carregado && !(V2.rows || []).length) _trfVigiar('v2');
   var D = _trfDadosMcp(), z = D.z; window._trfCtx = D;
-  var recMcp = z.insc * TRF_MCP_PRECO, ret = z.gasto ? (recMcp + z.valor) / z.gasto : 0, val = {}; D.PS.forEach(function(p) { val[p[0]] = z[p[0]]; });
+  var CK = scpCk(D.P), nScp = CK.ok ? CK.n : z.insc, recMcp = CK.ok ? CK.rec : z.insc * TRF_MCP_PRECO, ret = z.gasto ? (recMcp + z.valor) / z.gasto : 0, val = {}; D.PS.forEach(function(p) { val[p[0]] = z[p[0]]; });
   var avisos = '';
   if (!okWs) avisos += '<div class="trf-aviso"><span class="mv-brilho-txt">Lendo as compras do SCP…</span></div>';
   if (!D.temMeta) avisos += '<div class="trf-aviso"><span class="mv-brilho-txt">Buscando os anúncios na Meta…</span></div>';
   else if (D.metaRuim) avisos += '<div class="trf-aviso">⚠️ A Meta não respondeu agora: investido, impressões e cliques ficam zerados até a próxima tentativa.</div>';
   if (okWs && D.ultima && Date.now() - D.ultima > 6 * 864e5 && z.gasto > 0) avisos += '<div class="trf-aviso">⚠️ A última compra do SCP que chegou à planilha é de ' + new Date(D.ultima).toLocaleDateString('pt-BR') + ', mas os anúncios continuam rodando. As compras mais novas não estão chegando: enquanto isso, os números daqui para baixo ficam incompletos.</div>';
   el.innerHTML = _trfCanalHtml() + '<div class="trf-topo"><div><p>SCP (Sistema de Conteúdo Pedagógico): do anúncio à compra e da compra à mentoria · ' + _trfPerHtml(D.P) + (D.ev ? '' : ' · só quem comprou no período') + '</p></div>' + _trfChips() + '</div>' + avisos
-    + '<div class="trf-kpis k6">' + _trfKpi('Investido', D.temMeta ? _trfRs(z.gasto) : '…', 'anúncios do SCP na Meta', 'inv') + _trfKpi('Compras do SCP', _trfN(z.insc), z.gasto && z.insc ? _trfRs(z.gasto / z.insc) + ' investidos por compra' : 'compras pagas no período', '')
-    + _trfKpi('Receita do SCP', _trfRs(recMcp), _trfN(z.insc) + ' compras × ' + _trfRs(TRF_MCP_PRECO), '') + _trfKpi('Viraram clientes', _trfN(z.pag) + (z.valor ? ' · ' + _trfRs(z.valor) : ''), 'mentoria vendida a quem comprou o SCP, por qualquer origem', 'vd') + _trfKpi('Ticket médio', _trfTicket(z.valor, z.pag), 'das mentorias vendidas a quem comprou o SCP', '')
+    + '<div class="trf-kpis k6">' + _trfKpi('Investido', D.temMeta ? _trfRs(z.gasto) : '…', 'anúncios do SCP na Meta', 'inv') + _trfKpi('Compras do SCP', _trfN(nScp), (z.gasto && nScp ? _trfRs(z.gasto / nScp) + ' investidos por compra' : 'compras pagas no período') + (CK.ok ? ' · checkout Eduzz · ' + _trfN(z.insc) + ' cadastradas no app' : ''), '')
+    + _trfKpi('Receita do SCP', _trfRs(recMcp), CK.ok ? 'valor real do checkout · ' + _trfN(CK.cob) + ' cobranças · ' + (nScp ? _trfRs(recMcp / nScp) + ' por compra' : '') : _trfN(z.insc) + ' compras × ' + _trfRs(TRF_MCP_PRECO) + ' (lendo o checkout…)', '') + _trfKpi('Viraram clientes', _trfN(z.pag) + (z.valor ? ' · ' + _trfRs(z.valor) : ''), 'mentoria vendida a quem comprou o SCP, por qualquer origem', 'vd', '<small class="trf-vs"><em class="v2-vs up">Σ ' + _trfRs(recMcp + z.valor) + '</em><i class="trf-vs-r">SCP + ascensão</i></small>') + _trfKpi('Ticket médio', _trfTicket(z.valor, z.pag), 'das mentorias vendidas a quem comprou o SCP', '')
     + _trfKpi('Retorno', z.gasto ? ret.toFixed(1).replace('.', ',') + 'x' : '—', '(SCP + mentoria) ÷ investido', ret >= 1 ? 'bom' : '') + '</div>'
     + '<div class="trf-leads trf-mom">'
     +   '<button type="button" class="trf-kpi l" onclick="trfPasso(\'insc\')"><span>Compraram o SCP</span><b>' + _trfN(z.insc) + '</b><small>no período</small></button>'
@@ -45103,7 +45126,7 @@ function _trfRenderMcp(el) {
     +   '<button type="button" class="trf-kpi l" onclick="trfPasso(\'evento\')"><span>Compraram ingresso de evento</span><b>' + _trfN(z.evento) + '</b><small>' + (z.insc ? Math.round(z.evento / z.insc * 100) + '% · ' : '') + 'workshop ou presencial</small></button>'
     +   '<button type="button" class="trf-kpi l" onclick="trfPasso(\'marc\')"><span>Tiveram reunião</span><b>' + _trfN(z.marc) + '</b><small>por qualquer funil</small></button>'
     +   '<button type="button" class="trf-kpi l" onclick="trfPasso(\'pag\')"><span>Viraram cliente</span><b>' + _trfN(z.pag) + '</b><small>' + (z.valor ? _trfRs(z.valor) + ' em mentoria' : 'mentoria vendida') + '</small></button></div>'
-    + _trfAscensaoHtml(D, z, recMcp)
+    + _trfAscensaoHtml(D, z, recMcp, nScp)
     + '<div class="panel trf-bloco" id="trf-funil"><div class="trf-bt"><h3>🔻 O que acontece com quem compra o SCP</h3><span class="trf-sub">' + (D.ev ? 'o que aconteceu em ' : 'quem comprou em ') + _trfE(D.P.rot) + ' · clique num passo</span></div>'
     +   '<div class="trf-fns">' + _trfFnBlocos(D.PS, val, z.gasto, D, function(k) { return 'trfPasso(\'' + k + '\')'; }) + '</div>'
     +   '<p class="trf-nota">Virou cliente = a pessoa que comprou o SCP tem venda de mentoria na planilha da compra em diante, por qualquer origem (workshop, diagnóstico, indicação).</p>'
@@ -45962,7 +45985,7 @@ function _trfRenderTodos(el) {
   var pos = 0, pc = function(a, b) { return b && a <= b ? ' <small>' + Math.round(a / b * 100) + '%</small>' : ''; };
   var linha = function(k) { var x = L[k]; if (k === 'dist' || (k !== 'mcp' && !x.reun && !x.entr)) return '';
     var lugar = x.reun || x.valor ? ++pos : 0;
-    var dentro = cel('Funil', (lugar ? '<i class="trf-td-pos p' + Math.min(lugar, 4) + '">' + lugar + 'º</i>' : '<i class="trf-td-pos p0">–</i>') + '<span><b>' + x.rot + '</b>' + (k === 'mcp' && x.entr ? '<small>receita do SCP: ' + _trfRs(x.entr * TRF_MCP_PRECO) + ' (fora do total · a mentoria de quem comprou entra na origem da venda)</small>' : '') + (k === 'pp' ? '<small>origem Pré workshop ou Pós workshop na planilha: quem veio pelo diagnóstico, fora da janela do evento</small>' : '') + (k === 'bio' && x.nSem ? '<small>inclui ' + _trfN(x.nSem) + ' leads de link sem marcação (ficam num funil à parte dentro do Orgânico)</small>' : '') + '</span>', 'trf-td-n')
+    var dentro = cel('Funil', (lugar ? '<i class="trf-td-pos p' + Math.min(lugar, 4) + '">' + lugar + 'º</i>' : '<i class="trf-td-pos p0">–</i>') + '<span><b>' + x.rot + '</b>' + (k === 'mcp' && x.entr ? '<small>receita do SCP: ' + _trfRs((function() { var c = scpCk(_trfPer()); return c.ok ? c.rec : x.entr * TRF_MCP_PRECO; })()) + ' (fora do total · a mentoria de quem comprou entra na origem da venda)</small>' : '') + (k === 'pp' ? '<small>origem Pré workshop ou Pós workshop na planilha: quem veio pelo diagnóstico, fora da janela do evento</small>' : '') + (k === 'bio' && x.nSem ? '<small>inclui ' + _trfN(x.nSem) + ' leads de link sem marcação (ficam num funil à parte dentro do Orgânico)</small>' : '') + '</span>', 'trf-td-n')
       + cel('Entradas', x.entr == null ? '—' : _trfN(x.entr) + (x.ent ? ' <small>' + x.ent + '</small>' : ''))
       + cel('Qualificados', x.qual == null ? '—' : _trfN(x.qual) + pc(x.qual, x.entr) + (x.qualRot ? '<small class="trf-td-q">' + x.qualRot + '</small>' : ''))
       + cel('Marcadas', _trfN(x.reun) + (x.qual && x.reun <= x.qual ? pc(x.reun, x.qual) : '')) + cel('Realizadas', _trfN(x.real) + pc(x.real, x.reun)) + cel('Compareceram', _trfN(x.apar) + pc(x.apar, x.real)) + cel('Vendas', _trfN(x.vend) + pc(x.vend, x.apar))
