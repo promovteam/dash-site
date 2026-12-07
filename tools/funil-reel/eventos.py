@@ -32,7 +32,7 @@ def rotulo(nome, prog, d1):
 # não tem a presença desde agosto e está atrás nas aplicações. pd = presentes [1º dia, dia do pitch] (evento de 1 dia: um número só);
 # apl = [aplicaram, pagaram]. Lido em 05/12/2026 23h. Para atualizar: a mesma consulta no banco do Lovable (ver LEIAME).
 LOVABLE = {'o:jul/26': {'pd': [277, 239], 'apl': [108, 63]}, 'o:ago/26': {'pd': [425, 324], 'apl': [108, 52]}, 'o:set/26': {'pd': [482, 408], 'apl': [122, 67]},
-           'o:out/26': {'pd': [465, 407], 'apl': [112, 47]}, 'o:nov/26': {'pd': [235, 169], 'apl': [58, 24]}, 'o:dez/26 sábado': {'pd': [138], 'apl': [31, 17]}}
+           'o:out/26': {'pd': [465, 407], 'apl': [112, 47]}, 'o:nov/26': {'pd': [235, 169], 'apl': [58, 24]}, 'o:dez/26 sábado': {'pd': [140], 'apl': [37, 19], 'pag': 180}}   # 08/12/2026: Lovable (180 pagos; 6 reembolsados e 10 cancelados ficam fora)
 PRES_FIXA = {k: v['pd'] for k, v in LOVABLE.items()}
 ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend', 'real', 'apg']   # ins/pes ficam nos dados (filas e ficha); o funil usa pag, presença, apl, marc, real, apar, vend
 MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -150,7 +150,9 @@ def montar(F, senha):
         E['pd'] = [E['p1'], E['p2']] if pl else (f if f else None)
         if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
         lv = LOVABLE.get(E['k'])
-        if lv and lv.get('apl'): E['lapl'] = lv['apl']   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
+        # 08/12/2026: a planilha pode estar mais nova que a tabela fixa: vale o maior número (pessoas que aplicaram / que pagaram a aplicação)
+        if lv and lv.get('apl'): E['lapl'] = [max(lv['apl'][0], E['c']['apl']), max(lv['apl'][1], E['c']['apg'])]
+        if lv and lv.get('pag'): E['lpag'] = lv['pag']   # ingressos pagos pelo Lovable (a planilha não tem a coluna de reembolso/cancelamento)   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
     eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
     for x in eds:
         for kk in ('d1t', 'd2t', 'p1', 'p2'): x.pop(kk, None)
