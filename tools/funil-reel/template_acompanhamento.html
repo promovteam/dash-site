@@ -221,6 +221,9 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#ffffff06}
 .kbq{width:100%;margin:0 0 12px;padding:11px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);font:15px Inter,sans-serif}
 .kbleg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--mut)}.kbleg b{font-weight:600;color:var(--ink);margin-right:2px}.kbleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.kbleg i{width:12px;height:12px;border-radius:4px;display:inline-block}
 .gpl{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 6px}.gpl.so{grid-template-columns:1fr}.gpl iframe{width:100%;border:0;border-radius:14px;background:#000}.gpl-v iframe{aspect-ratio:16/9;height:auto}.gpl-n iframe{height:100%;min-height:260px;background:#fff}@media(max-width:900px){.gpl{grid-template-columns:1fr}.gpl-n iframe{min-height:320px}}
+.bfw{display:flex;gap:6px;margin:-2px 0 8px}.bfb{flex:1;padding:8px 10px;border-radius:12px;border:1px dashed rgba(62,240,168,.45);background:rgba(62,240,168,.06);color:#bff5de;font:700 13px Inter,sans-serif;cursor:pointer}.bfb.on{background:rgba(62,240,168,.16);border-style:solid}.bfb b{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:#3ef0a8;color:#04140c;margin-left:4px}.bfb+.bfb{flex:none}
+.bfp{display:flex;flex-direction:column;gap:8px;padding:10px;margin-bottom:10px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(62,240,168,.25)}.bfp>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.bfp small{flex-basis:100%;font:800 10.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.bfc{padding:5px 10px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.04);color:inherit;font:600 12.5px Inter,sans-serif;cursor:pointer}.bfc.on{background:#3ef0a8;color:#04140c;border-color:#3ef0a8}.bfc small{opacity:.7;font-weight:600}
 </style>
 <div class="wrap">
 <header class="top gut"><div class="in">
@@ -331,11 +334,26 @@ function itensPre(ps,P0,comNovos){const out=[],vis=new Set();
 // a 1ª coluna do quadro são os leads LIVRES dos últimos 90 dias (sem dono, sem mensagem do time, sem reunião), nota A primeiro.
 // "🙋 Puxar" = Assumir: o lead vai para "Assumiu, sem conversa" e, com a conversa no Lead Center, passa sozinho para "Mandou" e "Respondeu".
 const NOTA_ORD={A:0,B:1,C:2,D:3};
-function baseItens(){if(baseItens.c&&Date.now()-baseItens.t<20000)return baseItens.c;const dono=new Set();PV.lista().forEach(a=>{if(a.t)dono.add('t'+a.t);if(a.k)dono.add(a.k);if(a.c)dono.add('c'+a.c)});const hT=new Set(H.map(h=>h.t)),lim=Date.now()-90*DIA;
+// 🗂️ 08/12/2026 (pedido: "um lugar que abre para puxar os mais recentes, A e B, 2 a 4 mil etc."): filtros da coluna Base
+const BF={open:false,no:[],inv:[],org:[],dias:'90',ord:'nota'};
+const bfL=()=>{const lim=Date.now()-(+BF.dias||3650)*DIA;return x=>{const l=x.l;if(BF.no.length&&!BF.no.includes(String(l.no||'').toUpperCase()))return false;if(BF.inv.length&&!BF.inv.includes(l.inv||''))return false;if(BF.org.length&&!BF.org.includes(l.org||''))return false;return dms(l.fd)>=lim}};
+function bfPainel(all){const cnt=(f,v)=>all.filter(x=>f(x.l)===v).length,uniq=f=>[...new Set(all.map(x=>f(x.l)).filter(Boolean))].sort((a,b)=>cnt(f,b)-cnt(f,a));
+  const ch=(g,v,t,on,n)=>`<button type="button" class="bfc${on?' on':''}" data-bf="${g}" data-bv="${esc(v)}">${t}${n!=null?` <small>${fmt(n)}</small>`:''}</button>`;
+  const ativos=BF.no.length+BF.inv.length+BF.org.length+(BF.dias!=='90'?1:0)+(BF.ord!=='nota'?1:0);
+  return `<div class="bfw"><button type="button" class="bfb${BF.open?' on':''}" data-bf="open">⚙️ Filtrar${ativos?` <b>${ativos}</b>`:''}</button>${ativos?`<button type="button" class="bfb" data-bf="limpar">✕ limpar</button>`:''}</div>
+   ${BF.open?`<div class="bfp"><div><small>Ordem</small>${ch('ord','nota','⭐ Melhor nota',BF.ord==='nota')}${ch('ord','rec','🆕 Mais recentes',BF.ord==='rec')}</div>
+     <div><small>Chegou</small>${[['7','7 dias'],['30','30 dias'],['90','90 dias'],['365','1 ano']].map(([k,t])=>ch('dias',k,t,BF.dias===k)).join('')}</div>
+     <div><small>Nota</small>${['A','B','C','D'].map(k=>ch('no',k,k,BF.no.includes(k),cnt(l=>String(l.no||'').toUpperCase(),k))).join('')}</div>
+     <div><small>Pode investir</small>${uniq(l=>l.inv).map(v=>ch('inv',v,esc(v),BF.inv.includes(v),cnt(l=>l.inv,v))).join('')||'<i class="mut">—</i>'}</div>
+     <div><small>Origem</small>${uniq(l=>l.org).map(v=>ch('org',v,esc(v),BF.org.includes(v),cnt(l=>l.org,v))).join('')||'<i class="mut">—</i>'}</div></div>`:''}`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bf]');if(!b)return;e.preventDefault();e.stopPropagation();const g=b.dataset.bf,v=b.dataset.bv;
+  if(g==='open')BF.open=!BF.open;else if(g==='limpar'){BF.no=[];BF.inv=[];BF.org=[];BF.dias='90';BF.ord='nota'}else if(g==='dias'||g==='ord')BF[g]=v;else{const L=BF[g],i=L.indexOf(v);if(i<0)L.push(v);else L.splice(i,1)}
+  baseItens.c=null;const sc=document.querySelector('.col[style*="3ef0a8"]');const y=sc?sc.scrollTop:0;render();},true);
+function baseItens(){if(baseItens.c&&Date.now()-baseItens.t<20000)return baseItens.c;const dono=new Set();PV.lista().forEach(a=>{if(a.t)dono.add('t'+a.t);if(a.k)dono.add(a.k);if(a.c)dono.add('c'+a.c)});const hT=new Set(H.map(h=>h.t)),lim=Date.now()-365*DIA;
   const L=Object.values(LX.t).filter(l=>{if(!l.fd||dms(l.fd)<lim||l.jr||(PV.dq&&PV.dq({u:l.u||'',ct:{w:l.w||l.t,lk:l.cid?'/contacts/'+l.cid:''}}))||dono.has('t'+l.t)||(l.u&&dono.has('@'+l.u.toLowerCase()))||(l.cid&&dono.has('c'+l.cid))||hT.has(l.t))return false;const r=l.cid&&PV.respC?PV.respC(l.cid):null;return !(r&&r[1])})
-    .sort((a,b)=>((NOTA_ORD[String(a.no||'').toUpperCase()]??4)-(NOTA_ORD[String(b.no||'').toUpperCase()]??4))||b.fd.localeCompare(a.fd))
+    .sort((a,b)=>BF.ord==='rec'?(b.fd.localeCompare(a.fd)||((NOTA_ORD[String(a.no||'').toUpperCase()]??4)-(NOTA_ORD[String(b.no||'').toUpperCase()]??4))):(((NOTA_ORD[String(a.no||'').toUpperCase()]??4)-(NOTA_ORD[String(b.no||'').toUpperCase()]??4))||b.fd.localeCompare(a.fd)))
     .map(l=>({c:'base',l,p:null,n:l.n||(l.u?'@'+l.u:'tel. final '+l.t.slice(-4)),o:[l.org,l.inv].filter(Boolean).join(' · '),t:'livre · chegou '+fmD(l.fd),late:0}));
-  baseItens.c=L;baseItens.t=Date.now();return L}
+  baseItens.todos=L;const F=L.filter(bfL());baseItens.c=F;baseItens.t=Date.now();return F}
 function itensCl(ps,P0){const out=[];ps.forEach(p=>{H.filter(h=>ehCl(h,p)).forEach(h=>{const n=h.nm||nomeLead(h,LX.t[h.t]);
     if(AG(h.s)&&(h.tdt>=HOJE0||em(h.tdt,P0)))out.push({c:'agend',h,p,n,o:h.q?'marcou: '+h.q.split(' ')[0]:'',t:fmD(h.dt),late:0});
     else if(!em(h.tdt,P0))return;else if(NS(h.s))out.push({c:'ns',h,p,n,o:h.q?'SDR '+h.q.split(' ')[0]:'',t:'faltou '+fmD(h.dt),late:0});
@@ -366,7 +384,7 @@ function kbFiltra(L){const q=kbN(st.bq||'').trim();if(q.length<2)return L;const 
 const KB_LEG=[['Anúncio pago','#6ea8ff'],['Comentário (ManyChat)','#3ddc97'],['Link na bio','#ffd166'],['Eventos','#f6a350'],['Social selling','#b98aff'],['Indicação','#ff8fc0'],['Lead Center','#8f6bff'],['Orgânico','#9aa4b2']];
 const kbLeg=()=>`<div class="kbleg" aria-label="Legenda: cor da origem do lead"><b>Cor do card = origem do lead</b>${KB_LEG.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 const kbBusca=()=>`<input type="search" class="kbq" id="kbq" value="${esc(st.bq||'')}" placeholder="🔍 Procurar lead no quadro e na base: nome, @ ou telefone" aria-label="Procurar lead no quadro">`;
-const board=(L,lado,dono)=>(L=kbFiltra(L),`<div class="kb">${COLS[lado].filter(([c])=>!(NUM&&(c==='novo'||c==='volta'))&&!(!NUM&&c==='base')).map(([c,t,cor])=>{const all=L.filter(x=>x.c===c),lim=EXP[lado+c]||8,cs=all.slice(0,lim);return `<section class="col" style="--c:${cor}"><h3><span><i></i>${t}</span><b>${all.length}</b></h3>${cs.map(x=>cardTime(x,LID.push(x)-1,dono)).join('')||'<div class="vz">nenhum</div>'}${all.length>lim?`<button type="button" class="mais" data-exp="${lado+c}">ver mais ${Math.min(30,all.length-lim)}${all.length-lim>30?' (faltam '+fmt(all.length-lim)+')':''}</button>`:''}${lim>8?`<button type="button" class="mais" data-exp="${lado+c}" data-menos="1">mostrar menos</button>`:''}</section>`}).join('')}</div>`);
+const board=(L,lado,dono)=>(L=kbFiltra(L),`<div class="kb">${COLS[lado].filter(([c])=>!(NUM&&(c==='novo'||c==='volta'))&&!(!NUM&&c==='base')).map(([c,t,cor])=>{const all=L.filter(x=>x.c===c),lim=EXP[lado+c]||8,cs=all.slice(0,lim);return `<section class="col" style="--c:${cor}"><h3><span><i></i>${t}</span><b>${all.length}</b></h3>${c==='base'?bfPainel(baseItens.todos||all):''}${cs.map(x=>cardTime(x,LID.push(x)-1,dono)).join('')||'<div class="vz">nenhum</div>'}${all.length>lim?`<button type="button" class="mais" data-exp="${lado+c}">ver mais ${Math.min(30,all.length-lim)}${all.length-lim>30?' (faltam '+fmt(all.length-lim)+')':''}</button>`:''}${lim>8?`<button type="button" class="mais" data-exp="${lado+c}" data-menos="1">mostrar menos</button>`:''}</section>`}).join('')}</div>`);
 // ── peças ──
 const kpi=(lab,val,d,cls='',extra='')=>`<div class="k ${cls}"><span>${lab}</span><div class="num">${val}</div>${extra}${d?`<small class="d ${d[1]}">${d[0]}</small>`:''}</div>`;
 const breveK=(lab,txt)=>`<div class="k breve"><span>${lab}</span><div class="num">em breve</div><small class="d mut">${txt}</small></div>`;
