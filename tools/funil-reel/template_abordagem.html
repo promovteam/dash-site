@@ -474,7 +474,7 @@ html.tv .tvb{gap:1.2vh!important;padding:1.6vh 1vw!important}html.tv .tvb .rkb-h
 html.tv #rkd.tv-in .tvt-r{animation:tv-lin .55s ease-out var(--d,0s) both}
 #tvfesta{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(10,20,16,.82),rgba(5,8,7,.96));opacity:0;transition:opacity .6s}#tvfesta[hidden]{display:none}#tvfesta.on{opacity:1}
 #tvsomt{position:fixed;left:14px;bottom:14px;z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfe;font:600 13px Inter,sans-serif;cursor:pointer;opacity:.55}#tvsomt:hover{opacity:1}
-#tvsom{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 30px;border-radius:22px;border:2px solid #3ddc97;background:rgba(10,30,22,.95);color:#d9f7ea;font:600 clamp(16px,1.4vw,26px) Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:tvsom-p 1.8s ease-out infinite}#tvsom b{font-size:1.3em;color:#3ddc97}#tvsom small{font-size:.6em;color:#9fc9b6}@keyframes tvsom-p{70%{box-shadow:0 0 0 26px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+#tvsom{position:fixed;left:50%;top:1.6vh;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 26px;border-radius:18px;border:2px solid #3ddc97;background:rgba(10,30,22,.95);color:#d9f7ea;font:600 clamp(16px,1.4vw,26px) Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:tvsom-p 1.8s ease-out infinite}#tvsom b{font-size:1.3em;color:#3ddc97}#tvsom small{font-size:.6em;color:#9fc9b6}@keyframes tvsom-p{70%{box-shadow:0 0 0 26px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
 .tfl{gap:2.2vh!important;padding:3.5vh 4vw;border-radius:32px;background:linear-gradient(180deg,rgba(18,40,31,.92),rgba(8,16,13,.92));border:1px solid rgba(61,220,151,.35);box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 80px rgba(61,220,151,.15);max-width:92vw}
 .tfl-top{display:flex;gap:1.2vw;align-items:center;flex-wrap:wrap;justify-content:center}.tfl-tag{font:900 clamp(18px,1.8vw,34px) Inter,sans-serif;letter-spacing:.12em;color:#3ddc97;animation:tf-pulsa 1.2s ease-in-out infinite}
 .tfl-rel{font:800 clamp(16px,1.4vw,28px) Inter,sans-serif;padding:.3em .9em;border-radius:999px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.5);color:#ffd166;font-variant-numeric:tabular-nums}
@@ -883,6 +883,8 @@ function ranking(){const sec=document.getElementById('rk-sec'),eu=PV.eu(),mv=MV(
   // 07/12/2026 (pedido: "só os 4 principais"): closers: vendas, faturamento, conversão, compareceram · SDR: marcadas, compareceram, chamadas, responderam
   const T=mv?[['💰','Vendas',v=>v],['💵','Faturamento',v=>brl(v)],['🎯','Conversão (vendas ÷ compareceram)',v=>v+'%'],['🤝','Compareceram',v=>v]]
     :[['📅','Reuniões marcadas',v=>v],['🤝','Compareceram (das que marcou)',v=>v],['🙋','Pessoas chamadas',v=>v],['💬','Responderam',v=>v]];
+  // 08/12/2026 (pedido): ranking dos closers na ordem 1º faturamento (valor), 2º conversão, 3º nº de vendas, 4º comparecimento; o 1º manda na classificação
+  if(mv){const ORD=[1,2,0,3];T.splice(0,4,...ORD.map(i=>T[i]));Object.keys(DD).forEach(k=>{DD[k]=ORD.map(i=>DD[k][i])})}
   const ord=V=>pes.map(q=>[q,V[q]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
   const box=([ic,t,f],bi)=>{const L=ord((DD[RK.per]||DD.hoje)[bi]),perT=RK.per==='per'?(cu?'período '+fd(RK.de)+' a '+fd(RK.ate):'período'):PER.find(p=>p[0]===RK.per)[1].toLowerCase();
     return `<div class="rkb${bi===0?' prin':''}"><div class="rkb-h"><span>${ic}</span><div><b>${esc(t)}</b><small>${bi===0?'principal':'&nbsp;'}</small></div></div>
@@ -976,20 +978,38 @@ function tvChegou(){const d0=new Date();d0.setHours(0,0,0,0);const kk=p=>PV.t8(p
 // 🔊 08/12/2026 (pedido: "cadê o barulho quando o lead chega"): o navegador só deixa tocar som depois de um clique na página.
 // Na TV aparece o botão "🔊 Ativar som" até alguém clicar uma vez; depois: sino (lead), fanfarra (venda), dois toques (marcou) e a voz falando o aviso.
 const SOM={ok:false};
-function tvAudio(){try{const A=window._tvA||(window._tvA=new (window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();return A}catch(e){return null}}
+// 🎧 08/12/2026 (pedido: "coloque um áudio melhor"): mesa de som com compressor e reverberação (sala), timbres em camadas
+// (sino de vidro, marimba, metais) e a voz mais natural do aparelho (Natural/Neural/Google pt-BR)
+function tvAudio(){try{const A=window._tvA||(window._tvA=new (window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();
+    if(!A._bus){const cp=A.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=3.5;cp.attack.value=.004;cp.release.value=.25;const mg=A.createGain();mg.gain.value=.9;cp.connect(mg).connect(A.destination);
+      const cv=A.createConvolver(),len=Math.floor(A.sampleRate*2.6),ir=A.createBuffer(2,len,A.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)}cv.buffer=ir;
+      const wet=A.createGain();wet.gain.value=.32;cv.connect(wet).connect(cp);const dry=A.createGain();dry.gain.value=1;dry.connect(cp);A._bus={dry,cv}}return A}catch(e){return null}}
+function tvSai(A,node,pan){let n=node;if(pan&&A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=pan;n.connect(p);n=p}n.connect(A._bus.dry);n.connect(A._bus.cv)}
+function tvNota(A,f,t,dur,vol,tipo,pan){const o=A.createOscillator(),o2=A.createOscillator(),g=A.createGain(),lp=A.createBiquadFilter();o.type=tipo||'sine';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2.756;
+  lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(12000,f*8),t);lp.frequency.exponentialRampToValueAtTime(Math.max(400,f*1.5),t+dur);
+  const g2=A.createGain();g2.gain.value=.18;o2.connect(g2).connect(g);o.connect(g);g.connect(lp);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(vol*.35,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  tvSai(A,lp,pan);[o,o2].forEach(x=>{x.start(t);x.stop(t+dur+.05)})}
 function tvSino(A,f,t,dur,vol){[1,2.01,3.02,4.2].forEach((h,k)=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f*h;const v=vol/(k+1.4);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur/(k*.6+1));o.connect(g).connect(A.destination);o.start(t);o.stop(t+dur)})}
-function tvRuido(A,t,dur,fc,vol){const n=Math.floor(A.sampleRate*dur),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
-  const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=fc;f.Q.value=.8;g.gain.value=vol;s.connect(f).connect(g).connect(A.destination);s.start(t)}
-function tvSom(v,fala){const A=tvAudio();const toca=()=>{const t=A.currentTime+.05;
-    if(v==='v'){tvRuido(A,t,.09,4000,.5);tvSino(A,2637,t+.02,.9,.35);tvSino(A,3520,t+.1,1.1,.3);   // ka-ching
-      [523.25,659.25,783.99,1046.5].forEach((f,i)=>tvSino(A,f,t+.45+i*.12,1.4,.5));[1046.5,1318.5,1567.98].forEach(f=>tvSino(A,f,t+.95,2.4,.4));   // fanfarra
-      for(let k=0;k<26;k++)tvRuido(A,t+1.1+k*.07+Math.random()*.05,.05,1800+Math.random()*1500,.16+Math.random()*.1)}   // aplausos
-    else if(v==='m'){tvSino(A,880,t,1.6,.55);tvSino(A,659.25,t+.38,2,.5);[784,988,1175].forEach((f,i)=>tvSino(A,f,t+.95+i*.09,.9,.28))}   // ding-dong
-    else[1174.66,1567.98,1174.66,1567.98].forEach((f,i)=>tvSino(A,f,t+i*.16,1.2,.42))};
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur/(k*.6+1));o.connect(g);tvSai(A,g,(k%2?.25:-.25));o.start(t);o.stop(t+dur)})}
+function tvMetal(A,fs,t,dur,vol){fs.forEach((f,i)=>{const o=A.createOscillator(),lp=A.createBiquadFilter(),g=A.createGain();o.type='sawtooth';o.frequency.value=f;o.detune.value=(i-1.5)*6;
+  lp.type='lowpass';lp.Q.value=2;lp.frequency.setValueAtTime(500,t);lp.frequency.exponentialRampToValueAtTime(3200,t+.09);lp.frequency.exponentialRampToValueAtTime(1400,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.05);g.gain.setValueAtTime(vol,t+dur*.7);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(lp).connect(g);tvSai(A,g,(i-1.5)*.3);o.start(t);o.stop(t+dur+.05)})}
+function tvRuido(A,t,dur,fc,vol,pan){const n=Math.floor(A.sampleRate*dur),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=fc;f.Q.value=.9;g.gain.value=vol;s.connect(f).connect(g);tvSai(A,g,pan||0);s.start(t)}
+function tvVoz(){const V=speechSynthesis.getVoices().filter(x=>/pt[-_]?BR/i.test(x.lang));const nota=x=>(/natural|neural|online/i.test(x.name)?4:0)+(/google/i.test(x.name)?3:0)+(/francisca|thalita|luciana|maria|vitoria|camila/i.test(x.name)?1:0);
+  return V.sort((a,b)=>nota(b)-nota(a))[0]||null}
+function tvSom(v,fala){const A=tvAudio();const toca=()=>{const t=A.currentTime+.06;
+    if(v==='v'){tvRuido(A,t,.08,5200,.55,-.2);tvSino(A,2637,t+.02,1,.3);tvSino(A,3951,t+.1,1.2,.26);tvRuido(A,t+.12,.05,7000,.3,.2);   // ka-ching
+      tvMetal(A,[261.63,329.63,392,523.25],t+.5,.32,.07);tvMetal(A,[261.63,329.63,392,523.25],t+.85,.18,.07);tvMetal(A,[349.23,440,523.25,698.46],t+1.06,.32,.075);tvMetal(A,[392,493.88,587.33,783.99],t+1.42,1.6,.085);   // fanfarra
+      [1046.5,1318.5,1567.98,2093].forEach((f,i)=>tvNota(A,f,t+1.42+i*.06,1.8,.12,'triangle',(i-1.5)*.4));
+      for(let k=0;k<70;k++)tvRuido(A,t+1.5+k*.045+Math.random()*.06,.045,1500+Math.random()*2200,.08+Math.random()*.09,Math.random()*1.6-.8)}   // aplausos
+    else if(v==='m'){tvNota(A,880,t,1.6,.35,'sine',-.2);tvNota(A,659.25,t+.32,2,.33,'sine',.2);[1318.5,1567.98,1975.5].forEach((f,i)=>tvSino(A,f,t+.85+i*.08,1.1,.16))}   // ding-dong + brilho
+    else{[659.25,830.61,987.77,1318.5].forEach((f,i)=>tvNota(A,f,t+i*.11,1.3,.3,'triangle',(i-1.5)*.35));tvSino(A,1975.5,t+.5,1.6,.14)}};   // marimba subindo + sino
   if(A){if(A.state==='running')toca();else A.resume().then(()=>{if(A.state==='running')toca()}).catch(()=>{})}
-  if(fala&&SOM.ok&&'speechSynthesis' in window)setTimeout(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(fala);u.lang='pt-BR';u.rate=1.02;
-    const vz=speechSynthesis.getVoices().find(x=>/pt-?BR/i.test(x.lang));if(vz)u.voice=vz;speechSynthesis.speak(u)}catch(e){}},v==='v'?900:650)}
+  if(fala&&SOM.ok&&'speechSynthesis' in window)setTimeout(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(fala);u.lang='pt-BR';u.rate=1;u.pitch=1.05;u.volume=1;
+    const vz=tvVoz();if(vz)u.voice=vz;speechSynthesis.speak(u)}catch(e){}},v==='v'?2300:900)}
+try{if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 function tvSomTeste(){if(!TV.on||document.getElementById('tvsomt'))return;const b=document.createElement('button');b.id='tvsomt';b.type='button';b.textContent='🔊 Testar som';document.body.appendChild(b);
   b.onclick=e=>{e.stopPropagation();SOM.ok=true;tvAudio();const x=document.getElementById('tvsom');if(x)x.remove();tvSom('n','Som funcionando. Chegou lead!');setTimeout(()=>tvSom('m','Marcou reunião!'),3200);setTimeout(()=>tvSom('v','Vendeu! Mais uma venda pro time!'),6400)}}
 function tvSomBotao(){tvSomTeste();if(!TV.on||SOM.ok)return;let b=document.getElementById('tvsom');if(!b){b=document.createElement('button');b.id='tvsom';b.type='button';b.innerHTML='🔊 <b>Ativar som</b><small>clique uma vez para a TV tocar e falar quando chegar lead, marcar ou vender</small>';document.body.appendChild(b);
