@@ -126,3 +126,4 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - Agenda (08/12/2026, "cadê a entrevista?"): `agReu` reconhece "entrevista" no título como reunião com lead, mesmo sem telefone no convite (antes aparecia como "Ocupado"). A etiqueta virou "🎤 Entrevista WLD" / "🎤 Entrevista ILD".
 - Agenda (08/12/2026, "coloque as divisões"): a grade tem uma linha forte em cada hora e uma mais fraca na meia hora, com ":30" na coluna dos horários.
 - Temas de som (08/12/2026, "Batman, Coringa"): 🦸 Super-herói (`tvPow` + metais) e 🃏 Vilão (`tvOrgao` + `tvRisada`, risada com formantes), no estilo dos pedidos, sem copiar música protegida.
+- Som padrão da TV (08/12/2026): 🚨 Sirene, escolhida pelo gestor. Fica como padrão uma vez (`tvTemaV`=2); depois vale o que for escolhido na TV.
