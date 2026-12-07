@@ -38,10 +38,15 @@ const PV=(()=>{
   const avisa=()=>window.dispatchEvent(new Event('pv'));
   // recado rápido embaixo da tela depois de salvar (some sozinho)
   function aviso(t){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;max-width:calc(100% - 32px);background:#19c37d;color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.hidden=true},4000)}
+  // ⚡ 08/12/2026 (pedido: "dá para ir mais rápido?"): a última resposta do robô fica guardada no aparelho; ao abrir, a página usa ela na hora
+  // e troca pela nova quando o robô responde (o robô leva vários segundos)
+  const CK=a=>'pvCache:'+a.n;
+  const aplica=d=>{guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;ok=true;erro=''};
   function carregar(){const a=acesso();if(!a)return;const v=++vez;
+    if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<12*3600e3){aplica(c.d);window.__pvCache=c.em;avisa()}}catch(e){}}
     // 29/11/2026: a conferência de 20 em 20 s só redesenha a página quando algo mudou (antes refazia tudo, a lista aberta pulava e o celular travava)
     jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(v!==vez)return;const ass=d.success?JSON.stringify([d.lista,d.resp,d.desq,d.pedidos,d.lc,d.metas,Math.floor(Date.now()/600000)]):'',igual=ok&&!!ass&&ass===carregar.ult;
-      if(d.success){carregar.ult=ass;guardar(d.lista);R=d.resp||{};guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;ok=true;erro=''}else erro=d.error||'erro';if(!igual)avisa();
+      if(d.success){carregar.ult=ass;aplica(d);window.__pvCache=0;if(!igual)try{localStorage.setItem(CK(a),JSON.stringify({em:Date.now(),d:{lista:d.lista,resp:d.resp,desq:d.desq,pedidos:d.pedidos,lc:d.lc,metas:d.metas}}))}catch(e){}}else if(!ok)erro=d.error||'erro';if(!igual)avisa();
       if(pend){const [pb,po]=pend;pend=null;pb.disabled=false;if(ok)cliqueO(pb,po);else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
   function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
