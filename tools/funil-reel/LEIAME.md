@@ -125,3 +125,4 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - Temas de som novos (08/12/2026): 🚨 Sirene (`tvSirene`), 🏟️ Estádio (apito, corneta, torcida `tvTorcida`), 🥁 Batucada (`tvBumbo`/`tvCaixa`/`tvPrato`), 🎺 Fanfarra de vitória, 🛎️ Sininho de balcão e 🤡 Buzina de palhaço (`tvFonfon`). Os exemplos em áudio são gerados com OfflineAudioContext a partir de `window.__TEMAS`.
 - Agenda (08/12/2026, "cadê a entrevista?"): `agReu` reconhece "entrevista" no título como reunião com lead, mesmo sem telefone no convite (antes aparecia como "Ocupado"). A etiqueta virou "🎤 Entrevista WLD" / "🎤 Entrevista ILD".
 - Agenda (08/12/2026, "coloque as divisões"): a grade tem uma linha forte em cada hora e uma mais fraca na meia hora, com ":30" na coluna dos horários.
+- Temas de som (08/12/2026, "Batman, Coringa"): 🦸 Super-herói (`tvPow` + metais) e 🃏 Vilão (`tvOrgao` + `tvRisada`, risada com formantes), no estilo dos pedidos, sem copiar música protegida.
