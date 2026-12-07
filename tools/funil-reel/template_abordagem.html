@@ -1070,7 +1070,7 @@ function tvBuzina(A,t,dur,vol){[233.08,293.66,349.23,466.16].forEach((f,i)=>{con
   lp.type='lowpass';lp.frequency.value=2600;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.03);g.gain.setValueAtTime(vol,t+dur-.05);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(lp).connect(g);tvSai(A,g,(i-1.5)*.25);o.start(t);o.stop(t+dur+.02)})}
 // 🎚️ 08/12/2026 (pedido: "muda o áudio… achei ruim"): temas de som para escolher na TV (fica guardado no aparelho) + voz liga/desliga
 // 08/12/2026: o gestor escolheu a Sirene: vira o padrão (uma vez, mesmo em TV que já tinha outro tema guardado; depois vale a escolha feita na TV)
-const SOMT={tema:(()=>{try{if(localStorage.getItem('tvTemaV')!=='2'){localStorage.setItem('tvTemaV','2');localStorage.setItem('tvTema','sirene')}return localStorage.getItem('tvTema')||'sirene'}catch(e){return 'sirene'}})(),voz:(()=>{try{return localStorage.getItem('tvVoz')!=='0'}catch(e){return true}})()};
+const SOMT={tema:(()=>{try{if(localStorage.getItem('tvTemaV')!=='4'){localStorage.setItem('tvTemaV','4');localStorage.setItem('tvTema','gestor')}return localStorage.getItem('tvTema')||'gestor'}catch(e){return 'gestor'}})(),voz:(()=>{try{return localStorage.getItem('tvVoz')!=='0'}catch(e){return true}})()};
 const TEMAS={
   sino:{nome:'🔔 Sino elegante',
     n:(A,t)=>{tvSino(A,1318.5,t,1.8,.38);tvSino(A,987.77,t+.32,2.2,.36)},
@@ -1141,6 +1141,14 @@ const TEMAS={
     n:(A,t)=>{tvViatura(A,t,'whoop',.5);tvViatura(A,t+.45,'whoop',.5)},
     m:(A,t)=>{tvRadio(A,t,.35);tvViatura(A,t+.4,'yelp',1.6)},
     v:(A,t)=>{tvViatura(A,t,'wail',2.2);tvViatura(A,t+2.2,'yelp',1.4);tvViatura(A,t+3.6,'hilo',1.4);tvViatura(A,t+5,'whoop',.45);tvRadio(A,t+5.5,.4)}},
+  gestor:{nome:'⭐ Sirene + Palmas',   // 08/12/2026 (pedido: "o som-5-sirene quando o lead chegar" + "palmas tem algo?")
+    n:(A,t)=>{tvSirene(A,t,2,'wail',.16)},
+    m:(A,t)=>{tvSirene(A,t,1.1,'yelp',.14);tvPalmas(A,t+1.1,1.4,.7,0)},
+    v:(A,t)=>{tvSirene(A,t,1.4,'yelp',.15);tvPalmas(A,t+1.2,4.5,1.2,1)}},
+  palmas:{nome:'👏 Palmas',
+    n:(A,t)=>{[0,.32,.64].forEach(d=>tvClapReal(A,t+d,.9,0))},
+    m:(A,t)=>{tvPalmas(A,t,1.6,.8,0)},
+    v:(A,t)=>{tvPalmas(A,t,5,1.2,1)}},
   so_voz:{nome:'🗣️ Só a voz',n:()=>{},m:()=>{},v:()=>{}}};
 // 🚨 sirene: duas ondas (serra + quadrada) com o tom subindo e descendo; 'wail' = lenta (bombeiro), 'yelp' = rápida (polícia)
 function tvSirene(A,t,dur,tipo,vol){const per=tipo==='yelp'?.18:.9,lo=tipo==='yelp'?650:520,hi=tipo==='yelp'?1500:1350;
@@ -1186,6 +1194,13 @@ function tvViatura(A,t,tipo,dur){const o=A.createOscillator(),ws=A.createWaveSha
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.03);g.gain.setValueAtTime(.16,t+dur-.06);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(ws).connect(hp).connect(bp).connect(g);tvSai(A,g,0);tvEco(A,g,.11,.2);o.start(t);o.stop(t+dur+.05)}
 function tvRadio(A,t,dur){tvRuido(A,t,.06,2500,.5,0);const n=Math.floor(A.sampleRate*dur),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*.5;const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=1800;f.Q.value=2;g.gain.setValueAtTime(.12,t);g.gain.setValueAtTime(.0001,t+dur);s.connect(f).connect(g);tvSai(A,g,0);s.start(t);tvRuido(A,t+dur,.05,2500,.5,0)}   // "chhk" do rádio
+// 👏 palma de verdade: estalo curto de ruído com 2 picos de frequência; a plateia = muitas palmas fora de ritmo, crescendo e sumindo, com assobios
+function tvClapReal(A,t,vol,pan){const n=Math.floor(A.sampleRate*.09),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(A.sampleRate*.012));
+  const s=A.createBufferSource(),f1=A.createBiquadFilter(),f2=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f1.type='bandpass';f1.frequency.value=1100+Math.random()*500;f1.Q.value=1.4;f2.type='highpass';f2.frequency.value=600;g.gain.value=vol;s.connect(f2).connect(f1).connect(g);tvSai(A,g,pan);s.start(t)}
+function tvAssobio(A,t,vol){const o=A.createOscillator(),g=A.createGain(),l=A.createOscillator(),lg=A.createGain();o.type='sine';const f=1800+Math.random()*900;o.frequency.setValueAtTime(f*.8,t);o.frequency.exponentialRampToValueAtTime(f*1.15,t+.25);o.frequency.exponentialRampToValueAtTime(f*.95,t+.6);l.frequency.value=6;lg.gain.value=40;l.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+.65);o.connect(g);tvSai(A,g,Math.random()*1.4-.7);[o,l].forEach(x=>{x.start(t);x.stop(t+.7)})}
+function tvPalmas(A,t,dur,vol,assobio){const N=Math.floor(dur*55);for(let k=0;k<N;k++){const x=Math.random()*dur,env=Math.min(1,x/.5)*Math.min(1,(dur-x)/(dur*.35));tvClapReal(A,t+x,vol*(.25+Math.random()*.35)*env,Math.random()*1.8-.9)}
+  if(assobio)[.4,1.1,1.9,2.6].filter(d=>d<dur-.6).forEach(d=>tvAssobio(A,t+d+Math.random()*.2,.12))}
 window.__TEMAS=TEMAS;
 function tvSom(v,fala){const A=tvAudio();const toca=()=>{const t=A.currentTime+.06,T=TEMAS[SOMT.tema]||TEMAS.sino;try{(v==='v'?T.v:v==='m'?T.m:T.n)(A,t)}catch(e){console.error(e)}};
   if(!SOMT.voz)fala='';
@@ -1413,7 +1428,15 @@ function agenda(){if(!TV.on&&!agenda.pre){agenda.pre=1;setTimeout(()=>{try{dashM
       else if(b.dataset.agnova){dashUsa(w=>{w.abrirAgendar(AGX.quem&&AGX.quem!=='todos'?AGX.quem:'')},agRecarrega);return}else if(b.dataset.agv)AGX.vis=b.dataset.agv;else if(b.dataset.agd)AGX.dia=b.dataset.agd;else if(b.dataset.agq)AGX.quem=b.dataset.agq;else if(b.dataset.age){agFicha(b.dataset.age);return}agDesenha()})}
   if(!AGX.cache[AGX.wk]){try{const v=JSON.parse(localStorage.getItem('agTime:'+AGX.wk)||'null');if(v)AGX.cache[AGX.wk]=Object.assign(v,{velho:1})}catch(x){}}
   if(!AGX.cache[AGX.wk]||AGX.cache[AGX.wk].velho)agBuscar(AGX.wk);agDesenha()}
-function agEventos(d){return Object.keys(d||{}).filter(k=>Array.isArray(d[k])).reduce((o,k)=>(o[k]=d[k].map((e,i)=>Object.assign({},e,{_k:k,_i:i})),o),{})}
+// 08/12/2026 ("por que os resultados somem?"): o resultado lançado no dash vai para a planilha (aba Vendas); o convite do Google Agenda
+// nem sempre guarda. A agenda usa o status da planilha (mesmo telefone ou mesmo nome, no mesmo dia) quando ele já tem resultado.
+function agPlan(e){const nN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  const t8=String(e.tel8||'').replace(/\D/g,'').slice(-8),nm=nN(agNome(e.title));let h=null;
+  for(const x of HIST){const a=x.a;if(a.dt!==e.date)continue;if(t8&&a.t===t8){h=a;break}if(!h&&nm.split(' ').length>=2&&nN(a.nm)===nm)h=a}
+  if(!h)return null;const sn=String(h.s||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
+  if(!sn||/agendad/.test(sn))return null;return /naovend/.test(sn)?'Não vendido':/vendid/.test(sn)?'Vendido':/noshow/.test(sn)?'No-show':/bloq/.test(sn)?'Bloqueio':/entrada/.test(sn)?'Entrada':/remarc/.test(sn)?'Remarcada':/estorno/.test(sn)?'Estorno':/compar/.test(sn)?'Compareceu':h.s}
+function agEventos(d){return Object.keys(d||{}).filter(k=>Array.isArray(d[k])).reduce((o,k)=>(o[k]=d[k].map((e,i)=>{const x=Object.assign({},e,{_k:k,_i:i});
+  try{const cs=String(e.status||'').toLowerCase();if(!cs||/agendad/.test(cs)||cs==='sem resultado'){const ps=agPlan(e);if(ps){x.status=ps;x._plan=1}}}catch(er){}return x}),o),{})}
 // 📺 08/12/2026 (pedido: "a visualização da agenda está ruim"): na TV, em vez da grade de horas, uma coluna por closer com as reuniões
 // do dia em cartões grandes; a que está acontecendo pisca "AO VIVO", a próxima fica em destaque, as que passaram ficam apagadas
 function tvAgenda(){const out=document.getElementById('ag'),d=AGX.cache[AGX.wk],hj=agISO(new Date());
