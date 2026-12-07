@@ -667,9 +667,10 @@ const EST=p=>p&&p.e?{mql:!!p.e[2],marc:!!p.e[4],apar:!!p.e[5],vend:!!p.e[6],vl:p
 const CAT={pn:'🙋 Assumiu pelo painel',lc:'💬 Mensagem pelo Lead Center',rm:'📅 Marcou a reunião',rmc:'🤝 Reunião que você atendeu'};
 // 03/12/2026: abordagem pelo "Assumir"/Lead Center também conta a reunião marcada DEPOIS dela para o mesmo telefone (aba Vendas),
 // mesmo quando o lead não tem formulário (antes só valia a ficha do formulário, e "Reunião marcada" de hoje ficava 0)
-let _hT=null;const reuDepois=x=>{const t=x.a&&x.a.t;if(!t||x.cat==='rm')return null;if(!_hT){_hT={};HIST.forEach(h=>{if(h.a.t)(_hT[h.a.t]=_hT[h.a.t]||[]).push(h)})}let r=null;for(const h of _hT[t]||[]){if(h.ts>=x.ts-36e5&&(!r||h.ts<r.ts))r=h}return r};
+let _hT=null;const reuDepois=x=>{const t=(x.a&&x.a.t)||(x.p&&PV.t8(x.p));if(!t||x.cat==='rm')return null;if(!_hT){_hT={};HIST.forEach(h=>{if(h.a.t)(_hT[h.a.t]=_hT[h.a.t]||[]).push(h)})}const q1=String(x.a.q||'').toLowerCase().split(' ')[0];let r=null;for(const h of _hT[t]||[]){if(h.ts>=x.ts-36e5&&(!q1||String(h.a.q||'').toLowerCase().split(' ')[0]===q1)&&(!r||h.ts<r.ts))r=h}return r};
 const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){e.marc=true;e.apar=e.apar||!!x.a.a;e.vend=e.vend||!!x.a.v;if(x.a.v&&!e.vl)e.vl=x.a.vl||0}
-  else{const h=reuDepois(x);if(h){e.marc=true;e.apar=e.apar||!!h.a.a;e.vend=e.vend||!!h.a.v;if(h.a.v&&!e.vl)e.vl=h.a.vl||0}}return e};
+  else{/* 08/12/2026 ("o da Luana está puxando números errados"): a reunião antiga do lead (de antes da abordagem, ou de outra pessoa) não conta; só a marcada DEPOIS desta abordagem */
+    e.marc=false;e.apar=false;e.vend=false;e.vl=0;const h=reuDepois(x);if(h){e.marc=true;e.apar=e.apar||!!h.a.a;e.vend=e.vend||!!h.a.v;if(h.a.v&&!e.vl)e.vl=h.a.vl||0}}return e};
 // 👤 meus leads: o que está com a pessoa agora (abordagens no prazo: SDR 7 dias, social selling 14, closer 14 + reuniões que ainda seguram o lead)
 const SM={q:'',f:'',n:30,l:''};
 const itemB=v=>{const [g,i]=String(v).includes(':')?String(v).split(':'):['meus',v];return ((window._fxL||{})[g]||[])[+i]};
@@ -776,8 +777,8 @@ const marcou=x=>!!x.a.mc&&!/^remarcad/i.test(String(x.a.s||'').trim());
 function base(){const t0=ini(),vis=new Set();
   const vivo=PV.lista().map(a=>({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p:leadDe(a)}));
   // 03/12/2026: a reunião marcada no período conta no período, mesmo que o lead tenha sido assumido antes (como "Marcou no período" do dash)
-  const t1=fimT();vivo.forEach(x=>{if(x.a.t&&x.ts>=t0&&x.ts<t1)vis.add(x.a.q+'|'+x.a.t)});
-  A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&!vis.has(x.a.q+'|'+x.a.t))).filter(x=>x.ts>=t0&&x.ts<t1).sort((x,y)=>y.ts-x.ts)}
+  const t1=fimT(),vt={};vivo.forEach(x=>{if(x.a.t&&x.ts>=t0&&x.ts<t1){const k=x.a.q+'|'+x.a.t;vis.add(k);vt[k]=Math.min(vt[k]||Infinity,x.ts)}});
+  A=vivo.concat(HIST.filter(x=>x.a.q&&marcou(x)&&(!vis.has(x.a.q+'|'+x.a.t)||vt[x.a.q+'|'+x.a.t]>x.ts+36e5))).filter(x=>x.ts>=t0&&x.ts<t1).sort((x,y)=>y.ts-x.ts)}
 const nomeX=x=>x.p?(x.p.n||(x.p.u?'@'+x.p.u:'')):(x.a.nm||(x.a.t?'Telefone final '+x.a.t.slice(-4):(x.a.k||'lead')));
 // ☀️ seu dia (closer): o que fazer hoje, no topo da página
 function hoje(){const eu=PV.eu(),el=document.getElementById('hoje');if(eu==='Admin'){el.innerHTML='';return}if(!temVenda(eu)){hojePre(el,eu);return}
@@ -1239,7 +1240,9 @@ const ETF={pre:[['ab','Abordados',()=>true],['resp','Responderam',respondeu],['m
   cl:[['reu','Reuniões',()=>true],['apar','Compareceu',x=>!!(x.a.a||x.a.v)],['vend','Comprou',x=>!!x.a.v]]};
 const FCOR={ab:'#c9d1d3',reu:'#c9d1d3',resp:'#6ea8ff',marc:'#ffd166',apar:'#f6a350',vend:'#19c37d'},FW={5:[100,86,72,58,46],4:[100,84,68,54],3:[100,78,58]};
 const modos=q=>{const m=[];if(temPre(q)||!temVenda(q))m.push('pre');if(temVenda(q))m.push('cl');return m};
-function funItens(q,m){if(m!=='cl')return A.filter(x=>x.a.q===q);const a=d0(),h=S.per==='per'&&S.ate?S.ate:diaIso(Date.now());
+function funItens(q,m){if(m!=='cl'){const G=new Map(),sem=[];A.forEach(x=>{if(x.a.q!==q)return;const ks=[x.a.t&&'t'+x.a.t,x.p&&PV.t8(x.p)&&'t'+PV.t8(x.p),x.p&&x.p.u&&'@'+String(x.p.u).toLowerCase(),x.a.k&&'k'+String(x.a.k).toLowerCase()].filter(Boolean);
+      if(!ks.length){sem.push(x);return}let g=null;for(const k of ks)if(G.has(k)){g=G.get(k);break}if(!g){g={x};}else if(!estX(g.x).marc&&estX(x).marc)g.x=x;ks.forEach(k=>G.set(k,g))});
+    return [...new Set(G.values())].map(g=>g.x).concat(sem).sort((a,b)=>b.ts-a.ts)}const a=d0(),h=S.per==='per'&&S.ate?S.ate:diaIso(Date.now());
   return HIST.filter(x=>x.a.c&&pn1(x.a.c)===pn1(q)&&x.a.dt&&(!a||x.a.dt>=a)&&x.a.dt<=h).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||''))}
 const funVl=(I,m)=>I.reduce((s,x)=>s+(m==='cl'?(x.a.v?x.a.vl||0:0):estX(x).vl),0);
 function funHtml(q,m,mini){const I=funItens(q,m),E=ETF[m],ns=E.map(([,,f])=>I.filter(f).length),W=FW[E.length];
