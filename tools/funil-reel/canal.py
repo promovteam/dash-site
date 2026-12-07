@@ -246,6 +246,18 @@ def historico(F):
         H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
                   'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:200], 'p': (v.get('Produtos') or '').strip()[:60], 'og': (v.get('ORIGEM') or '').strip()[:40]})
+        # 🎬 08/12/2026 (pedido: "as gravações por dentro na ficha do lead"): a gravação (e as notas do Gemini) do mesmo telefone, no dia da reunião (±1)
+        h = H[-1]; dia = h.get('dt') or ''
+        if h.get('t') and dia:
+            try:
+                alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None
+                for g in F.get('grav', {}).get(h['t'], []):
+                    try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d').date()
+                    except Exception: continue
+                    dd = abs((gd - alvo).days)
+                    if dd <= 1 and (melhor is None or dd < melhor[0]): melhor = (dd, g)
+                if melhor: g = melhor[1]; h['g'] = [g[0][8:10] + '/' + g[0][5:7], g[1], (g[3] if len(g) > 3 else '')]
+            except Exception: pass
     return H
 
 
