@@ -220,6 +220,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#ffffff06}
 /*__DESIGN__*/
 .kbq{width:100%;margin:0 0 12px;padding:11px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);font:15px Inter,sans-serif}
 .kbleg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--mut)}.kbleg b{font-weight:600;color:var(--ink);margin-right:2px}.kbleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.kbleg i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.gpl{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 6px}.gpl.so{grid-template-columns:1fr}.gpl iframe{width:100%;border:0;border-radius:14px;background:#000}.gpl-v iframe{aspect-ratio:16/9;height:auto}.gpl-n iframe{height:100%;min-height:260px;background:#fff}@media(max-width:900px){.gpl{grid-template-columns:1fr}.gpl-n iframe{min-height:320px}}
 </style>
 <div class="wrap">
 <header class="top gut"><div class="in">
@@ -428,6 +429,22 @@ setTimeout(notasCarregar,1200);
 let REU=[];
 const stR=h=>h.v?['Comprou','g']:h.pm?[/bloq/i.test(h.s)?'Bloqueio':'Entrada','b']:NS(h.s)?['No-show','r']:EST(h.s)?['Estorno','r']:AG(h.s)?['Agendada','m']:h.a?['Não comprou','y']:[h.s||'Reunião','m'];
 const reuCard=(h,i,quem)=>{const s=stR(h);return `<button type="button" class="rc" data-reu="${i}"><div class="vt ${h.g?'com':'sem'}">${h.g?'':'<span>sem gravação</span>'}</div><div class="bd"><div class="tp"><span class="pill ${s[1]}">${s[0]}</span><span>${fmD(h.dt)}${quem&&h.c?' · '+esc(h.c.split(' ')[0]):''}</span></div><b>${esc(h.nm||nomeLead(h,LX.t[h.t]))}</b><div class="tp">${h.q?'<span>marcou: '+esc(h.q)+'</span>':''}${h.v?'<span>· '+brl(h.vl)+'</span>':''}${seloNota(h)?'<span>'+seloNota(h)+'</span>':SCN.sem?'<span>· nota: entre no dash para ver</span>':''}</div></div></button>`};
+// 🎬 08/12/2026 (pedido: "coloque as gravações também no painel do Time"): todas as reuniões gravadas num lugar só,
+// por closer, período e busca; o card abre a ficha com o player (vídeo + notas do Gemini) aqui mesmo
+const GV={c:'todos',per:'30',b:''};
+function telaGrav(){const nN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const de=GV.per?iso(HOJE0-(+GV.per-1)*DIA):'';
+  const T=H.filter(h=>h.g&&h.g[1]),cls=[...new Set(T.map(h=>(h.c||'').trim()).filter(Boolean))].sort();
+  const L=T.filter(h=>(!de||(h.dt||'')>=de)&&(GV.c==='todos'||h.c===GV.c)&&(!GV.b||nN(h.nm).includes(nN(GV.b))||nN(h.q).includes(nN(GV.b)))).sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||(b.tem||0)-(a.tem||0));
+  REU=L.slice(0,150);const vd=L.filter(h=>h.v).length;
+  const chip=(at,k,t,on)=>`<button type="button" class="pp" data-${at}="${esc(k)}" aria-current="${on}">${t}</button>`;
+  return `<div class="hd"><div class="who"><div><h1>🎬 Gravações <em>das reuniões</em></h1><p>${fmt(L.length)} ${L.length===1?'reunião gravada':'reuniões gravadas'}${vd?' · '+fmt(vd)+(vd===1?' venda':' vendas'):''}. Toque numa reunião para assistir aqui mesmo, com as notas do Gemini.</p></div></div></div>
+   <div class="card s12" style="margin-bottom:14px"><div class="ctl" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start">
+     ${chip('gvc','todos','Todos os closers',GV.c==='todos')}${cls.map(c=>chip('gvc',c,esc(c.split(' ')[0]),GV.c===c)).join('')}
+     <span style="flex-basis:100%;height:0"></span>${[['7','7 dias'],['30','30 dias'],['90','90 dias'],['','Tudo']].map(([k,t])=>chip('gvp',k,t,GV.per===k)).join('')}
+     <input id="gvb" type="search" placeholder="Buscar lead ou SDR…" value="${esc(GV.b)}" style="margin-left:auto;min-width:220px;padding:9px 12px;border-radius:12px;border:1px solid var(--ln);background:rgba(255,255,255,.04);color:inherit;font:inherit"></div></div>
+   ${REU.length?`<div class="rl">${REU.map((z,i)=>reuCard(z,i,1)).join('')}</div>${L.length>REU.length?`<p class="mut" style="text-align:center;margin-top:12px">Mostrando as ${REU.length} mais recentes. Use a busca ou o período para achar outras.</p>`:''}`:'<div class="card"><p class="mut">Nenhuma reunião gravada com esses filtros.</p></div>'}`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gvc],[data-gvp]');if(!b||st.area!=='grav')return;if(b.dataset.gvc!==undefined)GV.c=b.dataset.gvc;else GV.per=b.dataset.gvp;app.innerHTML=telaGrav()});
+document.addEventListener('input',e=>{if(e.target.id!=='gvb')return;clearTimeout(GV.t);GV.t=setTimeout(()=>{GV.b=e.target.value;app.innerHTML=telaGrav();const k=document.getElementById('gvb');if(k){k.focus();const n=k.value.length;try{k.setSelectionRange(n,n)}catch(x){}}},250)});
 // ── ficha lateral do lead ──
 let DW=null;
 function abrir(x,aba){DW={x,aba:aba||(x.h?'reu':'ficha')};document.getElementById('dw').hidden=false;document.body.style.overflow='hidden';desenhaDW();document.getElementById('dwx').focus()}
@@ -441,7 +458,11 @@ function desenhaDW(){const {x,aba}=DW,t=(x.h&&x.h.t)||(x.a&&x.a.t)||(x.l&&x.l.t)
   if(aba==='conv'){const c=conv(x.a||dono||{c:cid});h=`<div class="breveb"><b>💬 A conversa do WhatsApp aqui dentro vem em breve.</b><br>Precisa o robô guardar as mensagens de cada lead do Lead Center. Enquanto isso, abra a conversa pelos botões abaixo.</div>${c?`<div class="hi">${c.sr?'🔴 Sem resposta: a última mensagem do time foi '+dias(c.tim)+'.':c.resp?'🟢 O lead respondeu '+dias(c.cli)+'.':'Sem conversa registrada.'}</div>`:''}${bts}`}
   else if(aba==='reu'){const hg=hs.find(z=>z.g)||null,h0=x.h||hs[0];
     h=h0?`${(()=>{const s=stR(h0);return `<div class="hi"><span class="pill ${s[1]}">${s[0]}</span> <b>${fmD(h0.dt)}</b> · closer ${esc(h0.c||'—')} · marcou ${esc(h0.q||'—')}${h0.v?' · '+brl(h0.vl):''}${h0.p?' · '+esc(h0.p):''}</div>`})()}
-      ${hg&&(hg.t||h0.t)?(()=>{const tg=String(hg.t||h0.t),dg=String(hg.dt||h0.dt||'').slice(0,10),u='../#grav='+encodeURIComponent(tg)+(dg?'&d='+encodeURIComponent(dg):'');return `<div class="gdash"><iframe src="${u}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Gravação da reunião no dash"></iframe></div><small class="mut">É o mesmo player de gravações do dash: vídeo, resumo, conversa da reunião e ficha da IA. <a href="${u}" target="_blank" rel="noopener">Abrir no dash ↗</a></small>`})():'<div class="breveb">Nenhuma gravação encontrada para esta reunião.</div>'}
+      ${(()=>{/* 🎬 08/12/2026: player do próprio painel (vídeo do Drive + notas do Gemini), sem carregar o dash inteiro dentro da ficha */
+        const hv=(h0&&h0.g&&h0.g[1])?h0:hg;if(!hv||!hv.g||!hv.g[1])return null;const vid=(String(hv.g[1]).match(/\/d\/([^/?#]+)/)||[])[1],doc=hv.g[2]||'';if(!vid)return null;
+        const tg=String(hv.t||h0.t||''),dg=String(hv.dt||'').slice(0,10),u='../#grav='+encodeURIComponent(tg)+(dg?'&d='+encodeURIComponent(dg):'');
+        return `<div class="gpl${doc?'':' so'}"><div class="gpl-v"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(vid)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Vídeo da reunião"></iframe></div>${doc?`<div class="gpl-n"><iframe src="https://docs.google.com/document/d/${encodeURIComponent(doc)}/preview" title="Notas da reunião"></iframe></div>`:''}</div>
+          <small class="mut">🎬 Reunião de ${esc(hv.g[0]||fmD(hv.dt))}${doc?' · à direita, as notas do Gemini':''}. Abre com a conta Google da equipe. <a href="${esc(hv.g[1])}" target="_blank" rel="noopener">Abrir no Drive ↗</a> · <a href="${u}" target="_blank" rel="noopener">Player completo do dash ↗</a></small>`})()||'<div class="breveb">Nenhuma gravação encontrada para esta reunião.</div>'}
       ${(()=>{const k=notaDe(h0);if(k&&(k.c||k.s))return `<div class="hi"><b>⭐ Avaliação da reunião</b><br>${k.c?`🎯 Closer Score <b style="color:${corNota(k.c.fin)}">${n1(k.c.fin)}</b>${k.c.cond!=null?' · condução '+n1(k.c.cond):''}${k.c.tipo==='entrevista'?' · régua da entrevista':''}`:''}${k.c&&k.s?'<br>':''}${k.s?`📞 SDR Score <b style="color:${corNota(k.s.nota)}">${n1(k.s.nota)}</b>${k.s.sdr?' · '+esc(k.s.sdr):''}`:''}<br><small class="mut">A nota inteira, etapa por etapa, abre no botão 🎯 no topo da gravação abaixo.</small></div>`;
         return SCN.sem?`<div class="breveb"><b>⭐ Avaliação da reunião</b><br>Para ver a nota aqui, entre uma vez no <a href="../" target="_blank" rel="noopener">dash principal</a> neste aparelho com a sua senha. Depois as notas aparecem sozinhas.</div>`:SCN.ok?`<div class="breveb">⭐ Esta reunião ainda não tem nota no Closer Score.</div>`:`<div class="breveb">⭐ Carregando a avaliação…</div>`})()}
       ${hs.length>1?`<h3 style="margin:4px 0 0;font-size:15px">Todas as reuniões deste lead</h3><div class="hl">${hs.map(z=>{const s=stR(z);return `<div class="hi"><span class="pill ${s[1]}">${s[0]}</span> ${fmD(z.dt)} · closer ${esc(z.c||'—')}${z.v?' · '+brl(z.vl):''}</div>`}).join('')}</div>`:''}`:'<div class="breveb">Este lead ainda não teve reunião.</div>'}
@@ -456,8 +477,8 @@ const EU=()=>PV.eu(),ADM=()=>EU()==='Admin',euP=()=>P.find(p=>p.n===EU());
 // 💰 Venda: o que o closer tem para fazer (reuniões de hoje e amanhã, não compraram) e, embaixo, os números da venda.
 // As duas são a página de leads (funil-abordagem); os números vêm deste painel aberto em modo ?num=1. SDR vê só Pré-venda; closer só Venda.
 const areasDe=()=>{const p=euP();if(NUM)return ADM()?['pre','clo']:p?[isPre(p)?'pre':null,isCl(p)?'clo':null].filter(Boolean):[];
-  if(ADM())return ['leads','venda','geracao','ranking'];/* 📈 Geração de leads (só o Admin) */if(!p)return EU()?['leads']:[];return [isPre(p)?'leads':null,isCl(p)?'venda':null,'ranking'].filter(Boolean)};
-const ROT_AREA={leads:'🎯 Pré-venda',venda:'💰 Venda',geracao:'📊 <span class="tl">Funis e leads</span><span class="ts">Funis</span>',ranking:'🏆 Ranking',pre:'🎯 Pré-venda',clo:'💰 Venda'};
+  if(ADM())return ['leads','venda','geracao','grav','ranking'];/* 📈 Geração de leads (só o Admin) */if(!p)return EU()?['leads']:[];return [isPre(p)?'leads':null,isCl(p)?'venda':null,'grav','ranking'].filter(Boolean)};
+const ROT_AREA={leads:'🎯 Pré-venda',venda:'💰 Venda',geracao:'📊 <span class="tl">Funis e leads</span><span class="ts">Funis</span>',ranking:'🏆 Ranking',grav:'🎬 <span class="tl">Gravações</span><span class="ts">Grav.</span>',pre:'🎯 Pré-venda',clo:'💰 Venda'};
 const botoesArea=ar=>{document.getElementById('area').style.setProperty('--na',ar.length);return ar.map(v=>`<button type="button" data-area="${v}" aria-pressed="${st.area===v}">${ROT_AREA[v]}</button>`).join('')};let LSUB='';
 const naArea=p=>st.area==='pre'?isPre(p):isCl(p);
 const app=document.getElementById('app2');
@@ -512,7 +533,7 @@ function telaTimeClo(){const CL=doLado('clo'),P0=per(),D0=Object.fromEntries(CL.
   <div class="g12"><div class="card s12"><div class="ch"><h2>Evolução do time por semana</h2>${seg('metc',[['reu','Reuniões'],['comp','Compareceram'],['ns','No-show'],['vend','Vendas'],['fat','Faturado (mil R$)']],st.metc)}</div><div class="fig" id="ev" style="min-height:280px"></div><div class="lg"></div></div></div>`;
   app.innerHTML=h;const PS=CL.map(p=>({id:'v'+p.id,n:pnome(p),c:p.c,v:serie(p,'clo',st.metc)}));linhas(document.getElementById('ev'),[{id:'vtot',n:'Time todo',c:'#eef5f2',v:somaS(PS.map(z=>z.v)),w:3,area:1},...PS,{id:'vant',n:'Time: 8 semanas antes',c:'#8fa49d',v:somaS(CL.map(p=>serie(p,'clo',st.metc,SEMS0))),da:1}],0)}
 // ── desenho ──
-function lerHash(){try{const hx=location.hash.slice(1);if(/^leads(-|$)/.test(hx)){st.area='leads';LSUB=hx.slice(6);return true}const [a,w]=hx.split('-');if(a==='pre'&&!NUM){st.area='leads';LSUB='';return true}if(a==='venda'&&!NUM){st.area='venda';return true}if(a==='geracao'&&!NUM){st.area='geracao';return true}if(a==='ranking'&&!NUM){st.area='ranking';return true}if(a==='pre'||a==='venda'){st.area=a==='venda'?'clo':'pre';st.who=w&&P.some(p=>p.id===w)?w:'todos';return true}}catch(e){}return false}
+function lerHash(){try{const hx=location.hash.slice(1);if(/^leads(-|$)/.test(hx)){st.area='leads';LSUB=hx.slice(6);return true}const [a,w]=hx.split('-');if(a==='pre'&&!NUM){st.area='leads';LSUB='';return true}if(a==='venda'&&!NUM){st.area='venda';return true}if(a==='geracao'&&!NUM){st.area='geracao';return true}if(a==='ranking'&&!NUM){st.area='ranking';return true}if(a==='grav'&&!NUM){st.area='grav';return true}if(a==='pre'||a==='venda'){st.area=a==='venda'?'clo':'pre';st.who=w&&P.some(p=>p.id===w)?w:'todos';return true}}catch(e){}return false}
 if(!lerHash())st.area=NUM?'pre':'leads';
 function render(){LID.length=0;baseItens.c=null;const ar=areasDe();
   document.getElementById('av').innerHTML=PV.ok()?'':`<div class="aviso">${PV.erro()?'⚠️ Sem conexão com o robô agora ('+esc(PV.erro())+'). Reuniões e vendas aparecem; o que depende do "Assumir" volta quando ele responder.':'Carregando quem está com cada lead…'}</div>`;
@@ -529,6 +550,8 @@ function render(){LID.length=0;baseItens.c=null;const ar=areasDe();
     if(!LR.getAttribute('src'))LR.setAttribute('src','../funil-abordagem/?v='+Math.floor(Date.now()/6e4)+'#tv');
     [LI,LV,LG].forEach(f=>{if(f){f.hidden=true;try{f.contentWindow.__pvPausa=true}catch(x){}}});LR.hidden=false;TB.hidden=false;LF.hidden=false;ML.hidden=true;window.__pvPausa=true;return}
   if(LR){LR.hidden=true;TB.hidden=true}
+  if(st.area==='grav'){try{history.replaceState(null,'','#grav')}catch(x){}document.getElementById('area').innerHTML=botoesArea(ar);document.getElementById('ppl').innerHTML='';
+    [LI,LV,LG].forEach(f=>{if(f){f.hidden=true;try{f.contentWindow.__pvPausa=true}catch(x){}}});LF.hidden=true;ML.hidden=false;window.__pvPausa=true;app.innerHTML=telaGrav();return}
   if(st.area==='geracao'){try{history.replaceState(null,'','#geracao')}catch(x){}
     document.getElementById('area').innerHTML=botoesArea(ar);document.getElementById('ppl').innerHTML='';
     try{document.documentElement.style.setProperty('--topo',document.querySelector('.top').offsetHeight+'px')}catch(x){}
