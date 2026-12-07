@@ -65,6 +65,39 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
 // 🪟 04/12/2026 (pedido: marcar, remarcar e lançar resultado sem sair do painel): abre o PRÓPRIO dash numa janela por cima do painel.
 // É o mesmo código do dash (agenda, planilha, Lead Center e avisos no WhatsApp continuam iguais); o painel só mostra e chama as funções dele.
 // url: endereço do dash (ex.: '../?painel=agenda#marcar=55…'); pronto(w): roda quando o dash carregou (w = window do dash); fechou(): ao fechar
+// 📅 08/12/2026 (pedido: "as opções de marcar iguais à agenda do dash principal, marcando tudo de dentro sem abrir o dash"):
+// o dash fica carregado ESCONDIDO dentro do painel (mesmo site, mesmo login). Na hora de marcar, mudar status ou remarcar,
+// aparece SÓ o formulário dele por cima do painel (tipo de reunião, produto, SDR, origem, dados do lead, venda…) e é o próprio dash que grava.
+// Se o dash não carregar (sem login no dash, por exemplo), cai no dash inteiro por cima (dashOv), como antes.
+const DM={f:null,ok:false,erro:false,fila:[]};
+const DM_CSS=`html.mini,html.mini body{background:transparent!important;color-scheme:normal}html.mini{background:rgba(3,6,5,.55)!important}
+html.mini body::before,html.mini body::after{display:none!important}html.mini body *{visibility:hidden!important}html.mini body{overflow:hidden!important}
+html.mini .modal-overlay.open,html.mini .modal-overlay.open *,html.mini .lead-menu.open,html.mini .lead-menu.open *,html.mini #aviso-rapido,html.mini #aviso-rapido *,
+html.mini body>[style*="position:fixed"]:not([style*="display:none"]):not([style*="display: none"]),html.mini body>[style*="position:fixed"]:not([style*="display:none"]):not([style*="display: none"]) *,
+html.mini body>[style*="position: fixed"]:not([style*="display:none"]):not([style*="display: none"]),html.mini body>[style*="position: fixed"]:not([style*="display:none"]):not([style*="display: none"]) *,
+html.mini .modal-overlay[style*="flex"],html.mini .modal-overlay[style*="flex"] *{visibility:visible!important}
+html.mini .modal-overlay.open,html.mini .modal-overlay[style*="flex"]{background:transparent!important;backdrop-filter:none!important}html.mini #ag-banner-remarcar,html.mini [data-dmx]{display:none!important}`;
+function dashMiniPrep(){if(DM.f)return;const f=document.createElement('iframe');f.id='dashmini';f.title='Agenda do dash';f.src='../';f.setAttribute('allowtransparency','true');f.setAttribute('aria-hidden','true');
+  f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:9998;background:transparent;color-scheme:normal;visibility:hidden;pointer-events:none';document.body.appendChild(f);DM.f=f;
+  {let n=0;(function espera(){n++;let ok=false;const w=f.contentWindow;try{ok=!!(w.AG&&typeof w.carregarAgenda==='function'&&w.V2&&w.V2.carregado&&w.document.getElementById('tipo-popup'))}catch(x){}
+    if(ok){try{const st=w.document.createElement('style');st.textContent=DM_CSS;w.document.head.appendChild(st);
+        w.document.addEventListener('click',e=>{if(!w.document.documentElement.classList.contains('mini'))return;if(e.target===w.document.documentElement||e.target===w.document.body){try{w.fecharTipo()}catch(x){}}},true);
+        w.document.addEventListener('keydown',e=>{if(e.key==='Escape')try{w.fecharTipo()}catch(x){}})}catch(x){}
+      DM.ok=true;DM.fila.splice(0).forEach(g=>g());return}
+    if(n<200)setTimeout(espera,400);else{DM.erro=true;DM.fila.splice(0).forEach(g=>g())}})()}}
+function dmAviso(t){let e=document.getElementById('dmst');if(!t){if(e)e.remove();return}if(!e){e=document.createElement('div');e.id='dmst';e.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10000;padding:10px 18px;border-radius:999px;background:#0f1a16;border:1px solid rgba(61,220,151,.45);color:#d9f7ea;font:600 14px Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';document.body.appendChild(e)}e.textContent=t}
+function dashUsa(acao,fechou,url){dashMiniPrep();if(!DM.ok&&!DM.erro)dmAviso('⏳ Abrindo a agenda do dash…');
+  const vai=()=>{dmAviso('');if(!DM.ok)return dashOv(url||'../?painel=agenda',acao,fechou);
+    const f=DM.f,w=f.contentWindow,d=w.document,H=d.documentElement,st={set textContent(t){if(/não|nao|⚠/.test(t))dmAviso(t.replace(/^·\s*/,''))},get textContent(){return ''}};
+    [...d.body.children].forEach(x=>{x.removeAttribute('data-dmx');try{const c=w.getComputedStyle(x);if(c.position==='fixed'&&c.display!=='none'&&!x.classList.contains('modal-overlay')&&!x.classList.contains('lead-menu'))x.setAttribute('data-dmx','1')}catch(e){}});
+    H.classList.add('mini');f.style.visibility='visible';f.style.pointerEvents='auto';f.removeAttribute('aria-hidden');
+    try{acao(w,st)}catch(x){console.error(x)}
+    const tem=()=>{if(d.querySelector('.modal-overlay.open,.lead-menu.open'))return true;return [...d.body.children].some(x=>!x.hasAttribute('data-dmx')&&x.id!=='ag-banner-remarcar'&&x.id!=='aviso-rapido'&&/position:\s*fixed/.test(x.getAttribute('style')||'')&&!/display:\s*none/.test(x.getAttribute('style')||'')&&x.offsetParent!==undefined&&getComputedStyle(x).display!=='none')||[...d.querySelectorAll('.modal-overlay')].some(x=>/flex|block/.test(x.style.display||''))};
+    let viu=false,vz=0;const t0=Date.now(),iv=setInterval(()=>{const t=tem();if(t){viu=true;vz=0;return}vz++;
+      if((viu&&vz>=3)||(!viu&&Date.now()-t0>25000)){clearInterval(iv);H.classList.remove('mini');f.style.visibility='hidden';f.style.pointerEvents='none';f.setAttribute('aria-hidden','true');dmAviso('');if(!viu)dmAviso('⚠️ Não abriu: tente de novo ou use o dash');setTimeout(()=>dmAviso(''),viu?0:4000);if(fechou)try{fechou()}catch(x){}}},300)};
+  if(DM.ok||DM.erro)vai();else DM.fila.push(vai)}
+function dmAcha(w,e,cb,st){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(e.date+'T12:00:00'));w.carregarAgenda()}catch(x){}
+  (function acha(){n++;let i=-1;try{i=(w._v2evs||[]).findIndex(v=>v.id===e.id)}catch(x){}if(i>=0)return cb(i);if(n<40)setTimeout(acha,400);else if(st)st.textContent='⚠️ Não achei a reunião no dash'})()}
 function dashOv(url,pronto,fechou){let ov=document.getElementById('dashov');
   if(!document.getElementById('dashov-css')){const s=document.createElement('style');s.id='dashov-css';s.textContent=`#dashov{position:fixed;inset:0;z-index:9999;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;animation:dz-fade .2s ease both}
 #dashov .dov{width:min(1200px,100%);height:min(92vh,980px);background:#0b0f14;border:1px solid rgba(150,255,215,.16);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:dz-sobe .3s cubic-bezier(.2,.8,.2,1) both}
