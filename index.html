@@ -42662,7 +42662,10 @@ setInterval(function() { try { var A = _ildAbaAtual(); if (A && !document.hidden
 .trf-datas input { background:var(--panel2); border:1px solid var(--trf-fio); color:var(--text); border-radius:10px; padding:5px 8px; font:inherit; font-size:.74rem; color-scheme:dark; }
 .trf-aviso { background:rgba(255,209,102,.08); border:1px solid rgba(255,209,102,.25); color:#ffd166; border-radius:14px; padding:10px 14px; font-size:.78rem; font-weight:700; margin-bottom:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .trf-vazio { text-align:center; color:var(--text2); font-weight:700; }
-.trf-kpis { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.trf-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin-bottom:12px; }
+.trf-kpi .trf-vs { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px; }
+.trf-kpi .trf-vs em { font-style:normal; font-size:.72rem; padding:2px 8px; }
+.trf-kpi .trf-vs .trf-vs-r { font-style:normal; color:var(--muted); font-size:.72rem; }
 .trf-leads { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)) minmax(0,1.7fr); gap:12px; margin-bottom:14px; }
 .trf-kpi { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:16px 18px; display:flex; flex-direction:column; gap:4px; text-align:left; font:inherit; color:var(--text); min-width:0; position:relative; overflow:hidden; }
 button.trf-kpi, .trf-fx, .trf-passo, .trf-cri { cursor:pointer; }
@@ -43765,6 +43768,7 @@ function _trfK(n) { n = +n || 0; if (n >= 1e6) return (n / 1e6).toFixed(1).repla
 function _trfRs(v) { return 'R$ ' + Math.round(+v || 0).toLocaleString('pt-BR'); }
 function _trfDia(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function _trfPer() {
+  if (TRF._perOver) return TRF._perOver;   // 07/12/2026: conta do período de comparação (mês anterior até o mesmo dia útil)
   var h = new Date(), h0 = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime();
   if (TRF.per === '7') return { ini: h0 - 6 * 864e5, fim: h0 + 864e5, rot: 'os últimos 7 dias' };
   if (TRF.per === '30') return { ini: h0 - 29 * 864e5, fim: h0 + 864e5, rot: 'os últimos 30 dias' };
@@ -44164,7 +44168,38 @@ function _trfChips(semModo) {
 }
 // 12/11/2026 (Bruno: "em todos coloque o ticket médio"): vendido ÷ vendas, em toda chave, no ranking, nos funis finais e nas janelas
 function _trfTicket(valor, n) { return n ? _trfRs(valor / n) : '—'; }
-function _trfKpi(rot, val, sub, cls) { return '<div class="trf-kpi ' + (cls || '') + '"><span>' + rot + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+function _trfKpi(rot, val, sub, cls, vs) { return '<div class="trf-kpi ' + (cls || '') + '"><span>' + rot + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + (vs || '') + '</div>'; }
+// 07/12/2026 (Bruno): cada quadro compara com o mês anterior, proporcional aos dias úteis. Mês atual = 1º ao Nº dia útil de hoje contra
+// o 1º ao Nº dia útil do mês passado; mês passado = o mês de antes inteiro; janelas (7, 30, 90, 180 dias, datas escolhidas) = a mesma janela logo antes; ano = mesmo trecho do ano anterior.
+function _trfPerAnterior(P) {
+  var h = new Date(), DIA = 864e5, util = typeof ehDiaUtil === 'function' ? ehDiaUtil : function(d) { var w = d.getDay(); return w && w !== 6; };
+  var MC = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], dm = function(t) { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); };
+  if (TRF.per === 'mes' || !TRF.per || (TRF.per === 'pers' && !(TRF.de && TRF.ate))) {
+    var n = 0; for (var d = 1; d <= h.getDate(); d++) if (util(new Date(h.getFullYear(), h.getMonth(), d))) n++; n = Math.max(n, 1);
+    var pa = new Date(h.getFullYear(), h.getMonth() - 1, 1), tot = new Date(h.getFullYear(), h.getMonth(), 0).getDate(), u = 0, ate = tot;
+    for (var d2 = 1; d2 <= tot; d2++) { if (!util(new Date(pa.getFullYear(), pa.getMonth(), d2))) continue; u++; if (u === n) { ate = d2; break; } }
+    var fim = new Date(pa.getFullYear(), pa.getMonth(), ate + 1).getTime();
+    return { ini: pa.getTime(), fim: fim, rot: MC[pa.getMonth()] + ' até ' + dm(fim - DIA), tit: 'Comparado com ' + MC[pa.getMonth()] + ' do dia 1 até o ' + n + 'º dia útil (' + dm(fim - DIA) + '), o mesmo ponto de hoje (' + n + 'º dia útil)' };
+  }
+  if (TRF.per === 'mesant') { var a = new Date(h.getFullYear(), h.getMonth() - 2, 1); return { ini: a.getTime(), fim: new Date(h.getFullYear(), h.getMonth() - 1, 1).getTime(), rot: MC[a.getMonth()] + ' inteiro', tit: 'Comparado com o mês de ' + MC[a.getMonth()] + ' inteiro' }; }
+  if (TRF.per === 'ano') { var i0 = new Date(h.getFullYear() - 1, 0, 1).getTime(), f0 = new Date(h.getFullYear() - 1, h.getMonth(), h.getDate() + 1).getTime(); return { ini: i0, fim: f0, rot: (h.getFullYear() - 1) + ' até ' + dm(f0 - DIA), tit: 'Comparado com o mesmo trecho de ' + (h.getFullYear() - 1) }; }
+  var len = P.fim - P.ini; return { ini: P.ini - len, fim: P.ini, rot: dm(P.ini - len) + ' a ' + dm(P.ini - DIA), tit: 'Comparado com o período do mesmo tamanho logo antes (' + dm(P.ini - len) + ' a ' + dm(P.ini - DIA) + ')' };
+}
+function _trfDadosAnt(P) {
+  if (TRF.canal !== 'pago' && TRF.canal !== 'org' && TRF.canal !== 'bio') return null;
+  var PA = _trfPerAnterior(P), D2 = null; TRF._perOver = { ini: PA.ini, fim: PA.fim, rot: PA.rot };
+  try { D2 = _trfDados(); } catch (e) { D2 = null; } TRF._perOver = null;
+  if (D2) D2.PA = PA; return D2;
+}
+// a seta do quadro: ▲/▼ % contra o período de comparação (menor = melhor nos custos)
+function _trfVs(cur, ant, menorMelhor, PA) {
+  if (cur == null || ant == null || !isFinite(cur) || !isFinite(ant) || !PA) return '';
+  var t = PA.tit ? ' title="' + _trfE(PA.tit) + '"' : '', rot = ' <i class="trf-vs-r">vs ' + _trfE(PA.rot) + '</i>';
+  if (!ant) return '<small class="trf-vs"' + t + '>' + (cur ? '<em class="v2-vs up">▲ novo</em>' : '<em class="v2-vs eq">= igual</em>') + rot + '</small>';
+  var pc = Math.round((cur - ant) / Math.abs(ant) * 100); if (!pc) return '<small class="trf-vs"' + t + '><em class="v2-vs eq">= igual</em>' + rot + '</small>';
+  var bom = menorMelhor ? pc < 0 : pc > 0;
+  return '<small class="trf-vs"' + t + '><em class="v2-vs ' + (bom ? 'up' : 'dn') + '">' + (pc > 0 ? '▲ ' : '▼ ') + Math.abs(pc) + '%</em>' + rot + '</small>';
+}
 function _trfGrafico(D) {
   var P = D.P, fim = Math.min(P.fim, new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() + 864e5), ds = [];
   for (var t = P.ini; t < fim && ds.length < 372; t += 864e5) { var k = _trfDia(t + 432e5), d = D.dias[k] || { n: 0, A: 0, B: 0, C: 0, D: 0 }; ds.push({ k: k, tot: d.n, A: d.A, B: d.B, C: d.C, D: d.D }); }
@@ -44644,17 +44679,22 @@ function _trfRender0() {
   var fx = ['A', 'B', 'C', 'D'].map(function(f) { var n = z.fx[f], pc = z.ini ? n / z.ini * 100 : 0; return '<button type="button" class="trf-fx" onclick="trfPasso(\'ini\',\'' + f + '\')" title="Ver os leads nota ' + f + '"><span style="color:' + TRF_FX[f] + '">' + f + '</span><b>' + _trfN(n) + '</b><i><u style="width:' + pc + '%;background:' + TRF_FX[f] + '"></u></i><small>' + Math.round(pc) + '%</small></button>'; }).join('');
   var canal = _trfCanalHtml();
   var oc = '';
+  // 07/12/2026: comparação com o mês anterior (mesmo dia útil) em cada quadro; Vendido / reunião = vendido ÷ reuniões realizadas
+  var D2 = _trfDadosAnt(D.P), a = D2 ? D2.z : {}, PA = D2 ? D2.PA : null, V = function(c, x, menor) { return D2 ? _trfVs(c, x, menor, PA) : ''; };
+  var tk = function(o) { return o && o.pag ? o.valor / o.pag : null; }, vr = function(o) { return o && o.real ? o.valor / o.real : null; }, rt = function(o) { return o && o.gasto ? o.valor / o.gasto : null; }, cv = function(o) { return o && o.pag && o.gasto ? o.gasto / o.pag : null; };
   var kpis = D.org
-    ? _trfKpi('Vendido', _trfRs(z.valor), D.ev ? 'vendas fechadas no período' : 'de quem chegou no período', 'vd') + _trfKpi('Vendas', _trfN(z.pag), 'pagaram tudo', '') + _trfKpi('Ticket médio', z.pag ? _trfRs(z.valor / z.pag) : '—', 'vendido ÷ vendas', '')
-      + _trfKpi('Reuniões marcadas', _trfN(z.marc), D.ev ? 'com data no período' : 'de quem chegou no período', '') + _trfKpi('Compareceram', _trfN(z.apar), z.marc ? Math.round(z.apar / z.marc * 100) + '% das marcadas' : 'das reuniões marcadas', '')
+    ? _trfKpi('Vendido', _trfRs(z.valor), D.ev ? 'vendas fechadas no período' : 'de quem chegou no período', 'vd', V(z.valor, a.valor)) + _trfKpi('Vendas', _trfN(z.pag), 'pagaram tudo', '', V(z.pag, a.pag)) + _trfKpi('Ticket médio', z.pag ? _trfRs(z.valor / z.pag) : '—', 'vendido ÷ vendas', '', V(tk(z), tk(a)))
+      + _trfKpi('Vendido / reunião', z.real ? _trfRs(z.valor / z.real) : '—', 'vendido ÷ reuniões realizadas', '', V(vr(z), vr(a)))
+      + _trfKpi('Reuniões marcadas', _trfN(z.marc), D.ev ? 'com data no período' : 'de quem chegou no período', '', V(z.marc, a.marc)) + _trfKpi('Compareceram', _trfN(z.apar), z.marc ? Math.round(z.apar / z.marc * 100) + '% das marcadas' : 'das reuniões marcadas', '', V(z.apar, a.apar))
     : '';
   el.innerHTML = canal + '<div class="trf-topo"><div><p>' + (D.org ? (TRF.canal === 'bio' ? 'Link na bio: viu o post, foi ao perfil e clicou no link da bio · sem gasto de anúncio · ' : TRF.cri === 'sem' ? 'Link do orgânico sem etiqueta (não dá para saber de onde veio) · ' : 'Orgânico pelo comentário: comentou a palavra e o ManyChat mandou o link · sem gasto de anúncio · ') : 'Tráfego do Diagnóstico (sem MCP), do anúncio até o pagamento · ') + _trfPerHtml(D.P) + (oc ? ' · <b style="color:var(--accent)">só ' + _trfE(oc) + '</b>' : '') + (D.ev ? '' : ' · só quem chegou no período') + (D.soPg ? ' · <b style="color:var(--accent)">só a página ' + _trfE(D.soPg) + '</b>' : '') + '</p></div>' + _trfChips() + '</div>' + avisos
-    + '<div class="trf-kpis' + (kpis ? '' : ' k6') + '">' + (kpis || _trfKpi('Investido', D.soPg ? '—' : D.temMeta ? _trfRs(z.gasto) : '…', D.soPg ? 'não se separa por página' : 'gasto na Meta', 'inv') + _trfKpi('Vendido', _trfRs(z.valor), D.ev ? 'vendas fechadas no período' : 'de quem chegou no período', 'vd')
-    + _trfKpi('Retorno', z.gasto ? ret.toFixed(1).replace('.', ',') + 'x' : '—', 'vendido ÷ investido', ret >= 1 ? 'bom' : '') + _trfKpi('Vendas', _trfN(z.pag), 'pagaram tudo', '') + _trfKpi('Ticket médio', _trfTicket(z.valor, z.pag), 'vendido ÷ vendas', '') + _trfKpi('Custo por venda', z.pag && z.gasto ? _trfRs(z.gasto / z.pag) : '—', 'investido ÷ vendas', '')) + '</div>'
-    + '<div class="trf-leads"><button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\')"><span>Total de leads</span><b>' + _trfN(z.ini) + '</b><small>iniciaram o formulário</small></button>'
-    + '<button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\',\'comp\')"><span>Leads completos</span><b>' + _trfN(z.comp) + '</b><small>responderam tudo</small></button>'
-    + '<button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\',\'inc\')"><span>Leads pendentes</span><b>' + _trfN(pend) + '</b><small>pararam no meio</small></button>'
-    + '<div class="trf-kpi l"><span>Resposta da pesquisa</span><b>' + (z.ini ? Math.round(z.comp / z.ini * 100) + '%' : '—') + '</b><small>completos ÷ total</small></div>'
+    + '<div class="trf-kpis">' + (kpis || _trfKpi('Investido', D.soPg ? '—' : D.temMeta ? _trfRs(z.gasto) : '…', D.soPg ? 'não se separa por página' : 'gasto na Meta', 'inv', D.soPg ? '' : V(z.gasto, a.gasto)) + _trfKpi('Vendido', _trfRs(z.valor), D.ev ? 'vendas fechadas no período' : 'de quem chegou no período', 'vd', V(z.valor, a.valor))
+    + _trfKpi('Retorno', z.gasto ? ret.toFixed(1).replace('.', ',') + 'x' : '—', 'vendido ÷ investido', ret >= 1 ? 'bom' : '', V(rt(z), rt(a))) + _trfKpi('Vendas', _trfN(z.pag), 'pagaram tudo', '', V(z.pag, a.pag)) + _trfKpi('Ticket médio', _trfTicket(z.valor, z.pag), 'vendido ÷ vendas', '', V(tk(z), tk(a)))
+    + _trfKpi('Vendido / reunião', z.real ? _trfRs(z.valor / z.real) : '—', 'vendido ÷ reuniões realizadas', '', V(vr(z), vr(a))) + _trfKpi('Custo por venda', z.pag && z.gasto ? _trfRs(z.gasto / z.pag) : '—', 'investido ÷ vendas', '', V(cv(z), cv(a), true))) + '</div>'
+    + '<div class="trf-leads"><button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\')"><span>Total de leads</span><b>' + _trfN(z.ini) + '</b><small>iniciaram o formulário</small>' + V(z.ini, a.ini) + '</button>'
+    + '<button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\',\'comp\')"><span>Leads completos</span><b>' + _trfN(z.comp) + '</b><small>responderam tudo</small>' + V(z.comp, a.comp) + '</button>'
+    + '<button type="button" class="trf-kpi l" onclick="trfPasso(\'ini\',\'inc\')"><span>Leads pendentes</span><b>' + _trfN(pend) + '</b><small>pararam no meio</small>' + V(pend, a.ini != null ? a.ini - a.comp : null, true) + '</button>'
+    + '<div class="trf-kpi l"><span>Resposta da pesquisa</span><b>' + (z.ini ? Math.round(z.comp / z.ini * 100) + '%' : '—') + '</b><small>completos ÷ total</small>' + V(z.ini ? z.comp / z.ini : null, a.ini ? a.comp / a.ini : null) + '</div>'
     + '<div class="trf-kpi l fxs"><span>Nota do lead</span><div class="trf-fxs">' + fx + '</div></div></div>'
     + _trfGrafico(D) + _trfFunil(D) + (D.org ? (TRF.canal === 'bio' ? _trfPostsBio(D) : _trfPosts(D) + _trfFontes(D)) : _trfCriativos(D));
   _trfAnimar(el, D);
