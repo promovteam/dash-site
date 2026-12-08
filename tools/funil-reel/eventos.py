@@ -32,8 +32,10 @@ def rotulo(nome, prog, d1):
 # presença (participant_attendance por aula) e das aplicações (interview_applications; pagas = purchased_at). A planilha "Workshop (Lovable)"
 # não tem a presença desde agosto e está atrás nas aplicações. pd = presentes [1º dia, dia do pitch] (evento de 1 dia: um número só);
 # apl = [aplicaram, pagaram]. Lido em 05/12/2026 23h. Para atualizar: a mesma consulta no banco do Lovable (ver LEIAME).
-LOVABLE = {'o:jul/26': {'pd': [277, 239], 'apl': [108, 63]}, 'o:ago/26': {'pd': [425, 324], 'apl': [108, 52]}, 'o:set/26': {'pd': [482, 408], 'apl': [122, 67]},
-           'o:out/26': {'pd': [465, 407], 'apl': [112, 47]}, 'o:nov/26': {'pd': [235, 169], 'apl': [58, 24]}, 'o:dez/26 sábado': {'pd': [140], 'apl': [37, 19], 'pag': 180}}   # 08/12/2026: Lovable (180 pagos; 6 reembolsados e 10 cancelados ficam fora)
+# 08/12/2026 (auditoria com a Central): aplicações = PESSOAS distintas (antes eram formulários, com repetidos) e 'pag' = ingressos pagos da Central
+LOVABLE = {'o:jul/26': {'pd': [277, 239], 'apl': [90, 57], 'pag': 339}, 'o:ago/26': {'pd': [425, 324], 'apl': [86, 52], 'pag': 509},
+           'o:set/26': {'pd': [482, 408], 'apl': [102, 64], 'pag': 636}, 'o:out/26': {'pd': [465, 407], 'apl': [90, 45], 'pag': 673},
+           'o:nov/26': {'pd': [235, 169], 'apl': [50, 22], 'pag': 196}, 'o:dez/26 sábado': {'pd': [140], 'apl': [37, 19], 'pag': 180}}
 PRES_FIXA = {k: v['pd'] for k, v in LOVABLE.items()}
 ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend', 'real', 'apg']   # ins/pes ficam nos dados (filas e ficha); o funil usa pag, presença, apl, marc, real, apar, vend
 MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -96,6 +98,8 @@ def montar(F, senha):
         if e and x and dia0(dt) < e['d1t'] and not re.search(r'pre', B.norm(v.get('ORIGEM'))):
             eA = ed_na_data(tipo, dia0(dt))
             if eA: e = eA
+        if e and dia0(dt) > e['d1t'] + 30 * 86400:   # 08/12/2026 (auditoria): reunião mais de 30 dias depois da edição vai para a edição da data dela
+            e = ed_na_data(tipo, dia0(dt))
         if not e: e = ed_na_data(tipo, dia0(dt))
         if not e: continue
         reus.setdefault((e['k'], t8 or 'n:' + B.norm(v.get('Nome ') or v.get('Nome'))), []).append(v)
@@ -153,11 +157,11 @@ def montar(F, senha):
         out.append({'n': (v0.get('Nome ') or v0.get('Nome') or '').strip()[:60], 'ed': k, 'e': [e[x] for x in ET], 'rv': rv, 'ct': B.contato(F, {'t8': t8, 'tel': tel}) if not t8.startswith('n:') else None, 't8': t8 if B.tel_ok(t8) else '', 'mv': 'reunião do evento, fora da lista de inscritos'})
     for E in ed.values():   # presença: a tabela fixa do dash (sem presença na planilha) ou a da planilha
         f = PRES_FIXA.get(E['k']); pl = E['p1'] >= max(1, E['c']['pag'] * .1) and not E['fut']   # a presença da planilha (quando o robô preencher) vale mais que a tabela fixa
-        E['pd'] = [E['p1'], E['p2']] if pl else (f if f else None)
+        E['pd'] = f if f else ([E['p1'], E['p2']] if pl else None)   # 08/12/2026 (auditoria): a presença da Central vale mais que a planilha (julho mostrava 193/124 em vez de 277/239)
         if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
         lv = LOVABLE.get(E['k'])
         # 08/12/2026: a planilha pode estar mais nova que a tabela fixa: vale o maior número (pessoas que aplicaram / que pagaram a aplicação)
-        if lv and lv.get('apl'): E['lapl'] = [max(lv['apl'][0], E['c']['apl']), max(lv['apl'][1], E['c']['apg'])]
+        if lv and lv.get('apl'): E['lapl'] = [lv['apl'][0], lv['apl'][1]] if E['k'] != 'o:dez/26 sábado' else [max(lv['apl'][0], E['c']['apl']), max(lv['apl'][1], E['c']['apg'])]
         if lv and lv.get('pag'): E['lpag'] = lv['pag']   # ingressos pagos pelo Lovable (a planilha não tem a coluna de reembolso/cancelamento)   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
     eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
     for x in eds:

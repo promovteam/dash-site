@@ -723,8 +723,8 @@ const EST=p=>p&&p.e?{mql:!!p.e[2],marc:!!p.e[4],apar:!!p.e[5],vend:!!p.e[6],vl:p
 const CAT={pn:'🙋 Assumiu pelo painel',lc:'💬 Mensagem pelo Lead Center',rm:'📅 Marcou a reunião',rmc:'🤝 Reunião que você atendeu'};
 // 03/12/2026: abordagem pelo "Assumir"/Lead Center também conta a reunião marcada DEPOIS dela para o mesmo telefone (aba Vendas),
 // mesmo quando o lead não tem formulário (antes só valia a ficha do formulário, e "Reunião marcada" de hoje ficava 0)
-let _hT=null;const reuDepois=x=>{const t=(x.a&&x.a.t)||(x.p&&PV.t8(x.p));if(!t||x.cat==='rm')return null;if(!_hT){_hT={};HIST.forEach(h=>{if(h.a.t)(_hT[h.a.t]=_hT[h.a.t]||[]).push(h)})}const q1=String(x.a.q||'').toLowerCase().split(' ')[0];let r=null;for(const h of _hT[t]||[]){if(h.ts>=x.ts-36e5&&(!q1||String(h.a.q||'').toLowerCase().split(' ')[0]===q1)&&(!r||h.ts<r.ts))r=h}return r};
-const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){e.marc=true;e.apar=e.apar||!!x.a.a;e.vend=e.vend||!!x.a.v;if(x.a.v&&!e.vl)e.vl=x.a.vl||0}
+let _hT=null;const reuDepois=x=>{const t=(x.a&&x.a.t)||(x.p&&PV.t8(x.p));if(!t||x.cat==='rm')return null;if(!_hT){_hT={};HIST.forEach(h=>{if(h.a.t)(_hT[h.a.t]=_hT[h.a.t]||[]).push(h)})}const q1=String(x.a.q||'').toLowerCase().split(' ')[0];let r=null;const fimP=typeof fimT==='function'?fimT():Infinity;for(const h of _hT[t]||[]){if(/remarc/i.test(h.a.s||''))continue;if(h.ts>=fimP)continue;if(h.ts>=x.ts-36e5&&(!q1||String(h.a.q||'').toLowerCase().split(' ')[0]===q1)&&(!r||h.ts<r.ts))r=h}return r};
+const estX=x=>{const e=EST(x.p);if(x.cat==='rm'){/* 08/12/2026 (auditoria): só o resultado desta reunião (antes herdava outra reunião do mesmo lead) */e.marc=true;e.apar=!!x.a.a;e.vend=!!x.a.v;e.vl=x.a.v?(x.a.vl||0):0}
   else{/* 08/12/2026 ("o da Luana está puxando números errados"): a reunião antiga do lead (de antes da abordagem, ou de outra pessoa) não conta; só a marcada DEPOIS desta abordagem */
     e.marc=false;e.apar=false;e.vend=false;e.vl=0;const h=reuDepois(x);if(h){e.marc=true;e.apar=e.apar||!!h.a.a;e.vend=e.vend||!!h.a.v;if(h.a.v&&!e.vl)e.vl=h.a.vl||0}}return e};
 // 👤 meus leads: o que está com a pessoa agora (abordagens no prazo: SDR 7 dias, social selling 14, closer 14 + reuniões que ainda seguram o lead)
@@ -824,7 +824,7 @@ function meus(){const eu=PV.eu(),pre=temPre(eu),ven=temVenda(eu),pp=pre&&ven?'am
   window._meus=L.slice(0,SM.n);window._fxL=Object.assign(window._fxL||{},{meus:window._meus});
   document.getElementById('meus').innerHTML=L.length?window._meus.map((x,ix)=>cardMeu(x,'meus',ix,SM.q,{eu,adm,varios})).join('')+(L.length>SM.n?`<button type="button" class="chip" data-mais="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SM.n)} restantes)</button>`:''):'<p class="vazio">Nada aqui.</p>'}
 const HIST=(D.hist||[]).map(a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}));
-/* ⏱️ reuniões da planilha a cada 3 min (card_lead.js vvLigar): o funil, a agenda e o placar da TV usam o HIST */setTimeout(()=>{try{vvLigar(HIST,a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}),()=>{try{window.dispatchEvent(new Event('pv'))}catch(e){}},true)}catch(e){}},0);
+/* ⏱️ reuniões da planilha a cada 3 min (card_lead.js vvLigar): o funil, a agenda e o placar da TV usam o HIST */setTimeout(()=>{try{vvLigar(HIST,a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}),()=>{try{_hT=null}catch(e){}try{window.dispatchEvent(new Event('pv'))}catch(e){}},true)}catch(e){}},0);
 // a aba Vendas às vezes traz só o primeiro nome ("Tony", "Bruno"): vira o nome do time, como o robô faz ("Tony" = "Tony Londe")
 {const sem=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(),T0=Object.keys(M.papeis||{});
  HIST.forEach(x=>{const q=x.a.q;if(!q||T0.includes(q)||/\s/.test(q.trim()))return;const f=T0.filter(n=>sem(n).split(' ')[0]===sem(q));if(f.length===1)x.a.q=f[0]})}
@@ -946,7 +946,7 @@ function ranking(){const sec=document.getElementById('rk-sec'),eu=PV.eu(),mv=MV(
     :[['📅','Reuniões marcadas',v=>v],['🤝','Compareceram (das que marcou)',v=>v],['🙋','Pessoas chamadas',v=>v],['💬','Responderam',v=>v]];
   // 08/12/2026 (pedido): ranking dos closers na ordem 1º faturamento (valor), 2º conversão, 3º nº de vendas, 4º comparecimento; o 1º manda na classificação
   if(mv){const ORD=[1,2,0,3];T.splice(0,4,...ORD.map(i=>T[i]));Object.keys(DD).forEach(k=>{DD[k]=ORD.map(i=>DD[k][i])})}
-  const ord=V=>pes.map(q=>[q,V[q]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  const ord=(V,bi)=>{const P=DD&&RK&&DD[RK.per]||[];return pes.map(q=>[q,V[q]||0]).sort((a,b)=>b[1]-a[1]||[1,2,3].reduce((r,i)=>r||((P[i]||{})[b[0]]||0)-((P[i]||{})[a[0]]||0),0)||a[0].localeCompare(b[0]))};
   const box=([ic,t,f],bi)=>{const L=ord((DD[RK.per]||DD.hoje)[bi]),perT=RK.per==='per'?(cu?'período '+fd(RK.de)+' a '+fd(RK.ate):'período'):PER.find(p=>p[0]===RK.per)[1].toLowerCase();
     return `<div class="rkb${bi===0?' prin':''}"><div class="rkb-h"><span>${ic}</span><div><b>${esc(t)}</b><small>${bi===0?'principal':'&nbsp;'}</small></div></div>
       <div class="rkb-3">${PER.map(([k,nm])=>{const top=ord(DD[k][bi])[0];return `<div class="${RK.per===k?'on':''}"><small>${nm}</small>${top&&top[1]?`${avTime(top[0],48)}<b>${esc(top[0].split(' ')[0])}</b><span>${f(top[1])}</span>`:'<i>—</i><b>&nbsp;</b><span class="vz">ninguém</span>'}</div>`}).join('')}</div>
@@ -970,7 +970,7 @@ function ranking(){const sec=document.getElementById('rk-sec'),eu=PV.eu(),mv=MV(
   // e para cada um dos 4 números: hoje · semana · mês. Ordem pelo número principal do período da volta; líder de cada coluna em dourado.
   const tvPlacar=()=>{const fc=(f,v)=>{const x=String(f(v));if(!v)return '–';return /^R\$/.test(x)&&v<1000?'R$'+Math.round(v):/^R\$/.test(x)&&v>=1000?'R$'+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e4?0:1})+'k':x};
     const COL=PER.map(([k,nm])=>[k,nm==='Dia'?'Hoje':nm]),mx={};T.forEach((_,bi)=>COL.forEach(([k])=>{mx[bi+k]=Math.max(0,...pes.map(q=>DD[k][bi][q]||0))}));
-    const L=pes.map(q=>[q,DD[RK.per][0][q]||0,DD.mes[0][q]||0]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0].localeCompare(b[0])),m0=Math.max(1,...L.map(x=>x[1]));
+    const L=pes.map(q=>[q,DD[RK.per][0][q]||0,DD.mes[0][q]||0,...[1,2,3].map(i=>(DD[RK.per][i]||{})[q]||0)]).sort((a,b)=>b[1]-a[1]||b[3]-a[3]||b[4]-a[4]||b[5]-a[5]||a[0].localeCompare(b[0]))/* 08/12/2026 (auditoria): desempate na ordem pedida: valor → conversão → vendas → comparecimento */,m0=Math.max(1,...L.map(x=>x[1]));
     const cab=`<div class="pl-r pl-h"><span></span><span></span>${T.map(([ic,t],bi)=>`<div class="pl-m${bi===0?' prin':''}"><b>${ic} ${esc(t.replace(/\s*\(.*\)/,''))}</b><div class="pl-3">${COL.map(([k,nm])=>`<span class="${k===RK.per?'on':''}">${nm}</span>`).join('')}</div></div>`).join('')}</div>`;
     const lin=L.map(([q,v],i)=>`<div class="pl-r${i===0&&v?' lider':''}" style="--w:${Math.round(v/m0*100)}%;--d:${(.25+i*.12).toFixed(2)}s"><span class="pl-pos">${v&&i<3?md[i]:(i+1)+'º'}</span>
       <div class="pl-p"><div class="pl-a">${i===0&&v?'<span class="crown">👑</span>':''}${avTime(q,i===0&&v?84:66)}</div><div><b>${esc(q.split(' ')[0])}</b><small>${esc(q.split(' ').slice(1).join(' '))}</small></div></div>
@@ -1018,7 +1018,7 @@ function tvNomeTime(n){n=String(n||'').trim();if(!n)return '';const L=Object.key
 function tvVigia(){const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);const ws=[w0,agISO(d)];
   if(ws.some(w=>!AGX.cache[w]||AGX.cache[w].erro))return;const agora={};
   ws.forEach(w=>{const EV=agEventos(AGX.cache[w]);Object.keys(EV).forEach(k=>EV[k].filter(agReu).forEach(e=>{const st=String(e.status||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
-    agora[e.id||(k+'|'+e.date+'|'+e.startTime+'|'+e.title)]={k,e,v:/vendido|entrada/.test(st)&&!/nao/.test(st)}}))});
+    agora[e.id||(k+'|'+e.date+'|'+e.startTime+'|'+e.title)]={k,e,v:/vendido/.test(st)&&!/nao/.test(st)}}))});
   if(FESTA.vis){Object.entries(agora).forEach(([id,x])=>{const a=FESTA.vis[id];
     if(!a){const sd=tvNomeTime(agSdr(x.e.title));FESTA.fila.push({t:'m',fala:'Agenda cheia! '+(sd?sd.split(' ')[0]+' marcou com ':'Reunião marcada com ')+agNome(x.e.title),q:sd||AGN[x.k]||'',txt:`${sd?esc(sd.split(' ')[0])+' marcou':'Reunião marcada'}`,sub:`${esc(agNome(x.e.title))} · ${x.e.date.slice(8,10)}/${x.e.date.slice(5,7)} às ${esc(x.e.startTime)} com ${esc((AGN[x.k]||'').split(' ')[0])}`})}
     else if(x.v&&!a.v){const cl=AGN[x.k]||'';FESTA.fila.push({t:'v',fala:'Vendeu! '+cl.split(' ')[0]+' mandou muito bem! Mais uma pro time!',q:cl,txt:`${esc(cl.split(' ')[0])} VENDEU!`,sub:esc(agNome(x.e.title))})}});tvFesta()}
@@ -1280,7 +1280,7 @@ function notiLead(p){const no=String(p.no||'').toUpperCase(),ct=p.ct||{},nm=p.n|
 function notiChecaLeads(){const d0=new Date();d0.setHours(0,0,0,0);const kk=p=>PV.t8(p)||p.u||p.n;const L=P.concat(typeof VIVO!=='undefined'?VIVO:[]).filter(p=>!p.so&&p.fts&&p.fts*1000>=d0.getTime());
   if(NOTI.vis)L.filter(p=>!NOTI.vis.has(kk(p))&&Date.now()-p.fts*1000<60*6e4).forEach(p=>{if(!notiVisto('l'+kk(p)))notiLead(p)});NOTI.vis=new Set(L.map(kk))}
 function notiChecaAgenda(){const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);const ws=[w0,agISO(d)];if(ws.some(w=>!AGX.cache[w]||AGX.cache[w].erro))return;const agora={};
-  ws.forEach(w=>{const EV=agEventos(AGX.cache[w]);Object.keys(EV).forEach(k=>EV[k].filter(agReu).forEach(e=>{const st=String(e.status||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');agora[e.id||(k+'|'+e.date+'|'+e.startTime+'|'+e.title)]={k,e,v:/vendido|entrada/.test(st)&&!/nao/.test(st),st:e.status||''}}))});
+  ws.forEach(w=>{const EV=agEventos(AGX.cache[w]);Object.keys(EV).forEach(k=>EV[k].filter(agReu).forEach(e=>{const st=String(e.status||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');agora[e.id||(k+'|'+e.date+'|'+e.startTime+'|'+e.title)]={k,e,v:/vendido/.test(st)&&!/nao/.test(st),st:e.status||''}}))});
   if(NOTI.ag)Object.entries(agora).forEach(([id,x])=>{const a=NOTI.ag[id],cl=AGN[x.k]||'',sd=tvNomeTime(agSdr(x.e.title)),nm=agNome(x.e.title),dt=x.e.date.slice(8,10)+'/'+x.e.date.slice(5,7)+' às '+x.e.startTime;
     if(!a&&!notiVisto('m'+id))notiMostra({id:'m'+id,cor:'#b48cff',tit:'📅 Reunião marcada',nome:esc(nm),u:sd?'marcou: '+esc(sd):'',g:[['🗓 Quando',dt],['🧑‍💼 Closer',cl],['🎯 Tipo',agTipo(x.e.title)],['📞 SDR',sd]].filter(y=>y[1]),ms:60000,ptit:'📅 Reunião marcada: '+nm,pbody:dt+(cl?' com '+cl:'')+(sd?' · marcou: '+sd:'')});
     else if(a&&x.v&&!a.v&&!notiVisto('v'+id))notiMostra({id:'v'+id,cor:'#ffd166',tit:'💰 Venda!',nome:esc(nm),u:cl?esc(cl)+' vendeu':'',g:[['🧑‍💼 Closer',cl],['📞 SDR',sd],['✅ Status',x.st],['🗓 Reunião',dt]].filter(y=>y[1]),ms:90000,som:()=>{try{tvSirene()}catch(e){tvSino()}},ptit:'💰 Venda! '+nm,pbody:(cl?cl+' vendeu':'Venda')+(sd?' · SDR '+sd:'')})});
@@ -1290,7 +1290,7 @@ if(!TV.on){setInterval(()=>{if(document.hidden&&window.top===window)return;try{n
   setTimeout(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(agBuscar)},4000);
   setInterval(()=>{if(!M.gas)return;const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(w=>{if(AGX.busca[w]||!AGX.cache[w])return;
     fetch(M.gas+'?action=getCalendarEvents&weekStart='+w+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(x=>{if(x&&x.success)AGX.cache[w]=x}).catch(()=>{})})},90000)}
-if(TV.on){setTimeout(tvMostra,300);setTimeout(tvSomBotao,1500);document.addEventListener('click',e=>{if(!SOM.ok&&!e.target.closest('#tvsom,#tvsomt')){SOM.ok=true;tvAudio();const b=document.getElementById('tvsom');if(b)b.remove()}},true);
+if(TV.on){/* 08/12/2026 (auditoria): a TV fica dias aberta; recarrega para pegar o painel novo */setInterval(()=>{const d=new Date();if(d.getMinutes()===50&&d.getSeconds()<30)location.reload()},30000);setTimeout(tvMostra,300);setTimeout(tvSomBotao,1500);document.addEventListener('click',e=>{if(!SOM.ok&&!e.target.closest('#tvsom,#tvsomt')){SOM.ok=true;tvAudio();const b=document.getElementById('tvsom');if(b)b.remove()}},true);
   setInterval(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(w=>{if(AGX.busca[w]||!M.gas)return;if(!AGX.cache[w])return agBuscar(w);/* sem apagar a agenda da tela enquanto busca */
     fetch(M.gas+'?action=getCalendarEvents&weekStart='+w+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(x=>{if(x&&x.success){AGX.cache[w]=x;if(TV.sl().t==='ag')agDesenha()}}).catch(()=>{})})},60000);
   setInterval(()=>{try{tvVigia()}catch(e){console.error(e)}try{tvChegou()}catch(e){console.error(e)}},5000);
@@ -1752,7 +1752,8 @@ function render(){
   av.innerHTML=PV.ok()?'':`<div class="aviso">${PV.erro()?'⚠️ Sem conexão com o registro do “Assumir” agora ('+esc(PV.erro())+'). Os leads que você pegou no Assumir podem não aparecer; a página tenta de novo sozinha.':'Carregando as abordagens do time…'}</div>`;
   const c={n:0,pn:0,lc:0,rm:0,mql:0,marc:0,apar:0,vend:0,vl:0};
   const G={},hoje0=new Date().setHours(0,0,0,0);
-  A.forEach(x=>{const e=estX(x),q=x.a.q||'?',g=G[q]||(G[q]={q,n:0,hoje:0,pn:0,lc:0,rm:0,mql:0,marc:0,apar:0,vend:0,vl:0,ult:0});
+  const TQ=new Set(Object.keys(M.papeis||{}).filter(n=>(M.papeis[n]||[]).some(r=>r==='sdr'||r==='ss')));   // 08/12/2026 (auditoria): só quem é da pré-venda hoje
+  A.filter(x=>!TQ.size||TQ.has(x.a.q)).forEach(x=>{const e=estX(x),q=x.a.q||'?',g=G[q]||(G[q]={q,n:0,hoje:0,pn:0,lc:0,rm:0,mql:0,marc:0,apar:0,vend:0,vl:0,ult:0});
     g.n++;c.n++;g[x.cat]++;c[x.cat]++;if(x.ts>=hoje0)g.hoje++;g.ult=Math.max(g.ult,x.ts);
     ['mql','marc','apar','vend'].forEach(k=>{if(e[k]){g[k]++;c[k]++}});g.vl+=e.vl;c.vl+=e.vl});
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
