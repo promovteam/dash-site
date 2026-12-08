@@ -301,3 +301,29 @@ function dashStatus(w,st,e,stt){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(
   (function acha(){n++;let i=-1;try{i=(w._v2evs||[]).findIndex(v=>v.id===e.id)}catch(x){}
     if(i>=0){try{w._evAtual=w._v2evs[i];w.mudarStatusEvento(stt);st.textContent=/vendido|entrada|bloqueio/.test(stt)?'· preencha as informações e envie':'· status gravado ✓ (agenda e planilha)'}catch(x){st.textContent='· não deu: use a grade do dash'}return}
     if(n<40)setTimeout(acha,500);else st.textContent='· não achei a reunião: abra pela grade do dash'})()}
+// ⏱️ 08/12/2026 (pedido: "o número de agendamentos tem que atualizar em menos tempo"): a cada 3 minutos a página lê a aba Vendas
+// da planilha (a mesma que o robô lê de hora em hora) e refaz as reuniões. As mesmas regras do build (canal.reunioes / canal.historico).
+const VV={sh:'1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg',abas:['Vendas (dash) — não mexer','Vendas'],busy:0,ult:0};
+function vvCSV(t){const R=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'){row.push(f);R.push(row);row=[];f=''}else if(c!=='\r')f+=c}if(f||row.length){row.push(f);R.push(row)}
+  const H=R.shift()||[];return R.map(r=>{const o={};H.forEach((h,i)=>o[h]=r[i]||'');return o})}
+const vvNorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();
+const VV_COMP=new Set(['entrada','bloqueio de oferta','nao vendido','vendido','estorno']);
+const vvSdr=t=>{t=String(t||'').trim().replace(/^(sdr|ss)\s+/i,'').trim();return ['','de fechamento','sem sdr','executivo','adm','-'].includes(vvNorm(t))?'':t};
+const vvValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const n=parseFloat(t);return isNaN(n)?0:Math.round(n*100)/100};
+const vvTelOk=t=>!!t&&t.length===8&&new Set(t).size>2&&t!=='12345678'&&t!=='87654321';
+const vvFixo=sn=>sn==='vendido'||sn==='entrada'||sn.includes('bloqueio');
+function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento','Data']){const m=String(v[k]||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}))?/);if(m){em=`${m[3]}-${m[2]}-${m[1]}T${m[4]||'12'}:${m[5]||'00'}:00-03:00`;mc=k[0]==='C'?1:0;ano=+m[3];break}}
+  const d=String(v['Data']||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/),dt=d?`${d[3]}-${d[2]}-${d[1]}`:'';
+  const nm=String(v['Nome ']||v['Nome']||'').trim().slice(0,60),q=vvSdr(v['SDR']),c=String(v['Closer']||'').trim(),s=String(v['Status']||'').trim(),sn=vvNorm(s);
+  if(hist){if(!q&&!c)return null;if(!em||ano<2025)return null}else{if(!dt&&!em)return null;if(em&&ano<2025&&!dt)return null}
+  const tel=String(v['Telefone']||'').replace(/\D/g,''),t8=tel.slice(-8),w=tel.length>=10?(tel.startsWith('55')||tel.length>11?tel:'55'+tel):'';
+  const o={w,t:vvTelOk(t8)?t8:'',nm,q,c,s,a:VV_COMP.has(sn)?1:0,v:sn==='vendido'?1:0,pm:vvFixo(sn)?1:0,vl:sn==='vendido'?vvValor(v['Valor']):0,dt,em,mc};
+  if(hist){o.o='reuniao';o.d=String(v['Data']||'').slice(0,5)}else{o.fp=String(v['Forma de pagamento']||'').trim().slice(0,40);o.ob=String(v['Observação']||'').trim().slice(0,300)}
+  if(sn==='vendido')o.p=String(v['Produtos']||'').trim().slice(0,60);
+  Object.keys(o).forEach(k=>{if((o[k]===''||o[k]==null)&&k!=='a'&&k!=='v')delete o[k]});return o}
+async function vendasVivo(hist){for(const a of VV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;const L=vvCSV(await r.text());if(!L.length||!/^nome/i.test(Object.keys(L[0])[0].trim()))continue;return L.map(v=>vvReu(v,hist)).filter(Boolean)}catch(e){}}return null}
+// liga a atualização: arr = a lista da página (mutada no lugar), mk = como cada reunião vira item da página, depois = redesenhar
+function vvLigar(arr,mk,depois,hist){const g=x=>(x.a&&x.a.t!==undefined?x.a:x),cada=async()=>{if(VV.busy||document.hidden||window.__pvPausa)return;VV.busy=1;try{const L=await vendasVivo(hist);if(!L||L.length<arr.length*.9)return;
+    const gr={};arr.forEach(x=>{const h=g(x);if(h.g)gr[h.t+'|'+h.dt]=h.g});const sig=JSON.stringify(L.map(o=>[o.t,o.dt,o.s,o.q,o.c,o.vl]));if(sig===VV.sig)return;VV.sig=sig;
+    arr.length=0;L.forEach(o=>{if(gr[o.t+'|'+o.dt])o.g=gr[o.t+'|'+o.dt];arr.push(mk(o))});VV.ult=Date.now();try{depois()}catch(e){console.error(e)}}finally{VV.busy=0}};
+  setTimeout(cada,15000);setInterval(cada,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-VV.ult>180000)cada()})}
