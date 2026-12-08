@@ -154,3 +154,4 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - 08/12/2026 — Pré-venda/Venda/Workshop: a palavra "Realizada(s)" (reunião em que o lead apareceu) virou "Compareceu/Compareceram" no funil, nos números e no quadro.
 - 08/12/2026 — Workshop: "Aplicaram (X pagaram)" virou duas etapas, "Fizeram aplicação" e "Pagaram aplicação", nos números de cima e no funil.
 - 08/12/2026 — Nos funis por canal (anúncio, bio, Todos) e do Workshop, a etapa "Realizada" (o dia chegou e o resultado foi lançado, inclui no-show) virou "Com resultado", para não confundir com "Compareceu".
+- 08/12/2026 — "Realizada(s)" virou "Com resultado" também no dash principal (index.html: Gestão de funis e tabelas) e no painel de posts (template_mes).
