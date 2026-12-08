@@ -7,6 +7,7 @@ function reuInfo(v){if(!v)return null;const s=(v.s||'').toLowerCase();
 // 🎨 05/12/2026 (pedido: "dependendo da origem a cor do card deve ser diferente"): faixa na lateral do card com a cor do funil (as mesmas do dash)
 function corOrigem(t){t=String(t||'').toLowerCase();return /an[uú]nc|pago|tr[aá]fego|meta/.test(t)?'#6ea8ff':/coment|manychat/.test(t)?'#3ddc97':/bio/.test(t)?'#ffd166':/evento|workshop|imers/.test(t)?'#f6a350':/social/.test(t)?'#b98aff':/indica/.test(t)?'#ff8fc0':/lead ?center/.test(t)?'#8f6bff':/org[aâ]nic/.test(t)?'#9aa4b2':''}
 function cardHtml(o){
+  try{const ps=((typeof D!=='undefined'&&D.pst)||{})[String(o.u||'').replace(/^@/,'').toLowerCase()];if(ps&&!(o.tags||[]).some(t=>/🎬/.test(t))){o.tags=(o.tags||[]).concat(`<a class="t pst" href="https://www.instagram.com/p/${encodeURIComponent(ps[0])}/" target="_blank" rel="noopener" title="${esc(ps[3]||'')}">🎬 veio do ${esc(ps[1]||'post')} de ${esc(ps[2]||'')}${ps[3]?': “'+esc(ps[3].slice(0,38))+'…”':''}</a>`)}}catch(e){}   // 🎬 08/12/2026: o post de onde o lead veio
   const ig=encodeURIComponent(o.u),ct=o.ct||{},r=o.reu,orgT=o.org||(((o.tags||[]).join('').match(/📍 ([^<]+)/)||[])[1]||''),oc=corOrigem(orgT);
   if(oc)o.tags=(o.tags||[]).map(t=>/📍/.test(t)?t.replace(/class="t( or)?"/,`class="t or" style="color:${oc};background:color-mix(in srgb,${oc} 14%,transparent);border-color:color-mix(in srgb,${oc} 35%,transparent)"`):t);
   const nome=o.btn?`<button type="button" class="nm" ${o.btn}>${esc(o.nome||'@'+o.u)}</button>`:`<b class="cd-nm">${esc(o.nome||'@'+o.u)}</b>`;

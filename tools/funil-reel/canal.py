@@ -301,6 +301,24 @@ def eventos_por_tel():
     return {k: v[:5] for k, v in out.items()}
 
 
+
+def pst_de(F, pessoas):
+    """🎬 08/12/2026 (pedido: "em cada [lead] não tem o post que ele veio"): o post do Instagram de onde o lead veio = o último post que a
+    pessoa comentou/pediu antes do formulário (ou o último, se não houver antes). {handle: [código, tipo, dd/mm, começo da legenda]}."""
+    leg = {B.cod_post(p.get('Post')): re.sub(r'\s+', ' ', str(p.get('Legenda') or '')).strip()[:70] for p in F.get('posts', [])}
+    out = {}
+    for p in pessoas:
+        h = str(p.get('u') or '').lstrip('@').lower()
+        cs = [c for c in (F.get('hist') or {}).get(h, ()) if c in F['info']]
+        if not h or not cs: continue
+        cs.sort(key=lambda c: F['info'][c][2] or 0)
+        lim = (p.get('fts') or 0) + 86400
+        antes = [c for c in cs if (F['info'][c][2] or 0) <= lim] if p.get('fts') else cs
+        c = (antes or cs)[-1]
+        out[h] = [c, F['info'][c][0], F['info'][c][1], leg.get(c, '')]
+    return out
+
+
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
     campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
@@ -315,7 +333,7 @@ def abordagem(F, pessoas, senha, at):
     for q in P:
         w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
         if len(w) >= 8 and w[-8:] in EV: q['ev'] = EV[w[-8:]]
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ}, 'pessoas': P, 'hist': historico(F)}
+    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)
@@ -418,7 +436,7 @@ def acompanhamento(F, pessoas, senha, at):
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: gas = m.group(1)
     except Exception: pass
-    D = {'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
+    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
     print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
