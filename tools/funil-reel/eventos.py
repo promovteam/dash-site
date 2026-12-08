@@ -162,7 +162,7 @@ def montar(F, senha):
     eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
     for x in eds:
         for kk in ('d1t', 'd2t', 'p1', 'p2'): x.pop(kk, None)
-    D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M')}, 'eds': eds, 'pessoas': out}
+    D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or ''}, 'eds': eds, 'pessoas': out}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %s' % (len(out), len(eds), 'atualizado' if novo else 'sem mudança'))
     for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · realizada %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
