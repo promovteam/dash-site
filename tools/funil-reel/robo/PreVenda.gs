@@ -26,7 +26,7 @@
 // INSTALAR (uma vez):
 //   1) Propriedades do script → adicionar FUNIL_MESTRE (a senha-mestra dos painéis) e FUNIL_SENHA (a senha do Admin).
 //   2) No Código.gs, dentro do doGet, logo depois da linha   action = data.action || action;
-//      colar:   if (/^pv(Abordagens|Abordar|Desfazer|Transferir)$/.test(String(action || ''))) return respond(pvRota(action, data));
+//      colar:   if (/^pv(Abordagens|Abordar|Desfazer|Transferir|Mensagens)$/.test(String(action || ''))) return respond(pvRota(action, data));
 //   3) Rodar uma vez a função pvInstalar (cria o gatilho de 10 em 10 minutos do pvVigia).
 //   4) Implantar → Gerenciar implantações → editar a implantação atual → Nova versão.
 
@@ -65,6 +65,7 @@ function pvRota(action, data) {
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
+    if (action === 'pvMensagens') return pvMensagens_(eu, data);   // 08/12/2026: texto das conversas (só leitura, só Admin) para a análise das SDRs
   } catch (e) { return { success: false, error: String((e && e.message) || e) }; }
   return { success: false, error: 'ação desconhecida' };
 }
@@ -543,4 +544,34 @@ function pvInstalar() {
 function pvTestarSenhas() {
   var ok = PV_USUARIOS.filter(function (n) { return !!pvSenhaDe_(n); }).length;
   return ok === PV_USUARIOS.length ? 'FUNIL_MESTRE configurada (' + ok + ' pessoas)' : 'falta a propriedade FUNIL_MESTRE';
+}
+
+// 💬 08/12/2026 (pedido: "entre em cada conversa do Lead Center e analise cada SDR"): devolve o TEXTO das conversas de até 25 contatos
+// por chamada, só para o Admin e só leitura. data.cs = [id do contato no Lead Center, ...]; data.lim = mensagens por conversa (até 100).
+// Cada mensagem: [quando (ms), 'L' = lead ou 'T' = time, nome de quem mandou no time, texto (ou [áudio]/[imagem]/[arquivo])].
+function pvMensagens_(eu, data) {
+  if (eu !== 'Admin') return { success: false, error: 'só o Admin' };
+  var cs = (data.cs || []).map(String).filter(function (c) { return c; }).slice(0, 25), lim = Math.max(5, Math.min(100, Number(data.lim) || 60));
+  if (!cs.length) return { success: true, conversas: {} };
+  var R = clintGetVarios(cs.map(function (c) { return '/v2/chats/contact/' + encodeURIComponent(c); })), ped = [], de = [];
+  R.forEach(function (r, i) { ((r && r.data) || []).forEach(function (ch) { ped.push('/v2/messages/chat/' + encodeURIComponent(ch.id) + '?limit=' + lim); de.push(i); }); });
+  var MS = ped.length ? clintGetVarios(ped) : [], out = {}, nomes = {};
+  try { var p = _clintCacheGet(PAINEL_CACHE) || _clintCacheGet(PAINEL_CACHE + '_velho'); (p && p.donosIds || []).forEach(function (u, i) { nomes[String(u)] = String((p.donos || [])[i] || ''); }); } catch (e) {}
+  var txt = function (m) {
+    var t = m.text || m.content || m.body || m.message || (m.payload && (m.payload.text || m.payload.caption)) || '';
+    if (typeof t === 'object') t = t.text || t.body || JSON.stringify(t);
+    var tp = String(m.content_type || m.media_type || m.kind || '').toLowerCase();
+    if (!t && /audio|voice|ptt/.test(tp)) t = '[áudio]'; else if (!t && /image/.test(tp)) t = '[imagem]'; else if (!t && /video/.test(tp)) t = '[vídeo]'; else if (!t && tp) t = '[' + tp + ']';
+    return String(t || '').slice(0, 1200);
+  };
+  MS.forEach(function (m, j) {
+    var c = cs[de[j]], L = out[c] || (out[c] = []);
+    ((m && m.data) || []).forEach(function (msg) {
+      var tm = new Date(msg.created_at || 0).getTime(); if (!tm) return;
+      var lead = String(msg.type || '').toUpperCase() === 'CUSTOMER';
+      L.push([tm, lead ? 'L' : 'T', lead ? '' : (nomes[String(msg.user_id || '')] || (msg.user_id ? 'time' : 'robô')), txt(msg)]);
+    });
+  });
+  Object.keys(out).forEach(function (c) { out[c].sort(function (a, b) { return a[0] - b[0]; }); });
+  return { success: true, conversas: out, campos: MS.length && MS[0] && MS[0].data && MS[0].data[0] ? Object.keys(MS[0].data[0]) : [] };
 }
