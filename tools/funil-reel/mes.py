@@ -5,6 +5,7 @@ Chamado pelo build.py:  FUNIL_SENHA=... python3 tools/funil-reel/build.py --mes 
 import os, re
 from datetime import datetime
 import build as B
+import regras as RG
 
 RAIZ = os.path.join(B.AQUI, '..', '..', 'funil-mes')
 MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -17,7 +18,8 @@ def estado(r):
     novo = bool(l) and len(l) <= 13
     comp = novo and bool(l[3])
     inv = (l[5] if l else '') or ''
-    mql = comp and bool(inv) and 'disponib' not in inv.lower()
+    # 08/12/2026 (auditoria): MQL pela regra do dash (regras.mql / _vfMql): respondeu a verba e não disse que não tem, mesmo sem terminar
+    mql = novo and RG.mql(inv)
     vd = (l[12] if l and len(l) > 12 else None) or {}
     o.update({'ini': 1 if novo else 0, 'comp': 1 if comp else 0, 'mql': 1 if mql else 0, 'ht': 1 if mql and ('2–3' in inv or '3–4' in inv) else 0,
               'marc': 1 if vd.get('m') else 0, 'apar': 1 if vd.get('a') else 0, 'vend': 1 if vd.get('v') else 0, 'real': 1 if vd.get('r') else 0})
@@ -53,13 +55,8 @@ def montar(F, mes, senha, n=3):
         cod = p['Post'].rstrip('/').split('/')[-1]
         D = B.montar_post(F, cod)
         if B.escrever(D, os.path.join(RAIZ, cod, 'index.html'), senha): mudaram += 1
-        c = {k: 0 for k in ETAPAS}
         for r in D['reel']:
             e = estado(r)
-            for k in ETAPAS: c[k] += e[k]
-            if e['vend']:   # faturamento do post (venda de quem comentou nele)
-                l0 = r.get('l'); vd0 = l0[12] if l0 and len(l0) > 12 else None
-                c['fat'] = c.get('fat', 0) + ((vd0 or {}).get('vl') or 0)
             l = r.get('l')
             g = pessoas.get(r['u'])
             if not g:
@@ -68,6 +65,9 @@ def montar(F, mes, senha, n=3):
                                        'pf': (r.get('pf') or {}).get('n', ''), 'pft': (r.get('pf') or {}).get('tipo', ''), 'pt': (r.get('pt') or {}).get('c', ''),
                                        'rd': (l[6] if l else '') or '', 'at': (l[7] if l else '') or '', 'fd': (l[9] if l else '') or '', 'seg': (r.get('pf') or {}).get('seg')}
             g['p'].append([i, sum(e[k] << j for j, k in enumerate(ETAPAS))])   # [post, etapas que alcançou nele (bits)]
+            if e['vend']:   # faturamento do post (venda de quem comentou nele); 08/12/2026 (auditoria): guardado por pessoa e post, somado depois
+                vd0 = l[12] if l and len(l) > 12 else None
+                g.setdefault('_fv', {})[i] = g.get('_fv', {}).get(i, 0) + ((vd0 or {}).get('vl') or 0)
             if l and not g['n']: g['n'] = l[0] or ''
             if r.get('ct') and not g.get('ct'): g['ct'] = r['ct']
             if r.get('jr'): g['jr'] = 1
@@ -78,7 +78,7 @@ def montar(F, mes, senha, n=3):
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
         resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
-                       'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': c, 'pos': len(D['pos'])})
+                       'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': None, 'pos': len(D['pos'])})
     M_AG = sum(1 << ETAPAS.index(k) for k in ('marc', 'apar', 'vend', 'real'))
     for g in pessoas.values():
         com_reu = [pb for pb in g['p'] if pb[1] & M_AG]
@@ -86,6 +86,14 @@ def montar(F, mes, senha, n=3):
             fica = min(pb[0] for pb in com_reu)   # posts estão do mais novo (índice 0) para o mais velho
             for pb in g['p']:
                 if pb[0] != fica: pb[1] &= ~M_AG
+    # 08/12/2026 (auditoria): os números de cada post saem da lista de pessoas DEPOIS de deixar a reunião num post só (acima).
+    #   Antes eram somados antes disso: quem comentou em vários posts contava a mesma reunião/venda/faturamento em cada um.
+    cs = [{k: 0 for k in ETAPAS} for _ in posts]
+    for g in pessoas.values():
+        for i, b in g['p']:
+            for j, k in enumerate(ETAPAS): cs[i][k] += (b >> j) & 1
+            if (b >> ETAPAS.index('vend')) & 1 and g.get('_fv', {}).get(i): cs[i]['fat'] = round(cs[i].get('fat', 0) + g['_fv'][i], 2)
+    for x, c in zip(resumo, cs): x['c'] = c
     # 📝 formulário por outro canal (anúncio, bio…): quem comentou sem formulário neste post mas já mandou um por outro caminho
     # não é lead de "abordar no direct" — tem WhatsApp e muitas vezes dono no Lead Center (29/11/2026)
     por_h = {}
@@ -103,7 +111,7 @@ def montar(F, mes, senha, n=3):
         if not g.get('ct'): g['ct'] = B.contato(F, f)
         if not g['fd']: g['fd'] = f.get('quando') or ''
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
-           'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e'} for g in pessoas.values()]}
+           'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} for g in pessoas.values()]}
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
     G = out['pessoas']
     resumo_p = {'pessoas': len(G), 'mql': sum(1 for g in G if any((b >> 4) & 1 for _, b in g['p'])), 'vend': sum(1 for g in G if any((b >> 8) & 1 for _, b in g['p']))}

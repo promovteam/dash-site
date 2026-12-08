@@ -67,7 +67,9 @@ def preparar(F):
     teste = set()
     for r in L:
         t8 = tel8(r.get('tel') or r.get('t8'))
-        r['_t8'] = t8; r['_k'] = t8 or ('n:' + str(r.get('nome') or '').strip())
+        # 08/12/2026 (auditoria): telefone de lixo (99999999, 12345678…) não é chave da pessoa: juntava gente diferente numa pessoa só.
+        #   Sem telefone bom, a chave é o nome normalizado (sem nome, o próprio formulário).
+        r['_t8'] = t8; r['_k'] = t8 if B.tel_ok(t8) else ('n:' + (B.norm(r.get('nome')) or 'f%s' % r.get('ts')))
         if 'origem_pl' in r:   # aba de leads: [Ads] é anúncio, o resto é orgânico
             og = r.get('origem_pl') or ''
             r['_o'] = 't' if re.search('ads', og, re.I) else 'o'
@@ -144,3 +146,14 @@ def funil_mes(F, ini, fim, funil):
         if kv == 'bio' and ((d.get(v['t8']) == 'sem') != (funil == 'sem')): continue   # [Org] de quem veio por link sem marcação fica no "sem marcação"
         rows.append(v)
     return pes, rows
+
+
+# 08/12/2026 (auditoria): as outras origens da aba Vendas (evento/ILD, pré e pós workshop, workshop, social selling, indicação,
+#   outras), na ordem do dash (TRF_EF_ORD). "Todos" da Gestão de funis conta TODAS as linhas da aba Vendas com a data da reunião
+#   no período (_trfRenderTodos); os funis de formulário (pago, bio, ManyChat, sem marcação) só cobrem [Ads], [Org] e Mchat.
+OUTRAS = ['pp', 'ws', 'pres', 'ss', 'ind', 'out']
+
+
+def linhas_origem(F, ini, fim, ko):
+    """Linhas da aba Vendas com a data da reunião em [ini, fim) e a ORIGEM ko (orig_linha)."""
+    return [v for v in preparar(F)['V'] if v['t'] is not None and ini <= v['t'] < fim and v['ko'] == ko]

@@ -464,7 +464,7 @@ def montar_post(F, codigo):
             o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = sdr_nome(v.get('SDR')) or o.get('sd', '')
             o['dt'] = data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if fixo(sn) else 0)
             o['p'] = (v.get('Produtos') or '').strip()[:60] if sn == 'vendido' else o.get('p', '')
-            if sn == 'vendido': o['vl'] = valor_br(v.get('Valor'))
+            if sn == 'vendido': o['vl'] = round(o.get('vl', 0) + valor_br(v.get('Valor')), 2)   # 08/12/2026 (auditoria): soma as vendas (antes a última sobrescrevia)
         if o:
             gs = [g for g in F['grav'].get(t8, []) if g[0][:10] >= corte.isoformat()]
             if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]

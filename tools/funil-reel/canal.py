@@ -24,7 +24,9 @@ def nome_ad(t):
 
 
 FUNIS = {'ads': ['pago'], 'bio': ['bio'], 'todos': ['pago', 'bio', 'manychat', 'sem']}
-NOME_FUNIL = {'pago': 'Anúncio pago', 'bio': 'Link na bio', 'manychat': 'Comentário no Instagram (ManyChat)', 'sem': 'Orgânico sem marcação'}
+NOME_FUNIL = {'pago': 'Anúncio pago', 'bio': 'Link na bio', 'manychat': 'Comentário no Instagram (ManyChat)', 'sem': 'Orgânico sem marcação',
+              # 08/12/2026 (auditoria): as outras origens da aba Vendas, só no "Todos" (regras.OUTRAS), com os nomes da Gestão de funis do dash
+              'pp': 'Pré e pós workshop', 'ws': 'Workshop on-line', 'pres': 'Presencial (ILD)', 'ss': 'Social Selling', 'ind': 'Indicação', 'out': 'Outras origens'}
 
 
 def _vpor(F):
@@ -116,10 +118,16 @@ def montar(F, canal, mes, n, senha):
     for mesr in ms:
         a, m = int(mesr[:4]), int(mesr[5:7])
         ini = datetime(a, m, 1, tzinfo=B.BRT).timestamp(); fim = datetime(a + (m == 12), m % 12 + 1, 1, tzinfo=B.BRT).timestamp()
-        for fu in FUNIS[canal]:
-            pes, rows = RG.funil_mes(F, ini, fim, fu)
+        # 08/12/2026 (auditoria): o "Todos" conta também as reuniões e vendas das outras origens da aba Vendas (evento/ILD, pré e pós
+        #   workshop, workshop, social selling, indicação, outras), pela data da reunião, como o "Todos" da Gestão de funis do dash.
+        #   Nesses grupos ninguém conta como lead/MQL (e[0..3] = 0): quem também tem formulário no mês já conta no grupo do formulário,
+        #   e o painel junta a pessoa pelo pk (mesmo telefone), então ela não conta duas vezes.
+        for fu in FUNIS[canal] + (RG.OUTRAS if canal == 'todos' else []):
+            if fu in RG.OUTRAS: pes, rows = {}, RG.linhas_origem(F, ini, fim, fu)
+            else: pes, rows = RG.funil_mes(F, ini, fim, fu)
             por_t8 = {}
-            for v in rows: por_t8.setdefault(v['t8'] or ('r:%d' % v['i']), []).append(v)
+            # 08/12/2026 (auditoria): telefone de lixo não junta reuniões de pessoas diferentes (mesma regra da chave em regras.preparar)
+            for v in rows: por_t8.setdefault(v['t8'] if B.tel_ok(v['t8']) else ('r:%d' % v['i']), []).append(v)
             for k in list(pes.keys()) + [k for k in por_t8 if k not in pes]:
                 p, rs = pes.get(k), sorted(por_t8.get(k, []), key=lambda v: v['t'])
                 base = p['forms'] if p else [f for f in R['por_k'].get(k, []) if f['ts'] < fim]   # sem formulário no mês: os de antes
@@ -167,14 +175,18 @@ def montar(F, canal, mes, n, senha):
                     o['fv'] = fv; o['rr'] = sum(v['sn'] in RG.REAL for v in rs)
                     o['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
                 if not p: o['fa'] = 1 if base else 2   # 1: formulário antes do mês; 2: sem formulário (só a reunião)
+                if fu in RG.OUTRAS: o['_xo'] = 1   # 08/12/2026 (auditoria): outra origem (só para o funil Todos; o Time continua como antes)
                 out.append(o)
     if canal == 'todos':
         com_form = {p['u'] for p in out if p['u']}
         for k2 in list(F['tels'].keys()): com_form.add(k2)
         vistos = {}
+        # 08/12/2026 (auditoria): o corte é o começo da janela (1º mês), não o `ini` que sobrava do laço dos meses (1º dia do último mês),
+        #   e o mês da pessoa é o do registro mais antigo dela (antes era o do primeiro lido, que podia ser um pedido mais novo)
+        ini_j = datetime(int(ms[0][:4]), int(ms[0][5:7]), 1, tzinfo=B.BRT).timestamp()
         for r, eh_pal in [(x, 1) for x in F['pedidos']] + [(x, 0) for x in F['comentaram']]:
             t = B.iso(r.get('Quando'))
-            if not t or t.timestamp() < ini: continue
+            if not t or t.timestamp() < ini_j: continue
             mesr = t.astimezone(B.BRT).strftime('%Y-%m')
             if mesr not in ms: continue
             u = r['Perfil'].lstrip('@').lower()
@@ -182,6 +194,8 @@ def montar(F, canal, mes, n, senha):
             o = vistos.get(u)
             if not o:
                 o = vistos[u] = {'mes': mesr, 'pal': 0, 'n': 0, 'ts': t.timestamp()}
+            elif t.timestamp() < o['ts']: o['mes'], o['ts'] = mesr, t.timestamp()
+            o['tu'] = max(o.get('tu', 0), t.timestamp())   # o registro mais novo: o Time continua recebendo só quem apareceu no último mês, como antes
             o['n'] += 1; o['pal'] |= eh_pal
         nome_g = 'Só no Instagram (sem formulário)'
         for u, o in vistos.items():
@@ -192,7 +206,7 @@ def montar(F, canal, mes, n, senha):
             try: seg = int(float(str(pf.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf and str(pf.get('Seguidores') or '').strip() else None
             except Exception: seg = None   # 👥 seguidores: o social selling escolhe por aqui quem abordar primeiro
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
-                        'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else '')} | ({'seg': seg} if seg is not None else {}))
+                        'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else ''), '_tu': o['tu']} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
     D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
@@ -200,11 +214,17 @@ def montar(F, canal, mes, n, senha):
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
     if canal == 'todos':
-        um = por_pessoa(F, out)
+        # 08/12/2026 (auditoria): as outras origens e o "Só no Instagram" dos meses de antes (agora que a janela começa no 1º mês) ficam só
+        #   no funil Todos; o Time recebe o mesmo de antes (só Instagram com registro no último mês)
+        ini_u = datetime(int(ms[-1][:4]), int(ms[-1][5:7]), 1, tzinfo=B.BRT).timestamp()
+        um = por_pessoa(F, [p for p in out if not p.get('_xo') and not (p.get('so') and p.get('_tu', 0) < ini_u)])
         abordagem(F, um, senha, D['meta']['at'])
         try: acompanhamento(F, um, senha, D['meta']['at'])
         except Exception as e: print('aviso: painel de acompanhamento não gerado (%s)' % e)
-    return {'pessoas': len({p['pk'] for p in out}), 'mql': sum(p['e'][2] for p in out), 'vend': sum(p['e'][6] for p in out)}
+    # 08/12/2026 (auditoria): resumo da entrada igual ao painel: leads = pessoas distintas COM formulário (e[0]) e MQL = pessoas
+    #   distintas com e[2] (antes somava por mês: quem mandou em dois meses contava duas vezes). 'pessoas' segue com todo mundo.
+    return {'pessoas': len({p['pk'] for p in out}), 'leads': len({p['pk'] for p in out if p['e'][0]}), 'mql': len({p['pk'] for p in out if p['e'][2]}),
+            'vend': sum(p['e'][6] for p in out)}
 
 
 def por_pessoa(F, out):
