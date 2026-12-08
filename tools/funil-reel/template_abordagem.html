@@ -1246,6 +1246,49 @@ function tvProx(){if(document.hidden){TV.t=setTimeout(tvProx,5000);return}const 
 function tvConta(el){const t=el.textContent,m=t.match(/\d[\d.]*(,\d+)?/);if(!m)return;const dec=(m[1]||'').length?m[1].length-1:0,n=parseFloat(m[0].replace(/\./g,'').replace(',','.'));if(!(n>0))return;
   const t0=performance.now(),D=1400,fm=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
   (function q(a){const k=Math.min(1,(a-t0)/D),e=1-Math.pow(1-k,3);el.textContent=t.replace(m[0],fm(k<1?n*e:n));if(k<1)requestAnimationFrame(q)})(t0)}
+// 🔔 08/12/2026 (pedido: "cada lead que chegar tenha uma notificação, com os dados do lead; mesmo para reunião marcada e venda"):
+// fora da TV, um aviso no canto da tela (na janela de cima, mesmo com o painel dentro do Time) e, se a pessoa permitir, também a notificação do computador.
+// Um aviso por acontecimento, mesmo com várias abas/quadros abertos (marca em localStorage 'notiVisto').
+const NOTI={vis:null,ag:null,ini:Date.now()};
+function notiVisto(id){let m={};try{m=JSON.parse(localStorage.getItem('notiVisto')||'{}')}catch(e){}const ag=Date.now();if(m[id])return true;m[id]=ag;Object.keys(m).forEach(k=>{if(ag-m[k]>3*864e5)delete m[k]});try{localStorage.setItem('notiVisto',JSON.stringify(m))}catch(e){}return false}
+function notiDoc(){try{return window.top.document}catch(e){return document}}
+function notiCaixa(){const d=notiDoc();let c=d.getElementById('noti');if(c)return c;c=d.createElement('div');c.id='noti';d.body.appendChild(c);
+  const st=d.createElement('style');st.textContent=`#noti{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;flex-direction:column-reverse;gap:10px;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;font-family:Inter,system-ui,sans-serif}
+#noti .nt{background:#0d1513;color:#e8f1ee;border:1px solid rgba(255,255,255,.1);border-left:5px solid var(--c);border-radius:16px;padding:12px 14px;box-shadow:0 18px 50px rgba(0,0,0,.55);animation:ntIn .35s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes ntIn{from{transform:translateY(20px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+#noti .nt-h{display:flex;justify-content:space-between;gap:8px;align-items:center}#noti .nt-h b{font:800 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}#noti .nt-h small{color:#8fa39d;font-size:12px}
+#noti .nt-x{appearance:none;border:0;background:rgba(255,255,255,.07);color:#cfe;border-radius:8px;width:26px;height:26px;cursor:pointer}
+#noti .nt-n{font:800 18px/1.2 Inter,sans-serif;margin:6px 0 2px}#noti .nt-n i{font-style:normal;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,209,102,.16);color:#ffd166;margin-left:6px;vertical-align:middle}
+#noti .nt-u{color:#8fa39d;font-size:12.5px}#noti .nt-g{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0}#noti .nt-g span{font-size:12.5px;min-width:0}#noti .nt-g small{display:block;color:#8fa39d;font-size:11px}#noti .nt-g b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#noti .nt-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#noti .nt-a a,#noti .nt-a button{appearance:none;text-decoration:none;font:700 12.5px Inter,sans-serif;padding:7px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e8f1ee;cursor:pointer}
+#noti .nt-a .wa{border-color:rgba(61,220,151,.45);color:#3ddc97}#noti .nt-a .lc{border-color:rgba(110,168,255,.45);color:#6ea8ff}
+#noti .nt-on{appearance:none;border:1px dashed rgba(255,255,255,.2);background:#0d1513;color:#cfe;border-radius:12px;padding:8px 12px;font:600 12.5px Inter,sans-serif;cursor:pointer}`;d.head.appendChild(st);
+  if(window.Notification&&Notification.permission==='default'){const b=d.createElement('button');b.className='nt-on';b.textContent='🔔 Avisar também no computador (lead, reunião e venda)';b.onclick=()=>{try{Notification.requestPermission().then(()=>b.remove())}catch(e){b.remove()}};c.appendChild(b)}
+  return c}
+function notiMostra(o){const c=notiCaixa(),d=notiDoc(),el=d.createElement('div');el.className='nt';el.style.setProperty('--c',o.cor);
+  el.innerHTML=`<div class="nt-h"><b>${o.tit}</b><span><small>${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small> <button type="button" class="nt-x" aria-label="Fechar">✕</button></span></div><div class="nt-n">${o.nome}</div>${o.u?`<div class="nt-u">${o.u}</div>`:''}${o.g&&o.g.length?`<div class="nt-g">${o.g.map(([k,v])=>`<span><small>${k}</small><b title="${esc(String(v))}">${esc(String(v))}</b></span>`).join('')}</div>`:''}${o.a?`<div class="nt-a">${o.a}</div>`:''}`;
+  el.querySelector('.nt-x').onclick=()=>el.remove();c.insertBefore(el,c.firstChild);if(o.ms)setTimeout(()=>el.remove(),o.ms);
+  try{const n=c.querySelectorAll('.nt');for(let i=6;i<n.length;i++)n[i].remove()}catch(e){}
+  try{tvAudio();(o.som||tvSino)()}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted'){const nn=new Notification(o.ptit,{body:o.pbody,tag:o.id,silent:false});nn.onclick=()=>{try{window.top.focus()}catch(e){}nn.close()}}}catch(e){}}
+function notiLead(p){const no=String(p.no||'').toUpperCase(),ct=p.ct||{},nm=p.n||(p.u?'@'+p.u:'Lead');
+  const g=[['📍 Origem',p.org],['💰 Pode investir',p.inv],['📈 Faturamento',p.rd],['🚀 Momento',p.at],['🧩 Modelo',p.mod],['👥 Seguidores',p.sgf||(p.seg?fmt(p.seg):'')]].filter(x=>x[1]);
+  notiMostra({id:'l'+(PV.t8(p)||p.u||p.n),cor:'#3ddc97',tit:'🆕 Chegou lead',nome:esc(nm)+(no?`<i>${no}</i>`:''),u:[p.u?'@'+esc(p.u):'',PV.t8(p)?'tel. final '+esc(String(PV.t8(p)).slice(-4)):''].filter(Boolean).join(' · '),g,
+    a:`${ct.lk?`<a class="lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:''}${ct.w?`<a class="wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${p.u?`<a href="https://instagram.com/${encodeURIComponent(p.u)}" target="_blank" rel="noopener">Instagram</a>`:''}`,
+    ptit:'🆕 Chegou lead: '+nm+(no?' ('+no+')':''),pbody:g.map(x=>x[0].replace(/^\S+\s/,'')+': '+x[1]).join(' · ')})}
+function notiChecaLeads(){const d0=new Date();d0.setHours(0,0,0,0);const kk=p=>PV.t8(p)||p.u||p.n;const L=P.concat(typeof VIVO!=='undefined'?VIVO:[]).filter(p=>!p.so&&p.fts&&p.fts*1000>=d0.getTime());
+  if(NOTI.vis)L.filter(p=>!NOTI.vis.has(kk(p))&&Date.now()-p.fts*1000<60*6e4).forEach(p=>{if(!notiVisto('l'+kk(p)))notiLead(p)});NOTI.vis=new Set(L.map(kk))}
+function notiChecaAgenda(){const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);const ws=[w0,agISO(d)];if(ws.some(w=>!AGX.cache[w]||AGX.cache[w].erro))return;const agora={};
+  ws.forEach(w=>{const EV=agEventos(AGX.cache[w]);Object.keys(EV).forEach(k=>EV[k].filter(agReu).forEach(e=>{const st=String(e.status||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');agora[e.id||(k+'|'+e.date+'|'+e.startTime+'|'+e.title)]={k,e,v:/vendido|entrada/.test(st)&&!/nao/.test(st),st:e.status||''}}))});
+  if(NOTI.ag)Object.entries(agora).forEach(([id,x])=>{const a=NOTI.ag[id],cl=AGN[x.k]||'',sd=tvNomeTime(agSdr(x.e.title)),nm=agNome(x.e.title),dt=x.e.date.slice(8,10)+'/'+x.e.date.slice(5,7)+' às '+x.e.startTime;
+    if(!a&&!notiVisto('m'+id))notiMostra({id:'m'+id,cor:'#b48cff',tit:'📅 Reunião marcada',nome:esc(nm),u:sd?'marcou: '+esc(sd):'',g:[['🗓 Quando',dt],['🧑‍💼 Closer',cl],['🎯 Tipo',agTipo(x.e.title)],['📞 SDR',sd]].filter(y=>y[1]),ms:60000,ptit:'📅 Reunião marcada: '+nm,pbody:dt+(cl?' com '+cl:'')+(sd?' · marcou: '+sd:'')});
+    else if(a&&x.v&&!a.v&&!notiVisto('v'+id))notiMostra({id:'v'+id,cor:'#ffd166',tit:'💰 Venda!',nome:esc(nm),u:cl?esc(cl)+' vendeu':'',g:[['🧑‍💼 Closer',cl],['📞 SDR',sd],['✅ Status',x.st],['🗓 Reunião',dt]].filter(y=>y[1]),ms:90000,som:()=>{try{tvSirene()}catch(e){tvSino()}},ptit:'💰 Venda! '+nm,pbody:(cl?cl+' vendeu':'Venda')+(sd?' · SDR '+sd:'')})});
+  NOTI.ag=agora}
+window.__notiTeste=()=>{const p=P.find(x=>x.org&&x.inv)||P[0];notiLead(p)};
+if(!TV.on){setInterval(()=>{if(document.hidden&&window.top===window)return;try{notiChecaLeads()}catch(e){console.error(e)}try{notiChecaAgenda()}catch(e){console.error(e)}},5000);
+  setTimeout(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(agBuscar)},4000);
+  setInterval(()=>{if(!M.gas)return;const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(w=>{if(AGX.busca[w]||!AGX.cache[w])return;
+    fetch(M.gas+'?action=getCalendarEvents&weekStart='+w+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(x=>{if(x&&x.success)AGX.cache[w]=x}).catch(()=>{})})},90000)}
 if(TV.on){setTimeout(tvMostra,300);setTimeout(tvSomBotao,1500);document.addEventListener('click',e=>{if(!SOM.ok&&!e.target.closest('#tvsom,#tvsomt')){SOM.ok=true;tvAudio();const b=document.getElementById('tvsom');if(b)b.remove()}},true);
   setInterval(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(w=>{if(AGX.busca[w]||!M.gas)return;if(!AGX.cache[w])return agBuscar(w);/* sem apagar a agenda da tela enquanto busca */
     fetch(M.gas+'?action=getCalendarEvents&weekStart='+w+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(x=>{if(x&&x.success){AGX.cache[w]=x;if(TV.sl().t==='ag')agDesenha()}}).catch(()=>{})})},60000);
