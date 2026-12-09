@@ -337,4 +337,4 @@ function vvLigar(arr,mk,depois,hist){const g=x=>(x&&x.a&&typeof x.a==='object'?x
     if(Date.now()-(VV.mexeu||0)<240000)return;
     const gr={};arr.forEach(x=>{const h=g(x);if(h&&h.g&&h.t)gr[h.t+'|'+h.dt]=h.g});const sig=JSON.stringify(L);if(sig===VV.sig)return;
     const novo=L.map(o=>{if(o.t&&gr[o.t+'|'+o.dt])o.g=gr[o.t+'|'+o.dt];return mk(o)});arr.length=0;novo.forEach(x=>arr.push(x));VV.sig=sig;VV.ult=Date.now();try{depois()}catch(e){console.error(e)}}catch(e){console.error('vvLigar',e)}finally{VV.busy=0}};
-  setTimeout(cada,15000);setInterval(cada,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(VV.tent||0)>180000)cada()})}
+  setTimeout(cada,15000);setInterval(cada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(VV.tent||0)>60000)cada()})}   // 09/12/2026 (pedido: "atualização rápida, sem limite"): planilha a cada 1 min (a planilha publicada não tem limite de leitura; só com a aba visível)
