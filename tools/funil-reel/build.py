@@ -643,8 +643,8 @@ def main():
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
 PAPEIS = {'Selina': ['sdr', 'ss'], 'João Victor': ['sdr'],   # 09/12/2026: Luana saiu do time (pediu conta): sem acesso
-           'Sarah': ['ss', 'closer'],
-          'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: social selling e closer
+           'Sarah': ['closer'],   # 09/12/2026: saiu do social selling (pedido do gestor)
+          'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: só closer desde 09/12/2026
 PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 14 depois da reunião; social selling: 14; SDR: 7)
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
 # acesso com prazo: entra na lista só até a hora marcada (a atualização de hora em hora tira depois)

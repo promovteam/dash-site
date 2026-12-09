@@ -50,7 +50,7 @@ var PV_CACHE = 'pv_lista_v2';
 var PV_PRAZO_DIAS = 7;        // SDR: dias com o lead depois do Abordei (e depois da reunião que marcou)
 var PV_PRAZO_SS = 14;         // social selling
 var PV_PRAZO_CLOSER = 14;     // closer: dias depois da reunião em que o lead compareceu e não comprou (29/11/2026: 14)
-var PV_SO_SS = ['Sarah'];     // quem aborda sempre como social selling (a Selina escolhe no painel)
+var PV_SO_SS = [];   // 09/12/2026: Sarah saiu do social selling     // quem aborda sempre como social selling (a Selina escolhe no painel)
 var PV_CLOSERS = ['Tony Londe', 'Wesllene', 'Bruno Pardim'];   // closer que pega lead (Assumir, Lead Center, transferência) fica 14 dias
 function pvPrazo_(q) { return (PV_SO_SS.indexOf(q) >= 0 ? PV_PRAZO_SS : PV_CLOSERS.indexOf(q) >= 0 ? PV_PRAZO_CLOSER : PV_PRAZO_DIAS) * 86400000; }
 // prazo de uma abordagem: pela forma como foi pega (social selling / closer) ou pela pessoa

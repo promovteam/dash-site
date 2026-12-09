@@ -193,3 +193,4 @@ Pedido do gestor: "quero que o SDR possa colocar atividade que fez no lead — s
 - 09/12/2026: planilha ao vivo a cada **1 min** (era 3), só com a aba visível. O robô já confere o Lead Center a cada 1 min (pvVigiaRapido).
 - 09/12/2026 — Eventos/Workshop: reuniões e vendas ao vivo (template_eventos evVivo, a cada 1 min, mesmas regras do eventos.py; meta edt/pt/nv). Pessoa nova ou que muda de edição só entra no build.
 - 09/12/2026 — Funis e leads (canal) e Conteúdo do mês: reuniões e vendas ao vivo a cada 1 min (lvCada; meta nv/fn/f0/lp/fv). Pessoa nova no mês/funil só entra no build.
+- 09/12/2026: Sarah saiu do social selling (PAPEIS só closer; PV_SO_SS vazio no robô, vale quando o robô for instalado).
