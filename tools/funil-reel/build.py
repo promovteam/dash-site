@@ -642,7 +642,8 @@ def main():
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
-PAPEIS = {'Selina': ['sdr', 'ss'], 'Luana': ['sdr'], 'João Victor': ['sdr'], 'Sarah': ['ss', 'closer'],
+PAPEIS = {'Selina': ['sdr', 'ss'], 'João Victor': ['sdr'],   # 09/12/2026: Luana saiu do time (pediu conta): sem acesso
+           'Sarah': ['ss', 'closer'],
           'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: social selling e closer
 PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 14 depois da reunião; social selling: 14; SDR: 7)
 # 29/11/2026 (pedido): no acesso ficam só os SDRs (e a social selling) e os closers, mais o Admin
@@ -650,7 +651,7 @@ PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a 
 ACESSO_ATE = {}   # 30/11/2026: Ismael saiu (acesso retirado)
 # 📸 04/12/2026: foto de cada pessoa do time nos cards (dono do lead) e no ranking. Pode ser o @ do Instagram (a foto vem da aba IG Perfis)
 # ou o endereço de uma imagem (https://…). Sem foto, aparece um círculo com as iniciais na cor da pessoa.
-FOTO_TIME = {'Selina': '', 'Luana': '', 'João Victor': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
+FOTO_TIME = {'Selina': '', 'João Victor': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
 
 
 def gas_url():
@@ -672,7 +673,7 @@ def fotos_time():
     return out
 
 
-USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['Luana', 'João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']
+USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']   # 09/12/2026: Luana removida (pediu conta)
 _CHAVES = {}
 
 
