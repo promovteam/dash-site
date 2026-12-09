@@ -23842,13 +23842,13 @@ function plCalcular(p) {
     // Carimbo DEPOIS do dia da reuniao = linha antiga que so ganhou carimbo mais tarde
     // (caso Jose Clovis 27/08 carimbado em 02/09): vale o dia da reuniao, nao o carimbo.
     var mT = plDataMarcacao(r);
-    if (no(mT) && r.sn !== 'remarcada' && !plEhCloser(r.sdr)) { tot.marc++; tot.l.marc.push(r); if (s) { s.marc++; s.l.marc.push(r); } }
+    if (no(mT) && !/^remarcada/.test(r.sn) && !plEhCloser(r.sdr)) { tot.marc++; tot.l.marc.push(r); if (s) { s.marc++; s.l.marc.push(r); } }
     var ehNs = r.sn === 'no show', nsT = ehNs ? plDataNoShow(r) : null;
     var faltouDeNovo = ehNs && nsT !== dT && plNoShowDeNovo(r);   // remarcada, hora nova ja passou, continua No-Show
     var nsRemarcado = ehNs && nsT !== dT && !faltouDeNovo;          // no-show antigo, reuniao nova ainda por acontecer
     if (no(dT)) {
       if (_fsRealizada(r.sn)) { tot.re++; tot.l.re.push(r); if (s) { s.re++; s.l.re.push(r); } if (c) { c.re++; c.l.re.push(r); } }
-      if (r.sn.indexOf('agendada') !== -1 || r.sn === 'remarcada' || nsRemarcado) { tot.pend++; tot.l.pend.push(r); }
+      if (r.sn.indexOf('agendada') !== -1 || /^remarcada/.test(r.sn) || nsRemarcado) { tot.pend++; tot.l.pend.push(r); }
     }
     // VENDA: pela data em que foi vendida (carimbo da venda ou formulário de pagamento), não pela data da reunião.
     // Quem tem formulário de pagamento no período conta como venda mesmo que a linha ainda não esteja "Vendido".
@@ -23915,7 +23915,7 @@ function plSdrsAtivos() {
   var m = {}, corte = Date.now() - 14 * 864e5;
   (V2.rows || []).forEach(function(r) {
     var mT = plDataMarcacao(r);
-    if (mT == null || mT < corte || r.sn === 'remarcada') return;
+    if (mT == null || mT < corte || /^remarcada/.test(r.sn)) return;
     var n = plPessoa(r.sdr); if (!n || foraDoDash(n)) return;
     var k = v2norm(n); if (!m[k]) m[k] = { nome: n, q: 0 }; m[k].q++;
   });
@@ -23957,7 +23957,7 @@ function plSequencia(nome) {
     var ini = hoje.getTime() - i * 864e5, fim = ini + 864e5, m = {};
     (V2.rows || []).forEach(function(r) {
       var mT = plDataMarcacao(r);
-      if (mT == null || mT < ini || mT >= fim || r.sn === 'remarcada' || plEhCloser(r.sdr)) return;
+      if (mT == null || mT < ini || mT >= fim || /^remarcada/.test(r.sn) || plEhCloser(r.sdr)) return;
       var n = v2norm(plPessoa(r.sdr)); if (!n) return; m[n] = (m[n] || 0) + 1;
     });
     var ks = Object.keys(m);
@@ -24042,7 +24042,7 @@ function plDiaADia() {
     var ini = seg.getTime() + i * 864e5, fim = ini + 864e5, d = { t: ini, marc: 0, re: 0, vd: 0, futuro: ini > hoje.getTime() };
     (V2.rows || []).forEach(function(r) {
       var mT = plDataMarcacao(r);
-      if (mT != null && mT >= ini && mT < fim && r.sn !== 'remarcada' && !plEhCloser(r.sdr)) d.marc++;
+      if (mT != null && mT >= ini && mT < fim && !/^remarcada/.test(r.sn) && !plEhCloser(r.sdr)) d.marc++;
       var dT = r.date ? r.date.getTime() : null;
       if (dT != null && dT >= ini && dT < fim) { if (_fsRealizada(r.sn)) d.re++; if (r.sn === 'vendido') d.vd++; }
     });
@@ -24064,7 +24064,7 @@ function plRecordes() {
   var porDia = {}, maiorVenda = null;
   (V2.rows || []).forEach(function(r) {
     var mT = plDataMarcacao(r);
-    if (mT != null && mT >= ini && r.sn !== 'remarcada' && !plEhCloser(r.sdr)) {
+    if (mT != null && mT >= ini && !/^remarcada/.test(r.sn) && !plEhCloser(r.sdr)) {
       var k = new Date(mT).toLocaleDateString('pt-BR') + '|' + plPessoa(r.sdr);
       porDia[k] = (porDia[k] || 0) + 1;
     }
@@ -24806,7 +24806,7 @@ function plPainelClosers(p, d) {
     x.l.perRe = noPer.filter(function(r) { return _fsRealizada(r.sn); }); x.l.perVd = noPer.filter(function(r) { return r.sn === 'vendido' && !!plFormDe(r); });   // só com formulário de pagamento (24/09/2026)
     x.l.semForm = x.l.semForm || [];
     x.l.perEnt = noPer.filter(function(r) { return r.sn === 'entrada' || r.sn === 'bloqueio de oferta'; }); x.l.perNao = noPer.filter(function(r) { return r.sn === 'nao vendido'; }); x.l.perNs = noPer.filter(function(r) { return r.sn === 'no show'; });
-    x.l.perPend = noPer.filter(function(r) { return r.date.getTime() < tHoje && (r.sn.indexOf('agendada') !== -1 || r.sn === 'remarcada'); });
+    x.l.perPend = noPer.filter(function(r) { return r.date.getTime() < tHoje && (r.sn.indexOf('agendada') !== -1 || /^remarcada/.test(r.sn)); });
     // follow-ups: retornos com data dentro do período · respondidos = ganharam nova marca depois (ou encerraram)
     x.l.fup = []; var fupOk = 0;
     minhas.forEach(function(r) {
@@ -24817,7 +24817,7 @@ function plPainelClosers(p, d) {
       x.l.fup.push(r); if (idx < ms.length - 1 || /##FUP:nao##/.test(r.obs)) fupOk++;
     });
     // mais quentes: hoje → as de hoje; outros períodos → as que ainda vão acontecer no período
-    var base = (p.per === 'hoje' || p.per === 'ontem') ? noPer : noPerFut.filter(function(r) { return r.date.getTime() >= tHoje && (r.sn.indexOf('agendada') !== -1 || r.sn === 'remarcada'); });
+    var base = (p.per === 'hoje' || p.per === 'ontem') ? noPer : noPerFut.filter(function(r) { return r.date.getTime() >= tHoje && (r.sn.indexOf('agendada') !== -1 || /^remarcada/.test(r.sn)); });
     var quentes = base.map(function(r) { var l = porTel[ldTel8(r.telefone)]; var c = plPxCalorDe(l, l ? tcPor[l.tel8] : null); return { r: r, l: l, pts: c.pts, por: c.por }; }).sort(function(a, b) { return b.pts - a.pts; }).slice(0, 3);
     var motivos = {}, semMotivo = 0;
     x.l.perNao.forEach(function(r) { var m = String(r.obs || '').match(/N[aã]o fechou:\s*([^|#\n]+)/i); if (!m) { semMotivo++; return; } var k = v2norm(m[1]).replace(/[^a-z0-9 ]/g, '').split(' ').slice(0, 4).join(' ').trim(); if (!k) { semMotivo++; return; } motivos[k] = motivos[k] || { n: 0, txt: m[1].trim() }; motivos[k].n++; });
@@ -44896,7 +44896,7 @@ function _trfLembrar() { try { localStorage.setItem('trfVista', JSON.stringify({
 // 11/11/2026 (Bruno, no funil do workshop: "aqui deveria ter a etapa dos inscritos presentes"): presença das edições que JÁ ACONTECERAM
 // (quem clicou para entrar na sala no dia 1, no dia 2 = pitch, e no dia 3), lida da Central do workshop em 11/11/2026. Edição passada não
 // muda, por isso fica anotada aqui; as próximas vêm da Central quando a porta de contagem existir (TRF.central.pres tem prioridade).
-var TRF_WS_PRES_FIXA = { 'o:jul/26': [277, 239, 139], 'o:ago/26': [425, 324, 196], 'o:set/26': [482, 408, 257], 'o:out/26': [465, 407, 242], 'o:nov/26': [235, 169, 114] };
+var TRF_WS_PRES_FIXA = { 'o:jul/26': [277, 239, 139], 'o:ago/26': [425, 324, 196], 'o:set/26': [482, 408, 257], 'o:out/26': [465, 407, 242], 'o:nov/26': [235, 169, 114], 'o:dez/26 sáb': [140, 140, 0] };   // 09/12/2026: sábado = 1 dia (a mesma presença nos dois campos)
 var TRF_CENTRAL_SB = { url: '', key: '', rpc: 'dash_workshop_funil' };
 function trfCentralCarregar() {
   if (TRF.central || TRF.centralPed) return;
@@ -44973,10 +44973,12 @@ function _trfDadosWsConta(semMeta) {
     if (!r.date) return; var o = v2norm(r.origem || ''), ild = /(^|[^a-z])ild([^a-z]|$)|imers/.test(o); if (!ild && !/workshop/.test(o)) return;
     if (_trfOrigemLinha(r.origem) === 'pp') return;   // 12/11/2026 (Bruno): origem "Pré/Pós workshop" é lead do DIAGNÓSTICO — não conta nas edições do Workshop (cada reunião em um funil só)
     var t8 = ldTel8(r.telefone || ''), x = t8 ? WSL.porTel[t8] : null, e = null, dt = dia0(r.date);
+    if (dt > hj0 && REAL_SET.indexOf(r.sn) !== -1) dt = hj0;   // 09/12/2026: resultado lançado com data futura conta hoje (igual aos painéis da pré-venda)
     if (x && !/mcp|scp/i.test(x.prog || '') && ehIld(x) === ild && _wsMes(x)) e = E[(ild ? 'p:' : 'o:') + _wsMes(x)] || null; else x = null;
     if (!e) for (var i = todasEd.length - 1; i >= 0; i--) if (todasEd[i].pres === ild && todasEd[i].d1 && todasEd[i].d1 <= dt) { e = todasEd[i]; break; }
     if (!e) { fora++; if (r.sn === 'vendido') { foraV++; foraR += r.valor || 0; } return; }
     if (x && dt < e.d1 && !/pre/.test(o)) { var eA = edNaData(ild, dt); if (eA && eA !== e) { fantasma(eA, t8, x, e).rs.push(r); return; } }   // reunião anterior à edição atual da pessoa (e que não é "pré"): é da edição daquela data
+    if (e && e.d1 && dt > e.d1 + 30 * 864e5) { var eD = edNaData(ild, dt); if (eD && eD !== e) { e = eD; x = null; } }   // 09/12/2026: reunião mais de 30 dias depois da edição vale para a edição daquela data (igual aos painéis)
     pessoa(e, t8 || ('n:' + v2norm(r.nome || '')), x, r).rs.push(r);
   });
   // 11/11/2026 (Bruno: "o ILD deve contar todas as pessoas que compareceram no evento e talvez um filtro de tipo de participantes · e considere
@@ -47235,7 +47237,7 @@ function anuCamDados(){
     if (r.date && r.date.getFullYear() === 2026 && r.date.getMonth() < n && _fsRealizada(r.sn)) ks.forEach(function(k){ F[k].re[r.date.getMonth()]++; });
     // ⭐ nota do lead score de quem teve reunião (marcada, realizada ou vendida) no funil, uma vez por pessoa no mês
     var t8n = ldTel8(r.telefone || ''), nt = t8n && ANU.notaTel ? ANU.notaTel[t8n] : 0;
-    if (nt && r.date && r.date.getFullYear() === 2026 && r.date.getMonth() < n && r.sn !== 'remarcada') ks.forEach(function(k){ var ch = r.date.getMonth() + '|' + t8n; if (F[k].nv[ch]) return; F[k].nv[ch] = 1; F[k].ns[r.date.getMonth()] += nt; F[k].nn[r.date.getMonth()]++; });
+    if (nt && r.date && r.date.getFullYear() === 2026 && r.date.getMonth() < n && !/^remarcada/.test(r.sn)) ks.forEach(function(k){ var ch = r.date.getMonth() + '|' + t8n; if (F[k].nv[ch]) return; F[k].nv[ch] = 1; F[k].ns[r.date.getMonth()] += nt; F[k].nn[r.date.getMonth()]++; });
     if (r.sn !== 'vendido') return;
     var t = plDataVenda(r); if (!t) return; var d = new Date(t); if (d.getFullYear() !== 2026 || d.getMonth() >= n) return;
     var m = d.getMonth(), v = r.valor || 0, p = anuProdK(r.produto);

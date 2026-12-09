@@ -35,7 +35,7 @@ def rotulo(nome, prog, d1):
 # 08/12/2026 (auditoria com a Central): aplicações = PESSOAS distintas (antes eram formulários, com repetidos) e 'pag' = ingressos pagos da Central
 LOVABLE = {'o:jul/26': {'pd': [277, 239], 'apl': [90, 57], 'pag': 339}, 'o:ago/26': {'pd': [425, 324], 'apl': [86, 52], 'pag': 509},
            'o:set/26': {'pd': [482, 408], 'apl': [102, 64], 'pag': 636}, 'o:out/26': {'pd': [465, 407], 'apl': [90, 45], 'pag': 673},
-           'o:nov/26': {'pd': [235, 169], 'apl': [50, 22], 'pag': 196}, 'o:dez/26 sábado': {'pd': [140], 'apl': [37, 19], 'pag': 180}}
+           'o:nov/26': {'pd': [235, 169], 'apl': [50, 22], 'pag': 196}, 'o:dez/26 sábado': {'pd': [140], 'apl': [37, 19], 'pag': 179}}   # 09/12/2026: 179 = pagos até o evento (a Central tem 183, 4 compraram depois para janeiro)
 PRES_FIXA = {k: v['pd'] for k, v in LOVABLE.items()}
 ET = ['ins', 'pag', 'pes', 'apl', 'marc', 'apar', 'vend', 'real', 'apg']   # ins/pes ficam nos dados (filas e ficha); o funil usa pag, presença, apl, marc, real, apar, vend
 MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
