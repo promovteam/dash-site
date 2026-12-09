@@ -68,6 +68,7 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
    dono no Lead Center quando recebe o contato (`c`). Procurar o contato pelo telefone quando vier só o telefone.
 3. **Saber quem chamou de verdade:** o `pvVigiaRapido` só registra mensagem de quem está em `PV_DONO_LC`; mensagem mandada pelo usuário "Equipe Promov"
    não tem dono. E a etapa/dono do Lead Center não servem para isso: a automação de lá põe a Selina como dona e muda a etapa para Conexão/Qualificação sozinha.
+5. **Admin enviar lead livre (09/12/2026):** `pvTransferir_` já está alterado neste arquivo (linha `if (!ja && eu === 'Admin' ...)`). Enquanto não for instalado, o botão "📨 Enviar" do Admin avisa que falta a versão nova do robô.
 4. **Rodízio quando o prazo vence** (lead vai para a próxima SDR em vez de "Equipe Promov"): aguarda as regras do gestor.
 
 
@@ -166,3 +167,9 @@ Sirva o repositório (`python3 -m http.server 8765` na raiz) e abra com Playwrig
 - 09/12/2026 — Luana saiu do time (pediu conta): removida de USUARIOS (não abre mais nenhum painel), PAPEIS e FOTO_TIME no build.py. As reuniões antigas dela continuam na planilha/histórico.
 - 09/12/2026 — 👋 Leads da Luana para puxar (template_abordagem luana()/luDe, SAIU=/^luan/i): na página da Pré-venda, os leads com dono "Luana" no Lead Center que ninguém pegou no painel e não compraram, com Assumir. Os 273 leads que estavam com ela no painel foram liberados pelo Admin (pvDesfazer). Páginas antigas (--ano) regeradas sem o acesso dela.
 - 09/12/2026 — Telas cheias do quadro (KCO) com filtros: pessoa, faixa, origem e tempo esperando. 📨 Leads enviados pelo gestor (enviados/envBotao): botão azul no topo da tela de cada SDR e do Time com os leads que o Admin transferiu (robô: "transferido por Admin") e a situação de cada um. Etiqueta do post não passa mais da largura do card.
+
+## 09/12/2026: esperando resposta, enviar lead, Lead Center igual em todo lugar
+- `abordagem.js` (FX/conferir): o robô só conta mensagem do time quando vem de um usuário do Lead Center; mensagem mandada pelo celular/Instagram ficava de fora e o lead aparecia "esperando resposta" há semanas. O painel lê a conversa (`pvMensagens`) dos que parecem esperando (Admin: todos; cada pessoa: os seus), ignora resposta automática (sem usuário, até 2 min depois do lead) e corrige a hora do time. Guarda em `localStorage` (`pvFx1`). Vale para todas as telas (usa `PV.respC`).
+- `abordagem.js` (menuEnviar): no lead livre, o Admin toca em "Assumir" e escolhe para quem enviar (`pvTransferir`). Precisa do robô novo (item 5 acima).
+- `PV.lcLinha(ct)`: a linha "Lead Center: dono · etapa" das fichas vem ao vivo do robô, igual ao card (antes a ficha mostrava o dono do momento do build).
+- Fichas do Funis e leads e do Time: botão Lead Center também quando só há telefone (procura pelo telefone).

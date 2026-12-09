@@ -295,6 +295,7 @@ function pvTransferir_(eu, data) {
   try {
     var lista = pvLista_(true), ja = pvAchar_(lista, k, t, c);
     if (!ja && t) { var reuT = pvReunioes_()[t]; if (reuT && !reuT.pm) ja = { k: k, t: t, c: c, q: reuT.q }; }   // lead que está com a pessoa pela reunião
+    if (!ja && eu === 'Admin' && (k || t || c)) ja = { k: k, t: t, c: c, q: 'livre' };   // 09/12/2026: o Admin envia lead LIVRE direto para alguém ("transferido por Admin (era de livre)")
     if (!ja) return { success: false, error: 'este lead ainda não foi abordado por ninguém', lista: lista };
     if (!pvMesma_(ja.q, eu) && eu !== 'Admin') return { success: false, error: 'só ' + ja.q + ' (ou o Admin) pode transferir', lista: lista };
     if (ja.q === para) return { success: true, lista: lista };
