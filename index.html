@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-08-0910';
+var VERSAO_DASH = '2026-12-09-1044';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -36332,10 +36332,16 @@ var RKO_CFG = {
       de: [ { q: 'rebeca',  meta: 50,  palavra: 'Evento',   rx: /\beventos?\b/, curto: 4 },
             { q: 'eduardo', meta: 125, palavra: 'Workshop', rx: /\bwork ?shops?\b/, curto: 4 },
             { q: 'rafael',  meta: 125, palavra: 'Zoom',     rx: /\bzoo*m\b/, curto: 4 },
-            { q: 'lilian',  meta: null, palavra: '4001', rx: /\b4001\b|\bingressos?\b/, curto: 4 } ] }
+            { q: 'lilian',  meta: null, palavra: '4001', rx: /\b4001\b|\bingressos?\b/, curto: 4 } ] },
+    // 08/12/2026 (pedido do time de conteúdo, Bruno: "pode"): funil ILD SP — ações orgânicas para a imersão presencial em SP.
+    // "Legado" já foi palavra da imersão Legado Digital (abr–jul/2026): por isso o funil só conta comentário de 08/12/2026 em diante (desde).
+    { k: 'ild', nome: 'ILD SP', ico: '📍', metas: null, mql: null, desde: new Date(2026, 11, 8).getTime(),   // metas: null = meta do time ainda não definida
+      de: [ { q: 'rebeca',  meta: null, palavra: 'Imersão', rx: /\bimer[sc]ao\b|\bimersoes\b/, curto: 4 },
+            { q: 'eduardo', meta: null, palavra: 'Legado',  rx: /\blegados?\b/, curto: 4 },
+            { q: 'lilian',  meta: null, palavra: '7001',    rx: /\b7001\b/, curto: 4 } ] }
   ]
 };
-var RKO_ISCA = { plano: ['diag', 'rafael'], zoom: ['ws', 'rafael'], evento: ['ws', 'rebeca'], workshop: ['ws', 'eduardo'], estrategia: ['diag', 'lilian'], ingresso: ['ws', 'lilian'], '5001': ['diag', 'lilian'], '4001': ['ws', 'lilian'] };   // 16/10/2026: palavras novas da Lilian (números)   // sem a palavra no texto: vale a isca que o robô marcou
+var RKO_ISCA = { plano: ['diag', 'rafael'], zoom: ['ws', 'rafael'], evento: ['ws', 'rebeca'], workshop: ['ws', 'eduardo'], estrategia: ['diag', 'lilian'], ingresso: ['ws', 'lilian'], '5001': ['diag', 'lilian'], '4001': ['ws', 'lilian'], imersao: ['ild', 'rebeca'], legado: ['ild', 'eduardo'], '7001': ['ild', 'lilian'] };   // 16/10/2026: palavras novas da Lilian (números)   // sem a palavra no texto: vale a isca que o robô marcou
 var RKO_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 var RKO_INICIO = '2026-10';   // mês em que o ranking começou a valer (antes disso as palavras ainda não eram de cada um)
 var RKO = { mes: '', ordem: 'pct', espera: 0, lendo: false };
@@ -36347,14 +36353,14 @@ function rkoTempo(s) {   // "2026-10-09T14:03:22+0000" (o Safari só lê com os 
   return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : null;
 }
 // de quem é o pedido: { f: funil, q: pessoa } pela palavra do comentário (a que aparece primeiro); sem palavra no texto, pela isca
-function rkoDono(texto, isca) {
-  var t = rkoNorm(texto), np = t ? t.split(' ').length : 0, melhor = null;
-  RKO_CFG.funis.forEach(function(f) { f.de.forEach(function(d) {
+function rkoDono(texto, isca, quando) {
+  var t = rkoNorm(texto), np = t ? t.split(' ').length : 0, melhor = null, cedo = function(fk) { var F = RKO_CFG.funis.filter(function(x) { return x.k === fk; })[0]; return !!(F && F.desde && quando != null && quando < F.desde); };
+  RKO_CFG.funis.forEach(function(f) { if (cedo(f.k)) return; f.de.forEach(function(d) {
     if (d.curto && np > d.curto) return;
     var m = d.rx.exec(t); if (m && (!melhor || m.index < melhor.i)) melhor = { i: m.index, f: f.k, q: d.q };
   }); });
   if (melhor) return melhor;
-  var pi = RKO_ISCA[isca || '']; return pi ? { f: pi[0], q: pi[1] } : null;
+  var pi = RKO_ISCA[isca || '']; return pi && !cedo(pi[0]) ? { f: pi[0], q: pi[1] } : null;
 }
 // 🎬 META DE PRODUÇÃO (Bruno 14/10/2026: "Meta pessoal de quantidade"): quantos posts cada um publicou no perfil na semana
 // (segunda a domingo). O DONO do post sai da palavra que a LEGENDA pede para comentar ("comenta PLANO" → Rafa); sem pedido na
@@ -36383,7 +36389,7 @@ function rkoSemana() {
 }
 function rkoProducao() {
   var S = rkoSemana(), porPost = {}, out = { S: S, q: {}, semDono: 0 };
-  (IGO.ped || []).forEach(function(p) { if (!p.lk) return; var d = rkoDono(p.x, p.i); if (!d) return; var c = porPost[p.lk] = porPost[p.lk] || {}; c[d.q] = (c[d.q] || 0) + 1; });
+  (IGO.ped || []).forEach(function(p) { if (!p.lk) return; var d = rkoDono(p.x, p.i, p.t); if (!d) return; var c = porPost[p.lk] = porPost[p.lk] || {}; c[d.q] = (c[d.q] || 0) + 1; });
   Object.keys(RKO_CFG.pessoas).forEach(function(q) { out.q[q] = { n: 0, outros: 0, dias: [0, 0, 0, 0, 0, 0, 0] }; });
   (IGO.posts || []).forEach(function(p) {
     var t = p.date ? p.date.getTime() : null; if (t == null || t < S.ini || t >= S.fim) return;
@@ -36742,7 +36748,7 @@ function rkoDados(chave) {
   D.vend = 0; D.fat = 0;
   peds.forEach(function(p) {
     D.lidos++;
-    var d = rkoDono(p.x, p.i); if (!d) { D.fora++; return; }
+    var d = rkoDono(p.x, p.i, p.t); if (!d) { D.fora++; return; }
     var k = d.f + '|' + p.u; if (visto[k]) return; visto[k] = 1;   // a pessoa conta uma vez por funil no mês, para a 1ª palavra
     var F = D.funis[d.f], Q = F.q[d.q], di = custom ? Math.min(nd - 1, Math.floor((p.t - ini) / 864e5)) : new Date(p.t).getDate() - 1;
     F.n++; Q.n++; F.dia[di]++; Q.dia[di]++;
@@ -36779,6 +36785,7 @@ function rkoAvatar(q, tam) {
 }
 // a régua P · M · G do funil: enche até a G, com as marcas da P e da M
 function rkoRegua(n, metas) {
+  if (!metas) return '';
   var max = metas.G, w = Math.min(100, n / max * 100), bateu = n >= metas.G ? 'G' : n >= metas.M ? 'M' : n >= metas.P ? 'P' : '';
   var h = '<div class="rko-regua' + (bateu ? ' ok' : '') + '" role="img" aria-label="' + rkoN(n) + ' de ' + rkoN(metas.G) + ' (meta G)"><i style="width:' + w.toFixed(1) + '%"></i>';
   ['P', 'M', 'G'].forEach(function(k) { h += '<span class="rko-marca' + (n >= metas[k] ? ' ok' : '') + '" style="left:' + (metas[k] / max * 100).toFixed(1) + '%"><b>' + k + '</b><small>' + rkoN(metas[k]) + '</small></span>'; });
@@ -36795,17 +36802,17 @@ function rkoBarrasDia(D, F, f) {   // um palito por dia do mês, empilhado por p
   return h + '</div><div class="rko-dias-l"><span>1</span><span>' + Math.ceil(D.dias / 2) + '</span><span>' + D.dias + '</span></div>';
 }
 function rkoFunilHtml(D, f) {
-  var F = D.funis[f.k], mt = f.metas, prox = F.n >= mt.G ? null : F.n >= mt.M ? 'G' : F.n >= mt.P ? 'M' : 'P';
+  var F = D.funis[f.k], mt = f.metas || { P: 0, M: 0, G: 0, nada: 1 }, prox = mt.nada ? null : F.n >= mt.G ? null : F.n >= mt.M ? 'G' : F.n >= mt.P ? 'M' : 'P';
   var ritmo = D.atual && D.diaHoje ? Math.round(F.n / D.diaHoje * D.dias) : 0, resta = D.dias - D.diaHoje;
-  var frase = prox ? 'Faltam <b>' + rkoN(mt[prox] - F.n) + '</b> para a meta ' + prox + (D.atual && resta > 0 ? ' · ' + rkoN(Math.ceil((mt[prox] - F.n) / resta)) + ' por dia até o fim do mês' : '') : '🎉 Meta G batida';
+  var frase = mt.nada ? 'Meta do time a definir' + (f.desde ? ' · conta desde ' + new Date(f.desde).toLocaleDateString('pt-BR') : '') : prox ? 'Faltam <b>' + rkoN(mt[prox] - F.n) + '</b> para a meta ' + prox + (D.atual && resta > 0 ? ' · ' + rkoN(Math.ceil((mt[prox] - F.n) / resta)) + ' por dia até o fim do mês' : '') : '🎉 Meta G batida';
   var h = '<section class="panel rko-funil"><header><span class="rko-eyebrow">' + f.ico + ' Funil ' + dspEsc(f.nome) + '</span>'
     + (F.hoje ? '<span class="rko-hoje">+' + F.hoje + ' hoje</span>' : '') + '</header>'
-    + '<div class="rko-num"><b>' + rkoN(F.n) + '</b><span>lead' + (F.n === 1 ? '' : 's') + ' no mês<small>' + rkoPct(F.n, mt.P) + '% da meta P</small></span></div>'
-    + rkoRegua(F.n, mt)
+    + '<div class="rko-num"><b>' + rkoN(F.n) + '</b><span>lead' + (F.n === 1 ? '' : 's') + ' no mês<small>' + (mt.nada ? 'meta a definir' : rkoPct(F.n, mt.P) + '% da meta P') + '</small></span></div>'
+    + rkoRegua(F.n, f.metas)
     + rkoConvHtml(F.n, F.base, F.mql)
     + '<p class="rko-frase">' + frase + '</p>'
     + '<div class="rko-mini">'
-    + (D.atual ? '<div><small>No ritmo de hoje</small><b>' + rkoN(ritmo) + '</b><span>' + (ritmo >= mt.G ? 'fecha acima da G' : ritmo >= mt.M ? 'fecha na M' : ritmo >= mt.P ? 'fecha na P' : 'abaixo da P') + '</span></div>' : '')
+    + (D.atual ? '<div><small>No ritmo de hoje</small><b>' + rkoN(ritmo) + '</b><span>' + (mt.nada ? 'leads até o fim do mês' : ritmo >= mt.G ? 'fecha acima da G' : ritmo >= mt.M ? 'fecha na M' : ritmo >= mt.P ? 'fecha na P' : 'abaixo da P') + '</span></div>' : '')
     + '<div><small>MQL (nota A e B)</small><b>' + rkoN(F.mql) + '</b><span>' + (f.mql ? 'meta ' + rkoN(f.mql) : rkoN(F.base) + ' já preencheram') + '</span></div>'
     + (D.atual ? '<div><small>Dias que faltam</small><b>' + resta + '</b><span>de ' + D.dias + ' no mês</span></div>' : '')
     + '</div>' + rkoBarrasDia(D, F, f);
@@ -37069,7 +37076,7 @@ function evoDados(P, PD) {
   var visto = {}, vdVista = {}, I = rkoVendaIdx();
   (IGO.ped || []).forEach(function(p) {
     if (p.t == null || p.t < P.ini || p.t >= P.fim) return;
-    var d = rkoDono(p.x, p.i); if (!d) return;
+    var d = rkoDono(p.x, p.i, p.t); if (!d) return;
     var i = idxDe(p.t); if (i < 0) return;
     var k = i + '|' + d.f + '|' + p.u; if (visto[k]) return; visto[k] = 1;   // a pessoa conta uma vez por funil em cada pedaço
     var l = null; try { l = igLeadPorInsta(p.u); } catch (e) {}
@@ -37213,12 +37220,13 @@ function rkoRegrasHtml(D) {
       var d = f.de.filter(function(x) { return x.q === q; })[0]; return '<td>' + (d ? '<em style="color:' + RKO_CFG.pessoas[q].cor + '">' + dspEsc(d.palavra) + '</em><small>' + (d.meta ? 'meta ' + rkoN(d.meta) : 'meta a definir') + '</small>' : '—') + '</td>';
     }).join('') + '<td>' + (RKO_PROD[q] ? '<em>' + RKO_PROD[q].meta + ' ' + RKO_PROD[q].rotulo + '</em><small>' + RKO_PROD[q].regra + '</small>' : '<small>a definir</small>') + '</td></tr>';
   });
-  h += '<tr class="rko-tab-m"><td>Meta do time</td>' + RKO_CFG.funis.map(function(f) { return '<td>P ' + rkoN(f.metas.P) + ' · M ' + rkoN(f.metas.M) + ' · G ' + rkoN(f.metas.G) + '</td>'; }).join('') + '<td></td></tr></tbody></table></div>'
+  h += '<tr class="rko-tab-m"><td>Meta do time</td>' + RKO_CFG.funis.map(function(f) { return f.metas ? '<td>P ' + rkoN(f.metas.P) + ' · M ' + rkoN(f.metas.M) + ' · G ' + rkoN(f.metas.G) + '</td>' : '<td>a definir</td>'; }).join('') + '<td></td></tr></tbody></table></div>'
     + '<div class="panel rko-lista"><p><b>Lead</b> é a pessoa que comentou a palavra no post. Cada pessoa conta <b>uma vez por funil no mês</b>, para a palavra que ela comentou primeiro.</p>'
     + '<p><b>MQL</b> é quem comentou, preencheu o formulário e <b>marcou algum investimento</b> (a mesma conta da Gestão de funis).</p>'
     + '<p><b>🔗 Link da bio</b>: o Instagram conta quantos clicaram no link da bio a partir de cada post, mas não diz quem. Cada lead que chegou pelo link da bio é dividido entre os posts na proporção dos cliques que cada post ganhou naquela janela de tempo (enquanto os cliques não são gravados, usa as visitas ao perfil). Leads, MQL e vendas da bio aparecem com “~” porque são estimativa.</p>'
     + (rkoVeFat() ? '' : '<!--') + '<p><b>💰 Faturamento</b> é o valor das vendas de quem comentou no post e <b>comprou no dia do comentário ou depois</b> (a mesma lista de vendas da aba Criativos). A venda é achada pelo @ do Instagram, pelo telefone ou pelo cadastro do lead, e conta uma vez no mês, no primeiro post que a pessoa comentou.</p>' + (rkoVeFat() ? '' : '-->')
     + '<p>“Diagnóstico” e “Análise” valem em qualquer lugar do comentário. “Plano”, “Evento”, “Zoom”, “Workshop”, “Estratégia” e “Ingresso” valem em comentário curto (até 4 palavras).</p>'
+    + '<p><b>📍 ILD SP</b> (desde 08/12/2026): “Imersão” é da Rebeca, “Legado” é do Eduardo e “7001” é da Lilian, em comentário curto (até 4 palavras). Comentários com “Legado” de antes dessa data eram da imersão Legado Digital e não contam.</p>'
     + '<p>A <b>Lilian</b> trabalha com <b>stories</b>: quem responde o story com “5001” (Diagnóstico) ou “4001” (Workshop) manda mensagem no direct, e o ManyChat avisa o robô na hora. Cada resposta com a palavra conta igual a um comentário.</p>'
     + '<p><b>Produção da semana</b> conta os posts publicados no perfil de segunda a domingo. O dono do post é quem tem a palavra que a legenda pede para comentar (“comenta PLANO” = Rafa).</p>'
     + '<p>O robô lê os comentários dos 12 posts mais recentes <b>todo dia às 6h</b>. Para ver o número de agora, clique em <b>↻ Atualizar</b>: ele lê na hora.</p></div></div>';
@@ -37271,7 +37279,7 @@ function rkoPerCustom() { var a = document.getElementById('rko-de'), b = documen
 // nos períodos livres as metas (que são do mês) ficam proporcionais aos dias: 90 dias = 3× a meta do mês
 function rkoCfgProporcional(f) {
   var c = { pessoas: RKO_CFG.pessoas, funis: RKO_CFG.funis.map(function(F) { var o = {}; for (var k in F) o[k] = F[k];
-    o.metas = { P: Math.round(F.metas.P * f), M: Math.round(F.metas.M * f), G: Math.round(F.metas.G * f) }; if (F.mql) o.mql = Math.round(F.mql * f);
+    o.metas = F.metas ? { P: Math.round(F.metas.P * f), M: Math.round(F.metas.M * f), G: Math.round(F.metas.G * f) } : null; if (F.mql) o.mql = Math.round(F.mql * f);
     o.de = F.de.map(function(d) { var x = {}; for (var j in d) x[j] = d[j]; if (d.meta) x.meta = Math.round(d.meta * f); return x; }); return o; }) };
   for (var k2 in RKO_CFG) if (!(k2 in c)) c[k2] = RKO_CFG[k2];
   return c;
@@ -43761,7 +43769,7 @@ function _trfIdxPed() {
   for (var i = 0; i < n; i++) { var a = porLk.get(ped[i].lk); if (a) a.push(i); else porLk.set(ped[i].lk, [i]); }
   return TRF_R.ped = { src: ped, ped: ped || [], n: n, diag: new Uint8Array(n), porLk: porLk };
 }
-function _trfPedDiag(X, i) { var v = X.diag[i]; if (!v) { var q = X.ped[i], d = rkoDono(q.x, q.i); v = X.diag[i] = (d && d.f === 'diag') ? 1 : 2; } return v === 1; }
+function _trfPedDiag(X, i) { var v = X.diag[i]; if (!v) { var q = X.ped[i], d = rkoDono(q.x, q.i, q.t); v = X.diag[i] = (d && d.f === 'diag') ? 1 : 2; } return v === 1; }
 // índice dos comentários sem a palavra (aba IG Comentaram): por post e a data do mais antigo
 function _trfIdxCmt() {
   var c = TRF.cmt || null, X = TRF_R.cmt; if (X && X.src === c && X.n === (c ? c.length : 0)) return X;
