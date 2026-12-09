@@ -265,7 +265,7 @@ def historico(F):
         w = (tel if tel.startswith('55') or len(tel) > 11 else '55' + tel) if len(tel) >= 10 else ''
         H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
-                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:200], 'p': (v.get('Produtos') or '').strip()[:60], 'og': (v.get('ORIGEM') or '').strip()[:40]})
+                  'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0, 'dt': min(B.data_iso(v.get('Data')), datetime.now(B.BRT).strftime('%Y-%m-%d')) if B.data_iso(v.get('Data')) and sn in B.REAL else B.data_iso(v.get('Data')), 'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:200], 'p': (v.get('Produtos') or '').strip()[:60], 'og': (v.get('ORIGEM') or '').strip()[:40]})
         # 🎬 08/12/2026 (pedido: "as gravações por dentro na ficha do lead"): a gravação (e as notas do Gemini) do mesmo telefone, no dia da reunião (±1)
         h = H[-1]; dia = h.get('dt') or ''
         if h.get('t') and dia:
@@ -367,6 +367,8 @@ def reunioes(F):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
             if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); mc = 1 if campo.startswith('Carimbo') else 0; break
         dia = B.data_iso(v.get('Data'))
+        hj = datetime.now(B.BRT).strftime('%Y-%m-%d')
+        if dia and dia > hj and B.norm(v.get('Status')) in B.REAL: dia = hj   # 09/12/2026: venda/resultado lançado com data futura (ex.: Alexandre 10/12) conta hoje, como no dash
         if not dia and not dt: continue
         if (dt and dt.year < 2025) and not dia: continue
         tel = re.sub(r'\D', '', v.get('Telefone', '')); t8 = tel[-8:]

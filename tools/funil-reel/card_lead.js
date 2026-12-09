@@ -314,7 +314,8 @@ const vvValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(',')
 const vvTelOk=t=>!!t&&t.length===8&&new Set(t).size>2&&t!=='12345678'&&t!=='87654321';
 const vvFixo=sn=>sn==='vendido'||sn==='entrada'||sn.includes('bloqueio');
 function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento','Data']){const m=String(v[k]||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}))?/);if(m){em=`${m[3]}-${m[2]}-${m[1]}T${m[4]||'12'}:${m[5]||'00'}:00-03:00`;mc=k[0]==='C'?1:0;ano=+m[3];break}}
-  const d=String(v['Data']||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/),dt=d?`${d[3]}-${d[2]}-${d[1]}`:'';
+  const d=String(v['Data']||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);let dt=d?`${d[3]}-${d[2]}-${d[1]}`:'';
+  {const h=new Date(),hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0'),sr=vvNorm(v['Status']);if(dt>hj&&(VV_COMP.has(sr)||sr==='no show'))dt=hj}   // 09/12/2026: resultado lançado com data futura conta hoje (igual ao dash)
   const nm=String(v['Nome ']||v['Nome']||'').trim().slice(0,60),q=vvSdr(v['SDR']),c=String(v['Closer']||'').trim(),s=String(v['Status']||'').trim(),sn=vvNorm(s);
   if(hist){if(!q&&!c)return null;if(!em||ano<2025)return null}else{if(!dt&&!em)return null;if(em&&ano<2025&&!dt)return null}
   const tel=String(v['Telefone']||'').replace(/\D/g,''),t8=tel.slice(-8),w=tel.length>=10?(tel.startsWith('55')||tel.length>11?tel:'55'+tel):'';
