@@ -429,7 +429,7 @@ function render(){
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
     document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(nP(GV.filter(FILA[k].f)))}</b><span>${d}</span></button>`).join('')}
   else document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${fmt(nQ)}</b><span>Completaram, têm verba e são nosso perfil (nota A/B, HT, renda), mas nunca tiveram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Ainda não marcaram reunião (fora quem não tem verba).</span></button><button type="button" class="fila ss" data-fila="nap"><b>🔁 Agendou e não apareceu · ${fmt(nN)}</b><span>Marcaram e não compareceram: remarcar.</span></button>`;
-  document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). '+(BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste ficam fora. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
+  document.getElementById('nota').textContent=lvNota()+(BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste ficam fora. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
 }
 document.addEventListener('click',ev=>{
   const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
@@ -451,6 +451,49 @@ document.addEventListener('keydown',e=>{const fi=document.getElementById('ficha'
 try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
 window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô
+// ⏱️ 09/12/2026 (pedido: "reuniões e vendas ao vivo nos Funis e leads, como no Time"): a cada 3 min lê a aba Vendas da planilha (a mesma do build)
+// e refaz as reuniões de quem já está no painel (mesmo telefone, mesmo mês, mesmo funil), com as regras do build: regras.preparar/funil_mes
+// (data da reunião; resultado com data futura conta hoje; ORIGEM → funil, [Org] fica no "sem marcação" de quem é de lá), canal._soma_linha,
+// canal.reuniao (ficha de quem não tem reunião no mês). Telefone, mês ou funil que ainda não está no painel espera a atualização de hora em hora.
+const LV={ok:'',busy:0,tent:0},LV_REAL=new Set([...VV_COMP,'no show']);
+const lvNota=()=>'Atualizado em '+(M.at||'—')+(LV.ok?' (leads a cada hora; reuniões ao vivo, lida às '+LV.ok+'). ':' (a cada hora). ');
+const lvHoje=()=>new Date(Date.now()-108e5).toISOString().slice(0,10);
+const lvIso=t=>{const m=String(t||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};   // build.data_iso
+const lvDia=t=>{const m=String(t||'').match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};       // re.match sem strip (canal.reuniao)
+const lvData=ds=>{const p=ds.split('/'),n=x=>/^\s*\d+\s*$/.test(x);if(p.length!==3||!n(p[2].slice(0,4))||!n(p[1])||!n(p[0]))return '';   // regras.preparar
+  let a=+p[2].slice(0,4);if(a<100)a+=2000;const mo=+p[1],d=+p[0],x=new Date(Date.UTC(a,mo-1,d));if(x.getUTCFullYear()!==a||x.getUTCMonth()!==mo-1||x.getUTCDate()!==d)return '';
+  return String(a).padStart(4,'0')+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+const lvOrig=o=>{const n=vvNorm(o),b=w=>new RegExp('(^|[^a-z])'+w+'([^a-z]|$)').test(n);   // regras.orig_linha
+  return b('ads')?'pago':/mchat|manychat/.test(n)?'org':b('org')?'bio':(b('ild')||n.includes('imers'))?'pres':(/call ?meet/.test(n)||(n.includes('workshop')&&b('(pre|pos)')))?'pp':n.includes('workshop')?'ws':n.includes('social')?'ss':n.includes('indica')?'ind':'out'};
+function lvSoma(o,v){const sn=vvNorm(v['Status']);o=o||{m:1,a:0,v:0,d:'',c:'',s:'',vl:0,p:''};   // canal._soma_linha
+  o.a|=VV_COMP.has(sn)?1:0;o.v|=sn==='vendido'?1:0;o.d=String(v['Data']||'').slice(0,5);o.c=v['Closer']||'';o.s=String(v['Status']||'').trim();o.sd=vvSdr(v['SDR'])||o.sd||'';
+  o.dt=lvIso(v['Data'])||o.dt||'';o.pm=(o.pm||0)|(vvFixo(sn)?1:0);if(sn==='vendido'){o.vl=Math.round((o.vl+vvValor(v['Valor']))*100)/100;o.p=String(v['Produtos']||'').trim().slice(0,60)}return o}
+async function lvLer(){for(const a of VV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;
+  const L=vvCSV(await r.text());if(L.length&&Object.keys(L[0])[0].trim()==='Nome')return L}catch(e){}}return null}
+function lvAplica(L){const hj=lvHoje(),por={},vt=new Set(),FU={pago:'pago',org:'manychat'};let mud=0;
+  L.forEach((v,i)=>{const st=String(v['Status']||'').trim(),ds=String(v['Data']||'').trim(),sn=vvNorm(st),tel=String(v['Telefone']||'').replace(/\D/g,''),t8=tel.slice(-8);vt.add(t8);
+    let dia=st||ds?lvData(ds):'';if(dia&&LV_REAL.has(sn)&&dia>hj)dia=hj;
+    const r={i,v,sn,dia,t8:vvTelOk(t8)?t8:'',fu:FU[lvOrig(v['ORIGEM'])]||lvOrig(v['ORIGEM'])};const k=r.t8||'r:'+i;(por[k]=por[k]||[]).push(r)});
+  for(const g of G){const gr=Gs[g.g],k=g.pk||'',tel=vvTelOk(k);if(g.so||!gr||!gr.fn||!(tel||/^r:\d+$/.test(k)))continue;
+    const nm=x=>{const n=String(x['Nome ']||x['Nome']||'').trim();return /^[\d\s+()-]*$/.test(n)?'':n.slice(0,60)};
+    const cand=(por[k]||[]).filter(r=>tel||(!r.t8&&nm(r.v)===(g.n||'')));if(!tel&&!cand.length)continue;   // sem telefone: a mesma linha da planilha (e o mesmo nome)
+    const rs=cand.filter(r=>r.dia&&r.dia.slice(0,7)===gr.mes&&(r.fu===gr.fn||(r.fu==='bio'&&gr.fn==='sem'))).sort((a,b)=>a.dia<b.dia?-1:a.dia>b.dia?1:0);
+    const antes=JSON.stringify([g.e,g.rv,g.fv,g.rr,g.fu,g.jr]),og=g.rv&&g.rv.g;let rv=null;
+    if(rs.length)rs.forEach(r=>rv=lvSoma(rv,r.v));
+    else if(tel&&g.fa!==2){const c=new Date(((g.f0||g.fts)-86400)*1000-108e5).toISOString().slice(0,10);(por[k]||[]).forEach(r=>{const dt=lvDia(r.v['Carimbo agendamento'])||lvDia(r.v['Data']);if(!(dt&&dt<c))rv=lvSoma(rv,r.v)})}
+    if(rv&&og)rv.g=og;g.rv=rv;
+    g.e[4]=rs.length;g.e[5]=rs.filter(r=>VV_COMP.has(r.sn)).length;g.e[6]=rs.filter(r=>r.sn==='vendido').length;
+    if(rs.length){g.fv=Math.round(rs.reduce((a,r)=>a+(r.sn==='vendido'?vvValor(r.v['Valor']):0),0)*100)/100;g.rr=rs.filter(r=>LV_REAL.has(r.sn)).length;
+      g.fu=rs.filter(r=>!LV_REAL.has(r.sn)&&r.sn.includes('agendad')&&lvIso(r.v['Data'])>=hj).length}else{delete g.fv;delete g.rr;delete g.fu}
+    if(tel)g.jr=vt.has(k)?1:0;
+    if(JSON.stringify([g.e,g.rv,g.fv,g.rr,g.fu,g.jr])!==antes)mud++}
+  return mud}
+const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.busy=1;LV.tent=Date.now();
+  try{const L=await lvLer();if(!L||L.length<(M.nv||0)*.9)return;const n=lvAplica(L);LV.ok=new Date(Date.now()-108e5).toISOString().slice(11,16);LV.n=n;
+    if(n){render();if(!document.getElementById('lst').hidden)lista();const fi=document.getElementById('ficha');if(fi&&!fi.hidden&&window._fichaL)fichaDe(window._fichaL)}
+    else document.getElementById('nota').textContent=lvNota()+document.getElementById('nota').textContent.replace(/^Atualizado em .*?\. /,'')}
+  catch(e){console.error('reuniões ao vivo',e)}finally{LV.busy=0}};
+window.__lvCada=lvCada;setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});
 render();
 const m=location.hash.match(/^#etapa-([a-z_]+)$/);if(m)abrir(m[1]);
 }

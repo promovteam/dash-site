@@ -70,6 +70,9 @@ def montar(F, mes, senha, n=3):
                 g.setdefault('_fv', {})[i] = g.get('_fv', {}).get(i, 0) + ((vd0 or {}).get('vl') or 0)
             if l and not g['n']: g['n'] = l[0] or ''
             if r.get('ct') and not g.get('ct'): g['ct'] = r['ct']
+            # 09/12/2026: posts em que a reunião foi procurada pelo telefone do card (vd_de), para as reuniões ao vivo do template_mes
+            w8 = str((g.get('ct') or {}).get('w') or '')[-8:]
+            if l and w8 and str((r.get('ct') or {}).get('w') or '')[-8:] == w8: g.setdefault('lp', []).append(i)
             if r.get('jr'): g['jr'] = 1
             if r.get('tst'): g['tst'] = 1
             if r.get('fts', 0) > g.get('fts', 0): g['fts'] = r['fts']
@@ -110,8 +113,8 @@ def montar(F, mes, senha, n=3):
         if not g['n']: g['n'] = str(f.get('nome') or '').strip()[:60]
         if not g.get('ct'): g['ct'] = B.contato(F, f)
         if not g['fd']: g['fd'] = f.get('quando') or ''
-    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts)},
-           'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} for g in pessoas.values()]}
+    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
+           'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
     G = out['pessoas']
     resumo_p = {'pessoas': len(G), 'mql': sum(1 for g in G if any((b >> 4) & 1 for _, b in g['p'])), 'vend': sum(1 for g in G if any((b >> 8) & 1 for _, b in g['p']))}

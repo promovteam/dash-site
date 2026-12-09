@@ -401,7 +401,7 @@ function funil(c){
 function render(){
   filtra();const c=conta(GV);
   document.getElementById('h-tit').innerHTML='Eventos · <em>'+esc(nomeSel())+'</em>';
-  document.getElementById('h-sub').textContent=fmt(GV.length)+' pessoas';
+  document.getElementById('h-sub').textContent=fmt(GV.length)+' pessoas'+(evHr()?' · reuniões '+evHr():'');
   const np=EDS.filter(e=>e.tipo==='p').length,no=EDS.filter(e=>e.tipo==='o').length;
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
@@ -413,7 +413,7 @@ function render(){
   const sel=new Set(S.eds);
   document.getElementById('grade').innerHTML=edsVis().map(e=>{const L=G.filter(g=>g.ed===e.k),x=conta(L);return `<button type="button" class="gc${sel.has(e.k)?' sel':''}" data-gk="${e.k}"><span class="tp2 ${e.tipo}">${e.tipo==='p'?'🏛️ Presencial':'💻 Online'}${e.fut?' · em breve':''}</span><h4>${esc(e.r)}</h4><small>${esc(e.d1)}</small>
     <div class="gn"><div><b>${fmt(x.ins)}</b><span>na lista</span></div><div><b style="color:#6ea8ff">${fmt(x.pag)}</b><span>inscritos</span></div><div><b style="color:#f6a350">${fmt(x.apl)}</b><span>aplicaram</span></div><div><b style="color:#ffd166">${fmt(x.marc)}</b><span>agendaram</span></div><div><b style="color:#3ddc97">${fmt(x.vend)}</b><span>compraram</span></div><div><b style="font-size:15px">${x.fat?brl(x.fat):'—'}</b><span>faturado</span></div></div><span class="pver">Ver só esta edição →</span></button>`}).join('');
-  document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). Fonte: aba Workshop (Lovable) da planilha, uma linha por pessoa na edição principal dela (quem foi em outras edições aparece com a etiqueta “também em”). Reunião e compra vêm da aba Vendas, pelo telefone, e só as com a origem do evento (ILD no presencial; Workshop no online, sem pré/pós workshop); reunião mais de 30 dias depois do evento conta na edição da data dela. Venda de anúncio ou da bio fica nos painéis deles. A presença nos dias só foi registrada em algumas edições. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
+  document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora)'+(evHr()?'; reuniões e vendas '+evHr():'')+'. Fonte: aba Workshop (Lovable) da planilha, uma linha por pessoa na edição principal dela (quem foi em outras edições aparece com a etiqueta “também em”). Reunião e compra vêm da aba Vendas, pelo telefone, e só as com a origem do evento (ILD no presencial; Workshop no online, sem pré/pós workshop); reunião mais de 30 dias depois do evento conta na edição da data dela. Venda de anúncio ou da bio fica nos painéis deles. A presença nos dias só foi registrada em algumas edições. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
 }
 function abrir(key){document.getElementById('lst').classList.toggle('cheio',String(key).startsWith('q:'));S.et=key;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden'}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';render()}
@@ -458,7 +458,7 @@ function card(g,ix){
   ${(t=>t?`<small class="cd-o">${esc(t)}</small>`:'')(PV.lcLinha?PV.lcLinha(ct,ultMsg(ct)):(x=>x?'Lead Center: '+x:'')([ct.dono,ct.etapa,ultMsg(ct)].filter(Boolean).join(' · ')))}
 </article>`}
 const linF=(k,v)=>v||v===0?`<div class="fl"><span>${k}</span><b>${esc(v)}</b></div>`:'';
-function ficha(g){
+function ficha(g){EV.fg=g;
   const m=document.getElementById('ficha'),ct=g.ct||{},r=reuInfo(g.rv),E=ED[g.ed],c=PV.de(g);
   m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div style="display:flex;gap:12px;align-items:center">${g.u&&(D.fotos||{})[g.u]?`<img class="cd-ft" style="width:72px;height:72px" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[g.u])}=w160" alt="Foto do Instagram" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><h3>${esc(g.n||(g.u?'@'+g.u:'Lead'))}</h3>${g.u?`<a href="https://instagram.com/${encodeURIComponent(g.u)}" target="_blank" rel="noopener">@${esc(g.u)} ↗</a>`:''}</div></div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
   <div class="fbt">${tagsDe(g).join('')}</div>
@@ -516,6 +516,56 @@ function lcPorTel(tel,nome){const g=(D.meta||{}).gas,base=((D.meta||{}).lc||'htt
     else{try{w.document.body.innerHTML='<div style="max-width:440px">⚠️ <b>'+nm+'</b> ainda não está no Lead Center.<br><br><span style="font-size:14px;opacity:.8">A automação do Lead Center costuma criar o contato alguns minutos depois que o lead chega. Tente de novo daqui a pouco, ou chame pelo WhatsApp.</span><br><br><a href="'+base+'/chat" style="color:#b9a6ff;font-weight:700">Abrir a lista do Lead Center</a></div>'}catch(x){}}};
   s.onerror=()=>window[cb](null);s.src=g+'?callback='+cb+'&payload='+encodeURIComponent(JSON.stringify({action:'clintLead',telefone:String(tel||'')}));document.body.appendChild(s);setTimeout(()=>{if(!feito)window[cb](null)},20000)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lct]');if(!b)return;e.preventDefault();e.stopPropagation();lcPorTel(b.dataset.lct,b.dataset.lcn)},true);
+// ⏱️ 09/12/2026 (pedido: "reuniões e vendas do Workshop ao vivo, como no Time e na Pré-venda"): a cada 3 min lê a aba Vendas da planilha (a mesma do
+// build e do vendasVivo do card_lead.js) e refaz a reunião de quem já está no painel com as MESMAS regras do eventos.py: origem Workshop/ILD (sem pré/pós),
+// na edição da pessoa (M.pt); antes da edição vai para a edição daquela data (menos origem "pre"); mais de 30 dias depois, para a edição da data dela;
+// resultado com data futura conta hoje; venda = Vendido. Quem está na lista fica na edição do build; reunião de telefone que não está no painel (ou de
+// outra edição dele) espera o build. Telefone que não serve fica como o build mandou. Leitura com menos de 90% das linhas (M.nv) é ignorada.
+// Helpers copiados do card_lead.js (vvCSV) e do build.py (norm, valor_br, sdr_nome…): este template não inclui o card_lead.js.
+const EV={sh:'1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg',abas:['Vendas (dash) — não mexer','Vendas'],busy:0,tent:0,ult:0,sig:'',fg:null,esc:new Set()};
+const EV_REAL=new Set(['entrada','bloqueio de oferta','nao vendido','vendido','no show','estorno']),EV_COMP=new Set(['entrada','bloqueio de oferta','nao vendido','vendido','estorno']);
+const evHr=()=>EV.ult?'ao vivo (lida às '+new Date(EV.ult).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+')':'';
+const evN=t=>String(t||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();   // = build.norm
+function evCSV(t){const R=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'){row.push(f);R.push(row);row=[];f=''}else if(c!=='\r')f+=c}if(f||row.length){row.push(f);R.push(row)}
+  const H=R.shift()||[];return R.map(r=>{const o={};H.forEach((h,i)=>o[h]=r[i]||'');return o})}
+const evOrig=o=>{const n=evN(o);return /(^|[^a-z])ads([^a-z]|$)/.test(n)||/mchat|manychat/.test(n)||/(^|[^a-z])org([^a-z]|$)/.test(n)?'':/(^|[^a-z])ild([^a-z]|$)|imers/.test(n)?'pres':/call ?meet/.test(n)||(n.includes('workshop')&&/(^|[^a-z])(pre|pos)([^a-z]|$)/.test(n))?'':n.includes('workshop')?'ws':''};   // = regras.orig_linha (só ws/pres)
+const evDia=t=>{const m=String(t||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(!m||+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return null;return Date.UTC(+m[3],+m[2]-1,+m[1])/1000+10800};   // meia-noite em Brasília (= eventos.dia0)
+const evHoje=()=>{const n=new Date(Date.now()-10800000);return Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())/1000+10800};
+const evValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(',')||/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'').replace(',','.');const n=t===''?NaN:Number(t);return isNaN(n)?0:Math.round(n*100)/100};   // = build.valor_br
+const evSdr=t=>{t=String(t||'').trim().replace(/^(sdr|ss)\s+/i,'').trim();return ['','de fechamento','sem sdr','executivo','adm','-'].includes(evN(t))?'':t};
+const EDT=(M.edt||[]).map(([k,tipo,d1t])=>({k,tipo,d1t}));
+const evNaData=(tipo,ts)=>{for(let i=EDT.length-1;i>=0;i--){const e=EDT[i];if(e.tipo===tipo&&e.d1t&&e.d1t<=ts)return e}return null};
+function evSoma(o,v){const sn=evN(v['Status']),d=String(v['Data']||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);o=o||{m:1,a:0,v:0,d:'',c:'',s:'',vl:0,p:''};   // = canal._soma_linha
+  o.a|=EV_COMP.has(sn)?1:0;o.v|=sn==='vendido'?1:0;o.d=String(v['Data']||'').slice(0,5);o.c=String(v['Closer']||'');o.s=String(v['Status']||'').trim();o.sd=evSdr(v['SDR'])||o.sd||'';
+  o.dt=(d?d[3]+'-'+d[2]+'-'+d[1]:'')||o.dt||'';o.pm=(o.pm||0)|(sn==='vendido'||sn==='entrada'||sn.includes('bloqueio')?1:0);
+  if(sn==='vendido'){o.vl=Math.round((o.vl+evValor(v['Valor']))*100)/100;o.p=[...String(v['Produtos']||'').trim()].slice(0,60).join('')}return o}
+// as reuniões de cada (edição, telefone), como o reus do eventos.py
+function evReus(L){const R={},h0=evHoje();for(const v of L){const o=evOrig(v['ORIGEM']);if(!o)continue;let ts=evDia(v['Data']);if(ts==null)continue;
+  if(ts>h0&&EV_REAL.has(evN(v['Status'])))ts=h0;
+  const tipo=o==='pres'?'p':'o',t8=String(v['Telefone']||'').replace(/\D/g,'').slice(-8),xi=t8&&M.pt?M.pt[t8]:null;let e=xi!=null&&EDT[xi]&&EDT[xi].tipo===tipo?EDT[xi]:null;
+  if(e&&ts<e.d1t&&!/pre/.test(evN(v['ORIGEM']))){const a=evNaData(tipo,ts);if(a)e=a}
+  if(e&&e.d1t&&ts>e.d1t+30*86400)e=evNaData(tipo,ts);
+  if(!e)e=evNaData(tipo,ts);if(!e)continue;
+  const k=e.k+'|'+(t8||'n:'+evN(v['Nome ']||v['Nome']));(R[k]=R[k]||[]).push(v)}return R}
+// troca e[4..7] (marcada, compareceu, entrou, com resultado) e rv de cada pessoa; devolve quem mudou. Quem só estava pela reunião e ficou sem ela sai da lista.
+const G0=G.slice(),EV_FORA='reunião do evento, fora da lista de inscritos';
+function evAplica(R){const usa=new Set(),mud=new Set(),esc=new Set();
+  for(const g of G0){if(!g.t8)continue;const k=g.ed+'|'+g.t8,rs=usa.has(k)?[]:(R[k]||[]);usa.add(k);let rv=null;rs.forEach(v=>rv=evSoma(rv,v));
+    const sn=rs.map(v=>evN(v['Status'])),ne=[rs.length?1:0,sn.some(x=>EV_COMP.has(x))?1:0,sn.includes('vendido')?1:0,sn.some(x=>EV_REAL.has(x))?1:0];
+    if(!rs.length&&g.mv===EV_FORA&&!g.e[0])esc.add(g);
+    if(JSON.stringify([g.e.slice(4,8),g.rv||null])!==JSON.stringify([ne,rv])){mud.add(g);g.e.splice(4,4,...ne);if(rv)g.rv=rv;else delete g.rv}}
+  if(esc.size!==EV.esc.size||[...esc].some(g=>!EV.esc.has(g))){EV.esc=esc;G.length=0;G0.forEach(g=>{if(!esc.has(g))G.push(g)});mud.add(null)}
+  return mud}
+async function evLer(){for(const a of EV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+EV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;const t=await r.text(),L=evCSV(t);if(!L.length||Object.keys(L[0])[0].trim()!=='Nome')continue;return {t,L}}catch(e){}}return null}
+function evTxt(){try{document.getElementById('h-sub').textContent=fmt(GV.length)+' pessoas'+(evHr()?' · reuniões '+evHr():'');const n=document.getElementById('nota');n.textContent=n.textContent.replace(/^Atualizado em .*? \(a cada hora\)(; reuniões e vendas ao vivo \(lida às [^)]*\))?/,'Atualizado em '+(M.at||'—')+' (a cada hora)'+(evHr()?'; reuniões e vendas '+evHr():''))}catch(e){}}
+async function evVivo(){if(EV.busy||document.hidden||window.__pvPausa)return;EV.busy=1;EV.tent=Date.now();
+  try{const x=await evLer();if(!x||x.L.length<(M.nv||0)*.9)return;const novo=x.t!==EV.sig,mud=novo?evAplica(evReus(x.L)):new Set();EV.sig=x.t;EV.ult=Date.now();
+    if(!mud.size){evTxt();return}
+    const li=document.getElementById('lst'),fi=document.getElementById('ficha'),sc=[li,li.querySelector('.mcx'),document.getElementById('lista')].map(e=>e?e.scrollTop:0);
+    render();if(!li.hidden){lista();[li,li.querySelector('.mcx'),document.getElementById('lista')].forEach((e,i)=>{if(e)e.scrollTop=sc[i]})}
+    if(!fi.hidden&&EV.fg&&mud.has(EV.fg)){const f=fi.querySelector('.fcx'),y=f?f.scrollTop:0;ficha(EV.fg);const f2=fi.querySelector('.fcx');if(f2)f2.scrollTop=y}
+  }catch(e){console.error('evVivo',e)}finally{EV.busy=0}}
+if(M.edt&&M.pt){setTimeout(evVivo,5000);setInterval(evVivo,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(EV.tent||0)>60000)evVivo()})}   // sem edt/pt (dados de um build antigo) não liga: zeraria as reuniões
 render();
 }
 </script>

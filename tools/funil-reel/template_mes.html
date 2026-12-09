@@ -267,7 +267,9 @@ function pessoas(){const out=[];for(const g of G){let b=0,ps=[];for(const [i,bit
 const nomeMs=()=>{const n=S.ms.map(k=>(MS.find(x=>x[0]===k)||['',k])[1]);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' meses'};
 const nomeP=()=>S.ms.length?nomeMs():(MS.length?MS[0][1]+' a '+MS[MS.length-1][1]:'');
 
-document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). Cada post abre o funil completo dele, com a lista e a ficha de cada pessoa. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center. Quem comentou sem pedir a análise só aparece a partir de setembro.';
+const LV={ok:'',busy:0,tent:0},LV_REAL=new Set([...VV_COMP,'no show']);
+const lvNota=()=>'Atualizado em '+(M.at||'—')+(LV.ok?' (posts a cada hora; reuniões ao vivo, lida às '+LV.ok+'). ':' (a cada hora). ');
+const notaPinta=()=>{document.getElementById('nota').textContent=lvNota()+'Cada post abre o funil completo dele, com a lista e a ficha de cada pessoa. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center. Quem comentou sem pedir a análise só aparece a partir de setembro.'};notaPinta();
 const conta=L=>{const c={};ET.forEach(k=>c[k]=0);L.forEach(g=>ET.forEach((k,i)=>c[k]+=g.e[i]));return c};
 let GV=[];
 function funil(c){
@@ -424,6 +426,40 @@ document.addEventListener('click',ev=>{
 document.addEventListener('keydown',e=>{const fi=document.getElementById('ficha');if(e.key==='Escape'&&fi&&!fi.hidden){fi.hidden=true;return}if(e.key==='Enter'&&e.target.matches&&e.target.matches('.cd[data-i]')){const g=(window._lista||[])[+e.target.dataset.i];if(g)fichaDe(g);return}if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar();const g=e.target.closest&&e.target.closest('[data-e]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrir(g.dataset.e)}});
 try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
+// ⏱️ 09/12/2026 (pedido: "reuniões e vendas ao vivo, como no Time"): a cada 3 min lê a aba Vendas da planilha (a mesma do build) e refaz a
+// reunião de cada pessoa nos posts em que o build a procurou pelo telefone (lp), com as regras do build.montar_post (vd_de: linhas do mesmo
+// telefone com data a partir do dia do post) e do mes.py (a reunião fica num post só, o mais novo; faturamento por post). Quem ainda não está
+// no painel espera a atualização de hora em hora.
+const lvDia=t=>{const m=String(t||'').match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};       // re.match sem strip (vd_de)
+const lvIso=t=>{const m=String(t||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};   // build.data_iso
+async function lvLer(){for(const a of VV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;
+  const L=vvCSV(await r.text());if(L.length&&Object.keys(L[0])[0].trim()==='Nome')return L}catch(e){}}return null}
+function lvAplica(L){const por={},vt=new Set(),AG=15<<6;let mud=0;
+  L.forEach(v=>{const t=String(v['Telefone']||'').replace(/\D/g,'').slice(-8);vt.add(t);(por[t]=por[t]||[]).push(v)});
+  const cor=P.map(p=>{const m=String(p.data||'').match(/^(\d{2})\/(\d{2})/);return m&&p.mes?p.mes.slice(0,4)+'-'+m[2]+'-'+m[1]:''});   // o dia do post (corte do vd_de)
+  for(const g of G){const t8=String((g.ct||{}).w||'').slice(-8);if(!g.lp||!vvTelOk(t8))continue;
+    const antes=JSON.stringify([g.p,g.rv,g.fv,g.jr]),og=g.rv&&g.rv.g,fv={};let rv=null;
+    g.p.forEach(pb=>pb[1]&=~AG);
+    for(const i of g.lp){if(!cor[i])continue;let o=null;
+      for(const v of por[t8]||[]){const dt=lvDia(v['Carimbo agendamento'])||lvDia(v['Data']);if(dt&&dt<cor[i])continue;
+        const sn=vvNorm(v['Status']);o=o||{m:1,r:0,a:0,v:0,d:'',c:'',s:''};o.r|=LV_REAL.has(sn)?1:0;o.a|=VV_COMP.has(sn)?1:0;o.v|=sn==='vendido'?1:0;
+        o.d=String(v['Data']||'').slice(0,5);o.c=v['Closer']||'';o.s=String(v['Status']||'').trim();o.sd=vvSdr(v['SDR'])||o.sd||'';o.dt=lvIso(v['Data'])||o.dt||'';o.pm=(o.pm||0)|(vvFixo(sn)?1:0);
+        o.p=sn==='vendido'?String(v['Produtos']||'').trim().slice(0,60):(o.p||'');if(sn==='vendido')o.vl=Math.round(((o.vl||0)+vvValor(v['Valor']))*100)/100}
+      if(!o)continue;g.p.forEach(pb=>{if(pb[0]===i)pb[1]|=(1<<6)|(o.a<<7)|(o.v<<8)|(o.r<<9)});if(o.v)fv[i]=(fv[i]||0)+(o.vl||0);rv=o}
+    const cr=g.p.filter(pb=>pb[1]&AG);if(cr.length>1){const fica=Math.min(...cr.map(pb=>pb[0]));g.p.forEach(pb=>{if(pb[0]!==fica)pb[1]&=~AG})}   // mes.py: a reunião num post só
+    if(rv)g.rv={s:rv.s,d:rv.d,c:rv.c,a:rv.a,v:rv.v,g:og||[],vl:rv.vl||0,p:rv.p||'',sd:rv.sd||'',dt:rv.dt||'',pm:rv.pm||0};else delete g.rv;
+    if(Object.keys(fv).length)g.fv=fv;else delete g.fv;if(vt.has(t8))g.jr=1;
+    if(JSON.stringify([g.p,g.rv,g.fv,g.jr])!==antes)mud++}
+  if(mud)P.forEach((p,i)=>{const c={};ET.forEach(k=>c[k]=0);   // os números de cada post, como no fim do mes.montar
+    for(const g of G)for(const [j,b] of g.p){if(j!==i)continue;ET.forEach((k,x)=>c[k]+=(b>>x)&1);const f=(g.fv||{})[i];if((b>>8)&1&&f)c.fat=Math.round(((c.fat||0)+f)*100)/100}
+    p.c=c});
+  return mud}
+const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.busy=1;LV.tent=Date.now();
+  try{const L=await lvLer();if(!L||L.length<(M.nv||0)*.9)return;const n=lvAplica(L);LV.ok=new Date(Date.now()-108e5).toISOString().slice(11,16);LV.n=n;notaPinta();
+    if(n){const fb=fichaG&&Object.getPrototypeOf(Object.getPrototypeOf(fichaG));grade.k=null;render();if(!document.getElementById('lst').hidden)lista();
+      const fi=document.getElementById('ficha');if(fi&&!fi.hidden&&fb){const w=GV.find(x=>Object.getPrototypeOf(x)===fb);if(w)fichaDe(w)}}}
+  catch(e){console.error('reuniões ao vivo',e)}finally{LV.busy=0}};
+window.__lvCada=lvCada;setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});
 render();
 const m=location.hash.match(/^#etapa-([a-z]+)$/);if(m)abrir(m[1]);
 window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô

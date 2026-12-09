@@ -77,6 +77,7 @@ def montar(F, senha):
         E['fut'] = 1 if E['d1t'] and E['d1t'] > h0 else 0   # 06/12/2026: no dia do evento ele já conta (antes ficava "em breve" até o fim do último dia)
         E['um'] = 1 if E['d1t'] and E['d1t'] == E['d2t'] else 0   # evento de 1 dia: uma etapa de presença só
     todas = sorted(ed.values(), key=lambda e: e['d1t'])
+    edt = [[e['k'], e['tipo'], int(e['d1t'])] for e in todas]   # 09/12/2026: para o ao vivo do painel (ver D['meta'])
     def ed_na_data(tipo, ts):
         for e in reversed(todas):
             if e['tipo'] == tipo and e['d1t'] and e['d1t'] <= ts: return e
@@ -91,6 +92,7 @@ def montar(F, senha):
         if o not in ('ws', 'pres'): continue
         dt = data(v.get('Data'))
         if not dt: continue
+        if dia0(dt) > h0 and B.norm(v.get('Status')) in C.RG.REAL: dt = datetime.fromtimestamp(h0, B.BRT)   # 09/12/2026: resultado lançado com data futura conta hoje (igual ao dash e ao ao vivo do painel)
         ild = o == 'pres'; tipo = 'p' if ild else 'o'
         t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; x = porT.get(t8); e = None
         if x and (x.get('Programa') == 'ILD') == ild:
@@ -174,7 +176,12 @@ def montar(F, senha):
         ou = sorted((por_t8.get(p.get('t8')) or set()) - {p['ed']}, key=lambda k: -ed[k]['ts'])
         ou = [k for k in ou if k in vis]
         if ou: p['ou'] = ou
-    D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or ''}, 'eds': eds, 'pessoas': out}
+    # 09/12/2026 (pedido: "reuniões e vendas ao vivo no Workshop"): o painel relê a aba Vendas a cada 3 min e refaz as reuniões com as MESMAS regras
+    # daqui; para isso leva todas as edições (edt: chave, tipo, 1º dia; também as que não aparecem), a edição de cada telefone da aba Workshop (pt = porT)
+    # e quantas linhas a aba Vendas tinha (nv: leitura com menos de 90% delas é ignorada). pt guarda a posição da edição em edt (menor que a chave)
+    ix = {x[0]: i for i, x in enumerate(edt)}
+    pt = {t8: ('p:' if x.get('Programa') == 'ILD' else 'o:') + mes_ed(x.get('Workshop'), data(x.get('2º dia')) or data(x.get('1º dia'))) for t8, x in porT.items()}
+    D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'edt': edt, 'pt': {t8: ix[k] for t8, k in pt.items() if k in ix}, 'nv': len(F['vendas'])}, 'eds': eds, 'pessoas': out}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %s' % (len(out), len(eds), 'atualizado' if novo else 'sem mudança'))
     for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · com resultado %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))

@@ -105,7 +105,7 @@ def montar(F, canal, mes, n, senha):
     hoje = datetime.now(B.BRT).date().isoformat()
     grupos, gidx, out = [], {}, []
 
-    def grupo(mesr, nome_g, sub_g):
+    def grupo(mesr, nome_g, sub_g, fn=''):
         gk = mesr + '|' + nome_g
         if gk not in gidx:
             cri = CRI.get(chave_ad(nome_g))
@@ -113,6 +113,7 @@ def montar(F, canal, mes, n, senha):
                 ka = chave_ad(nome_g)
                 cri = next((v for k2, v in CRI.items() if ka and len(ka) >= 8 and (k2.startswith(ka) or ka.startswith(k2))), None)
             gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': cri})
+            if fn: grupos[-1]['fn'] = fn   # 09/12/2026: o funil do grupo (pago, bio, sem, manychat, pp…), para as reuniões ao vivo do template_canal
         return gidx[gk]
 
     for mesr in ms:
@@ -139,7 +140,7 @@ def montar(F, canal, mes, n, senha):
                 elif canal == 'todos': nome_g, sub_g = NOME_FUNIL[fu], ''
                 elif com_ad: nome_g, sub_g = (nome_ad(com_ad.get('utm_content')) or '(anúncio sem nome)'), nome_ad(com_ad.get('utm_campaign'))
                 else: nome_g, sub_g = '(reunião sem formulário de anúncio)', ''
-                gi = grupo(mesr, nome_g, sub_g)
+                gi = grupo(mesr, nome_g, sub_g, fu)
                 inv = p['inv'] if p else (best or {}).get('investimento') or ''
                 inv_l = B.rotulos({'investimento': inv})[0]
                 _, renda, atu, mod = B.rotulos(best) if best else ('', '', '', '')
@@ -175,6 +176,7 @@ def montar(F, canal, mes, n, senha):
                     o['fv'] = fv; o['rr'] = sum(v['sn'] in RG.REAL for v in rs)
                     o['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
                 if not p: o['fa'] = 1 if base else 2   # 1: formulário antes do mês; 2: sem formulário (só a reunião)
+                if ent and int(float(ent['ts'])) != o['fts']: o['f0'] = int(float(ent['ts']))   # 09/12/2026: 1º formulário (reunião ao vivo da ficha, como reuniao())
                 if fu in RG.OUTRAS: o['_xo'] = 1   # 08/12/2026 (auditoria): outra origem (só para o funil Todos; o Time continua como antes)
                 out.append(o)
     if canal == 'todos':
@@ -208,7 +210,7 @@ def montar(F, canal, mes, n, senha):
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else ''), '_tu': o['tu']} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
-    D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M')},
+    D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
