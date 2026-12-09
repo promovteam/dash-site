@@ -587,6 +587,7 @@ html.tv .rkb li.lider{background:linear-gradient(90deg,rgba(255,209,102,.16),tra
     <div class="grp" id="rk-f" style="margin-bottom:12px"></div>
     <div id="rkd"></div>
   </section>
+  <div id="agc" style="margin:0 0 14px"></div>
   <section class="sec" id="nv-sec" hidden>
     <div class="sech"><h2>🆕 Chegaram e <em>ninguém chamou</em></h2><p class="nota" style="margin:0" id="nv-sub"></p></div>
     <div id="nv-av"></div>
@@ -704,6 +705,7 @@ function fichaAbrir(o){
   <div class="ac fac" style="margin:10px 0 4px">${o.acoes||''}${o.lead?'<button type="button" class="ab" id="ficha-ab">Assumir</button>':''}${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(o.nome||'')}">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${o.u?`<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a>`:''}</div>
   ${o.lead?'':(t=>t?`<p class="fvz">${esc(t)}</p>`:'')(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct):'')}
   ${o.lead?fichaAb(o):''}
+  ${!o.lead&&(o.u||ct.w||ct.lk)?ativHtml({u:o.u,ct,n:o.nome})/* 📝 09/12/2026: lead fora da base do painel também registra atividade */:''}
   ${!o.lead&&r?`<h4>Reunião</h4>${linF('Situação',r.sit)}${linF('Data',r.d)}${linF('Closer',r.c)}${r.vl?linF('Valor da compra',brl(r.vl)):''}${linF('Produto',r.p)}${r.g?linF('Gravação',`<a href="${esc(r.g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''}) ↗</a>`):''}`:''}
   ${(o.lead?[]:(o.secoes||[])).map(([t,ls])=>{const h=ls.map(([k,v])=>linF(k,v)).join('');return h?`<h4>${esc(t)}</h4>${h}`:''}).join('')}
   ${o.extra||''}</div>`;
@@ -829,8 +831,17 @@ function meus(){const eu=PV.eu(),pre=temPre(eu),ven=temVenda(eu),pp=pre&&ven?'am
   if(bq)L=L.filter(x=>casa(nomeX(x),x.p&&x.p.u,(x.a.t||'')+' '+(x.p&&x.p.ct&&x.p.ct.w||'')));
   buscaTodos(bq,bd,casa,I);
   document.getElementById('meus-sub').textContent=(SM.q===eu?'Todo lead que você assume vem para cá e fica pelo seu prazo. ':'')+(SM.q!==eu?SM.q:'Você')+' tem '+fmt(I.filter(x=>!x.pm).length)+' lead'+(I.filter(x=>!x.pm).length===1?'':'s')+' agora'+(I.some(x=>x.pm)?' (fora '+I.filter(x=>x.pm).length+' que ficam de vez)':'')+'. '+(pp==='closer'?'Cada card mostra quantos dias o lead ainda fica com você (14 depois da reunião). Depois ele fica livre para outro closer assumir; se precisar, peça mais tempo.':pp==='sdr'&&!papeis(SM.q).includes('ss')?'Cada lead fica com você 7 dias depois do Assumir ou da reunião. Antes de acabar, toque em Mais tempo.':'Cada card mostra quantos dias ainda faltam (SDR 7 dias, social selling 14, closer 14 depois da reunião; venda, entrada e bloqueio ficam de vez).');
+  try{agcSec(SM.q,adm)}catch(e){console.error(e)}
   window._meus=L.slice(0,SM.n);window._fxL=Object.assign(window._fxL||{},{meus:window._meus});
   document.getElementById('meus').innerHTML=L.length?window._meus.map((x,ix)=>cardMeu(x,'meus',ix,SM.q,{eu,adm,varios})).join('')+(L.length>SM.n?`<button type="button" class="chip" data-mais="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SM.n)} restantes)</button>`:''):'<p class="vazio">Nada aqui.</p>'}
+// 📅 09/12/2026 (pedido do gestor: CRM): contatos agendados na ficha (📝 Atividades), no alto da página (acima de "Chegaram e ninguém chamou"):
+// os da pessoa (a mesma de Meus leads); o Admin vê os de todos
+function agcSec(q,adm){const el=document.getElementById('agc');if(!el)return;if(TV.on||MV()&&adm){el.innerHTML='';return}const L=PV.agendados(adm?'':q);window._agcL=L;const at=L.filter(x=>x.st==='atrasado').length,hj=L.filter(x=>x.st==='hoje').length;
+  const nm=x=>{const p=leadDe(x);return (p&&(p.n||(p.u?'@'+p.u:'')))||x.nm||(String(x.k||'').startsWith('@')?x.k:'tel. final '+String(x.t||'').slice(-4))};
+  el.innerHTML=L.length?`<details id="agcd"${window.__agcO?' open':''} style="border:1px solid ${at?'rgba(255,107,107,.45)':'var(--border,rgba(255,255,255,.1))'};border-radius:14px;padding:10px 14px"><summary style="cursor:pointer;font-weight:700">📅 Contatos agendados <small style="font-weight:600;color:${at?'#ff8a8a':'var(--text2,#9aa4b2)'}">${L.length}${at?' · 🔴 '+at+(at===1?' atrasado':' atrasados'):''}${hj?' · '+hj+' hoje':''}</small></summary>${agcLista(L,nm,adm)}</details>`:''}
+document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='agcd')window.__agcO=e.target.open},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-agc]');if(!b||!document.getElementById('agc').contains(b))return;const x=(window._agcL||[])[+b.dataset.agc];if(!x)return;const p=leadDe(x);
+  fichaAbrir({lead:p&&(p.u||PV.t8(p))?p:null,u:(p&&p.u)||(String(x.k||'').startsWith('@')?x.k.slice(1):''),nome:(p&&(p.n||(p.u?'@'+p.u:'')))||x.nm||'Lead',ct:p?p.ct:(x.t?{w:x.t}:null),reu:p?reuInfo(p.rv):null,badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],aba:'ativ',secoes:[]})});
 const HIST=(D.hist||[]).map(a=>({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}));
 /* ⏱️ reuniões da planilha a cada 3 min (card_lead.js vvLigar): o funil, a agenda e o placar da TV usam o HIST */setTimeout(()=>{try{vvLigar(HIST,a=>hqNome({a,cat:'rm',ts:new Date(a.em).getTime()||0,p:a.t&&IDX['t'+a.t]!=null?P[IDX['t'+a.t]]:null}),()=>{try{_hT=null}catch(e){}try{window.dispatchEvent(new Event('pv'))}catch(e){}},true)}catch(e){}},0);
 // a aba Vendas às vezes traz só o primeiro nome ("Tony", "Bruno"): vira o nome do time, como o robô faz ("Tony" = "Tony Londe")
@@ -904,7 +915,7 @@ setInterval(()=>{if(!document.hidden)buscarVivo()},60000);setTimeout(buscarVivo,
 // 📇 05/12/2026: a ficha com a estrutura da ficha do dash (fichaLead, card_lead.js), com os dados desta página
 function fichaAb(o){const p=o.lead,t=PV.t8(p),u=p.u?'@'+String(p.u).toLowerCase():'',c=PV.cid(p),ct=o.ct||p.ct||{},dn=PV.de(p);
   const nm=nN(p.n||''),reus=HIST.filter(x=>t?x.a.t===t:(nm.split(' ').length>=2&&nN(x.a.nm)===nm)).map(x=>Object.assign({},x.a));if(p.rv){const rv=p.rv,m=reus.find(r=>r.c&&rv.c&&r.c===rv.c)||reus[0];if(m){if(rv.g&&!m.g)m.g=rv.g;if(rv.p&&!m.p)m.p=rv.p}}
-  return fichaLead({l:Object.assign({},p,{obj:(p.obj||[]).map(i=>typeof i==='number'?(M.objs||[])[i]:i).filter(Boolean)}),w:ct.w,u:p.u||o.u,reus,abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null,dono:dn&&!dn.r?dn.q:'',resta:dn&&!dn.r&&PV.resta?PV.resta(dn):null,...(lx=>({lcDono:(lx&&lx.dono)||ct.dono,lcEtapa:(lx&&lx.etapa)||ct.etapa}))(PV.lcDe?PV.lcDe({ct}):null),   /* 09/12/2026 (auditoria): dono e etapa do Lead Center ao vivo (antes, os do build) */
+  return fichaLead({l:Object.assign({},p,{obj:(p.obj||[]).map(i=>typeof i==='number'?(M.objs||[])[i]:i).filter(Boolean)}),w:ct.w,u:p.u||o.u,reus,abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null,ct,aba:o.aba,dono:dn&&!dn.r?dn.q:'',resta:dn&&!dn.r&&PV.resta?PV.resta(dn):null,...(lx=>({lcDono:(lx&&lx.dono)||ct.dono,lcEtapa:(lx&&lx.etapa)||ct.etapa}))(PV.lcDe?PV.lcDe({ct}):null),   /* 09/12/2026 (auditoria): dono e etapa do Lead Center ao vivo (antes, os do build) */
     extra:(o.secoes||[]).filter(([tt])=>tt!=='Lead'&&tt!=='Com quem está')})}
 function caminhoAb(p){const t=PV.t8(p),u=p.u?'@'+String(p.u).toLowerCase():'',c=PV.cid(p);
   return caminhoLead({fts:p.fts,fd:'',nf:p.nf,org:p.org,ad:p.ad,reus:HIST.filter(x=>t&&x.a.t===t).map(x=>x.a),abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null})}

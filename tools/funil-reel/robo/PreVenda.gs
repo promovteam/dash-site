@@ -21,12 +21,20 @@
 //   • Respostas: o pvVigia também lê as conversas dos leads abordados e guarda a última mensagem do lead e do time
 //     (o painel mostra "sem resposta há N dias").
 //   O dono antigo no Lead Center não trava mais: quem pega um lead livre vira o dono lá.
+//   • pvAtividade     → 📝 09/12/2026 (pedido do gestor: "tudo que um CRM deve conter"): qualquer pessoa do time registra o que fez no lead
+//                       (ligou, mandou mensagem, áudio, material, reunião, anotação), com resultado, nota e o PRÓXIMO CONTATO agendado.
+//                       Fica na aba "Atividades" (uma linha por atividade). Com fecha=id(s), conclui o(s) contato(s) agendado(s) antes.
+//   • pvAtividadeFeita→ marca um contato agendado como feito (desfazer=1 volta); só quem registrou ou o Admin.
+//   • pvAbordagens também devolve "ativ": as atividades dos últimos 120 dias (no máximo 5000), em listas curtas:
+//       [id, em, quem, k, t, c, nome, tipo, resultado, texto, proximo, feito]
 // Tudo fica na aba "Abordagens Pré-venda" da planilha do dash (uma linha por ação; a última vale).
 //
 // INSTALAR (uma vez):
 //   1) Propriedades do script → adicionar FUNIL_MESTRE (a senha-mestra dos painéis) e FUNIL_SENHA (a senha do Admin).
 //   2) No Código.gs, dentro do doGet, logo depois da linha   action = data.action || action;
 //      colar:   if (/^pv(Abordagens|Abordar|Desfazer|Transferir)$/.test(String(action || ''))) return respond(pvRota(action, data));
+//      (09/12/2026: a linha que já existe no Código.js, com as ações que ela já tem, precisa aceitar também Atividade|AtividadeFeita;
+//       sem isso o pvAtividade e o pvAtividadeFeita não chegam no pvRota)
 //   3) Rodar uma vez a função pvInstalar (cria o gatilho de 10 em 10 minutos do pvVigia).
 //   4) Implantar → Gerenciar implantações → editar a implantação atual → Nova versão.
 
@@ -60,8 +68,11 @@ function pvRota(action, data) {
   var eu = pvQuem_(data);
   if (!eu) return { success: false, error: 'nome ou senha do painel não conferem' };
   try {
-    if (action === 'pvAbordagens') return { success: true, eu: eu, metas: pvMetas_(), lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_(),
-      lc: typeof pvLcResumo_ === 'function' ? pvLcResumo_(eu) : null };   // conferência com o Lead Center (PreVendaLC.js): só lê o cache
+    if (action === 'pvAbordagens') { var ativ = null; try { ativ = pvAtividades_(); } catch (eA) { console.log('pvAtividades_: ' + eA); }   // 📝 09/12/2026: erro nas atividades não derruba a lista
+      return { success: true, eu: eu, metas: pvMetas_(), lista: pvLista_().filter(function (x) { return !x.ate || new Date(x.ate).getTime() > Date.now(); }), resp: pvRespostas_(), desq: pvDesq_(), pedidos: pvPedidos_(),
+      lc: typeof pvLcResumo_ === 'function' ? pvLcResumo_(eu) : null, ativ: ativ }; }   // conferência com o Lead Center (PreVendaLC.js): só lê o cache
+    if (action === 'pvAtividade') return pvAtividade_(eu, data);
+    if (action === 'pvAtividadeFeita') return pvAtividadeFeita_(eu, data);
     if (action === 'pvAbordar') return pvAbordar_(eu, data);
     if (action === 'pvDesfazer') return pvDesfazer_(eu, data);
     if (action === 'pvTransferir') return pvTransferir_(eu, data);
@@ -311,6 +322,89 @@ function pvTransferir_(eu, data) {
     CacheService.getScriptCache().remove(PV_CACHE);
     return { success: true, lc: lc, lista: pvLista_(true) };
   } finally { lock.releaseLock(); }
+}
+
+// 📝 09/12/2026 (pedido do gestor: "quero que o SDR possa colocar atividade que fez no lead … e que agende para entrar em contato"):
+// aba "Atividades": uma linha por atividade. Colunas de texto puro (o telefone 0123… não vira número; a data ISO não vira data com fuso).
+var PV_AT_ABA = 'Atividades';
+var PV_AT_CAB = ['em', 'quem', 'k', 't', 'c', 'nome', 'tipo', 'resultado', 'texto', 'proximo', 'feito', 'id'];
+var PV_AT_CACHE = 'pv_ativ_v1', PV_AT_DIAS = 120, PV_AT_MAX = 5000;
+function pvAtAba_() {
+  var ss = SpreadsheetApp.openById(ZAP_PLANILHA), a = ss.getSheetByName(PV_AT_ABA);
+  if (!a) { a = ss.insertSheet(PV_AT_ABA); a.appendRow(PV_AT_CAB); a.setFrozenRows(1); a.getRange(1, 2, a.getMaxRows(), PV_AT_CAB.length - 1).setNumberFormat('@'); }
+  return a;
+}
+function pvAtIso_(v) { return v instanceof Date ? v.toISOString() : String(v == null ? '' : v); }
+function pvAtLinha_(r) { return [String(r[11] || ''), pvAtIso_(r[0]), String(r[1] || ''), String(r[2] || ''), String(r[3] || ''), String(r[4] || ''), String(r[5] || ''), String(r[6] || ''), String(r[7] || ''), String(r[8] || ''), pvAtIso_(r[9]), pvAtIso_(r[10])]; }
+function pvAtLimpar_() { var ck = CacheService.getScriptCache(), n = Number(ck.get(PV_AT_CACHE + '_n') || 0), ks = [PV_AT_CACHE + '_n']; for (var i = 0; i < n; i++) ks.push(PV_AT_CACHE + '_' + i); ck.removeAll(ks); }
+// as atividades dos últimos 120 dias (e os contatos agendados ainda não feitos), no máximo 5000. Cache em pedaços (cada chave do cache aceita ~100 KB)
+function pvAtividades_(semCache) {
+  var ck = CacheService.getScriptCache();
+  if (!semCache) { var n = Number(ck.get(PV_AT_CACHE + '_n') || 0); if (n) { var ks = []; for (var i = 0; i < n; i++) ks.push(PV_AT_CACHE + '_' + i);
+      var g = ck.getAll(ks), txt = ''; for (var j = 0; j < n; j++) { if (g[ks[j]] == null) { txt = null; break; } txt += g[ks[j]]; }
+      if (txt != null) { try { return JSON.parse(txt); } catch (e) {} } } }
+  var a = pvAtAba_(), ult = a.getLastRow(), out = [];
+  if (ult > 1) {
+    var ini = Math.max(2, ult - 7999), corte = Date.now() - PV_AT_DIAS * 86400000;
+    a.getRange(ini, 1, ult - ini + 1, PV_AT_CAB.length).getValues().forEach(function (r) {
+      var x = pvAtLinha_(r), tm = new Date(x[1]).getTime();
+      if (!x[0] || !(tm >= corte || (x[10] && !x[11]))) return;
+      out.push(x);
+    });
+  }
+  out = out.slice(-PV_AT_MAX);
+  try { var s = JSON.stringify(out), P = {}, np = Math.ceil(s.length / 90000) || 1;
+    for (var p = 0; p < np; p++) P[PV_AT_CACHE + '_' + p] = s.slice(p * 90000, (p + 1) * 90000);
+    P[PV_AT_CACHE + '_n'] = String(np); ck.putAll(P, 600); } catch (eC) {}
+  return out;
+}
+var PV_AT_ERRO = function (t) { return { success: false, recusado: 1, error: t }; };   // recusado: o painel não guarda para mandar de novo
+function pvAtId_(v) { return String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30); }
+function pvAtividade_(eu, data) {
+  var k = pvLimpo_(data.k, 90), t = String(data.t || '').replace(/\D/g, '').slice(-8), c = pvLimpo_(data.c, 60).replace(/[^0-9A-Za-z_-]/g, '');
+  if (!k && !t && !c) return PV_AT_ERRO('lead sem identificação');
+  var tipo = pvLimpo_(data.tipo, 40), res = pvLimpo_(data.resultado, 60), texto = String(data.texto == null ? '' : data.texto).replace(/\r/g, ''), px = String(data.proximo || '');
+  if (!tipo) return PV_AT_ERRO('escolha o tipo da atividade');
+  if (texto.length > 1000) return PV_AT_ERRO('a anotação passa de 1000 letras');
+  if (px) { var pm = Date.parse(px); if (isNaN(pm) || pm < Date.now() - 2 * 86400000 || pm > Date.now() + 400 * 86400000) return PV_AT_ERRO('data do próximo contato inválida'); px = new Date(pm).toISOString(); }
+  var id = pvAtId_(data.id) || ('r' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36));
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
+  try {
+    var a = pvAtAba_(), ult = a.getLastRow();
+    if (ult > 1) {   // o painel manda de novo o que ficou guardado no aparelho: o mesmo id não entra duas vezes
+      var ini = Math.max(2, ult - 2999), ids = a.getRange(ini, 12, ult - ini + 1, 1).getValues();
+      for (var i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) return { success: true, ja: 1, a: pvAtLinha_(a.getRange(ini + i, 1, 1, PV_AT_CAB.length).getValues()[0]) };
+    }
+    var fechou = [];
+    if (data.fecha) String(data.fecha).split(',').slice(0, 5).forEach(function (f) { var r = pvAtMarcar_(a, eu, pvAtId_(f), false); if (r && r.success) fechou.push(r.a); });
+    var linha = [new Date(), eu, k, t, c, pvLimpo_(data.nome, 80), tipo, res, texto, px, '', id];
+    a.appendRow(linha);
+    pvAtLimpar_();
+    return { success: true, a: pvAtLinha_(linha), fechou: fechou };
+  } finally { lock.releaseLock(); }
+}
+// acha a linha pelo id (das mais novas para as mais antigas) e grava "feito" (ou limpa, com desfazer)
+function pvAtMarcar_(a, eu, id, desfazer) {
+  if (!id) return PV_AT_ERRO('atividade sem id');
+  var ult = a.getLastRow(); if (ult < 2) return PV_AT_ERRO('atividade não encontrada');
+  var ini = Math.max(2, ult - 7999), ids = a.getRange(ini, 12, ult - ini + 1, 1).getValues();
+  for (var i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0]) !== id) continue;
+    var row = ini + i, r = a.getRange(row, 1, 1, PV_AT_CAB.length).getValues()[0];
+    if (String(r[1]) !== eu && eu !== 'Admin') return PV_AT_ERRO('só ' + r[1] + ' (ou o Admin) pode marcar este contato');
+    if (!r[9]) return PV_AT_ERRO('esta atividade não tem contato agendado');
+    r[10] = desfazer ? '' : new Date().toISOString();
+    a.getRange(row, 11).setValue(r[10]);
+    return { success: true, a: pvAtLinha_(r) };
+  }
+  return PV_AT_ERRO('atividade não encontrada');
+}
+function pvAtividadeFeita_(eu, data) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, error: 'muita gente salvando agora; tente de novo' };
+  try { var r = pvAtMarcar_(pvAtAba_(), eu, pvAtId_(data.id), !!data.desfazer); if (r.success) pvAtLimpar_(); return r; }
+  finally { lock.releaseLock(); }
 }
 
 // ⏱️ a cada 10 minutos: mensagem mandada por alguém do time pelo Lead Center = lead abordado por essa pessoa
