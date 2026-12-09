@@ -79,19 +79,23 @@ const PV=(()=>{
   let AT=[],AM={k:{},t:{},c:{}},atOk=0,atEnv=0;const AFK='pvAtivFila',ARX={};
   const atObj=r=>({i:r[0],em:r[1],q:nomeTime(r[2]),k:r[3],t:r[4],c:r[5],nm:r[6],tp:r[7],rs:r[8],tx:r[9],px:r[10],fe:r[11]});
   function atIndex(){AM={k:{},t:{},c:{}};const by={};AT.forEach(x=>by[x.i]=x);
-    Object.keys(ARX).forEach(i=>{const r=ARX[i];if(Date.now()-r.ts>6e5){delete ARX[i];return}const o=atObj(r.a);if(!by[i]||(o.fe||'')!==(by[i].fe||''))by[i]=o});   // confirmado há pouco: a leitura que já estava no caminho ainda não tinha
+    Object.keys(ARX).forEach(i=>{const r=ARX[i];if(Date.now()-r.ts>6e5){delete ARX[i];return}const o=atObj(r.a);if(!by[i]||(r.fe&&(o.fe||'')!==(by[i].fe||'')))by[i]=o});   // confirmado há pouco: a leitura que já estava no caminho ainda não tinha
+    // 09/12/2026 (bug2): o "feito" daqui só passa por cima da lista quando veio de um ✓ Feito/desfazer (fe=1); a gravação da atividade não desfaz o ✓ que outra pessoa (Admin) deu depois
     AT=Object.values(by);AT.forEach(x=>{for(const f of ['k','t','c'])if(x[f])(AM[f][x[f]]=AM[f][x[f]]||[]).push(x)})}
-  const atRecebe=a=>{if(Array.isArray(a)&&a[0]){ARX[a[0]]={a,ts:Date.now()};atIndex()}};
-  const filaLer=()=>{try{const v=JSON.parse(localStorage.getItem(AFK)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}};
-  const filaGrava=f=>{try{localStorage.setItem(AFK,JSON.stringify(f));return true}catch(e){return false}};
+  const atRecebe=(a,fe)=>{if(Array.isArray(a)&&a[0]){ARX[a[0]]={a,ts:Date.now(),fe:fe?1:0};atIndex()}};
+  // 09/12/2026 (bug2): (1) item estragado na fila (sem .p) derrubava a ficha inteira; (2) aparelho sem espaço (o cache pvCache: da lista ocupa MBs): apaga o cache
+  // e tenta de novo; se ainda não der, a fila fica na memória da página (FMEM) em vez de sumir calada
+  let FMEM=null;
+  const filaLer=()=>{if(FMEM)return FMEM.slice();try{const v=JSON.parse(localStorage.getItem(AFK)||'[]');return Array.isArray(v)?v.filter(x=>x&&x.p&&x.p.id):[]}catch(e){return []}};
+  const filaGrava=f=>{const s=JSON.stringify(f);for(let k=0;k<2;k++){try{localStorage.setItem(AFK,s);FMEM=null;return true}catch(e){if(k)break;try{Object.keys(localStorage).filter(x=>/^pvCache:/.test(x)).forEach(x=>localStorage.removeItem(x))}catch(e2){}}}FMEM=f.slice();return false};
   const filaPoe=it=>{const f=filaLer().filter(x=>x.p.id!==it.p.id);f.push(it);return filaGrava(f)};
   const filaTira=id=>{filaGrava(filaLer().filter(x=>x.p.id!==id))};
   const filaMarca=(id,er)=>{const f=filaLer();f.forEach(x=>{if(x.p.id===id){x.er=er||'';x.tt=Date.now()}});filaGrava(f)};
-  const FILA_TX='⏳ salvo neste aparelho, vai para o robô quando ele for atualizado';
+  const FILA_TX='⏳ salvo neste aparelho, vai para o robô quando ele for atualizado',FILA_MEM='⚠️ Sem espaço no aparelho: a atividade está só nesta página até o robô receber. Não feche a página.';
   // manda um item da fila; volta 'ok', 'recusado' ou 'fila'
   function atManda(it,cb){const a=acesso();if(!a||a.n!==it.q){cb('fila','é de outra pessoa');return}
-    jsonp(Object.assign({},it.p,{n:a.n,s:a.s}),d=>{
-      if(d&&d.success){filaTira(it.p.id);atRecebe(d.a);(d.fechou||[]).forEach(atRecebe);cb('ok',d)}
+    jsonp(Object.assign({},it.p,{n:a.n,s:a.s,em:it.em}),d=>{   // 09/12/2026 (bug2): em = quando foi registrada no aparelho (o robô novo confere o "próximo contato" por ela: a fila que sobe dias depois não é recusada)
+      if(d&&d.success){filaTira(it.p.id);atRecebe(d.a,it.p.action==='pvAtividadeFeita');(d.fechou||[]).forEach(x=>atRecebe(x,1));cb('ok',d)}
       else if(d&&d.recusado){filaTira(it.p.id);cb('recusado',d)}
       else{filaMarca(it.p.id,(d&&d.error)||'sem resposta');cb('fila',d||{})}})}
   // a cada leitura da lista: manda o que ficou no aparelho, um por vez; o primeiro que não vai para tudo (robô antigo ou fora do ar)
@@ -116,12 +120,14 @@ const PV=(()=>{
     if(!p.k&&!p.t&&!p.c){cb('erro','Este lead não tem @, telefone nem contato do Lead Center.');return}if(!p.tipo){cb('erro','Escolha o tipo da atividade.');return}
     const it={p,q:a.n,em:Date.now()};filaPoe(it);avisa();   // primeiro no aparelho (nada se perde), depois para o robô
     atManda(it,(r,d)=>{if(r==='ok'){aviso('✓ Atividade registrada.');cb('ok')}else if(r==='recusado'){alert('O robô não aceitou: '+((d&&d.error)||'erro'));cb('recusado',(d&&d.error)||'')}
-      else{const guard=filaLer().some(y=>y.p.id===p.id);if(!guard)filaPoe(it);aviso(FILA_TX);cb('fila',FILA_TX)}avisa()})}
+      else{const guard=filaLer().some(y=>y.p.id===p.id);if(!guard)filaPoe(it);const tx=FMEM?FILA_MEM:FILA_TX;aviso(tx);cb('fila',tx)}avisa()})}
   // ✓ contato agendado feito (só quem registrou ou o Admin; o robô confere de novo)
   function feita(id,desf,cb){const a=acesso();cb=cb||function(){};if(!a){cb('erro');return}const x=todas().find(y=>y.i===id);
     if(x&&x.q!==a.n&&a.n!=='Admin'){alert('Só '+x.q+' (ou o Admin) pode marcar este contato.');cb('erro');return}
     const f0=filaLer(),pend=f0.find(y=>y.p.action==='pvAtividade'&&y.p.id===id);
-    if(pend){if(!desf)pend.p.proximo='';filaGrava(f0);avisa();cb('ok');return}   // a atividade ainda está no aparelho: tira o agendamento dela mesma
+    // 09/12/2026 (bug2): a atividade ainda está no aparelho: o "feito" entra na fila depois dela e sobe na mesma ordem (antes apagava o próximo contato do item,
+    // e se ele já estava a caminho do robô o robô gravava o agendamento sem o feito; o desfazer não fazia nada)
+    if(pend){filaGrava(f0.filter(y=>!(y.p.action==='pvAtividadeFeita'&&y.p.id===id)).concat([{p:{action:'pvAtividadeFeita',id,desfazer:desf?1:''},q:pend.q,em:Date.now()}]));avisa();setTimeout(atEnvia,0);cb('fila');return}
     const it={p:{action:'pvAtividadeFeita',id,desfazer:desf?1:''},q:a.n,em:Date.now()};filaGrava(f0.filter(y=>!(y.p.action==='pvAtividadeFeita'&&y.p.id===id)).concat([it]));avisa();
     atManda(it,(r,d)=>{if(r==='recusado')alert('O robô não aceitou: '+((d&&d.error)||'erro'));else if(r==='fila')aviso(FILA_TX);cb(r);avisa()})}
   const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
@@ -340,7 +346,8 @@ const PV=(()=>{
   function msgs(c,cb){const a=acesso&&acesso();if(!a||!c){cb(null);return}jsonp({action:'pvMensagens',n:a.n,s:a.s,c},d=>cb(d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null))}
   const ativ=()=>todas().sort((a,b)=>(b.em||'').localeCompare(a.em||''));
   // 🚫 09/12/2026 (pedido: "botão para os SDRs desqualificarem e etc"): botões diretos na ficha (desqualificar, liberar, transferir, mais tempo), sem abrir o menu de opções
-  const REG=[];
+  // 09/12/2026 (bug2): o índice só cresce e cada lead sai 3000 desenhos depois (antes REG.length=0 recomeçava do 0 e um botão desenhado antes agia em OUTRO lead)
+  const REG={};let RGN=0;
   function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Carregando a lista do robô… tente de novo em instantes.');return}const c=de(o);
     if(!c){if(k==='dq'){if(a.n==='Admin'){alert('O lead está livre. Para desqualificar, entre com o seu nome (ou assuma e use Desqualificar).');return}dqLivre(b,o)}else cliqueO(b,o);return}
     if(k==='mt'){if(c.q===a.n&&!c.pm)menuTempo(b,o,a,c);else alert('Só quem está com o lead pede mais tempo.');return}
@@ -349,11 +356,11 @@ const PV=(()=>{
     if(k==='dq'){const d=m.querySelector('#pvm-dq');if(d)d.click()}
     else if(k==='lib'){const l=m.querySelector('#pvm-lib');if(!l){m.remove();alert('Lead com reunião não pode ser liberado: ele fica com quem marcou.');return}if(confirm('Liberar este lead? Ele sai de você e fica livre para outra pessoa.'))l.click();else m.remove()}
     else if(k==='tr'){const sl=m.querySelector('#pvm-para');if(sl)sl.focus()}}
-  function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';if(REG.length>3000)REG.length=0;const i=REG.push(o)-1,bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
+  function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';const i=++RGN;REG[i]=o;delete REG[i-3000];const bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
     if(!c)return a.n==='Admin'?'':bt('dq','🚫 Desqualificar','#ff8a8a');
     if(c.pm)return '';
     if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir')+bt('mt','⏳ Mais tempo');
     return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir'):''}
-  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k)},true);
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k);else alert('Esta ficha ficou velha: feche e abra de novo.')},true);
   return {acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();

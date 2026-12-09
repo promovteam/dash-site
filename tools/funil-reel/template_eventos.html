@@ -185,7 +185,7 @@ h1{font-size:clamp(30px,4.6vw,54px)}
   .nav a,.fonte .chip,.ord .chip,.ord>span{flex:none}
   .nav{margin-bottom:12px;padding-bottom:2px}
   .sech .ord{flex:0 0 calc(100% + 2*max(4vw,16px))}
-  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px;min-width:0}.kpi b{font-size:clamp(20px,6vw,28px)}
   .tag{font-size:13px;letter-spacing:.1em;padding:6px 12px}
   .mcx{padding:14px 12px 18px;border-radius:18px}.mcab h3{font-size:26px}
 }
@@ -316,7 +316,7 @@ const KF={
   apl:['📝 Aplicou',g=>!!(g.e[3]||CX(g).ap)],
   apg:['💰 Pagou a aplicação',g=>!!(g.e[8]||(CX(g).ap||{}).pa)],
   pr:['✅ Foi ao evento',g=>!!g.pr],
-  npr:['🚫 Não foi ao evento',g=>!g.pr],
+  npr:['🚫 Não foi ao evento',g=>!g.pr&&!!(ED[g.ed]||{}).pd],   // 09/12/2026: só edição com presença registrada (antes, edição futura/sem presença contava todo mundo como "não foi")
   ab:['🔥 Faixa A/B',g=>/^[AB]$/.test(g.fx||(CX(g).pq||{}).f||'')],
   pq:['📋 Fez a pesquisa',g=>!!(g.e[2]||CX(g).pq)],
   pago:['💳 Ingresso pago',g=>!!(g.e[1]||(CX(g).tk||{}).st==='Paga')],
@@ -338,8 +338,11 @@ const kbOrd=(a,c)=>{const o={A:0,B:1,C:2,D:3};return (c.e[8]-a.e[8])||(c.e[3]-a.
 function kanban(){const el=document.getElementById('kb');if(!el)return;window._kb={};
   const nN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),b=nN(KBS.b).trim(),bd=b.replace(/\D/g,'');
   const I=GV.map(g=>[g,kbCol(g)]);const pes=[...new Set(I.map(x=>x[1][3]).filter(q=>q&&q!=='Time'))].sort();if(KBS.p!=='todos'&&!pes.includes(KBS.p))KBS.p='todos';
-  document.getElementById('kbf').innerHTML=Object.entries(KF).map(([k,[t,f]])=>`<button type="button" class="chip${KBS.f.includes(k)?' on':''}" data-kbf="${k}">${t} <small>${fmt(GV.filter(f).length)}</small></button>`).join('')+(KBS.f.length?'<button type="button" class="chip" data-kbf="">✕ Limpar filtros</button>':'');
-  const J=I.filter(([g,k])=>KBS.f.every(x=>KF[x][1](g))&&(KBS.p==='todos'||k[3]===KBS.p)&&(!b||nN(g.n).includes(b)||nN(g.u).includes(b)||(bd.length>=4&&String(g.t8||'').includes(bd))));
+  const I0=I.filter(([g,k])=>(KBS.p==='todos'||k[3]===KBS.p)&&(!b||nN(g.n).includes(b)||nN(g.u).includes(b)||(bd.length>=4&&String(g.t8||'').includes(bd))));
+  // 09/12/2026: o número de cada filtro = quantos ficam no quadro ao tocar nele (com a pessoa, a busca e os outros filtros marcados); antes contava a edição inteira
+  const OPF={dg:'ndg',ndg:'dg',pr:'npr',npr:'pr'},nF=k=>I0.filter(([g])=>f0(g,k)).length,f0=(g,k)=>KF[k][1](g)&&KBS.f.every(x=>x===k||x===OPF[k]||KF[x][1](g));
+  document.getElementById('kbf').innerHTML=Object.entries(KF).map(([k,[t,f]])=>`<button type="button" class="chip${KBS.f.includes(k)?' on':''}" data-kbf="${k}">${t} <small>${fmt(nF(k))}</small></button>`).join('')+(KBS.f.length?'<button type="button" class="chip" data-kbf="">✕ Limpar filtros</button>':'');
+  const J=I0.filter(([g])=>KBS.f.every(x=>KF[x][1](g)));
   document.getElementById('kbp').innerHTML=[['todos','Todos'],...pes.map(q=>[q,q.split(' ')[0]])].map(([v,t])=>`<button type="button" data-kbp="${esc(v)}" aria-pressed="${KBS.p===v}">${esc(t)}</button>`).join('');
   el.innerHTML=KBC.map(([k,t,cor])=>{const L=J.filter(x=>x[1][0]===k).sort((x,y)=>kbOrd(x[0],y[0]));window._kb[k]=L.map(x=>x[0]);const n=KBS.n[k]||8;
     return `<section class="kcol" style="--c:${cor}"><h3><span><i></i>${t}</span><b>${fmt(L.length)}</b></h3>${L.length?`<button type="button" class="kcheio" data-kbo="${k}">⛶ Abrir em tela cheia</button>`:''}${L.slice(0,n).map(([g,s],i)=>card(g,i).replace('data-i="'+i+'"','data-kb="'+k+'" data-ki="'+i+'"').replace('<div class="tags">','<div class="tags"><span class="t '+s[2]+'">'+s[1]+'</span>'+(s[3]&&k!=='base'?'<span class="t pa">'+esc(s[3].split(' ')[0])+'</span>':''))).join('')||'<div class="kvz">nenhum</div>'}${L.length>n?`<button type="button" class="kmais" data-kbx="${k}">ver mais (${fmt(L.length-n)})</button>`:''}</section>`}).join('')}
@@ -367,7 +370,7 @@ function ninguem(){const el=document.getElementById('ncl');if(!el)return;const o
   const L={};Object.entries(NC).forEach(([k,f])=>L[k]=GV.filter(g=>f.f(g)&&!chamou(g)&&KBS.f.every(x=>KF[x][1](g))).sort((a,c)=>((o[a.fx]??9)-(o[c.fx]??9))||String(c.pg||'').localeCompare(String(a.pg||''))));
   if(!NC[NCS.k]||!L[NCS.k].length&&Object.values(L).some(x=>x.length))NCS.k=Object.keys(NC).find(k=>L[k].length)||'nc_apg';
   const tot=new Set(Object.values(L).flat()).size;
-  document.getElementById('ncd').textContent=fmt(tot)+' pessoas desta edição e ninguém chamou. Toque em Assumir ANTES de chamar: lead chamado sem assumir não fica com você e outra pessoa pode pegar. Sai da lista quem alguém assumir ou quem receber mensagem do time.';
+  document.getElementById('ncd').textContent=fmt(tot)+(tot===1?' pessoa':' pessoas')+(S.eds.length===1?' desta edição':' destas edições')+' e ninguém chamou. Toque em Assumir ANTES de chamar: lead chamado sem assumir não fica com você e outra pessoa pode pegar. Sai da lista quem alguém assumir ou quem receber mensagem do time.';
   document.getElementById('ncch').innerHTML=Object.entries(NC).map(([k,f])=>`<button type="button" class="chip${NCS.k===k?' on':''}${L[k].length?'':' vz'}" data-nc="${k}">${f.t}<small>${fmt(L[k].length)}</small></button>`).join('');
   const A=L[NCS.k],f=NC[NCS.k];window._nc=A;
   el.style.setProperty('--c',f.c);
@@ -404,7 +407,7 @@ function funil(c){
 function render(){
   filtra();const c=conta(GV);
   document.getElementById('h-tit').innerHTML='Eventos · <em>'+esc(nomeSel())+'</em>';
-  document.getElementById('h-sub').textContent=fmt(GV.length)+' pessoas'+(evHr()?' · reuniões '+evHr():'');
+  document.getElementById('h-sub').textContent=fmt(GV.length)+(GV.length===1?' pessoa':' pessoas')+(evHr()?' · reuniões '+evHr():'');
   const np=EDS.filter(e=>e.tipo==='p').length,no=EDS.filter(e=>e.tipo==='o').length;
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
@@ -560,7 +563,7 @@ function evAplica(R){const usa=new Set(),mud=new Set(),esc=new Set();
   if(esc.size!==EV.esc.size||[...esc].some(g=>!EV.esc.has(g))){EV.esc=esc;G.length=0;G0.forEach(g=>{if(!esc.has(g))G.push(g)});mud.add(null)}
   return mud}
 async function evLer(){for(const a of EV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+EV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;const t=await r.text(),L=evCSV(t);if(!L.length||Object.keys(L[0])[0].trim()!=='Nome')continue;return {t,L}}catch(e){}}return null}
-function evTxt(){try{document.getElementById('h-sub').textContent=fmt(GV.length)+' pessoas'+(evHr()?' · reuniões '+evHr():'');const n=document.getElementById('nota');n.textContent=n.textContent.replace(/^Atualizado em .*? \(a cada hora\)(; reuniões e vendas ao vivo \(lida às [^)]*\))?/,'Atualizado em '+(M.at||'—')+' (a cada hora)'+(evHr()?'; reuniões e vendas '+evHr():''))}catch(e){}}
+function evTxt(){try{document.getElementById('h-sub').textContent=fmt(GV.length)+(GV.length===1?' pessoa':' pessoas')+(evHr()?' · reuniões '+evHr():'');const n=document.getElementById('nota');n.textContent=n.textContent.replace(/^Atualizado em .*? \(a cada hora\)(; reuniões e vendas ao vivo \(lida às [^)]*\))?/,'Atualizado em '+(M.at||'—')+' (a cada hora)'+(evHr()?'; reuniões e vendas '+evHr():''))}catch(e){}}
 async function evVivo(){if(EV.busy||document.hidden||window.__pvPausa)return;EV.busy=1;EV.tent=Date.now();
   try{const x=await evLer();if(!x||x.L.length<(M.nv||0)*.9)return;const novo=x.t!==EV.sig,mud=novo?evAplica(evReus(x.L)):new Set();EV.sig=x.t;EV.ult=Date.now();
     if(!mud.size){evTxt();return}

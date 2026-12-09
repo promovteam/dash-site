@@ -326,7 +326,7 @@ function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento
   {const h=new Date(),hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0'),sr=vvNorm(v['Status']);if(dt>hj&&(VV_COMP.has(sr)||sr==='no show'))dt=hj}   // 09/12/2026: resultado lançado com data futura conta hoje (igual ao dash)
   const nm=String(v['Nome ']||v['Nome']||'').trim().slice(0,60),q=vvSdr(v['SDR']),c=String(v['Closer']||'').trim(),s=String(v['Status']||'').trim(),sn=vvNorm(s);
   if(hist){if(!q&&!c)return null;if(!em||ano<2025)return null}else{if(!dt&&!em)return null;if(em&&ano<2025&&!dt)return null}
-  const tel=String(v['Telefone']||'').replace(/\D/g,''),t8=tel.slice(-8),w=tel.length>=10?(tel.startsWith('55')||tel.length>11?tel:'55'+tel):'';
+  const tel=String(v['Telefone']||'').replace(/\D/g,'').replace(/^0+/,''),t8=tel.slice(-8),w=tel.length>=10?(tel.length>11?tel:'55'+tel):'';   // 09/12/2026 (bug2): DDD 55 (RS) com 10–11 dígitos ficava sem o 55 do país; 0 de discagem fora
   const o={w,t:vvTelOk(t8)?t8:'',nm,q,c,s,a:VV_COMP.has(sn)?1:0,v:sn==='vendido'?1:0,pm:vvFixo(sn)?1:0,vl:sn==='vendido'?vvValor(v['Valor']):0,dt,em,mc};
   if(hist){o.o='reuniao';o.d=String(v['Data']||'').slice(0,5)}
   // 09/12/2026 (auditoria): forma de pagamento, origem e observação também no HIST (canal.historico manda): depois da 1ª leitura ao vivo a ficha ficava sem elas,
@@ -334,7 +334,8 @@ function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento
   o.fp=String(v['Forma de pagamento']||'').trim().slice(0,40);o.og=String(v['ORIGEM']||'').trim().slice(0,40);o.ob=String(v['Observação']||'').trim().slice(0,2000);
   if(sn==='vendido')o.p=String(v['Produtos']||'').trim().slice(0,60);
   Object.keys(o).forEach(k=>{if((o[k]===''||o[k]==null)&&k!=='a'&&k!=='v')delete o[k]});return o}
-async function vendasVivo(hist){for(const a of VV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;const L=vvCSV(await r.text());if(!L.length||!/^nome/i.test(Object.keys(L[0])[0].trim()))continue;return L.map(v=>vvReu(v,hist)).filter(Boolean)}catch(e){}}return null}
+// 09/12/2026 (bug2): leitura pendurada (rede do celular trocou) deixava VV.busy ligado e a página parava de atualizar: desiste em 45 s
+async function vendasVivo(hist){for(const a of VV.abas){const ac=typeof AbortController==='function'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),45000):0;try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now(),ac?{signal:ac.signal}:undefined);if(!r.ok)continue;const L=vvCSV(await r.text());if(!L.length||!/^nome/i.test(Object.keys(L[0])[0].trim()))continue;return L.map(v=>vvReu(v,hist)).filter(Boolean)}catch(e){}finally{clearTimeout(tm)}}return null}
 // liga a atualização: arr = a lista da página (mutada no lugar), mk = como cada reunião vira item da página, depois = redesenhar
 // 09/12/2026 (auditoria): (1) a lista nova é montada antes de trocar (um erro no meio deixava a página sem reuniões até a planilha mudar de novo);
 // (2) a assinatura usa a reunião inteira (nome, horário, observação… também atualizam); (3) leitura logo depois de uma mudança feita aqui (✏️ Editar, status pelo dash)
@@ -358,7 +359,7 @@ const atvDt=ms=>{if(!ms)return '';const d=new Date(ms),h0=new Date(),d0=new Date
   return (dd===0?'hoje':dd===1?'amanhã':dd===-1?'ontem':['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'))+' '+hm};
 const atvLead=o=>({u:(o&&o.u)||'',ct:(o&&o.ct)||{w:(o&&o.w)||''},n:(o&&(o.n||o.nome))||''});
 const atvKey=o=>{const L=atvLead(o);return L.u?'@'+String(L.u).toLowerCase():String((L.ct||{}).w||'').replace(/\D/g,'').slice(-8)||String((L.ct||{}).lk||'').split('/contacts/')[1]||L.n};
-const atvW=L=>{let d=String((L.ct||{}).w||'').replace(/\D/g,'');if(d.length>=10&&d.length<=11)d='55'+d;return d.length>=12?d:''};
+const atvW=L=>{let d=String((L.ct||{}).w||'').replace(/\D/g,'').replace(/^0+/,'');if(d.length>=10&&d.length<=11)d='55'+d;return d.length>=12?d:''};   // 09/12/2026 (bug2): "011 98765-4321" (0 de discagem) virava 0119…
 const atvLocal=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const atvPend=L=>typeof PV!=='undefined'&&PV.ativDe?PV.ativDe(L).filter(x=>x.px&&!x.fe).sort((a,b)=>a.px.localeCompare(b.px)):[];
 // o selo do card: a última atividade e o próximo contato agendado
@@ -368,7 +369,7 @@ function atvBadge(o){if(typeof PV==='undefined'||!PV.ativDe)return '';const L=PV
 function atvResumo(L){if(typeof PV==='undefined'||!PV.ativDe)return '';atvCss();const A=PV.ativDe(L),pd=atvPend(L)[0],ms=pd?Date.parse(pd.px)||0:0;
   return `<div class="atv-rz">${pd?`<span class="${ms<Date.now()?'late':''}">📅 Próximo contato: <b>${esc(atvDt(ms))}</b>${ms<Date.now()?' · atrasado':''} · ${esc(pd.q)}</span>`:A.length?`<span>${atvIc(A[0].tp)[1]} Última atividade: <b>${esc(A[0].tp)}</b> ${atvHa(Date.parse(A[0].em))} · ${esc(A[0].q)}</span>`:'<span>Nenhuma atividade registrada.</span>'}<button type="button" class="ab ok" data-flt="ativ">📝 Registrar atividade</button></div>`}
 // mensagens prontas (o nome do lead e o de quem manda já vão preenchidos)
-function atvMsgs(L,ex){const pn=String(L.n||'').trim().split(/\s+/)[0]||'',nm=pn?pn[0].toUpperCase()+pn.slice(1).toLowerCase():'',eu=typeof PV!=='undefined'?PV.eu():'',sou=eu&&eu!=='Admin'?'Aqui é '+eu.split(' ')[0]+', da equipe Promov':'Aqui é da equipe Promov',oi='Oi'+(nm?' '+nm:'')+', tudo bem? ';
+function atvMsgs(L,ex){const p0=String(L.n||'').trim().split(/\s+/)[0]||'',pn=/^\p{L}/u.test(p0)?p0:'',nm=pn?pn[0].toUpperCase()+pn.slice(1).toLowerCase():'',eu=typeof PV!=='undefined'?PV.eu():'',sou=eu&&eu!=='Admin'?'Aqui é '+eu.split(' ')[0]+', da equipe Promov':'Aqui é da equipe Promov',oi='Oi'+(nm?' '+nm:'')+', tudo bem? ';
   return [['🔁 Retomar contato',oi+sou+'. Passando para retomar a nossa conversa: ainda faz sentido para você conversarmos sobre o seu projeto? Qual o melhor horário para falarmos?'],
     ['⏰ Lembrete de reunião',oi+sou+'. Passando para lembrar da nossa reunião '+((ex||{}).reu?'de '+ex.reu:'no dia e horário que combinamos')+'. Está confirmado para você?'],
     ['🤝 Depois da reunião',oi+sou+'. Obrigado pela conversa! Ficou alguma dúvida sobre o que vimos? Estou à disposição para os próximos passos.'],
@@ -427,10 +428,13 @@ if(!window.__atv){window.__atv=1;
     const st=el.querySelector('[data-ast]');
     if(t.dataset.asv!==undefined){const tp=(el.querySelector('[data-atp].on')||{}).dataset,rs=(el.querySelector('[data-ars].on')||{}).dataset,tx=el.querySelector('[data-atx]').value.trim(),pv=el.querySelector('[data-apd]').value;
       if(!tp){st.textContent='⚠️ Escolha o que você fez (Ligou, Mandou mensagem…).';el.querySelector('[data-atp]').focus();return}
-      const px=pv?new Date(pv).toISOString():'';if(pv&&isNaN(Date.parse(pv))){st.textContent='⚠️ Data do próximo contato inválida.';return}
+      if(pv&&isNaN(Date.parse(pv))){st.textContent='⚠️ Data do próximo contato inválida.';return}const px=pv?new Date(pv).toISOString():'';   // 09/12/2026 (bug2): toISOString de data inválida dava erro antes da conferência (Safari antigo: campo de texto)
       const fc=el.querySelector('[data-afc]'),eu=PV.eu(),fecha=fc&&fc.checked&&(fc.dataset.mexeu||tp.atp!=='Anotação')?atvPend(R.L).filter(x=>x.q===eu||eu==='Admin').map(x=>x.i).slice(0,5).join(','):'';
       t.disabled=true;st.textContent='Salvando…';
-      PV.registrar(R.L,{tipo:tp.atp,resultado:rs?rs.ars:'',texto:tx,proximo:px,fecha},(r,msg)=>{t.disabled=false;if(r==='ok'||r==='fila'){const k=el.dataset.atk,mt=ATV_RASC[k]||{};ATV_RASC[k]={env:mt.env,mt:mt.mt,mg:mt.mg};atvRefaz(el,1)}else st.textContent='⚠️ '+(msg||'Não deu para salvar.')});return}
+      // 09/12/2026 (bug2): o rascunho sai antes de mandar: a página redesenha a ficha no meio (evento pv) e o botão novo, com o rascunho, salvava de novo (atividade repetida).
+      // Se não salvar, o rascunho volta. Depois de salvar, refaz o bloco que está na tela (o el pode já ter sido trocado)
+      const k=el.dataset.atk,r0=ATV_RASC[k]||{};ATV_RASC[k]={env:r0.env,mt:r0.mt,mg:r0.mg};
+      PV.registrar(R.L,{tipo:tp.atp,resultado:rs?rs.ars:'',texto:tx,proximo:px,fecha},(r,msg)=>{t.disabled=false;if(r==='ok'||r==='fila'){const L0=[...document.querySelectorAll('.atv')].filter(x=>x.dataset.atk===k);(L0.length?L0:[el]).forEach(x=>atvRefaz(x,1))}else{ATV_RASC[k]=Object.assign(r0,ATV_RASC[k]);if(!el.isConnected)document.querySelectorAll('.atv').forEach(x=>{if(x.dataset.atk===k)atvRefaz(x,1)});else st.textContent='⚠️ '+(msg||'Não deu para salvar.')}});return}
     // ✉️ enviar ao lead: abre o WhatsApp (ou copia) e registra "Mandou mensagem" sozinho (uma vez por texto a cada 2 min)
     const msg=el.querySelector('[data-amt]').value.trim(),w=atvW(R.L);if(!msg){st.textContent='⚠️ Escreva a mensagem.';return}const link='https://wa.me/'+w+'?text='+encodeURIComponent(msg);
     if(t.dataset.awa!==undefined){if(!w)return;window.open(link,'_blank','noopener')}

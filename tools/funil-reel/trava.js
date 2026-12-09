@@ -38,7 +38,8 @@ async function abrir(nome,senha){
 }
 // 29/11/2026: o acesso fica guardado no aparelho por 30 dias (antes era só na aba: ao trocar de painel ou abrir outra aba pedia login de novo)
 const GUARDA='funilAcesso',DIAS30=30*86400000;
-const lerAcesso=()=>{for(const st of [localStorage,sessionStorage]){try{const a=JSON.parse(st.getItem(GUARDA)||'null');if(a&&a.n&&(!a.ate||a.ate>Date.now()))return a}catch(e){}}return null};
+// 09/12/2026 (bug2): ler window.localStorage já dá erro com os dados do site bloqueados (fora do try, a trava inteira parava e ninguém entrava)
+const lerAcesso=()=>{for(const nm of ['localStorage','sessionStorage']){try{const a=JSON.parse(window[nm].getItem(GUARDA)||'null');if(a&&a.n&&(!a.ate||a.ate>Date.now()))return a}catch(e){}}return null};
 const gravarAcesso=a=>{const ant=lerAcesso(),k=Object.assign({},ant&&ant.n===a.n&&ant.s===a.s&&ant.k||{});
   if(KB){delete k[KB[0]];k[KB[0]]=btoa(String.fromCharCode.apply(null,KB[1]));const ks=Object.keys(k);ks.slice(0,Math.max(0,ks.length-6)).forEach(x=>delete k[x])}   // guarda as 6 rodadas mais recentes
   const v=JSON.stringify(Object.assign({},a,{k,ate:Date.now()+DIAS30}));try{localStorage.setItem(GUARDA,v)}catch(e){}try{sessionStorage.setItem(GUARDA,v)}catch(e){}};
@@ -46,7 +47,8 @@ const apagarAcesso=()=>{try{localStorage.removeItem(GUARDA)}catch(e){}try{sessio
 const tela=document.getElementById('trava'),f=document.getElementById('trava-f'),msg=document.getElementById('trava-msg'),sel=document.getElementById('trava-q');
 window.FUNIL_TRAVA=1;const ja=sel.value;   // a lista já foi montada pelo trava.html; refaz com o cofre sem perder o nome escolhido
 sel.innerHTML='<option value="">Quem é você?</option>'+(C.u||[]).map(u=>`<option>${u.n.replace(/[<>&"]/g,'')}</option>`).join('');sel.value=ja;
-const liberar=(D,nome)=>{tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
+// 09/12/2026 (bug2): abre uma vez só (o "Abrindo como…" e o Entrar tocado no meio, ou dois toques no Entrar, rodavam o iniciar duas vezes: relógios e avisos em dobro)
+let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
   // 08/12/2026 ("a tela não é adaptável"): dentro do painel do Time a página não põe o seu "👤 nome · Sair" (o Time já tem um), para não ficar duplicado em cima do conteúdo
   let dentro=false;try{dentro=window.top!==window&&/\/funil-acompanhamento\//.test(window.top.location.pathname)}catch(e){}
   const s=document.createElement('div');s.className='eu';if(dentro)s.style.display='none';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
@@ -75,8 +77,8 @@ function lugar(){
 const salva=lerAcesso()||window.FUNIL_PEND,nova=!lerAcesso()&&window.FUNIL_PEND;   // FUNIL_PEND: entrou enquanto a página baixava
 if(salva){f.classList.add('abrindo');msg.textContent='Abrindo como '+salva.n.replace(/[<>&"]/g,'')+'…';
   // 09/12/2026 (auditoria): erro de código da página (no iniciar) não é senha errada: antes apagava o acesso guardado e pedia login de novo em todo painel
-  abrir(salva.n,salva.s).then(D=>{gravarAcesso(salva);try{liberar(D,salva.n)}catch(e){console.error(e)}},()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');msg.textContent=nova?'Nome ou senha incorretos. Peça a sua senha ao gestor do time.':''})}
-f.addEventListener('submit',async e=>{e.preventDefault();const n=sel.value,v=document.getElementById('trava-s').value.trim();
+  abrir(salva.n,salva.s).then(D=>{if(liberou)return;gravarAcesso(salva);try{liberar(D,salva.n)}catch(e){console.error(e)}},()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');msg.textContent=nova?'Nome ou senha incorretos. Peça a sua senha ao gestor do time.':''})}
+let entrando=0;f.addEventListener('submit',async e=>{e.preventDefault();if(entrando||liberou)return;const n=sel.value,v=document.getElementById('trava-s').value.trim();
   if(!n){msg.textContent='Escolha o seu nome.';return}if(!v)return;msg.textContent='Abrindo…';
-  let D;try{D=await abrir(n,v)}catch(err){msg.textContent='Nome ou senha incorretos. Peça a sua senha ao gestor do time.';return}gravarAcesso({n,s:v});try{liberar(D,n)}catch(e){console.error(e)}});
+  let D;entrando=1;try{D=await abrir(n,v)}catch(err){msg.textContent='Nome ou senha incorretos. Peça a sua senha ao gestor do time.';return}finally{entrando=0}if(liberou)return;gravarAcesso({n,s:v});try{liberar(D,n)}catch(e){console.error(e)}});
 }

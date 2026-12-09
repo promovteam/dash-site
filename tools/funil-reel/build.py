@@ -221,7 +221,7 @@ def contato(F, f):
     t8 = f.get('t8'); tel = re.sub(r'\D', '', str(f.get('tel') or ''))
     o = {}
     if tel_ok(t8) and t8 in F['crm']: o.update(F['crm'][t8])
-    if tel_ok(t8) and len(tel) >= 10: o['w'] = tel if tel.startswith('55') or len(tel) > 11 else '55' + tel
+    if tel_ok(t8) and len(tel) >= 10: o['w'] = tel.lstrip('0') if len(tel.lstrip('0')) > 11 else '55' + tel.lstrip('0')   # 09/12/2026: DDD 55 (RS) com 10–11 dígitos também ganha o 55; zero de tronco sai
     return o or None
 
 
