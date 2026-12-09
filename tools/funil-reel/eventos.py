@@ -65,7 +65,7 @@ def montar(F, senha):
             cid = ''
             if pres:
                 mm = re.search(r'digital\s+(.+?)\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)', r.get('Workshop') or '', re.I)
-                if mm: cid = mm[1]
+                if mm: cid = mm[1].strip(' —–-')   # 09/12/2026 (auditoria): "Imersão Legado Digital — Janeiro 2027" virava "ILD — jan/27"
             ed[k] = {'k': k, 'nome': (r.get('Workshop') or '').strip(), 'r': ('ILD ' + (cid or 'Presencial') if pres else 'Workshop') + ' ' + m, 'tipo': 'p' if pres else 'o',
                      'd1t': dia0(d1) if d1 else 0, 'd2t': dia0(d2) if d2 else 0, 'c': {e: 0 for e in ET}, 'fat': 0, 'p1': 0, 'p2': 0}
         E = ed[k]
@@ -98,7 +98,7 @@ def montar(F, senha):
         if e and x and dia0(dt) < e['d1t'] and not re.search(r'pre', B.norm(v.get('ORIGEM'))):
             eA = ed_na_data(tipo, dia0(dt))
             if eA: e = eA
-        if e and dia0(dt) > e['d1t'] + 30 * 86400:   # 08/12/2026 (auditoria): reunião mais de 30 dias depois da edição vai para a edição da data dela
+        if e and e['d1t'] and dia0(dt) > e['d1t'] + 30 * 86400:   # 08/12/2026 (auditoria): reunião mais de 30 dias depois da edição vai para a edição da data dela (09/12/2026: edição sem data na planilha não perde a reunião)
             e = ed_na_data(tipo, dia0(dt))
         if not e: e = ed_na_data(tipo, dia0(dt))
         if not e: continue
@@ -111,13 +111,13 @@ def montar(F, senha):
         for v in rs: rv = C._soma_linha(F, rv, v)
         sns = [B.norm(v.get('Status')) for v in rs]
         real = int(any(x in C.RG.REAL for x in sns)); apar = int(any(x in C.RG.COMP for x in sns)); vend = int(any(x == 'vendido' for x in sns))
-        p1 = B.norm(r.get('Presença D1')) == 'sim' and E['d1t'] <= h0; p2 = B.norm(r.get('Presença D2')) == 'sim' and E['d1t'] <= h0
+        p1 = B.norm(r.get('Presença D1')) == 'sim' and E['d1t'] <= h0 and not fantasma; p2 = B.norm(r.get('Presença D2')) == 'sim' and E['d1t'] <= h0 and not fantasma   # 09/12/2026 (auditoria): a presença da linha é da edição em que a pessoa se inscreveu, não da edição da aplicação
         apg = 1 if aplica and re.match(r'comprou', B.norm(r.get('Compra (aplicação)'))) else 0
         e = {'ins': 1, 'pag': int(bool(pago)) or (1 if fantasma else 0), 'pes': int(bool(pesq)), 'apl': 1 if aplica else 0, 'marc': int(bool(rs)), 'apar': apar, 'vend': vend, 'real': real, 'apg': apg}
         for x in ET: E['c'][x] += e[x]
         E['p1'] += 1 if p1 else 0; E['p2'] += 1 if p2 else 0
         if rv and rv['v']: E['fat'] += rv.get('vl') or 0
-        pres = ''.join(str(i + 1) for i, kk in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(kk)) == 'sim')
+        pres = '' if fantasma else ''.join(str(i + 1) for i, kk in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(kk)) == 'sim')
         o = {'u': B.handle(r.get('Instagram')), 'n': (r.get('Nome') or '').strip(), 'ed': E['k'], 'e': [e[x] for x in ET], 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
              'rv': rv, 'pg': pago.strftime('%d/%m') if pago else '', 'pq': pesq.strftime('%d/%m') if pesq else '',
              'ap': apl.strftime('%d/%m') if apl else '', 'fx': (r.get('Pesquisa: faixa') or '').strip()[:1],
@@ -166,8 +166,16 @@ def montar(F, senha):
     eds = [x for x in sorted(ed.values(), key=lambda x: -x['ts']) if x['c']['pag'] or x['c']['apl'] or x['c']['marc']]
     for x in eds:
         for kk in ('d1t', 'd2t', 'p1', 'p2'): x.pop(kk, None)
+    # 09/12/2026 (auditoria): "também em" (g.ou no painel, que o template já mostrava mas ninguém mandava): a mesma pessoa (telefone) em outra edição
+    vis, por_t8 = {x['k'] for x in eds}, {}
+    for p in out:
+        if p.get('t8'): por_t8.setdefault(p['t8'], set()).add(p['ed'])
+    for p in out:
+        ou = sorted((por_t8.get(p.get('t8')) or set()) - {p['ed']}, key=lambda k: -ed[k]['ts'])
+        ou = [k for k in ou if k in vis]
+        if ou: p['ou'] = ou
     D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or ''}, 'eds': eds, 'pessoas': out}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %s' % (len(out), len(eds), 'atualizado' if novo else 'sem mudança'))
-    for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · realizada %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
+    for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · com resultado %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
     return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o')}

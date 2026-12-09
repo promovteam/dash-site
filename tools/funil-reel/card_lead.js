@@ -3,7 +3,7 @@
 // Mudou o card aqui, muda em todo lugar. Não copie esta função para dentro de um template.
 function reuInfo(v){if(!v)return null;const s=(v.s||'').toLowerCase();
   const sit=v.v?['✅ Compareceu e comprou','ok']:/no.?show/.test(s)?['❌ Agendou e não compareceu','no']:/remarc/.test(s)?['🔁 Agendou e remarcou','ht']:/agendad/.test(s)?['📅 Reunião ainda vai acontecer','ht']:v.a?['🤝 Compareceu · '+(/n[aã]o vend/.test(s)?'não comprou':(v.s||'em negociação')),'ok']:['📅 Agendou'+(v.s?' · '+v.s:''),'ht'];
-  return {sit:sit[0],cls:sit[1],d:v.d,c:v.c,vl:v.vl,p:v.p,g:(v.g||[]).slice(-1)[0]}}
+  return {sit:sit[0],cls:sit[1],d:v.d,c:v.c,vl:v.vl,p:v.p,g:(Array.isArray((v.g||[])[0])?v.g.slice(-1)[0]:v.g)}}
 // 🎨 05/12/2026 (pedido: "dependendo da origem a cor do card deve ser diferente"): faixa na lateral do card com a cor do funil (as mesmas do dash)
 function corOrigem(t){t=String(t||'').toLowerCase();return /an[uú]nc|pago|tr[aá]fego|meta/.test(t)?'#6ea8ff':/coment|manychat/.test(t)?'#3ddc97':/bio/.test(t)?'#ffd166':/evento|workshop|imers/.test(t)?'#f6a350':/social/.test(t)?'#b98aff':/indica/.test(t)?'#ff8fc0':/lead ?center/.test(t)?'#8f6bff':/org[aâ]nic/.test(t)?'#9aa4b2':''}
 function cardHtml(o){
@@ -114,7 +114,7 @@ function dmAcha(w,e,cb,st){let n=0;try{w.AG.weekStart=w.agSegunda(new Date(e.dat
 function dmIso(d){return d&&d.getFullYear?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
 function dmReu(w,r){let t='';try{t=w.ldTel8(r.telefone)}catch(e){t=String(r.telefone||'').replace(/\D/g,'').slice(-8)}
   return {t,dt:dmIso(r.date),nm:r.nome||'',s:r.status||'',c:r.closer||'',q:r.sdr||'',p:r.produto||'',vl:+r.valor||0,fp:r.forma||'',og:r.origem||'',ob:r.obs||''}}
-function dmMudou(w,r,old){if(!r||!window.aoMudarReuniao)return;try{window.aoMudarReuniao(dmReu(w,r),old)}catch(e){console.error(e)}}
+function dmMudou(w,r,old){if(!r||!window.aoMudarReuniao)return;VV.mexeu=Date.now();try{window.aoMudarReuniao(dmReu(w,r),old)}catch(e){console.error(e)}}
 // ✏️ 08/12/2026 (pedido: "a alteração por dentro… quero que construa por aqui"): formulário de edição do próprio painel, com os mesmos
 // campos e listas da ficha do dash; grava na planilha pelo mesmo caminho do dash (POST no robô: updateCell / moveRowByDate, aba Vendas gid 2012456321)
 const RE_GID='2012456321',RE_OP={
@@ -147,7 +147,7 @@ function reEditar(r,depois){document.getElementById('reed')?.remove();const m=do
       else{await gasPost({action:'updateCell',cpf:'',nome,campo:c,valor:c==='nome'?v.trim():v,dataRef:dRef,gid:RE_GID});if(c==='nome')nome=v.trim()}}
     const val=k=>{const x=mud.find(y=>y[0]===k);return x?x[1]:undefined},nv={t:r.t,nm:val('nome')??r.nm,dt:val('data')??r.dt,s:val('statusReuniao')??r.s,c:val('closer')??r.c,q:val('sdr')??r.q,p:val('produto')??r.p,
       vl:val('valor')!==undefined?reNum(val('valor')):(r.vl||0),fp:val('forma_de_pagamento')??r.fp,og:val('origem')??r.og,ob:val('observacao')??r.ob};
-    fecha();try{if(window.aoMudarReuniao)window.aoMudarReuniao(nv,{t:r.t,dt:r.dt});else{dmAviso('✅ Gravado na planilha');setTimeout(()=>dmAviso(''),3000)}}catch(e){}if(depois)try{depois(nv)}catch(e){}};
+    fecha();VV.mexeu=Date.now();try{if(window.aoMudarReuniao)window.aoMudarReuniao(nv,{t:r.t,dt:r.dt});else{dmAviso('✅ Gravado na planilha');setTimeout(()=>dmAviso(''),3000)}}catch(e){}if(depois)try{depois(nv)}catch(e){}};
   if(!document.getElementById('reed-css')){const c=document.createElement('style');c.id='reed-css';c.textContent=`#reed{position:fixed;inset:0;z-index:9990;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px}
 .ree{width:min(760px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#0e1513;border:1px solid rgba(150,255,215,.18);border-radius:22px;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6);font:14px Inter,sans-serif;color:#eef4f2}
 .ree-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}.ree-h>div{flex:1}.ree-h b{display:block;font-size:18px}.ree-h small{color:#93a39e}
@@ -251,7 +251,7 @@ if(!window.__avMsg){window.__avMsg=setInterval(()=>{try{avisoMsg()}catch(x){}},3
 // o: {l: lead (campos do perfil), w, u, reus:[linhas da aba Vendas: s,d,dt,c,q,a,v,vl,pm,p,g,em,mc], abord, resp:[lead ms, time ms], dono, resta, lcDono, lcEtapa, extra:[[título,[[rótulo,valor]]]]}
 function fichaLead(o){o=o||{};const l=o.l||{},R=(o.reus||[]).slice().sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')),fx=String(l.no||'').toUpperCase();pfCss();
   const lin=(k,v)=>v||v===0?`<div class="pf-l"><span>${k}</span><b>${typeof v==='string'&&/^<(a|span|button) /.test(v)?v:esc(v)}</b></div>`:'',bl=(t,h)=>h?`<div class="pf-bl"><h5>${t}</h5>${h}</div>`:'';
-  const ch=(t,c)=>`<span class="pf-ch" style="--c:${c}">${t}</span>`,hoje=new Date().toISOString().slice(0,10);
+  const ch=(t,c)=>`<span class="pf-ch" style="--c:${c}">${t}</span>`,hoje=dmIso(new Date());   // 09/12/2026: era a data UTC (depois das 21h já era amanhã: a reunião de hoje sumia de "agendada")
   const pri=/disponib/i.test(l.inv||'')?ch('⛔ Sem disponibilidade','#ff6b6b'):{A:ch('🔥 Prioridade alta','#ffd166'),B:ch('🟢 Bom potencial','#3ddc97'),C:ch('🔵 Menor maturidade','#6ea8ff'),D:ch('⚪ Baixa prioridade: nutrir','#9aa4b2')}[fx]||'';
   const sit=R.some(r=>r.v)?ch('💰 Comprou','#3ddc97'):R.some(r=>r.a)?ch('✅ Fez a reunião','#6edcb4'):R.some(r=>/agendad|remarc/i.test(r.s||'')&&(r.dt||'')>=hoje)?ch('📅 Reunião agendada','#ffd166'):R.some(r=>/no.?show/i.test(r.s||''))?ch('❌ Faltou na reunião','#ff6b6b'):ch('⏳ Ainda não agendou','#9aa4b2');
   const t1=Math.min(...[l.fts?l.fts*1000:l.fd&&/^\d{4}-/.test(l.fd)?Date.parse(l.fd+'T12:00:00-03:00'):Infinity,...(o.abord||[]).map(a=>Date.parse(a.em)||Infinity),...R.map(r=>Date.parse(r.em)||Infinity)]),dd=isFinite(t1)?Math.floor((Date.now()-t1)/864e5):null;
@@ -310,7 +310,8 @@ function vvCSV(t){const R=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++)
 const vvNorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();
 const VV_COMP=new Set(['entrada','bloqueio de oferta','nao vendido','vendido','estorno']);
 const vvSdr=t=>{t=String(t||'').trim().replace(/^(sdr|ss)\s+/i,'').trim();return ['','de fechamento','sem sdr','executivo','adm','-'].includes(vvNorm(t))?'':t};
-const vvValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const n=parseFloat(t);return isNaN(n)?0:Math.round(n*100)/100};
+const vvValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(',')||/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'').replace(',','.');   // 09/12/2026: "R$ 9.412" (milhar sem centavos) dava 9,41; igual ao build.valor_br
+  const n=parseFloat(t);return isNaN(n)?0:Math.round(n*100)/100};
 const vvTelOk=t=>!!t&&t.length===8&&new Set(t).size>2&&t!=='12345678'&&t!=='87654321';
 const vvFixo=sn=>sn==='vendido'||sn==='entrada'||sn.includes('bloqueio');
 function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento','Data']){const m=String(v[k]||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2}))?/);if(m){em=`${m[3]}-${m[2]}-${m[1]}T${m[4]||'12'}:${m[5]||'00'}:00-03:00`;mc=k[0]==='C'?1:0;ano=+m[3];break}}
@@ -320,12 +321,20 @@ function vvReu(v,hist){let em='',mc=0,ano=0;for(const k of ['Carimbo agendamento
   if(hist){if(!q&&!c)return null;if(!em||ano<2025)return null}else{if(!dt&&!em)return null;if(em&&ano<2025&&!dt)return null}
   const tel=String(v['Telefone']||'').replace(/\D/g,''),t8=tel.slice(-8),w=tel.length>=10?(tel.startsWith('55')||tel.length>11?tel:'55'+tel):'';
   const o={w,t:vvTelOk(t8)?t8:'',nm,q,c,s,a:VV_COMP.has(sn)?1:0,v:sn==='vendido'?1:0,pm:vvFixo(sn)?1:0,vl:sn==='vendido'?vvValor(v['Valor']):0,dt,em,mc};
-  if(hist){o.o='reuniao';o.d=String(v['Data']||'').slice(0,5)}else{o.fp=String(v['Forma de pagamento']||'').trim().slice(0,40);o.ob=String(v['Observação']||'').trim().slice(0,300)}
+  if(hist){o.o='reuniao';o.d=String(v['Data']||'').slice(0,5)}
+  // 09/12/2026 (auditoria): forma de pagamento, origem e observação também no HIST (canal.historico manda): depois da 1ª leitura ao vivo a ficha ficava sem elas,
+  // e o "✏️ Editar dados" abria a observação vazia (salvar por cima apagava a da planilha). A observação vem inteira (o build corta em 200).
+  o.fp=String(v['Forma de pagamento']||'').trim().slice(0,40);o.og=String(v['ORIGEM']||'').trim().slice(0,40);o.ob=String(v['Observação']||'').trim().slice(0,2000);
   if(sn==='vendido')o.p=String(v['Produtos']||'').trim().slice(0,60);
   Object.keys(o).forEach(k=>{if((o[k]===''||o[k]==null)&&k!=='a'&&k!=='v')delete o[k]});return o}
 async function vendasVivo(hist){for(const a of VV.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;const L=vvCSV(await r.text());if(!L.length||!/^nome/i.test(Object.keys(L[0])[0].trim()))continue;return L.map(v=>vvReu(v,hist)).filter(Boolean)}catch(e){}}return null}
 // liga a atualização: arr = a lista da página (mutada no lugar), mk = como cada reunião vira item da página, depois = redesenhar
-function vvLigar(arr,mk,depois,hist){const g=x=>(x.a&&x.a.t!==undefined?x.a:x),cada=async()=>{if(VV.busy||document.hidden||window.__pvPausa)return;VV.busy=1;try{const L=await vendasVivo(hist);if(!L||L.length<arr.length*.9)return;
-    const gr={};arr.forEach(x=>{const h=g(x);if(h.g)gr[h.t+'|'+h.dt]=h.g});const sig=JSON.stringify(L.map(o=>[o.t,o.dt,o.s,o.q,o.c,o.vl]));if(sig===VV.sig)return;VV.sig=sig;
-    arr.length=0;L.forEach(o=>{if(gr[o.t+'|'+o.dt])o.g=gr[o.t+'|'+o.dt];arr.push(mk(o))});VV.ult=Date.now();try{depois()}catch(e){console.error(e)}}finally{VV.busy=0}};
-  setTimeout(cada,15000);setInterval(cada,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-VV.ult>180000)cada()})}
+// 09/12/2026 (auditoria): (1) a lista nova é montada antes de trocar (um erro no meio deixava a página sem reuniões até a planilha mudar de novo);
+// (2) a assinatura usa a reunião inteira (nome, horário, observação… também atualizam); (3) leitura logo depois de uma mudança feita aqui (✏️ Editar, status pelo dash)
+// espera 4 min: a planilha publicada demora a mostrar e trazia o valor antigo de volta; (4) a volta para a aba lê de novo se a última TENTATIVA tem mais de 3 min;
+// (5) o card de reunião que não tem telefone (a.t vazio) também guarda a gravação; erro aparece no console em vez de sumir
+function vvLigar(arr,mk,depois,hist){const g=x=>(x&&x.a&&typeof x.a==='object'?x.a:x),cada=async()=>{if(VV.busy||document.hidden||window.__pvPausa)return;if(Date.now()-(VV.mexeu||0)<240000)return;VV.busy=1;VV.tent=Date.now();try{const L=await vendasVivo(hist);if(!L||L.length<arr.length*.9)return;
+    if(Date.now()-(VV.mexeu||0)<240000)return;
+    const gr={};arr.forEach(x=>{const h=g(x);if(h&&h.g&&h.t)gr[h.t+'|'+h.dt]=h.g});const sig=JSON.stringify(L);if(sig===VV.sig)return;
+    const novo=L.map(o=>{if(o.t&&gr[o.t+'|'+o.dt])o.g=gr[o.t+'|'+o.dt];return mk(o)});arr.length=0;novo.forEach(x=>arr.push(x));VV.sig=sig;VV.ult=Date.now();try{depois()}catch(e){console.error(e)}}catch(e){console.error('vvLigar',e)}finally{VV.busy=0}};
+  setTimeout(cada,15000);setInterval(cada,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(VV.tent||0)>180000)cada()})}

@@ -23,7 +23,7 @@ COMP = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'estorno'}
 
 def valor_br(v):
     t = re.sub(r'[^\d,.-]', '', str(v or ''))
-    if ',' in t: t = t.replace('.', '').replace(',', '.')
+    if ',' in t or re.fullmatch(r'-?\d{1,3}(\.\d{3})+', t): t = t.replace('.', '').replace(',', '.')   # 09/12/2026: "R$ 9.412" (milhar sem centavos) dava 9,41
     try: return round(float(t), 2)
     except Exception: return 0
 

@@ -74,8 +74,9 @@ function lugar(){
 }
 const salva=lerAcesso()||window.FUNIL_PEND,nova=!lerAcesso()&&window.FUNIL_PEND;   // FUNIL_PEND: entrou enquanto a página baixava
 if(salva){f.classList.add('abrindo');msg.textContent='Abrindo como '+salva.n.replace(/[<>&"]/g,'')+'…';
-  abrir(salva.n,salva.s).then(D=>{gravarAcesso(salva);liberar(D,salva.n)}).catch(()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');msg.textContent=nova?'Nome ou senha incorretos. Peça a sua senha ao gestor do time.':''})}
+  // 09/12/2026 (auditoria): erro de código da página (no iniciar) não é senha errada: antes apagava o acesso guardado e pedia login de novo em todo painel
+  abrir(salva.n,salva.s).then(D=>{gravarAcesso(salva);try{liberar(D,salva.n)}catch(e){console.error(e)}},()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');msg.textContent=nova?'Nome ou senha incorretos. Peça a sua senha ao gestor do time.':''})}
 f.addEventListener('submit',async e=>{e.preventDefault();const n=sel.value,v=document.getElementById('trava-s').value.trim();
   if(!n){msg.textContent='Escolha o seu nome.';return}if(!v)return;msg.textContent='Abrindo…';
-  try{const D=await abrir(n,v);gravarAcesso({n,s:v});liberar(D,n)}catch(err){msg.textContent='Nome ou senha incorretos. Peça a sua senha ao gestor do time.'}});
+  let D;try{D=await abrir(n,v)}catch(err){msg.textContent='Nome ou senha incorretos. Peça a sua senha ao gestor do time.';return}gravarAcesso({n,s:v});try{liberar(D,n)}catch(e){console.error(e)}});
 }

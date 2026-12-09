@@ -90,6 +90,11 @@ def preparar(F):
                 a = int(p[2][:4]); a = a + 2000 if a < 100 else a
                 dt = datetime(a, int(p[1]), int(p[0]), tzinfo=B.BRT)
             except Exception: dt = None
+        # 09/12/2026 (auditoria): resultado (vendido, não vendido, no-show, entrada…) lançado com data futura conta hoje, como canal.reunioes/historico e o
+        #   card_lead.js vvReu (caso Alexandre 10/12); sem isso, na virada do mês os funis por canal e o Time não batiam
+        if dt and B.norm(st) in REAL:
+            hj = datetime.now(B.BRT).replace(hour=0, minute=0, second=0, microsecond=0)
+            if dt > hj: dt = hj
         V.append({'i': i, 't': dt.timestamp() if dt else None, 't8': tel8(v.get('Telefone')), 'sn': B.norm(st), 'ko': orig_linha(v.get('ORIGEM')),
                   'vl': B.valor_br(v.get('Valor')), 'v': v})
     por_k = {}

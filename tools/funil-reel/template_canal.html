@@ -268,12 +268,16 @@ function fichaAbrir(o){
   m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div style="display:flex;gap:12px;align-items:center">${(D.fotos||{})[o.u]?`<img class="cd-ft" style="width:72px;height:72px" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w160" alt="Foto do Instagram" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><h3>${esc(o.nome||'@'+(o.u||''))}</h3>${o.u?`<a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(o.u)} ↗</a>`:''}</div></div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
   <div class="fbt">${(o.badges||[]).join('')}</div>
   <div class="ac fac" style="margin:10px 0 4px">${o.lead?'<button type="button" class="ab" id="ficha-ab">Assumir</button>':''}${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(o.nome||o.n||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${o.u?`<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a>`:''}</div>
-  ${(t=>t?`<p class="fvz">${esc(t)}</p>`:'')(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct):'')}
+  ${(t=>`<p class="fvz" id="f-lc"${t?'':' hidden'}>${esc(t)}</p>`)(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct):'')}
   ${r?`<h4>Reunião</h4>${linF('Situação',r.sit)}${linF('Data',r.d)}${linF('Closer',r.c)}${r.vl?linF('Valor da compra',brl(r.vl)):''}${linF('Produto',r.p)}${r.g?linF('Gravação',`<a href="${esc(r.g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''}) ↗</a>`):''}`:''}
   ${(o.secoes||[]).map(([t,ls])=>{const h=ls.map(([k,v])=>linF(k,v)).join('');return h?`<h4>${esc(t)}</h4>${h}`:''}).join('')}
   ${o.extra||''}</div>`;
-  m.hidden=false;window._fichaL=o.lead||null;try{window._pintarFicha()}catch(e){}   // 🙋 Assumir também na ficha (o botão acompanha o robô como os dos cards)
+  m.hidden=false;window._fichaL=o.lead||null;fichaCt=ct;try{window._pintarFicha()}catch(e){}   // 🙋 Assumir também na ficha (o botão acompanha o robô como os dos cards)
 }
+// 09/12/2026 (auditoria): a linha "Lead Center: dono · etapa" da ficha aberta acompanha o robô, como a do card (antes ficava como estava ao abrir)
+let fichaCt=null;
+const fichaLc=()=>{const p=document.getElementById('f-lc');if(!p||!fichaCt||typeof PV==='undefined'||!PV.lcLinha)return;const t=PV.lcLinha(fichaCt);p.textContent=t;p.hidden=!t};
+window.addEventListener('pv',()=>{try{fichaLc()}catch(e){}});
 
 const ET=['ini','comp','mql','ht','marc','apar','vend'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const BIO=M.canal==='bio',TOD=M.canal==='todos';
@@ -286,6 +290,8 @@ const Gs=D.grupos,G=D.pessoas,MS=M.meses||[];
 const S={ms:[],et:'',f:{},busca:'',grupo:null,ord:'mql',ad:''};
 let chamei={};try{chamei=JSON.parse(localStorage.getItem('funilChamei')||'{}')||{}}catch(e){}
 const salvaChamei=()=>{try{localStorage.setItem('funilChamei',JSON.stringify(chamei))}catch(e){}};
+// 09/12/2026 (auditoria): com vários meses, a mesma pessoa tem uma linha por mês. As filas e os chips contam PESSOAS (como o funil e a lista)
+const nP=L=>{const s=new Set();L.forEach(g=>s.add(g.pk||g.u));return s.size};
 const vis=g=>(!S.ms.length||S.ms.includes(Gs[g.g].mes))&&(!S.ad||Gs[g.g].nome===S.ad);
 const criDe=nome=>{const g=Gs.find(x=>x.nome===nome&&x.cri);return g?g.cri:null};
 const nomeMs=()=>{const n=S.ms.map(k=>(MS.find(x=>x[0]===k)||['',k])[1]);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' meses'};
@@ -325,7 +331,7 @@ const ehQuente=g=>{if(g.e[4]||g.e[6]||g.jr||g.tst)return false;if(/sem disp/i.te
 const fut=g=>!!(g.rv&&/agendad/i.test(g.rv.s||''));
 const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso perfil e nunca tiveram reunião',f:ehQuente},
   sdr:{t:'Fila do SDR',d:'ainda não marcaram reunião: chamar no WhatsApp',f:g=>!g.e[4]&&!g.e[6]&&!g.jr&&!g.tst&&!/sem disp/i.test(g.inv||'')},
-  nap:{t:'Agendou e não apareceu',d:'remarcar',f:g=>g.e[4]&&!g.e[5]},
+  nap:{t:'Agendou e não apareceu',d:'remarcar',f:g=>g.e[4]&&!g.e[5]&&!fut(g)},   // 09/12/2026 (auditoria): fora a reunião que ainda vai acontecer (como no "Não apareceram" do Todos)
   tod:{t:'Todos os leads',d:'formulário, reunião (de qualquer origem) ou comentário no instagram',f:g=>true},   // 08/12/2026 (auditoria): o Todos agora tem também as reuniões das outras origens da aba Vendas
   s_ig:{t:'Só no Instagram',d:'comentaram ou pediram a análise e nunca mandaram formulário',f:g=>!!g.so},
   s_inc:{t:'Formulário incompleto',d:'começaram e pararam no meio',f:g=>g.e[0]&&!g.e[1]},
@@ -373,14 +379,16 @@ function grade(){
     <div class="gfun" aria-label="Funil">${fun}</div><div class="gft"><div><b>${o.fat?brl(o.fat):'—'}</b><span>faturado</span></div><div><b style="color:var(--text)">${cv}</b><span>${TOD?'pessoa':'lead'} → compra</span></div><span class="gver">Ver funil →</span></div></div></div>`}).join('')+(L.length>120?`<p class="nota">Mostrando 120 de ${L.length}.</p>`:'');
   try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const f=e.target;if(!f.src)f.src=f.dataset.src;io.unobserve(f)}}),{rootMargin:'300px'});document.querySelectorAll('#grade .cri iframe[data-src]').forEach(f=>io.observe(f))}catch(e){}
 }
+function fgsPinta(){const k=S.et,base=S._base||[];
+  document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${nP(base.filter(fn))}</small></button>`).join('')+'</div>'}).join('')}
 function lista(){
   const k=S.et,i=IX[k],fl=FILA[k]||EXTRA[k];if(i==null&&!fl)return;
   let base=GV.filter(g=>fl?fl.f(g):g.e[i]);
   if(S.grupo)base=base.filter(g=>(BIO?Gs[g.g].mes:Gs[g.g].nome)===S.grupo.k);
-  document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
+  S._base=base;fgsPinta();
   const b=S.busca.trim().toLowerCase();
   let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n+' '+g.ad+' '+g.cmp).toLowerCase().includes(b)});
-  if(S.ms.length!==1){const U=new Map();L.forEach(g=>{const q=g.pk||g.u,a=U.get(q);if(!a||(g.fts||0)>(a.fts||0)||(g.e[4]&&!a.e[4]))U.set(q,g)});L=[...U.values()]}   // vários meses: uma vez cada pessoa
+  {const U=new Map();L.forEach(g=>{const q=g.pk||g.u,a=U.get(q);if(!a||((g.e[4]-a.e[4])||((g.fts||0)-(a.fts||0)))>0)U.set(q,g)});L=[...U.values()]}   // uma vez cada pessoa (vários meses; no Todos, também formulário + outra origem no mesmo mês). 09/12/2026: a linha com reunião primeiro, depois a mais nova
   if(k==='quente')L.forEach(g=>{if(!g._q)g._q=quente(g)});
   const ord={A:0,B:1,C:2,D:3},chM=new Map(),ch=g=>{let v=chM.get(g);if(v===undefined)chM.set(g,v=!!PV.de(g));return v};   // uma conta por lead (antes, milhões de vezes dentro da ordenação)
   L.sort(k==='quente'?((a,c)=>(ch(a)-ch(c))||(c._q.s-a._q.s)||((c.fts||0)-(a.fts||0))):((a,c)=>(ch(a)-ch(c))||(c.e[6]-a.e[6])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||(c.e[1]-a.e[1])||((ord[a.no]??9)-(ord[c.no]??9))||((c.fts||0)-(a.fts||0))));
@@ -417,9 +425,9 @@ function render(){
   document.getElementById('h-sub').textContent='ATUALIZADO '+String(M.at||'').toUpperCase();
   document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);grade();
-  const nQ=GV.filter(ehQuente).filter(g=>!PV.de(g)).length,nS=GV.filter(FILA.sdr.f).filter(g=>!PV.de(g)).length,nN=GV.filter(FILA.nap.f).length;
+  const nQ=nP(GV.filter(ehQuente).filter(g=>!PV.de(g))),nS=nP(GV.filter(FILA.sdr.f).filter(g=>!PV.de(g))),nN=nP(GV.filter(FILA.nap.f));
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
-    document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(GV.filter(FILA[k].f).length)}</b><span>${d}</span></button>`).join('')}
+    document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(nP(GV.filter(FILA[k].f)))}</b><span>${d}</span></button>`).join('')}
   else document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${fmt(nQ)}</b><span>Completaram, têm verba e são nosso perfil (nota A/B, HT, renda), mas nunca tiveram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Ainda não marcaram reunião (fora quem não tem verba).</span></button><button type="button" class="fila ss" data-fila="nap"><b>🔁 Agendou e não apareceu · ${fmt(nN)}</b><span>Marcaram e não compareceram: remarcar.</span></button>`;
   document.getElementById('nota').textContent='Atualizado em '+(M.at||'—')+' (a cada hora). '+(BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste ficam fora. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.';
 }
@@ -442,7 +450,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('keydown',e=>{const fi=document.getElementById('ficha');if(e.key==='Escape'&&fi&&!fi.hidden){fi.hidden=true;return}if(e.key==='Enter'&&e.target.matches&&e.target.matches('.cd[data-i]')){const g=(window._lista||[])[+e.target.dataset.i];if(g)fichaDe(g);return}if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar()});
 try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
-window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render()}catch(e){}});
+window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô
 render();
 const m=location.hash.match(/^#etapa-([a-z_]+)$/);if(m)abrir(m[1]);
 }

@@ -242,15 +242,18 @@ function fichaAbrir(o){
   const m=document.getElementById('ficha');if(!m)return;fichaG=o.g||null;const ct=o.ct||{},ig=encodeURIComponent(o.u||''),r=o.reu;
   m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div style="display:flex;gap:12px;align-items:center">${(D.fotos||{})[o.u]?`<img class="cd-ft" style="width:72px;height:72px" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w160" alt="Foto do Instagram" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><h3>${esc(o.nome||'@'+(o.u||''))}</h3>${o.u?`<a href="https://instagram.com/${ig}" target="_blank" rel="noopener">@${esc(o.u)} ↗</a>`:''}</div></div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
   <div class="fbt">${(o.badges||[]).join('')}</div>
-  <div class="ac" style="margin:10px 0 4px">${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${o.u?`<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a>`:''}${o.g?'<button type="button" class="ab" id="ficha-ab">Assumir</button>':''}</div>
-  ${ct.dono||ct.etapa?`<p class="fvz">Lead Center: ${[ct.dono,ct.etapa].filter(Boolean).map(esc).join(' · ')}</p>`:''}
+  <div class="ac" style="margin:10px 0 4px">${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(o.nome||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${o.u?`<a class="ab" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${ig}" target="_blank" rel="noopener">Direct</a>`:''}${o.g?'<button type="button" class="ab" id="ficha-ab">Assumir</button>':''}</div>
+  ${(t=>`<p class="fvz" id="f-lc"${t?'':' hidden'}>${esc(t)}</p>`)(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct):(ct.dono||ct.etapa?'Lead Center: '+[ct.dono,ct.etapa].filter(Boolean).join(' · '):''))}
   ${r?`<h4>Reunião</h4>${linF('Situação',r.sit)}${linF('Data',r.d)}${linF('Closer',r.c)}${r.vl?linF('Valor da compra',brl(r.vl)):''}${linF('Produto',r.p)}${r.g?linF('Gravação',`<a href="${esc(r.g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''}) ↗</a>`):''}`:''}
   ${(o.secoes||[]).map(([t,ls])=>{const h=ls.map(([k,v])=>linF(k,v)).join('');return h?`<h4>${esc(t)}</h4>${h}`:''}).join('')}
   ${o.extra||''}</div>`;
-  m.hidden=false;fichaPinta();
+  m.hidden=false;fichaCt=ct;fichaPinta();
 }
 // 🙋 Assumiu também na ficha: quem leu o perfil e mandou o direct marca dali mesmo
-const fichaPinta=()=>{const b=document.getElementById('ficha-ab');if(!b||!fichaG||b.disabled)return;const c=PV.de(fichaG);b.textContent=PV.rotDe(fichaG);b.classList.toggle('ok',!!c&&c.q===PV.eu());b.classList.toggle('lk',!!c&&c.q!==PV.eu())};
+// 09/12/2026 (auditoria): a linha "Lead Center: dono · etapa" da ficha vem ao vivo do robô (PV.lcLinha), igual ao card e às outras fichas (antes era a do build)
+let fichaCt=null;
+const fichaPinta=()=>{try{const p=document.getElementById('f-lc');if(p&&fichaCt&&PV.lcLinha){const t=PV.lcLinha(fichaCt);p.textContent=t;p.hidden=!t}}catch(e){}
+  const b=document.getElementById('ficha-ab');if(!b||!fichaG||b.disabled)return;const c=PV.de(fichaG);b.textContent=PV.rotDe(fichaG);b.classList.toggle('ok',!!c&&c.q===PV.eu());b.classList.toggle('lk',!!c&&c.q!==PV.eu())};
 window.addEventListener('pv',fichaPinta);
 
 const P=D.posts,G=D.pessoas;
@@ -350,10 +353,12 @@ const ehQuente=g=>{if(g.e[6]||g.e[8]||g.jr||g.tst)return false;if(/sem disp/i.te
 // 📞 fila do SDR: tem formulário e ainda não comprou · 💬 fila do social selling: sem formulário (abordar no direct)
 const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso perfil e ainda não marcaram reunião',f:ehQuente},sdr:{t:'Fila do SDR',d:'tem formulário e ainda não marcou reunião: chamar no WhatsApp pelo Lead Center',f:g=>(g.e[2]||g.old)&&!g.e[6]&&!g.e[8]&&!g.jr&&!g.tst},
   ss:{t:'Fila do social selling',d:'sem formulário: abordar pelo direct do Instagram',f:g=>!g.e[2]&&!g.old&&!g.fo&&!g.tst&&!g.jr&&!g.e[6]&&!g.e[8]}};   // fora quem já é aluno, já marcou ou já comprou
+function fgsPinta(){const k=S.et,base=S._base||[];
+  document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('')}
 function lista(){
   const k=S.et,i=IX[k],fl=FILA[k];if(i==null&&!fl)return;
   const base=GV.filter(g=>fl?fl.f(g):g.e[i]);
-  document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
+  S._base=base;fgsPinta();
   const b=S.busca.trim().toLowerCase();
   let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n).toLowerCase().includes(b)});
   const ord={A:0,B:1,C:2,D:3};
@@ -421,7 +426,7 @@ try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').o
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
 render();
 const m=location.hash.match(/^#etapa-([a-z]+)$/);if(m)abrir(m[1]);
-window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render()}catch(e){}});
+window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô
 window.addEventListener('storage',e=>{if(e.key==='funilChamei'){try{chamei=JSON.parse(e.newValue||'{}')}catch(x){}render();if(S.et)lista()}});
 }
 </script>
