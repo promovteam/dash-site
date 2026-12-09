@@ -1309,8 +1309,22 @@ function notiChecaAgenda(){const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'
     if(!a&&!notiVisto('m'+id))notiMostra({id:'m'+id,cor:'#b48cff',tit:'📅 Reunião marcada',nome:esc(nm),u:sd?'marcou: '+esc(sd):'',g:[['🗓 Quando',dt],['🧑‍💼 Closer',cl],['🎯 Tipo',agTipo(x.e.title)],['📞 SDR',sd]].filter(y=>y[1]),ms:60000,ptit:'📅 Reunião marcada: '+nm,pbody:dt+(cl?' com '+cl:'')+(sd?' · marcou: '+sd:'')});
     else if(a&&x.v&&!a.v&&!notiVisto('v'+id))notiMostra({id:'v'+id,cor:'#ffd166',tit:'💰 Venda!',nome:esc(nm),u:cl?esc(cl)+' vendeu':'',g:[['🧑‍💼 Closer',cl],['📞 SDR',sd],['✅ Status',x.st],['🗓 Reunião',dt]].filter(y=>y[1]),ms:90000,som:()=>{try{tvSirene()}catch(e){tvSino()}},ptit:'💰 Venda! '+nm,pbody:(cl?cl+' vendeu':'Venda')+(sd?' · SDR '+sd:'')})});
   NOTI.ag=agora}
+// ⏰ 09/12/2026 (pedido: "onde avisa quando tiver que entrar em contato novamente?"): na hora do contato agendado aparece o aviso (e no computador, se liberado),
+// só para quem agendou. Atrasados de antes de abrir o painel viram 1 aviso só com a quantidade (uma vez por dia).
+function agcAbreX(x){const p=leadDe(x);fichaAbrir({lead:p&&(p.u||PV.t8(p))?p:null,u:(p&&p.u)||(String(x.k||'').startsWith('@')?x.k.slice(1):''),nome:(p&&(p.n||(p.u?'@'+p.u:'')))||x.nm||'Lead',ct:p?p.ct:(x.t?{w:x.t}:null),reu:p?reuInfo(p.rv):null,badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],aba:'ativ',secoes:[]})}
+function notiChecaAgendados(){const eu=PV.eu();if(!eu||eu==='Admin'||!PV.agendados)return;const L=PV.agendados(eu),ag=Date.now();
+  const novos=L.filter(x=>x.ms&&x.ms<=ag),ini=NOTI.agc0||(NOTI.agc0=ag);
+  const velhos=novos.filter(x=>x.ms<ini-6e4),dia=new Date().toISOString().slice(0,10);
+  if(velhos.length&&!notiVisto('agcv'+eu+dia)){notiMostra({id:'agcv'+dia,cor:'#ff6b6b',tit:'⏰ Contatos atrasados',nome:`${velhos.length} ${velhos.length===1?'contato agendado passou da hora':'contatos agendados passaram da hora'}`,u:'veja em 📅 Contatos agendados, no topo da Pré-venda',g:[],a:`<button type="button" data-ntg="1">📅 Ver a lista</button>`,ptit:'⏰ '+velhos.length+' contatos atrasados',pbody:'Veja em Contatos agendados'});
+    const el=notiCaixa().querySelector('[data-ntg]');if(el)el.onclick=()=>{window.__agcO=true;const d=document.getElementById('agcd');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'})}}}
+  novos.filter(x=>x.ms>=ini-6e4).forEach(x=>{if(notiVisto('agc'+x.i))return;const p=leadDe(x),nm=(p&&(p.n||(p.u?'@'+p.u:'')))||x.nm||'Lead',w=(p&&p.ct&&p.ct.w)||'';
+    notiMostra({id:'agc'+x.i,cor:'#ffd166',tit:'⏰ Hora de entrar em contato',nome:esc(nm)+(p&&p.no?`<i>${esc(p.no)}</i>`:''),u:'agendado para '+new Date(x.ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),
+      g:[['📝 Última atividade',[x.tp,x.rs].filter(Boolean).join(' · ')],['💬 Anotação',x.tx]].filter(y=>y[1]),
+      a:`<button type="button" class="lc" data-nto="1">📝 Abrir a ficha</button>${w?`<a class="wa" href="https://wa.me/${esc(w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}`,
+      ptit:'⏰ Hora de falar com '+nm,pbody:[x.tp,x.tx].filter(Boolean).join(' · ')||'Contato agendado'});
+    const el=notiCaixa().querySelector('[data-nto]');if(el){el.removeAttribute('data-nto');el.onclick=()=>agcAbreX(x)}})}
 window.__notiTeste=()=>{const p=P.find(x=>x.org&&x.inv)||P[0];notiLead(p)};
-if(!TV.on){setInterval(()=>{if(document.hidden&&window.top===window)return;try{notiChecaLeads()}catch(e){console.error(e)}try{notiChecaAgenda()}catch(e){console.error(e)}},5000);
+if(!TV.on){setInterval(()=>{if(document.hidden&&window.top===window)return;try{notiChecaLeads()}catch(e){console.error(e)}try{notiChecaAgenda()}catch(e){console.error(e)}try{notiChecaAgendados()}catch(e){console.error(e)}},5000);
   setTimeout(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(agBuscar)},4000);
   setInterval(()=>{if(!M.gas)return;const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(w=>{if(AGX.busca[w]||!AGX.cache[w])return;
     fetch(M.gas+'?action=getCalendarEvents&weekStart='+w+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(x=>{if(x&&x.success){AGX.cache[w]=x;if(w===AGX.wk&&!document.getElementById('ag-sec').hidden)try{agDesenha()}catch(e){}}}).catch(()=>{})})},90000)}   // 09/12/2026 (auditoria): a agenda na tela acompanha a busca de 90 s
