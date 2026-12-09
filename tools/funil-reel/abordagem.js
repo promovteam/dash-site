@@ -339,5 +339,21 @@ const PV=(()=>{
   // 09/12/2026: mensagens do lead no Lead Center (ação pvMensagens do robô), para conferir quem falou por último
   function msgs(c,cb){const a=acesso&&acesso();if(!a||!c){cb(null);return}jsonp({action:'pvMensagens',n:a.n,s:a.s,c},d=>cb(d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null))}
   const ativ=()=>todas().sort((a,b)=>(b.em||'').localeCompare(a.em||''));
-  return {ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  // 🚫 09/12/2026 (pedido: "botão para os SDRs desqualificarem e etc"): botões diretos na ficha (desqualificar, liberar, transferir, mais tempo), sem abrir o menu de opções
+  const REG=[];
+  function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Carregando a lista do robô… tente de novo em instantes.');return}const c=de(o);
+    if(!c){if(k==='dq'){if(a.n==='Admin'){alert('O lead está livre. Para desqualificar, entre com o seu nome (ou assuma e use Desqualificar).');return}dqLivre(b,o)}else cliqueO(b,o);return}
+    if(k==='mt'){if(c.q===a.n&&!c.pm)menuTempo(b,o,a,c);else alert('Só quem está com o lead pede mais tempo.');return}
+    if(c.pm||(c.q!==a.n&&a.n!=='Admin')){cliqueO(b,o);return}
+    menu(b,o,c,a);const m=document.getElementById('pv-menu');if(!m)return;
+    if(k==='dq'){const d=m.querySelector('#pvm-dq');if(d)d.click()}
+    else if(k==='lib'){const l=m.querySelector('#pvm-lib');if(!l){m.remove();alert('Lead com reunião não pode ser liberado: ele fica com quem marcou.');return}if(confirm('Liberar este lead? Ele sai de você e fica livre para outra pessoa.'))l.click();else m.remove()}
+    else if(k==='tr'){const sl=m.querySelector('#pvm-para');if(sl)sl.focus()}}
+  function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';if(REG.length>3000)REG.length=0;const i=REG.push(o)-1,bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
+    if(!c)return a.n==='Admin'?'':bt('dq','🚫 Desqualificar','#ff8a8a');
+    if(c.pm)return '';
+    if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir')+bt('mt','⏳ Mais tempo');
+    return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir'):''}
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k)},true);
+  return {acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
