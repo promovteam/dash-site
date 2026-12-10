@@ -758,8 +758,10 @@ const itemB=v=>{const [g,i]=String(v).includes(':')?String(v).split(':'):['meus'
 function meusItens(q){const vis=new Set(),out=[],agora=Date.now();
   const pn=s=>String(s||'').toLowerCase().split(' ')[0];
   // lead que está com a pessoa pelo "Assumir", mais tempo aprovado ou transferência, mas que teve reunião com ela de closer: mostra a reunião
+  // ⚡ 10/12/2026 (pedido: "quando clico em um e outro trava"): as reuniões dessa pessoa como closer ficam num índice por telefone (antes varria a planilha inteira para cada lead)
+  const hq={};HIST.forEach(x=>{if(x.a.t&&x.a.a&&!x.a.pm&&x.a.c&&pn(x.a.c)===pn(q)){const v=hq[x.a.t];if(!v||(x.a.dt||'')>(v.a.dt||''))hq[x.a.t]=x}});
   PV.lista().filter(a=>a.q===q).forEach(a=>{const p=leadDe(a);if(a.t)vis.add(a.t);
-    const h=a.t?HIST.filter(x=>x.a.t===a.t&&x.a.a&&!x.a.pm&&x.a.c&&pn(x.a.c)===pn(q)).sort((x,y)=>(y.a.dt||'').localeCompare(x.a.dt||''))[0]:null;
+    const h=a.t?hq[a.t]||null:null;
     if(h){out.push(Object.assign({},h,{p:p||h.p,fim:PV.resta(a),pm:0,cl:1}));return}
     out.push({a,cat:a.o==='lead center'?'lc':'pn',ts:new Date(a.em).getTime()||0,p,fim:PV.resta(a),pm:0})});
   // compareceu e não comprou: o lead fica com o closer (como no robô e no botão), não com quem marcou; não conta duas vezes na carteira
@@ -1357,7 +1359,7 @@ function notiAssumidos(){let c;try{c=notiDoc().getElementById('noti')}catch(e){}
 window.addEventListener('pv',()=>{try{notiAssumidos()}catch(e){}});
 // 📨 10/12/2026 (pedido: "enviar o lead ... aqui por dentro com notificação"): quem recebe um lead transferido vê o aviso (e no computador, se liberado)
 function notiChecaEnviados(){const eu=PV.eu();if(!eu||eu==='Admin')return;const ag=Date.now(),ini=NOTI.env0||(NOTI.env0=ag);
-  PV.lista().filter(a=>a.q===eu&&/^transferido por/i.test(a.o||'')).forEach(a=>{const t=new Date(a.em).getTime()||0;if(!t||ag-t>864e5)return;if(t<ini-2*36e5)return;const id='env'+(a.t||a.k||a.c)+'|'+a.em;if(notiVisto(id))return;
+  PV.lista().filter(a=>a.q===eu&&/^transferido por/i.test(a.o||'')).forEach(a=>{const t=new Date(a.em).getTime()||0;if(!t||ag-t>864e5)return;   /* 10/12/2026: os enviados nas últimas 24 h também viram aviso (uma vez) */const id='env'+(a.t||a.k||a.c)+'|'+a.em;if(notiVisto(id))return;
     const de=(String(a.o).match(/transferido por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4));
     notiMostra({id,cor:'#6cb6ff',tit:'📨 Lead enviado para você',nome:esc(nm),u:de?'enviado por '+esc(de.trim()):'',g:[],a:'<button type="button" class="lc" data-nte="1">📝 Abrir a ficha</button>',ptit:'📨 Lead enviado para você: '+nm,pbody:de?'Enviado por '+de.trim():'Novo lead para você'});
     const el=notiCaixa().querySelector('[data-nte]');if(el){el.removeAttribute('data-nte');el.onclick=()=>{try{notiVer()}catch(e){}agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm})}}})}
@@ -1767,7 +1769,8 @@ const GIC={ab:'hand',lc:'chat',rc:'swap',rm:'cal',cl:'users',fx:'check',marq:'ca
 let _rm=null;
 function donoRm(){if(_rm)return _rm;_rm={};Object.keys(M.papeis||{}).forEach(q=>meusItens(q).forEach(x=>{if(x.cat==='rm'&&x.a.t&&!_rm[x.a.t])_rm[x.a.t]={q,fim:x.fim}}));return _rm}
 function quemTem(x){const p=x.p,t=x.a.t||(p?PV.t8(p):''),c=(x.cat!=='rm'&&x.a.c)||(p?PV.cid(p):''),k=p&&p.u?'@'+p.u.toLowerCase():x.cat!=='rm'?x.a.k:'';
-  const a=PV.lista().find(z=>(t&&z.t===t)||(c&&z.c===c)||(k&&z.k===k));if(a)return {q:a.q,fim:PV.resta(a)};return (t&&donoRm()[t])||null}
+  const L=PV.lista();if(quemTem.L!==L||quemTem.n!==L.length){const ix={t:{},c:{},k:{}};L.forEach(z=>{if(z.t&&!ix.t[z.t])ix.t[z.t]=z;if(z.c&&!ix.c[z.c])ix.c[z.c]=z;if(z.k&&!ix.k[z.k])ix.k[z.k]=z});quemTem.L=L;quemTem.n=L.length;quemTem.ix=ix}   // ⚡ 10/12/2026: índice da lista do robô (antes procurava na lista inteira para cada lead)
+  const ix=quemTem.ix,a=(t&&ix.t[t])||(c&&ix.c[c])||(k&&ix.k[k]);if(a)return {q:a.q,fim:PV.resta(a)};return (t&&donoRm()[t])||null}
 const comDono=(x,g)=>{const h=quemTem(x);return Object.assign({},x,{_g:g},h?{dono:h.q===PV.eu()?'você':h.q,_q:h.q,fim:h.fim}:{dono:'',livre:1})};
 const eraDe=a=>(String(a.o||'').match(/era de (.+?)\)/)||[])[1]||'';
 // 🙋 com a pessoa agora (no prazo; soma = "No prazo agora" da Carteira) × 🤝 o que ela fez para outros (reuniões no período; passados e recuperados: agora)
