@@ -353,6 +353,9 @@ const PV=(()=>{
   const REG={};let RGN=0;
   function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Carregando a lista do robô… tente de novo em instantes.');return}const c=de(o);
     if(k==='env'){menuEnviarLead(b,o,a,c);return}
+    if(k==='cp'){const w=String((o.ct||{}).w||'').replace(/\D/g,''),lk=(o.ct||{}).lk,t8v=w.slice(-8);let pn='';try{pn=new URL('../funil-abordagem/#lead='+(t8v.length===8?'t:'+t8v:o.u?'u:'+encodeURIComponent(o.u):''),location.href).href}catch(e){}
+      const tx=['Lead: '+(o.n||o.nome||'')+(o.u?' (@'+o.u+')':''),w?'WhatsApp: https://wa.me/'+(w.length>11?w:'55'+w):'',o.u?'Instagram: https://instagram.com/'+o.u:'',lk?'Lead Center: '+(/^https?:/.test(lk)?lk:'https://leads.legado.club/ir'+lk):'',/lead=./.test(pn)?'Ficha no painel: '+pn:'',c?'Com: '+c.q:'Livre'].filter(Boolean).join('\n');
+      const ok=()=>aviso('📋 Dados do lead copiados. É só colar.');try{navigator.clipboard.writeText(tx).then(ok,()=>{prompt('Copie os dados do lead:',tx)})}catch(e){prompt('Copie os dados do lead:',tx)}return}
     if(!c){if(k==='dq'){if(a.n==='Admin'){alert('O lead está livre. Para desqualificar, entre com o seu nome (ou assuma e use Desqualificar).');return}dqLivre(b,o)}else cliqueO(b,o);return}
     if(k==='mt'){if(c.q===a.n&&!c.pm)menuTempo(b,o,a,c);else alert('Só quem está com o lead pede mais tempo.');return}
     if(c.pm||(c.q!==a.n&&a.n!=='Admin')){cliqueO(b,o);return}
@@ -380,10 +383,10 @@ const PV=(()=>{
       const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}aviso('📨 Lead enviado para '+p+'. Ela recebe o aviso no painel.')}};
       if(c){enviar(b,o,a,{action:'pvTransferir',para:p});if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'O robô ainda não aceita enviar lead livre (falta instalar a versão nova). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
   function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';const i=++RGN;REG[i]=o;delete REG[i-3000];const bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
-    if(!c)return a.n==='Admin'?bt('env','📨 Enviar','#6cb6ff'):bt('dq','🚫 Desqualificar','#ff8a8a');
-    if(c.pm)return '';
-    if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff')+bt('mt','⏳ Mais tempo');
-    return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff'):''}
+    if(!c)return (a.n==='Admin'?bt('env','📨 Enviar','#6cb6ff'):bt('dq','🚫 Desqualificar','#ff8a8a'))+bt('cp','📋 Copiar dados');
+    if(c.pm)return bt('cp','📋 Copiar dados');
+    if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff')+bt('mt','⏳ Mais tempo')+bt('cp','📋 Copiar dados');
+    return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff')+bt('cp','📋 Copiar dados'):bt('cp','📋 Copiar dados')}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k);else alert('Esta ficha ficou velha: feche e abra de novo.')},true);
   return {acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
