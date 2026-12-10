@@ -352,6 +352,7 @@ const PV=(()=>{
   // 09/12/2026 (bug2): o índice só cresce e cada lead sai 3000 desenhos depois (antes REG.length=0 recomeçava do 0 e um botão desenhado antes agia em OUTRO lead)
   const REG={};let RGN=0;
   function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Carregando a lista do robô… tente de novo em instantes.');return}const c=de(o);
+    if(k==='env'){menuEnviarLead(b,o,a,c);return}
     if(!c){if(k==='dq'){if(a.n==='Admin'){alert('O lead está livre. Para desqualificar, entre com o seu nome (ou assuma e use Desqualificar).');return}dqLivre(b,o)}else cliqueO(b,o);return}
     if(k==='mt'){if(c.q===a.n&&!c.pm)menuTempo(b,o,a,c);else alert('Só quem está com o lead pede mais tempo.');return}
     if(c.pm||(c.q!==a.n&&a.n!=='Admin')){cliqueO(b,o);return}
@@ -359,11 +360,28 @@ const PV=(()=>{
     if(k==='dq'){const d=m.querySelector('#pvm-dq');if(d)d.click()}
     else if(k==='lib'){const l=m.querySelector('#pvm-lib');if(!l){m.remove();alert('Lead com reunião não pode ser liberado: ele fica com quem marcou.');return}if(confirm('Liberar este lead? Ele sai de você e fica livre para outra pessoa.'))l.click();else m.remove()}
     else if(k==='tr'){const sl=m.querySelector('#pvm-para');if(sl)sl.focus()}}
+  // 📨 10/12/2026 (pedido: "enviar o lead pelo WhatsApp e aqui por dentro com notificação"): escolhe a pessoa, escreve um recado e
+  // passa o lead pelo painel (pvTransferir: a pessoa recebe o aviso "📨 Lead enviado para você") e/ou manda o resumo pelo WhatsApp
+  function menuEnviarLead(b,o,a,c){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const es=t=>String(t||'').replace(/[<>&"]/g,'');
+    const nome=es(o.n||o.nome||(o.u?'@'+o.u:'este lead')),pode=!!c?(c.q===a.n||a.n==='Admin')&&!c.pm:a.n==='Admin';
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, deixe um recado.</p>
+      <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>!c||x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
+      <label>Recado (opcional)<textarea id="pvm-rec" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit" placeholder="Ex.: ele pediu para falar hoje à tarde"></textarea></label>
+      <div class="pvm-b">${pode?'<button type="button" class="ab ok" id="pvm-aqui">📲 Passar aqui (ela recebe o aviso)</button>':''}<button type="button" class="ab" id="pvm-wa" style="color:#3ddc97">💬 Mandar pelo WhatsApp</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>
+      <small>${pode?'"Passar aqui" muda o dono no painel e no Lead Center. ':''}"Mandar pelo WhatsApp" abre o WhatsApp com o resumo do lead para você escolher a conversa.</small></div>`;
+    document.body.appendChild(m);const fecha=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    const para=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return ''}return p},rec=()=>m.querySelector('#pvm-rec').value.trim();
+    const texto=p=>{const w=String((o.ct||{}).w||'').replace(/\D/g,''),lk=(o.ct||{}).lk,lc=lk?(/^https?:/.test(lk)?lk:'https://leads.legado.club/ir'+lk):'';
+      return ['📨 *Lead para você'+(p?', '+p.split(' ')[0]:'')+'*','👤 '+(o.n||o.nome||'')+(o.u?' (@'+o.u+')':''),w?'📞 wa.me/'+(w.length>11?w:'55'+w):'',o.u?'📸 instagram.com/'+o.u:'',lc?'💜 Lead Center: '+lc:'',rec()?'📝 '+rec():'','Enviado por '+a.n+' pelo painel da pré-venda'].filter(Boolean).join('\n')};
+    m.querySelector('#pvm-wa').onclick=()=>{const p=para();if(!p)return;window.open('https://wa.me/?text='+encodeURIComponent(texto(p)),'_blank','noopener');try{if(typeof registrar==='function')registrar(o,{tipo:'Anotação',texto:'Enviado pelo WhatsApp para '+p+(rec()?': '+rec():'')})}catch(e){}fecha();aviso('💬 WhatsApp aberto com o resumo do lead para '+p+'.')};
+    const aq=m.querySelector('#pvm-aqui');if(aq)aq.onclick=()=>{const p=para();if(!p)return;const r=rec();fecha();
+      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}aviso('📨 Lead enviado para '+p+'. Ela recebe o aviso no painel.')}};
+      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'O robô ainda não aceita enviar lead livre (falta instalar a versão nova). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
   function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';const i=++RGN;REG[i]=o;delete REG[i-3000];const bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
-    if(!c)return a.n==='Admin'?'':bt('dq','🚫 Desqualificar','#ff8a8a');
+    if(!c)return a.n==='Admin'?bt('env','📨 Enviar','#6cb6ff'):bt('dq','🚫 Desqualificar','#ff8a8a');
     if(c.pm)return '';
-    if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir')+bt('mt','⏳ Mais tempo');
-    return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('tr','↔️ Transferir'):''}
+    if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff')+bt('mt','⏳ Mais tempo');
+    return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#6cb6ff'):''}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k);else alert('Esta ficha ficou velha: feche e abra de novo.')},true);
   return {acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();

@@ -46,15 +46,17 @@ def posts_da_janela(F, mes, n):
     return posts
 
 
-def montar(F, mes, senha, n=3):
+def montar(F, mes, senha, n=3, so_ss=False):
+    # 10/12/2026 (pedido: "todos os meses" na aba Social selling): so_ss=True monta só funil-ss/ com a janela inteira (sem reescrever as páginas dos posts nem funil-mes/)
     ms = meses_da_janela(mes, n)
     posts = posts_da_janela(F, mes, n)
+    if so_ss: ms = [m for m in ms if any(mes_do(p) == m for p in posts)] or ms
     F['painel'] = set(B.cod_post(p['Post']) for p in posts)
     resumo, pessoas, mudaram = [], {}, 0
     for i, p in enumerate(posts):
         cod = p['Post'].rstrip('/').split('/')[-1]
         D = B.montar_post(F, cod)
-        if B.escrever(D, os.path.join(RAIZ, cod, 'index.html'), senha): mudaram += 1
+        if not so_ss and B.escrever(D, os.path.join(RAIZ, cod, 'index.html'), senha): mudaram += 1
         for r in D['reel']:
             e = estado(r)
             l = r.get('l')
@@ -115,9 +117,15 @@ def montar(F, mes, senha, n=3):
         if not g['fd']: g['fd'] = f.get('quando') or ''
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
+    if so_ss:
+        B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
+        print('social selling: %d meses, %d posts, %d pessoas' % (len(ms), len(posts), len(out['pessoas'])))
+        return None
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
-    B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')   # 10/12/2026: aba Social selling (mesmos dados, outra visão)
+    B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')   # 10/12/2026: aba Social selling com a mesma janela (todos os meses deixava o build com mais de 20 min)
     G = out['pessoas']
     resumo_p = {'pessoas': len(G), 'mql': sum(1 for g in G if any((b >> 4) & 1 for _, b in g['p'])), 'vend': sum(1 for g in G if any((b >> 8) & 1 for _, b in g['p']))}
+    _bo = lambda g: __import__('functools').reduce(lambda x, y: x | y, [b for _, b in g['p']], 0)
+    resumo_p['pal'] = sum(1 for g in G if _bo(g) & 2); resumo_p['ssf'] = sum(1 for g in G if _bo(g) & 2 and not _bo(g) & 4 and not g.get('old') and not g.get('fo'))   # 10/12/2026: cartão do Social selling na entrada
     print('meses %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % ('/'.join(ms), len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
     return resumo_p
