@@ -116,6 +116,7 @@ def montar(F, mes, senha, n=3):
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     novo = B.escrever(out, os.path.join(RAIZ, 'index.html'), senha, template='template_mes.html')
+    B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')   # 10/12/2026: aba Social selling (mesmos dados, outra visão)
     G = out['pessoas']
     resumo_p = {'pessoas': len(G), 'mql': sum(1 for g in G if any((b >> 4) & 1 for _, b in g['p'])), 'vend': sum(1 for g in G if any((b >> 8) & 1 for _, b in g['p']))}
     print('meses %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % ('/'.join(ms), len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
