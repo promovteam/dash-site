@@ -1361,6 +1361,12 @@ function notiChecaEnviados(){const eu=PV.eu();if(!eu||eu==='Admin')return;const 
     const de=(String(a.o).match(/transferido por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4));
     notiMostra({id,cor:'#6cb6ff',tit:'📨 Lead enviado para você',nome:esc(nm),u:de?'enviado por '+esc(de.trim()):'',g:[],a:'<button type="button" class="lc" data-nte="1">📝 Abrir a ficha</button>',ptit:'📨 Lead enviado para você: '+nm,pbody:de?'Enviado por '+de.trim():'Novo lead para você'});
     const el=notiCaixa().querySelector('[data-nte]');if(el){el.removeAttribute('data-nte');el.onclick=()=>{try{notiVer()}catch(e){}agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm})}}})}
+// 🔗 10/12/2026 (pedido: "tem que ir com o link do lead dentro do dash"): funil-abordagem/#lead=t:12345678 (final do telefone) ou #lead=u:arroba abre a ficha do lead
+function abreLeadHash(){const m=String(location.hash).match(/lead=([tu]):([^&]+)/);if(!m)return;const v=decodeURIComponent(m[2]).toLowerCase();
+  const p=m[1]==='t'?(IDX['t'+v.replace(/\D/g,'').slice(-8)]!=null?P[IDX['t'+v.replace(/\D/g,'').slice(-8)]]:null):P.find(x=>String(x.u||'').toLowerCase()===v.replace(/^@/,''));
+  if(!p){try{PV&&setTimeout(()=>alert('Este lead não está mais na base do painel (pode ter saído do período).'),300)}catch(e){}return}
+  fichaAbrir({lead:p.u||PV.t8(p)?p:null,u:p.u,nome:p.n,ct:p.ct,reu:reuInfo(p.rv),badges:p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],secoes:[['Lead',[['Origem',p.org],['Formulário',p.fd],['Investimento',p.inv],['Renda',p.rd]]]]});try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+setTimeout(()=>{try{abreLeadHash()}catch(e){console.error(e)}},1200);window.addEventListener('hashchange',()=>{try{abreLeadHash()}catch(e){}});
 window.__notiTeste=()=>{const p=P.find(x=>x.org&&x.inv)||P[0];notiLead(p)};
 if(!TV.on){setInterval(()=>{if(document.hidden&&window.top===window)return;try{notiChecaLeads()}catch(e){console.error(e)}try{notiChecaAgenda()}catch(e){console.error(e)}try{notiChecaAgendados()}catch(e){console.error(e)}try{notiChecaEnviados()}catch(e){console.error(e)}},5000);
   setTimeout(()=>{const h=new Date(),w0=agISO(agSeg(h)),d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7);[w0,agISO(d)].forEach(agBuscar)},4000);
@@ -1420,8 +1426,11 @@ const SAIU=/^luan/i,LU={f:'todos',n:24};
 function luDe(){return P.filter(p=>!p.so&&!p.jr&&p.ct&&SAIU.test(String(((PV.lcDe&&PV.lcDe(p))||p.ct).dono||''))&&!PV.de(p))   /* 09/12/2026 (auditoria): dono no Lead Center ao vivo (robô); o do build fica até 1 h atrasado */.sort((a,b)=>({A:0,B:1,C:2,D:3}[a.no]??9)-({A:0,B:1,C:2,D:3}[b.no]??9)||(b.fts||0)-(a.fts||0))}
 function luana(){const eu=PV.eu(),sec=document.getElementById('lu-sec');const T=luDe();sec.hidden=MV()||!(eu==='Admin'||temPre(eu))||!T.length/* 09/12/2026 (bug): aparecia no alto da 💰 Venda do Admin */;if(sec.hidden)return;
   const F={todos:['Todos',()=>1],A:['Faixa A',p=>p.no==='A'],B:['Faixa B',p=>p.no==='B'],resp:['💬 Escreveram e ninguém respondeu',p=>{const r=PV.respC(PV.cid(p));return r&&r[0]&&(!r[1]||r[0]>=r[1])}]};
+  /* 10/12/2026 (pedido: "tenha filtro de valor"): quanto pode investir, do maior para o menor */
+  {const vs=[...new Set(T.map(p=>p.inv).filter(Boolean))],num=v=>{const m=String(v).replace(/\./g,'').match(/\d+/g);return m?Math.max(...m.map(Number))*(/mil/i.test(v)&&Math.max(...m.map(Number))<100?1000:1):0};vs.sort((a,b)=>num(b)-num(a)).forEach(v=>{F['v:'+v]=['💰 '+v,p=>p.inv===v]})}
+  if(!F[LU.f])LU.f='todos';
   const L=T.filter(F[LU.f][1]);
-  document.getElementById('lu-f').innerHTML=Object.entries(F).map(([k,[t,f]])=>`<button type="button" class="chip${LU.f===k?' on':''}" data-luf="${k}">${t} <small>${T.filter(f).length}</small></button>`).join('');
+  document.getElementById('lu-f').innerHTML=Object.entries(F).map(([k,[t,f]])=>`<button type="button" class="chip${LU.f===k?' on':''}" data-luf="${esc(k)}">${t} <small>${T.filter(f).length}</small></button>`).join('');
   document.getElementById('lu-sub').textContent=`${T.length} ${T.length===1?'lead era':'leads eram'} da Luana (saiu do time) e ${T.length===1?'está livre':'estão livres'}. Toque em 🙋 Assumir: o lead passa para você e muda no Lead Center. Faixa A primeiro.`;
   const X=L.slice(0,LU.n).map(p=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:(p.fts||0)*1000}));window._fxL=Object.assign(window._fxL||{},{lu:X});
   document.getElementById('lu').innerHTML=X.map((x,ix)=>{const p=x.p,r=PV.respC(PV.cid(p)),t=[`<span class="t st-sem">👋 era da Luana${p.fd?' · chegou '+esc(p.fd):''}</span>`];

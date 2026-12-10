@@ -454,3 +454,31 @@ if(!window.__atv){window.__atv=1;
 function agcLista(L,nome,quem){atvCss();if(!L.length)return '<p class="pf-vz">Nenhum contato agendado. Na ficha do lead, em 📝 Atividades, use "Agendar próximo contato".</p>';
   const G=[['atrasado','🔴 Atrasados','late'],['hoje','🟡 Hoje','hoje'],['futuro','🗓️ Próximos','fut']];
   return `<div class="agc-l">${G.map(([k,t,c])=>{const I=L.map((x,i)=>[x,i]).filter(([x])=>x.st===k);return I.length?`<div class="agc-g ${c}">${t} (${I.length})</div>`+I.map(([x,i])=>`<button type="button" class="agc-i${k==='atrasado'?' late':''}" data-agc="${i}">${atvIc(x.tp)[1]}<b>${esc(nome(x))}</b><small>📅 ${esc(atvDt(x.ms))}${quem?' · '+esc(String(x.q).split(' ')[0]):''}${x.rs?' · '+esc(x.rs):''}</small></button>`).join(''):''}).join('')}</div>`}
+// 🔻 10/12/2026 (pedido: "que os funis sejam completos assim ... todos eles"): funil completo — etapa e explicação à esquerda, número no meio,
+// "↓ X% do passo anterior" (ou uma nota) à direita. No celular (tela estreita) fica o funil compacto, com a % ao lado.
+const FUN_DESC={com:'pessoas que comentaram qualquer coisa nos posts',pal:'comentaram a palavra do diagnóstico nos posts',tod:'todas as pessoas do período (com formulário ou só no Instagram)',
+  ini:'deixou nome e WhatsApp',comp:'respondeu a pesquisa até o fim',mql:'marcou algum investimento',ht:'perfil HT: R$ 2–4 mil por mês',marc:'tem reunião na planilha depois de chegar',
+  real:'o dia da reunião chegou e o resultado foi lançado',apar:'vendido, não vendido, entrada, bloqueio ou estorno',vend:'pagou tudo · status Vendido',
+  ss_sem:'pediram a análise e não mandaram o formulário',ss_ab:'alguém do time assumiu para chamar no direct',ss_resp:'escreveram de volta depois da abordagem',
+  ss_dreu:'abordados no direct que marcaram reunião',ss_dapar:'abordados que foram à reunião',ss_dvend:'abordados que compraram'};
+function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.getElementById(alvo):alvo;if(!el)return;const id=(el.id||'f')+'g';
+  const esc2=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),f=n=>Number(n||0).toLocaleString('pt-BR');
+  const dk=(h,a)=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return `rgb(${Math.round((n>>16&255)*a)},${Math.round((n>>8&255)*a)},${Math.round((n&255)*a)})`};
+  const cmp=(el.clientWidth||innerWidth)<700,W=cmp?520:1000,cx=W/2,n=cam.length,hh=cmp?62:56,gap=cmp?18:14,topo=20,wTop=cmp?400:440,wBot=cmp?200:220;
+  const quebra=(t,m)=>{const ws=String(t||'').split(' '),L=[''];ws.forEach(w=>{if((L[L.length-1]+' '+w).trim().length>m)L.push(w);else L[L.length-1]=(L[L.length-1]+' '+w).trim()});return L.filter(Boolean).slice(0,2)};
+  let defs='',g='';
+  cam.forEach((x,i)=>{const w1=wTop-(wTop-wBot)*i/Math.max(1,n-1),w2=wTop-(wTop-wBot)*(i+.85)/Math.max(1,n-1),y=topo+i*(hh+gap),ry1=w1*.045,ry2=w2*.045,co=x.co||'#3ddc97';
+    defs+=`<linearGradient id="${id}${i}" x1="0" x2="1"><stop offset="0" stop-color="${dk(co,.38)}"/><stop offset=".38" stop-color="${co}"/><stop offset=".62" stop-color="${co}" stop-opacity=".85"/><stop offset="1" stop-color="${dk(co,.3)}"/></linearGradient>`;
+    const lado=`M${cx-w1/2} ${y} L${cx-w2/2} ${y+hh} A${w2/2} ${ry2} 0 0 0 ${cx+w2/2} ${y+hh} L${cx+w1/2} ${y} A${w1/2} ${ry1} 0 0 1 ${cx-w1/2} ${y} Z`;
+    const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?Math.round(x.n/prev*100):null),ym=y+hh/2+ry1/2;
+    let lados='';
+    if(!cmp){const xl=cx-w1/2-26,xr=cx+w1/2+26,d=quebra(x.desc!=null?x.desc:FUN_DESC[x.k],40);
+      lados=`<line x1="${xl+8}" y1="${ym}" x2="${cx-(w1+w2)/4+6}" y2="${ym}" stroke="${co}" stroke-opacity=".35"/><circle cx="${xl+8}" cy="${ym}" r="3.5" fill="${co}"/>
+        <text x="${xl-6}" y="${ym-(d.length?6:-5)}" text-anchor="end" font-size="16" font-weight="800" fill="#eef4f2">${esc2(x.rot)}</text>${d.map((t,j)=>`<text x="${xl-6}" y="${ym+12+j*15}" text-anchor="end" font-size="12.5" fill="#93a39e">${esc2(t)}</text>`).join('')}
+        <line x1="${cx+(w1+w2)/4-6}" y1="${ym}" x2="${xr-8}" y2="${ym}" stroke="${co}" stroke-opacity=".35"/><circle cx="${xr-8}" cy="${ym}" r="3.5" fill="${co}"/>
+        ${x.nota?quebra(x.nota,34).map((t,j)=>`<text x="${xr+4}" y="${ym-4+j*15}" font-size="${j?12.5:14}" font-weight="${j?400:700}" fill="${j?'#93a39e':'#cfd8d5'}">${esc2(t)}</text>`).join(''):pc!=null?`<text x="${xr+4}" y="${ym+1}" font-size="18" font-weight="800" fill="${co}">↓ ${pc}%</text><text x="${xr+4}" y="${ym+17}" font-size="12.5" fill="#93a39e">${esc2(x.pcTxt||'do passo anterior')}</text>`:''}`}
+    else if(pc!=null)lados=`<text x="${cx-w1/2-10}" y="${ym+6}" text-anchor="end" font-size="17" font-weight="800" fill="${co}">${pc}%</text>`;
+    g+=`<g class="seg" ${o.attr?o.attr(x):`data-e="${esc2(x.k)}"`} role="button" tabindex="0"><title>${esc2(x.rot)}: ${f(x.n)}</title><ellipse cx="${cx}" cy="${y+hh+7}" rx="${w2/2}" ry="${ry2+3}" fill="#000" opacity=".55"/><path class="lado" d="${lado}" fill="url(#${id}${i})" stroke="${co}" stroke-opacity=".7"/><ellipse cx="${cx}" cy="${y}" rx="${w1/2}" ry="${ry1}" fill="${dk(co,.22)}" stroke="${co}" stroke-width="1.8"/>
+      <text x="${cx}" y="${y+ry1+(cmp?27:30)}" text-anchor="middle" font-size="${cmp?28:26}" font-weight="800" fill="#0b0d0c">${f(x.n)}</text>${cmp?`<text x="${cx}" y="${y+ry1+43}" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="1.2" fill="#151a18">${esc2(String(x.rot).toUpperCase())}</text>`:''}${lados}</g>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${topo+n*(hh+gap)+10}" role="img" aria-label="${esc2(o.titulo||'Funil')}" style="width:100%;height:auto;overflow:visible"><defs>${defs}</defs>${g}</svg>`;
+  if(!funilRico._rs){funilRico._rs=1;let tw=innerWidth<640;addEventListener('resize',()=>{const nw=innerWidth<640;if(nw!==tw){tw=nw;try{window.dispatchEvent(new Event('funil-tela'))}catch(e){}}})}}
