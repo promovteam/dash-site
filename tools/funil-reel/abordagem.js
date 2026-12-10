@@ -214,7 +214,7 @@ const PV=(()=>{
       avisa()})}
   // menu de quem assumiu (ou do Admin): transferir para alguém do time ou liberar
   const TIME=__TIME__;
-  const MOT=['Sem interesse','Sem dinheiro agora','Não é o perfil','Número errado','Não responde','Já é aluno','Outro'];
+  const MOT=['Perdido','Sem interesse','Sem dinheiro agora','Não é o perfil','Número errado','Não responde','Já é aluno','Outro'];   // 10/12/2026: "colocar como perdido"
   function menu(b,o,c,a){
     document.getElementById('pv-menu')?.remove();
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
