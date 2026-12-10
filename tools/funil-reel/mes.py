@@ -50,7 +50,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
     # 10/12/2026 (pedido: "todos os meses" na aba Social selling): so_ss=True monta só funil-ss/ com a janela inteira (sem reescrever as páginas dos posts nem funil-mes/)
     ms = meses_da_janela(mes, n)
     posts = posts_da_janela(F, mes, n)
-    if so_ss: ms = [m for m in ms if any(mes_do(p) == m for p in posts)] or ms
+    ms = [m for m in ms if any(mes_do(p) == m for p in posts)] or ms   # 10/12/2026: só os meses que têm post (com todos os meses, 2018 em diante)
     F['painel'] = set(B.cod_post(p['Post']) for p in posts)
     resumo, pessoas, mudaram = [], {}, 0
     for i, p in enumerate(posts):

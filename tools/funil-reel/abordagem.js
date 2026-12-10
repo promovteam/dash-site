@@ -363,8 +363,8 @@ const PV=(()=>{
   // 📨 10/12/2026 (pedido: "enviar o lead pelo WhatsApp e aqui por dentro com notificação"): escolhe a pessoa, escreve um recado e
   // passa o lead pelo painel (pvTransferir: a pessoa recebe o aviso "📨 Lead enviado para você") e/ou manda o resumo pelo WhatsApp
   function menuEnviarLead(b,o,a,c){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const es=t=>String(t||'').replace(/[<>&"]/g,'');
-    const nome=es(o.n||o.nome||(o.u?'@'+o.u:'este lead')),pode=!!c?(c.q===a.n||a.n==='Admin')&&!c.pm:a.n==='Admin';
-    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, deixe um recado.</p>
+    const nome=es(o.n||o.nome||(o.u?'@'+o.u:'este lead')),pode=!!c&&(c.q===a.n||a.n==='Admin')&&!c.pm;   /* lead livre: o robô instalado ainda não aceita (só pelo WhatsApp até a atualização) */
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, deixe um recado.${!c?' <b>Lead livre:</b> por enquanto só dá para mandar pelo WhatsApp (passar pelo painel depende da atualização do robô).':''}</p>
       <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>!c||x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
       <label>Recado (opcional)<textarea id="pvm-rec" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit" placeholder="Ex.: ele pediu para falar hoje à tarde"></textarea></label>
       <div class="pvm-b">${pode?'<button type="button" class="ab ok" id="pvm-aqui">📲 Passar aqui (ela recebe o aviso)</button>':''}<button type="button" class="ab" id="pvm-wa" style="color:#3ddc97">💬 Mandar pelo WhatsApp</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>

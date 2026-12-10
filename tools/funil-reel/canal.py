@@ -101,6 +101,9 @@ def montar(F, canal, mes, n, senha):
     reunião no mês e a ORIGEM do funil (inclusive de quem mandou o formulário antes; essas pessoas entram com "formulário antes")."""
     CRI = criativos() if canal == 'ads' else {}
     ms = Mm.meses_da_janela(mes, n)
+    if n > 24:   # 10/12/2026: todo o período começa no mês do primeiro formulário (sem meses vazios desde 2018)
+        _t = [float(f.get('ts') or 0) for f in F['leads'] if float(f.get('ts') or 0) > 1.5e9]
+        if _t: _m0 = datetime.fromtimestamp(min(_t), B.BRT).strftime('%Y-%m'); ms = [m for m in ms if m >= _m0] or ms
     R = RG.preparar(F)
     hoje = datetime.now(B.BRT).date().isoformat()
     grupos, gidx, out = [], {}, []

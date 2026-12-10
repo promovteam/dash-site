@@ -8,6 +8,7 @@ Os formulários vêm da base do site (a mesma leitura pública que o dash faz, e
 O resto vem da planilha do dash (abas IG Posts, IG Pedidos, Vendas e, se existirem, IG Comentarios Post e Status Leads).
 A senha nunca fica no repositório: vem da variável FUNIL_SENHA.
 """
+import functools
 import argparse, base64, csv, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -45,7 +46,10 @@ def aba(nome, cab0):
     return linhas
 
 
-def iso(t):
+def iso(t): return _iso_c(t if isinstance(t, (str, int, float, type(None))) else str(t))   # 10/12/2026: memorizado (o build com todos os meses chamava 140 mil vezes por post)
+def handle(v): return _handle_c(v if isinstance(v, (str, int, float, type(None))) else str(v))
+@functools.lru_cache(maxsize=None)
+def _iso_c(t):
     try:
         return datetime.strptime(str(t)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=timezone.utc)
     except Exception:
@@ -196,7 +200,8 @@ def sdr_nome(t):
     return t
 
 
-def handle(v):
+@functools.lru_cache(maxsize=None)
+def _handle_c(v):
     h = str(v or '').strip().lower()
     h = re.sub(r'^.*instagram\.com/', '', h)
     h = re.sub(r'^@+\s*', '', h)
@@ -416,12 +421,13 @@ def montar_post(F, codigo):
     # 3ª: pediu a análise e o @ do formulário é outro: ManyChat orgânico até 30 min depois. Junta todos os pares possíveis,
     # dá uma nota de evidência e liga do mais forte para o mais fraco (cada formulário e cada pessoa uma vez só).
     pares = []
+    import bisect   # 10/12/2026: só os formulários da janela de tempo de cada comentário (antes passava por todos os formulários para cada comentário; o build com todos os meses levava 20+ min)
+    _lt = sorted(((float(f.get('ts') or 0), i, f) for i, f in enumerate(leads)), key=lambda x: (x[0], x[1])); _lk = [x[0] for x in _lt]
     for c in ordem:
         if c['f'] or not c['t'] or not c['pal']: continue
         t0 = c['t'].timestamp(); u = c['u']
-        for f in leads:
-            ts = float(f.get('ts') or 0)
-            if not livre(f) or not (t0 - 120 <= ts <= t0 + 1800) or reservado(f, u): continue
+        for ts, _, f in _lt[bisect.bisect_left(_lk, t0 - 120):bisect.bisect_right(_lk, t0 + 1800)]:
+            if not livre(f) or reservado(f, u): continue
             if 'org' not in norm(f.get('origem_form')) or norm(f.get('utm_source')) != 'manychat': continue
             hf = handle(f.get('instagram')); tira = lambda h: re.sub(r'^(pastora?|pra?|dra?|psi|eu|sou|oficial|the|meu|minha|prof|profa)[._]?', '', h); ph = pref(tira(u), tira(hf))
             ws = [t for t in re.split(r'[^a-z]+', norm(f.get('nome'))) if len(t) >= 3]
@@ -629,11 +635,11 @@ def main():
     reel, pos = D['reel'], D['pos']
     print('reel %s: %d comentaristas (%d com formulário), %d possíveis, %s' % (a.post, len(reel), sum(1 for r in reel if r['l']), len(pos), 'atualizado' if mudou else 'sem mudança'))
     if a.mes:
-        rp = mes.montar(F, a.mes, senha, a.meses)
+        rp = mes.montar(F, a.mes, senha, 99)   # 10/12/2026 (pedido: "cadê todos os meses"): Comentários nos posts e Social selling com todos os meses (o build ficou ~7x mais rápido por post)
         import canal
-        r_ads = canal.montar(F, 'ads', a.mes, a.meses, senha)
-        r_bio = canal.montar(F, 'bio', a.mes, a.meses, senha)
-        r_todos = canal.montar(F, 'todos', a.mes, a.meses, senha)
+        r_ads = canal.montar(F, 'ads', a.mes, 99, senha)   # 10/12/2026: todo o período
+        r_bio = canal.montar(F, 'bio', a.mes, 99, senha)   # 10/12/2026: todo o período
+        r_todos = canal.montar(F, 'todos', a.mes, 99, senha)   # 10/12/2026: todo o período
         import eventos
         try: r_ev = eventos.montar(F, senha)
         except Exception as e: print('aviso: painel de eventos não gerado (%s)' % e); r_ev = None
