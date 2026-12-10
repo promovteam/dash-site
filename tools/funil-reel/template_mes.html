@@ -307,12 +307,15 @@ function topo(c){
 }
 function grade(){
   // 29/11/2026: a grade dos posts não depende do "Assumir": a conferência de 20 s não a refaz mais (custava ~7 s no celular e recarregava os vídeos abertos)
-  const gk=JSON.stringify([S.ms,S.tipo,S.ord]);if(gk===grade.k&&document.getElementById('grade').childElementCount)return;grade.k=gk;
+  const gk=JSON.stringify([S.ms,S.tipo,S.ord,grade.n]);if(gk===grade.k&&document.getElementById('grade').childElementCount)return;if(grade.k&&JSON.parse(grade.k).slice(0,3).join()!==[S.ms,S.tipo,S.ord].join())grade.n=24;grade.k=gk;
+  // ⚡ 10/12/2026 (pedido: "analise a performance da abertura e melhore"): com todo o período eram 728 posts desenhados de uma vez (~2,5 s e a página travava no celular); agora 24 por vez
+  const N=grade.n||(grade.n=24);
   const ops=[['','Todos'],['Reel','Reels'],['Carrossel','Carrosséis']],ords=[['data','Mais recentes'],['mql','Mais MQL'],['pal','Mais pedidos'],['coment','Mais comentários'],['cur','Mais curtidas'],['fat','💰 Mais faturamento']];   /* 10/12/2026: faturamento por post */
   document.getElementById('ord').innerHTML='<span>Tipo</span>'+ops.map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-t="${k}">${t}</button>`).join('')+'<span style="margin-left:8px">Ordem</span>'+ords.map(([k,t])=>`<button type="button" class="chip${S.ord===k?' on':''}" data-o="${k}">${t}</button>`).join('');
   let L=P.filter((p,i)=>vis(i)&&(!S.tipo||TIPO(p.tipo)===S.tipo));
   const v=p=>S.ord==='mql'?p.c.mql:S.ord==='pal'?p.c.pal:S.ord==='coment'?p.coment:S.ord==='cur'?p.cur:S.ord==='fat'?(p.c.fat||0):0;
   if(S.ord!=='data')L=[...L].sort((a,b)=>v(b)-v(a));
+  const TOT=L.length;L=L.slice(0,N);
   document.getElementById('grade').innerHTML=L.map(p=>{const rota=p.tipo==='VIDEO'?'reel':'p';
     return `<article class="pc"><div class="pm"><span class="tp">${TIPO(p.tipo)} · ${esc((p.data||'').slice(0,5))}</span><iframe data-src="https://www.instagram.com/${rota}/${esc(p.cod)}/embed/" title="${TIPO(p.tipo)} de ${esc(p.data)}" loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
       <div class="pb"><div class="pl">${esc(p.leg)}</div>
@@ -320,6 +323,7 @@ function grade(){
       <div class="gfun" aria-label="Funil do post">${(()=>{const st=[[p.c.com,'comentaram','#4dd4e6'],[p.c.pal,'pediram','#6ea8ff'],[p.c.mql,'MQL','#f6a350'],[p.c.marc,'agendou','#ffd166'],[p.c.apar,'apareceu','#b98aff'],[p.c.vend,'compras','#3ddc97']],l0=st[0][0]||1;
         return st.map(([v,tx,co],j)=>`<div class="gf"><span>${tx}</span><i><s style="width:${v?Math.max(2,Math.round(v/l0*100)):0}%;background:${co}"></s></i><b>${fmt(v)}</b><em>${j&&st[j-1][0]?Math.round(v/st[j-1][0]*100)+'%':''}</em></div>`).join('')})()}</div>
       <div class="gft"><div><b>${p.c.fat?brl(p.c.fat):'—'}</b><span>faturado</span></div><div><b style="color:var(--text)">${p.c.com?(p.c.vend/p.c.com*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—'}</b><span>comentou → compra</span></div><a class="gver" href="${PRE}${esc(p.cod)}/">Ver funil →</a></div></div></article>`}).join('');
+  if(TOT>N)document.getElementById('grade').insertAdjacentHTML('beforeend',`<button type="button" class="chip gmais" data-gmais="1" style="grid-column:1/-1;justify-self:center;padding:10px 18px">Mostrar mais ${Math.min(24,TOT-N)} posts (faltam ${fmt(TOT-N)})</button>`);
   // só carrega o vídeo quando o cartão aparece na tela
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const f=e.target;if(!f.src)f.src=f.dataset.src;io.unobserve(f)}}),{rootMargin:'300px'});
   document.querySelectorAll('.pm iframe').forEach(f=>io.observe(f));
@@ -432,7 +436,7 @@ function render(){
 }
 // 💬 10/12/2026 (pedido: "uma aba só de social selling: comentários da palavra que não preencheram o formulário, interações com o perfil, com um funil"):
 // funil-ss/ é esta página com meta.modo='ss'. Funil: comentaram → pediram (a palavra) → sem formulário → abordados → responderam → reunião → compareceram → compraram.
-function ssRender(c){const n=k=>GV.filter(FILA[k].f).length,q=GV.filter(g=>g.e[1]);
+function ssRender(c){const _m={},n=k=>_m[k]!=null?_m[k]:(_m[k]=GV.filter(FILA[k].f).length),   /* ⚡ 10/12/2026: cada contagem uma vez só */q=GV.filter(g=>g.e[1]);
   document.getElementById('h-tit').innerHTML='Social <em>selling</em>';document.querySelector('.cab .kick').textContent='PRÉ-VENDAS · SOCIAL SELLING · DIRECT DO INSTAGRAM';
   const cam=[{k:'com',rot:'INTERAGIRAM (COMENTARAM)',n:c.com},{k:'pal',rot:'COMENTARAM A PALAVRA',n:c.pal},{k:'ss_sem',rot:'NÃO PREENCHERAM',n:n('ss_sem'),co:'#f6a350'},{k:'ss_ab',rot:'ABORDADOS',n:n('ss_ab'),co:'#ffd166'},{k:'ss_resp',rot:'RESPONDERAM',n:n('ss_resp'),co:'#b98aff'},{k:'ss_dreu',rot:'MARCARAM REUNIÃO',n:n('ss_dreu'),co:'#6ea8ff'},{k:'ss_dapar',rot:'COMPARECERAM',n:n('ss_dapar'),co:'#4dd4e6'},{k:'ss_dvend',rot:'COMPRARAM',n:n('ss_dvend'),co:'#3ddc97'}];   // 10/12/2026 (pedido: "coloque a sequência do funil"): o caminho do direct até a venda   // o funil é o caminho do direct; reunião/compra de quem pediu fica no quadro abaixo (vem de todos os caminhos, não só do direct)
   funil(c,cam);
@@ -450,6 +454,7 @@ function ssRender(c){const n=k=>GV.filter(FILA[k].f).length,q=GV.filter(g=>g.e[1
    <div class="kpis" style="margin-top:10px"><button type="button" class="kpi" data-fila="ss_reu"><b>${fmt(n('ss_reu'))}</b><span>dos que pediram marcaram reunião</span></button><button type="button" class="kpi" data-fila="ss_apar"><b>${fmt(n('ss_apar'))}</b><span>compareceram</span></button><button type="button" class="kpi" data-fila="ss_vend"><b>${fmt(n('ss_vend'))}</b><span>compraram</span></button><div class="kpi"><b>${fat?brl(fat):'—'}</b><span>faturado</span></div></div>
    <p class="dica" style="margin-top:8px">Taxa da palavra: ${pc(c.pal,c.com)} de quem comenta pede a análise; ${pc(n('ss_sem'),c.pal)} de quem pede não preenche. Faturamento de quem comentou a palavra: ${fat?brl(fat):'—'}.</p></div>`;
 }
+document.addEventListener('click',e=>{if(e.target.closest('[data-gmais]')){grade.n=(grade.n||24)+24;grade();}});
 document.addEventListener('click',ev=>{
   const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
   if(ev.target.id==='fx'||ev.target.id==='ficha'){document.getElementById('ficha').hidden=true;return}
