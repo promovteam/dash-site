@@ -978,7 +978,7 @@ function caminhoAb(p){const t=PV.t8(p),u=p.u?'@'+String(p.u).toLowerCase():'',c=
 const DC={k:'toqueDC',vis:null};
 const dcLigado=()=>{try{return localStorage.getItem(DC.k)!=='0'}catch(e){return true}};
 function dcCtx(){try{const A=window._dcA||(window._dcA=new (window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();return A}catch(e){return null}}
-addEventListener('pointerdown',()=>{if(dcLigado())dcCtx()},{once:true,capture:true});
+addEventListener('pointerdown',()=>{if(dcLigado()||nlLigado())dcCtx()},{once:true,capture:true});
 function dcToque(){try{const ag=Date.now(),u=+localStorage.getItem('toqueDCem')||0;if(ag-u<4000)return;localStorage.setItem('toqueDCem',ag)}catch(e){}   // um toque só, mesmo com Pré-venda e Venda abertas juntas
   const A=dcCtx();if(!A||A.state!=='running')return;const t0=A.currentTime+.05,mg=A.createGain();mg.gain.value=.22;const cp=A.createDynamicsCompressor();mg.connect(cp).connect(A.destination);
   for(let i=0;i<3;i++){const ini=t0+i*1.3,fim=ini+1.05;[853,960].forEach(f=>{const o=A.createOscillator(),g=A.createGain();o.type='square';o.frequency.value=f;
@@ -986,16 +986,25 @@ function dcToque(){try{const ag=Date.now(),u=+localStorage.getItem('toqueDCem')|
   try{navigator.vibrate&&navigator.vibrate([900,250,900,250,900])}catch(e){}}
 const dcQualif=p=>{if(!p)return false;if(p.mcp||/mcp/i.test(p.org||''))return true;if(Array.isArray(p.ev)&&p.ev[1])return true;   // comprou o MCP ou o ingresso
   const iv=String(p.inv||'').toLowerCase().replace(/\./g,'');const n=(iv.match(/\d+/)||[])[0];if(!n||!/mil/.test(iv))return false;return +n>=2&&+n<1000};   // investimento a partir de R$ 2 mil ("R$ 2–3 mil", "R$ 3–4 mil", "R$ 5 a 15 mil")
-function dcNovos(){if(!dcLigado())return;const L=novosDe('hoje'),ks=L.map(p=>PV.t8(p)||p.u||String(p.fts||''));
+// 🔔 11/12/2026 (pedido: "os leads normais podem ser o outro toque, de para desligar"): lead qualificado = alerta da Defesa Civil; os outros = um sino curto e suave,
+// cada um com o seu liga/desliga (neste aparelho)
+const nlLigado=()=>{try{return localStorage.getItem('toqueNormal')!=='0'}catch(e){return true}};
+function nlToque(){try{const ag=Date.now(),u=+localStorage.getItem('toqueNLem')||0;if(ag-u<4000)return;localStorage.setItem('toqueNLem',ag)}catch(e){}
+  const A=dcCtx();if(!A||A.state!=='running')return;const t0=A.currentTime+.05,mg=A.createGain();mg.gain.value=.16;mg.connect(A.destination);
+  [[880,0],[1318.5,.16]].forEach(([f,d])=>{[1,2.01,3.02].forEach((h,k)=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f*h;const v=[.5,.18,.08][k];
+    g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(v,t0+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d+1.2);o.connect(g).connect(mg);o.start(t0+d);o.stop(t0+d+1.3)})})}
+function dcNovos(){const q=dcLigado(),nl=nlLigado();if(!q&&!nl)return;const L=novosDe('hoje'),ks=L.map(p=>PV.t8(p)||p.u||String(p.fts||''));
   if(!DC.vis){DC.vis=new Set(ks);return}   // 1ª leitura: só guarda (não toca pelo que já estava lá)
-  // 11/12/2026 (pedido: "esse da defesa civil coloque para leads de 2 a 4 mil e leads do MCP e ingressos comprados"): só toca para os muito qualificados
-  const nv=L.filter((p,i)=>!DC.vis.has(ks[i])&&dcQualif(p));ks.forEach(k=>DC.vis.add(k));if(!nv.length)return;
-  const p=nv[0];dcToque();avisoTela(`🚨 ${nv.length>1?nv.length+' leads qualificados chegaram':'Lead qualificado chegou'}: ${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`)}
+  // 11/12/2026 (pedido: "esse da defesa civil coloque para leads de 2 a 4 mil e leads do MCP e ingressos comprados"): o alerta forte só para os muito qualificados
+  const nv=L.filter((p,i)=>!DC.vis.has(ks[i]));ks.forEach(k=>DC.vis.add(k));if(!nv.length)return;
+  const ql=nv.filter(dcQualif),ou=nv.filter(p=>!dcQualif(p)),nm=p=>`${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`;
+  if(ql.length&&q){dcToque();avisoTela(`🚨 ${ql.length>1?ql.length+' leads qualificados chegaram':'Lead qualificado chegou'}: ${nm(ql[0])}`);return}
+  if(ou.length&&nl){nlToque();avisoTela(`🆕 ${ou.length>1?ou.length+' leads novos chegaram':'Lead novo chegou'}: ${nm(ou[0])}`)}}
 const AV_K='avisoLeadA';
 function avisoA(){const el=document.getElementById('nv-av');if(!el)return;const N=typeof Notification!=='undefined'?Notification:null,perm=N?N.permission:'nao';
   el.innerHTML=perm==='granted'?'<p class="nota" style="text-align:left;margin:0 0 10px">🔔 Aviso ligado neste aparelho: lead nota A sem ninguém há 5 minutos toca aqui (com o painel aberto).</p>'
     :N&&perm!=='denied'?'<button type="button" class="chip" data-avon="1" style="margin:0 0 10px">🔔 Ligar aviso: lead A sem ninguém há 5 min</button>':'';
-  el.insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-dctg="1" style="margin:0 0 10px 6px" title="Toca um alerta quando chega lead muito qualificado: investimento a partir de R$ 2 mil, comprou o MCP ou comprou ingresso">${dcLigado()?'🚨 Toque de alerta: ligado':'🔕 Toque de alerta: desligado'}</button>${dcLigado()?'<button type="button" class="chip" data-dcteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}`);try{dcNovos()}catch(x){}
+  el.insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-dctg="1" style="margin:0 0 10px 6px" title="Toca um alerta quando chega lead muito qualificado: investimento a partir de R$ 2 mil, comprou o MCP ou comprou ingresso">${dcLigado()?'🚨 Alerta dos qualificados: ligado':'🔕 Alerta dos qualificados: desligado'}</button>${dcLigado()?'<button type="button" class="chip" data-dcteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}<button type="button" class="chip" data-nltg="1" style="margin:0 0 10px 6px" title="Sino curto para os outros leads novos">${nlLigado()?'🔔 Toque dos outros leads: ligado':'🔕 Toque dos outros leads: desligado'}</button>${nlLigado()?'<button type="button" class="chip" data-nlteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}`);try{dcNovos()}catch(x){}
   let vis={};try{vis=JSON.parse(localStorage.getItem(AV_K)||'{}')}catch(x){}const ag=Date.now();
   Object.keys(vis).forEach(k=>{if(ag-vis[k]>864e5)delete vis[k]});
   const L=novosDe('hoje').filter(p=>String(p.no||'').toUpperCase()==='A'&&p.fts&&ag-p.fts*1000>=5*60e3&&ag-p.fts*1000<=90*60e3);
@@ -2164,6 +2173,8 @@ document.addEventListener('click',ev=>{
 
   if(b.dataset.avon){Notification.requestPermission().then(()=>avisoA());return}
   if(b.dataset.dctg){try{localStorage.setItem(DC.k,dcLigado()?'0':'1')}catch(x){}if(dcLigado()){dcCtx();try{localStorage.removeItem('toqueDCem')}catch(x){}dcToque()}avisoA();return}
+  if(b.dataset.nltg){try{localStorage.setItem('toqueNormal',nlLigado()?'0':'1')}catch(x){}if(nlLigado()){dcCtx();try{localStorage.removeItem('toqueNLem')}catch(x){}nlToque()}avisoA();return}
+  if(b.dataset.nlteste){dcCtx();try{localStorage.removeItem('toqueNLem')}catch(x){}setTimeout(nlToque,60);return}
   if(b.dataset.dcteste){dcCtx();try{localStorage.removeItem('toqueDCem')}catch(x){}setTimeout(dcToque,60);return}
   if(b.dataset.nvd!==undefined){const x=((window._fxL||{}).nv||[])[+b.dataset.nvd];if(x)PV.dqLivre(b,x.p);return}
   if(b.dataset.lvn!==undefined){SL.n=b.dataset.lvn;SL.q=24;livres();return}if(b.dataset.lvp!==undefined){SL.p=b.dataset.lvp;SL.q=24;livres();return}if(b.dataset.lvo!==undefined){SL.o=b.dataset.lvo;SL.q=24;livres();return}if(b.dataset.lvm){SL.q+=48;livres();return}
