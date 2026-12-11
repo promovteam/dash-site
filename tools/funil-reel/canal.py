@@ -99,6 +99,7 @@ def montar(F, canal, mes, n, senha):
     """Painel por canal, com os números da Gestão de funis do dash (regras.py). Cada linha é uma pessoa NUM MÊS: quem mandou
     formulário em dois meses aparece nos dois. Agendou, compareceu e comprou contam as reuniões da aba Vendas com a data da
     reunião no mês e a ORIGEM do funil (inclusive de quem mandou o formulário antes; essas pessoas entram com "formulário antes")."""
+    if canal == 'mcp': return montar_mcp(F, mes, n, senha)
     CRI = criativos() if canal == 'ads' else {}
     ms = Mm.meses_da_janela(mes, n)
     if n > 24:   # 10/12/2026: todo o período começa no mês do primeiro formulário (sem meses vazios desde 2018)
@@ -230,6 +231,110 @@ def montar(F, canal, mes, n, senha):
     #   distintas com e[2] (antes somava por mês: quem mandou em dois meses contava duas vezes). 'pessoas' segue com todo mundo.
     return {'pessoas': len({p['pk'] for p in out}), 'leads': len({p['pk'] for p in out if p['e'][0]}), 'mql': len({p['pk'] for p in out if p['e'][2]}),
             'vend': sum(p['e'][6] for p in out)}
+
+
+def montar_mcp(F, mes, n, senha):
+    """🛒 11/12/2026 (pedido do gestor: "MCP é uma origem e não um CRM", "precisamos de algo que seja somente as pessoas do MCP", "MCP está
+    misturado com Workshop… quero uma origem só do MCP", "que lá tenha todas as funcionalidades de um card do lead", "os cards devem ser iguais
+    e as informações devem estar dentro do lead"): o painel funil-mcp/, igual a Anúncios e Link na bio (template_canal.html, meta.canal 'mcp').
+    Pessoas = SÓ os compradores do MCP (eventos.compradores_mcp: Programa MCP + WLD/ILD com "MCP comprado em"), uma por telefone, no mês da compra.
+    Dados do lead: o formulário que bate pelo telefone (regras.preparar por_k) ou pelo @ (nota, score, investimento, renda, momento…); sem formulário,
+    o que eventos.mcp_enriquecer acha (aba Workshop, Central). e = [comprou, formulário completo, MQL, HT, reuniões na aba Vendas do dia da compra
+    em diante (QUALQUER origem), compareceu, vendido]; fv = valor vendido nessas reuniões. A participação no WLD/ILD fica só na ficha (ev, mx)."""
+    import eventos as E   # aqui dentro: eventos importa canal
+    try: linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
+    except Exception as e: linhas = []; print('aviso: aba Workshop (Lovable) indisponível (%s)' % e)
+    L = E.compradores_mcp(F, linhas)
+    try:
+        import central
+        E.mcp_enriquecer(F, L, linhas, central.ler(senha))   # @, nota, investimento, renda… de outras fontes (só completa o que faltar)
+    except Exception as e: print('aviso: MCP sem os dados de outras fontes (%s)' % e)
+    R = RG.preparar(F)
+    pu = {}
+    for f in R['L']:
+        h = B.handle(f.get('instagram'))
+        if h: pu.setdefault(h, []).append(f)
+    EV = eventos_por_tel(linhas)
+    REU = {}
+    for h in reunioes(F):
+        if h.get('t'): REU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't', 'nm')})
+    VT = {}
+    for v in R['V']:
+        if v['t'] is not None and B.tel_ok(v['t8']): VT.setdefault(v['t8'], []).append(v)
+    hoje = datetime.now(B.BRT).date().isoformat()
+    ms = Mm.meses_da_janela(mes, n)
+    t0 = [o['ts'] for o in L if o.get('ts')]
+    if t0: _m0 = datetime.fromtimestamp(min(t0), B.BRT).strftime('%Y-%m'); ms = [m for m in ms if m >= _m0] or ms
+    grupos, gidx, out = [], {}, []
+
+    def grupo(mesr):
+        if mesr not in gidx:
+            gidx[mesr] = len(grupos)
+            grupos.append({'id': mesr or 'sem', 'nome': mesr or 'Sem data da compra', 'sub': '', 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': None})
+        return gidx[mesr]
+
+    for o in L:
+        ts = int(o.get('ts') or 0); em = o.get('em') or ''
+        if ts:
+            d = datetime.fromtimestamp(ts, B.BRT)
+            if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp()); em = d.strftime('%d/%m/%Y')   # só a data: 9h de Brasília
+        mesr = datetime.fromtimestamp(ts, B.BRT).strftime('%Y-%m') if ts else ''
+        if mesr and mesr not in ms: continue
+        t8 = o.get('t8') or ''
+        fs = list(R['por_k'].get(t8, [])) if t8 else []
+        if not fs and o.get('u'): fs = list(pu.get(o['u'], []))
+        fs.sort(key=lambda f: float(f.get('ts') or 0))
+        best = next((f for f in reversed(fs) if f.get('pesquisa_completa')), fs[-1]) if fs else None
+        com_ad = next((f for f in fs if nome_ad(f.get('utm_content'))), fs[0] if fs else None)
+        inv_raw = next((f.get('investimento') for f in reversed(fs) if f.get('investimento')), '') or o.get('inv') or ''
+        _ap = re.match(r'(\d+)\s*k?\s*_?\s*(\d+)\s*k', str(inv_raw).replace('_', ' '))   # aplicação do workshop: "2k_3k_individual", "500_1k_grupo"
+        if _ap: inv_raw = {'500': 'R$ 500 a R$ 1 mil', '2': 'R$ 2 mil a R$ 3 mil', '3': 'R$ 3 mil a R$ 4 mil'}.get(_ap[1], inv_raw)
+        inv_l = B.rotulos({'investimento': inv_raw})[0] if inv_raw else ''
+        _, renda, atu, mod = B.rotulos(best) if best else ('', '', '', '')
+        d0 = datetime.fromtimestamp(ts, B.BRT).replace(hour=0, minute=0, second=0).timestamp() if ts else 0
+        rs = sorted([v for v in VT.get(t8, []) if v['t'] >= d0], key=lambda v: v['t']) if t8 else []
+        rv = None
+        for v in rs: rv = _soma_linha(F, rv, v['v'])
+        if rv: _grav(F, rv, t8, datetime.fromtimestamp(d0, B.BRT).date())
+        e = [1, int(any(f.get('pesquisa_completa') is True for f in fs)), int(RG.mql(inv_raw)), int(RG.ht(inv_raw)),
+             len(rs), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]
+        gi = grupo(mesr)
+        for x, y in zip(ETAPAS, e): grupos[gi]['c'][x] += y
+        fv = round(sum(v['vl'] for v in rs if v['sn'] == 'vendido'), 2); grupos[gi]['fat'] += fv
+        nome = (o.get('n') or str((best or {}).get('nome') or '')).strip()
+        if re.fullmatch(r'[\d\s+()-]*', nome): nome = ''
+        u = o.get('u') or next((B.handle(f.get('instagram')) for f in reversed(fs) if B.handle(f.get('instagram'))), '')
+        if re.fullmatch(r'\d*', u or ''): u = ''
+        ct = o.get('ct') or (B.contato(F, best) if best else None)
+        ob_ = (best or {}).get('objetivos'); ob_ = ob_ if isinstance(ob_, list) else ([x.strip() for x in str(ob_).strip('[]').replace('"', '').split(',') if x.strip()] if ob_ else [])
+        p = {'u': u, 'n': nome[:60], 'no': (best or {}).get('lead_faixa') or o.get('no') or '', 'sc': (best or {}).get('lead_score') if best and best.get('lead_score') is not None else o.get('sc'),
+             'inv': inv_l, 'rd': renda or o.get('rd') or '', 'at': atu or o.get('at') or '', 'mod': mod, 'fd': em, 'fts': ts, 'g': gi, 'e': e,
+             'pk': t8 or ('n:' + (B.norm(nome) or str(len(out)))), 'nf': len(fs), 'ct': ct, 'rv': rv, 'jr': 0, 'tst': 0,
+             'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')), 'src': (fs[0] if fs else {}).get('utm_source') or '',
+             'org': ORG_MCP, 'mcp': em or 'sim', 'pc': (1 if best.get('pesquisa_completa') else 0) if best else None,
+             'obj': [str(x).strip()[:70] for x in ob_ if str(x).strip()][:5], 'sgf': str((best or {}).get('seguidores') or '')[:30]}
+        pf_ = F['perfis'].get(u) if u else None
+        try: p['seg'] = int(float(str(pf_.get('Seguidores')).replace('.', '').replace(',', '.'))) if pf_ and str(pf_.get('Seguidores') or '').strip() else None
+        except Exception: p['seg'] = None
+        if rs:
+            p['fv'] = fv; p['rr'] = sum(v['sn'] in RG.REAL for v in rs)
+            p['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
+        if t8 and REU.get(t8): p['reus'] = REU[t8][-8:]   # a ficha (aba Reunião): todas as reuniões do telefone, qualquer origem e data
+        if t8 and t8 in EV: p['ev'] = EV[t8]               # 🎟️ Evento na ficha (aba Workshop: edição, ingresso, presença, aplicação)
+        mx = {'pg': o.get('pg'), 'wk': o.get('wk'), 'sdr': o.get('sdr'), 'cl': o.get('cl'), 'tp': o.get('tp'), 'crm': o.get('crm'),
+              'o0': o.get('org'), 'f0': o.get('fd'), 'ni': o.get('ni'), 'ob': o.get('ob') if not p['obj'] else ''}
+        mx = {k: v for k, v in mx.items() if v}
+        if mx: p['mx'] = mx
+        out.append({k: v for k, v in p.items() if v not in (None, '', [], {}) or k in ('e', 'g', 'jr', 'tst', 'fts')})
+    D = {'meta': {'canal': 'mcp', 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': 'MCP', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas']),
+                  'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
+         'grupos': grupos, 'pessoas': out}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-mcp', 'index.html'), senha, template='template_canal.html')
+    print('MCP: %d compradores em %d meses (%d com formulário, %d MQL, %d com reunião depois da compra, %d compareceram, %d compraram: %s), %s' % (
+        len(out), len(grupos), sum(1 for p in out if p.get('nf')), sum(p['e'][2] for p in out), sum(1 for p in out if p['e'][4]),
+        sum(1 for p in out if p['e'][5]), sum(1 for p in out if p['e'][6]), 'R$ %.0f' % sum(p.get('fv') or 0 for p in out), 'atualizado' if novo else 'sem mudança'))
+    return {'pessoas': len(out), 'leads': len(out), 'mql': sum(p['e'][2] for p in out), 'marc': sum(1 for p in out if p['e'][4]),
+            'vend': sum(p['e'][6] for p in out), 'fat': round(sum(p.get('fv') or 0 for p in out), 2)}
 
 
 def por_pessoa(F, out):

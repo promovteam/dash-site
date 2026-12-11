@@ -645,10 +645,12 @@ def main():
         r_ads = canal.montar(F, 'ads', a.mes, 99, senha)   # 10/12/2026: todo o período
         r_bio = canal.montar(F, 'bio', a.mes, 99, senha)   # 10/12/2026: todo o período
         r_todos = canal.montar(F, 'todos', a.mes, 99, senha)   # 10/12/2026: todo o período
+        try: r_mcp = canal.montar(F, 'mcp', a.mes, 99, senha)   # 🛒 11/12/2026: funil-mcp/, só os compradores do MCP (canal.montar_mcp)
+        except Exception as e: print('aviso: painel do MCP não gerado (%s)' % e); r_mcp = None
         import eventos
         try: r_ev = eventos.montar(F, senha)
         except Exception as e: print('aviso: painel de eventos não gerado (%s)' % e); r_ev = None
-        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos, 'eventos': r_ev})
+        canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos, 'eventos': r_ev, 'mcp': r_mcp})
 
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
