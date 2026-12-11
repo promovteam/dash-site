@@ -79,6 +79,103 @@ def compradores_mcp(F, linhas, vis=()):
     return mcp
 
 
+def _org_form(f):
+    """Origem de um formulário, com os nomes da Gestão de funis (cópia curta de regras.preparar: aba de leads [Ads]/ManyChat/bio; base do site: coluna origem)."""
+    if 'origem_pl' in f:
+        og = f.get('origem_pl') or ''
+        if re.search('ads', og, re.I): return 'Anúncio pago'
+        s = 'manychat' if re.search('mchat|manychat', og, re.I) else 'bio' if re.search('bio', og, re.I) else str(f.get('utm_source') or '').lower()
+    else:
+        og = str(f.get('origem') or '')
+        if re.match(r'^\s*https?:', og, re.I): return 'Anúncio pago'
+        if not re.search('org', og, re.I): return 'VSL' if re.match('vsl', og, re.I) else 'Anúncio pago'
+        s = str(f.get('utm_source') or '').lower()
+    return 'ManyChat (comentário)' if re.search('manychat|mchat', s) else 'Link na bio' if 'bio' in s else 'Orgânico sem marcação'
+
+
+def mcp_enriquecer(F, mcp, linhas, CX):
+    """11/12/2026 (pedido do gestor: "organize os dados, se tiver outros dados puxe" e "puxe as fotos também"): cada comprador do MCP ganha o que
+    as outras fontes do build têm dele, pelo telefone (8 últimos números) e, sem telefone que bata, pelo @:
+    - formulários (F['leads']: base do site + aba de leads, os mesmos da Pré-venda): @, nota (no, A–D), score (sc), investimento (inv), renda (rd),
+      momento (at), objetivo (ob), origem do 1º formulário (org), data do 1º formulário (fd), anúncio (ad), quantos formulários (nf);
+    - aba Workshop (Lovable), qualquer linha do mesmo telefone: @, faixa/nota da pesquisa, investimento da aplicação, receita do diagnóstico;
+    - Central do Workshop (central.enc, qualquer edição): faixa/nota, renda, momento, objetivo, investimento da aplicação, nicho (ni);
+    - aba Vendas (pelo telefone, qualquer data e origem): rv = [[dd/mm/aa, closer, status, valor vendido, SDR]], as 4 mais novas;
+    - Lead Center (dono e etapa) já vêm em ct (B.contato). E-mail: nenhuma fonte lida pelo build tem (fica de fora).
+    Só para o painel de Eventos (a Pré-venda usa compradores_mcp sem isto). Devolve quantos ganharam cada coisa."""
+    ft, fu = {}, {}
+    for f in F.get('leads') or []:
+        t8 = re.sub(r'\D', '', str(f.get('tel') or f.get('t8') or ''))[-8:]
+        if B.tel_ok(t8): ft.setdefault(t8, []).append(f)
+        h = B.handle(f.get('instagram'))
+        if h: fu.setdefault(h, []).append(f)
+    lt = {}
+    for r in linhas:
+        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        if B.tel_ok(t8): lt.setdefault(t8, []).append(r)
+    cxt = {}
+    for k in sorted(CX or {}):
+        for t8, v in (CX[k] or {}).items():
+            for s, x in v.items():
+                if isinstance(x, dict): cxt.setdefault(t8, {}).setdefault(s, {}).update({a: b for a, b in x.items() if b not in (None, '')})
+    vpt = {}
+    for v in F['vendas']:
+        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]
+        if B.tel_ok(t8): vpt.setdefault(t8, []).append(v)
+    n = Counter()
+    for o in mcp:
+        t8 = o.get('t8') or ''
+        if not o.get('u'):
+            o['u'] = next((B.handle(r.get('Instagram')) for r in lt.get(t8, []) if re.search(r'[a-z]', B.handle(r.get('Instagram')))), '')
+        fs = ft.get(t8) or []
+        if not fs:
+            fs = fu.get(o.get('u')) if o.get('u') else []
+            fs = fs or []
+        fs = sorted(fs, key=lambda f: float(f.get('ts') or 0))
+        if not o.get('u') or re.fullmatch(r'\d+', o['u']): o['u'] = next((B.handle(f.get('instagram')) for f in reversed(fs) if re.search(r'[a-z]', B.handle(f.get('instagram')))), '')
+        x = {}
+        if fs:
+            best = next((f for f in reversed(fs) if f.get('pesquisa_completa')), fs[-1])
+            # 1º formulário: o da base do site (data exata) vem antes; a aba de leads lida pelo gviz não tem a data de 13/07/2026 em diante
+            # (planilha_linhas põe a do vizinho, quase sempre 13/07): data dessas linhas só quando é de antes de 13/07/2026
+            f0 = next((f for f in fs if not f.get('antiga')), fs[0])
+            inv, rd, at, _ = B.rotulos(best)
+            ob = best.get('objetivos'); ob = ob if isinstance(ob, list) else [a.strip() for a in str(ob or '').strip('[]').replace('"', '').split(',') if a.strip()]
+            ad = next((C.nome_ad(f.get('utm_content')) for f in fs if C.nome_ad(f.get('utm_content'))), '')
+            d0 = datetime.fromtimestamp(float(f0.get('ts') or 0), B.BRT) if float(f0.get('ts') or 0) > 1e9 else None
+            if d0 and f0.get('antiga') and d0 >= datetime(2026, 7, 13, tzinfo=B.BRT): d0 = None
+            x = {'no': best.get('lead_faixa') or '', 'sc': best.get('lead_score'), 'inv': inv, 'rd': rd, 'at': at, 'ob': ', '.join(str(a).strip()[:60] for a in ob[:2]),
+                 'org': _org_form(f0), 'fd': d0.strftime('%d/%m/%y') if d0 else '', 'ad': ad[:60], 'nf': len(fs)}
+            if not o.get('n') and str(best.get('nome') or '').strip(): o['n'] = str(best['nome']).strip()[:80]
+        X = cxt.get(t8) or {}
+        pq, ap, dg = X.get('pq') or {}, X.get('ap') or {}, X.get('dg') or {}
+        rw = lt.get(t8) or []
+        pick = lambda col: next(((r.get(col) or '').strip() for r in rw if (r.get(col) or '').strip()), '')
+        fx = pick('Pesquisa: faixa')[:1].upper()
+        if not x.get('no'): x['no'] = fx if fx in ('A', 'B', 'C', 'D') else (pq.get('f') or '')
+        if x.get('sc') in (None, ''): x['sc'] = pq.get('s') if pq.get('s') is not None else (pick('Pesquisa: nota') or None)
+        if not x.get('inv'): x['inv'] = (pick('Investimento (aplicação)') or str(ap.get('i') or '')).replace('_', ' ')[:40]
+        if not x.get('rd'): x['rd'] = str(pq.get('rm') or pick('Receita (diagnóstico)') or '')[:40]
+        if not x.get('at'): x['at'] = str(pq.get('at') or '')[:60]
+        if not x.get('ob'): x['ob'] = str(pq.get('ob') or '')[:120]
+        if dg.get('n'): x['ni'] = str(dg['n'])[:80]
+        try: x['sc'] = int(float(x['sc'])) if x.get('sc') not in (None, '') else None
+        except Exception: x['sc'] = None
+        rv = []
+        for v in vpt.get(t8, []):
+            dt = data(v.get('Data')) or data(v.get('Carimbo agendamento')); sn = B.norm(v.get('Status'))
+            rv.append([dt.strftime('%d/%m/%y') if dt else '', (v.get('Closer') or '').strip()[:30], (v.get('Status') or '').strip()[:30],
+                       round(B.valor_br(v.get('Valor')), 2) if sn == 'vendido' else 0, B.sdr_nome(v.get('SDR'))[:30], dt.timestamp() if dt else 0])
+        if rv:
+            rv.sort(key=lambda a: a[5]); x['rv'] = [a[:5] for a in rv[-4:]]
+        for k, v in x.items():
+            if v not in (None, '', 0, []) and k not in o: o[k] = v
+        if not o.get('u') or re.fullmatch(r'\d+', o['u']): o.pop('u', None)   # @ que é telefone não é Instagram
+        n['u'] += bool(o.get('u')); n['no'] += bool(o.get('no')); n['inv'] += bool(o.get('inv')); n['foto'] += bool(o.get('u') and o['u'] in B.FOTOS)
+        n['form'] += bool(fs); n['rv'] += bool(o.get('rv')); n['lc'] += bool((o.get('ct') or {}).get('dono') or (o.get('ct') or {}).get('etapa'))
+    return n
+
+
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
     CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
@@ -233,11 +330,14 @@ def montar(F, senha):
             rr['d'] = dt.strftime('%d/%m') if dt else ''; rr['s'] = (v.get('Status') or '').strip()[:30]
             if sn == 'vendido': rr['vl'] = round(rr['vl'] + B.valor_br(v.get('Valor')), 2)
         if rr: o['rr'] = {k: x for k, x in rr.items() if x not in ('', 0)} | {'m': rr['m']}
+    nE = mcp_enriquecer(F, mcp, linhas, CX)   # 11/12/2026: @, nota, investimento, renda, origem, Lead Center, reuniões (ver a função)
     ix = {x[0]: i for i, x in enumerate(edt)}
     pt = {t8: ('p:' if x.get('Programa') == 'ILD' else 'o:') + mes_ed(x.get('Workshop'), data(x.get('2º dia')) or data(x.get('1º dia'))) for t8, x in porT.items()}
     D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'edt': edt, 'pt': {t8: ix[k] for t8, k in pt.items() if k in ix}, 'nv': len(F['vendas'])}, 'eds': eds, 'pessoas': out, 'mcp': mcp}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %d compradores do MCP (%d também no WLD/ILD; depois da compra: %d com reunião, %d compareceram, %d compraram), %s' % (len(out), len(eds), len(mcp), sum(1 for o in mcp if o.get('pg')),
           sum(1 for o in mcp if o.get('rr')), sum(1 for o in mcp if (o.get('rr') or {}).get('a')), sum(1 for o in mcp if (o.get('rr') or {}).get('v')), 'atualizado' if novo else 'sem mudança'))
+    print('  MCP com dados de outras fontes: %d com @ (%d com foto), %d com formulário, %d com nota, %d com investimento, %d no Lead Center, %d com reunião na aba Vendas' % (nE['u'], nE['foto'], nE['form'], nE['no'], nE['inv'], nE['lc'], nE['rv']))
     for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · com resultado %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
-    return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o'), 'mcp': len(mcp)}
+    return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o'), 'mcp': len(mcp),
+            'mcpr': sum(1 for m in mcp if m.get('rr')), 'mcpa': sum(1 for m in mcp if (m.get('rr') or {}).get('a')), 'mcpv': sum(1 for m in mcp if (m.get('rr') or {}).get('v'))}   # 11/12/2026: cartão do MCP no hub
