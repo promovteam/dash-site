@@ -169,7 +169,7 @@ def montar(F, canal, mes, n, senha):
                      'nf': len([f for f in R['por_k'].get(k, []) if f['ts'] < fim]) if not k.startswith('r:') else 0,
                      'ct': B.contato(F, best) if best else B.contato(F, {'t8': t8, 'tel': tel}), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
                      'tst': 1 if best and B.teste(h, F, best) else 0, 'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')),
-                     'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu] if canal == 'todos' else '', '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
+                     'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu], '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
                 ob_ = (best or {}).get('objetivos'); ob_ = ob_ if isinstance(ob_, list) else ([x.strip() for x in str(ob_).strip('[]').replace('"', '').split(',') if x.strip()] if ob_ else [])
                 o['obj'] = [str(x).strip()[:70] for x in ob_ if str(x).strip()][:5]; o['sgf'] = str((best or {}).get('seguidores') or '')[:30]   # 05/12/2026: objetivos e seguidores do formulário
                 o['mod'] = mod; o['pc'] = 1 if (best or {}).get('pesquisa_completa') else (0 if best else None)   # 04/12/2026: para o perfil da ficha
@@ -180,7 +180,14 @@ def montar(F, canal, mes, n, senha):
                     o['fv'] = fv; o['rr'] = sum(v['sn'] in RG.REAL for v in rs)
                     o['fu'] = sum(1 for v in rs if v['sn'] not in RG.REAL and 'agendad' in v['sn'] and B.data_iso(v['v'].get('Data')) >= hoje)
                 if not p: o['fa'] = 1 if base else 2   # 1: formulário antes do mês; 2: sem formulário (só a reunião)
-                if ent and int(float(ent['ts'])) != o['fts']: o['f0'] = int(float(ent['ts']))   # 09/12/2026: 1º formulário (reunião ao vivo da ficha, como reuniao())
+                if ent and int(float(ent['ts'])) != o['fts']: o['f0'] = int(float(ent['ts']))
+                # 📝 11/12/2026 (pedido: "que seja clicável e mostre como ele preencheu cada vez"): cada formulário (até 6, do mais antigo ao mais novo)
+                _fs = [f for f in R['por_k'].get(k, []) if f['ts'] < fim] if not k.startswith('r:') else []
+                if len(_fs) > 1:
+                    o['fl'] = []
+                    for f in _fs[-6:]:
+                        _i, _r, _a, _m = B.rotulos(f)
+                        o['fl'].append([int(float(f.get('ts') or 0)), (nome_ad(f.get('utm_content')) or f.get('utm_source') or '')[:60], f.get('lead_faixa') or '', _i, _r, _a, 1 if f.get('pesquisa_completa') else 0])   # 09/12/2026: 1º formulário (reunião ao vivo da ficha, como reuniao())
                 if fu in RG.OUTRAS: o['_xo'] = 1   # 08/12/2026 (auditoria): outra origem (só para o funil Todos; o Time continua como antes)
                 out.append(o)
     if canal == 'todos':
@@ -217,6 +224,7 @@ def montar(F, canal, mes, n, senha):
     D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
+    D['reus'], D['ev'] = reus_ev(F, D['pessoas'])   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
     if canal == 'todos':
@@ -391,6 +399,24 @@ def historico(F):
     return H
 
 
+def reus_ev(F, pessoas):
+    """📇 11/12/2026 (pedido do gestor: "por que no CRM do SDR o lead está assim e no funil é diferente?"): a ficha dos funis é a da Pré-venda
+    (card_lead.js fichaLead). Para as abas Reunião/Pagamento e o Caminho ela precisa de todas as reuniões do telefone (qualquer origem e data,
+    como o HIST da Pré-venda) e do evento (aba Workshop). Vão uma vez por telefone, fora das pessoas: {t8: [reuniões]}, {t8: evento}."""
+    t8s = set()
+    for p in pessoas:
+        w = re.sub(r'\D', '', str((p.get('ct') or {}).get('w') or ''))
+        if len(w) >= 8 and B.tel_ok(w[-8:]): t8s.add(w[-8:])
+    if '_reus' not in F:
+        RU = {}
+        for h in reunioes(F):
+            if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't', 'nm')})
+        F['_reus'] = RU
+    if '_evtel' not in F: F['_evtel'] = eventos_por_tel()
+    RU, EV = F['_reus'], F['_evtel']
+    return {t: RU[t][-8:] for t in t8s if t in RU}, {t: EV[t] for t in t8s if t in EV}
+
+
 def eventos_por_tel(linhas=None):
     """06/12/2026 (pedido: "todas as informações do lead do evento no dash"): a participação de cada pessoa nos eventos (aba Workshop (Lovable)),
     pelo telefone: [edição, ingresso pago em, dias presentes, aplicou em, situação da aplicação]. A mais recente de cada pessoa."""
@@ -473,7 +499,7 @@ def mcp_na_prevenda(F, P, linhas):
 
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf', 'fl')   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue

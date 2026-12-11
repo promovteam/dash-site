@@ -115,8 +115,31 @@ def montar(F, mes, senha, n=3, so_ss=False):
         if not g['n']: g['n'] = str(f.get('nome') or '').strip()[:60]
         if not g.get('ct'): g['ct'] = B.contato(F, f)
         if not g['fd']: g['fd'] = f.get('quando') or ''
+    # 📇 11/12/2026 (pedido do gestor: "por que no CRM do SDR o lead está assim e no funil é diferente?"): a ficha daqui é a da Pré-venda
+    #   (card_lead.js fichaLead). Do formulário da pessoa (mesmo telefone, senão o @) vêm os campos do perfil e de onde veio; as reuniões
+    #   de cada telefone e o evento vão uma vez só (canal.reus_ev), para as abas Reunião/Pagamento e o Caminho.
+    import canal as C
+    R = RG.preparar(F)
+    for g in pessoas.values():
+        w = re.sub(r'\D', '', str((g.get('ct') or {}).get('w') or ''))
+        fs = R['por_k'].get(w[-8:], []) if len(w) >= 8 and B.tel_ok(w[-8:]) else []
+        if not fs:
+            f = por_h.get(g['u']) or por_h.get(re.sub(r'[._]', '', g['u']))
+            fs = R['por_k'].get(f.get('_k'), [f]) if f else []
+        if not fs: continue
+        best = next((f for f in reversed(fs) if f.get('pesquisa_completa')), fs[-1])
+        com_ad = next((f for f in fs if C.nome_ad(f.get('utm_content'))), fs[0])
+        _, _, _, mod = B.rotulos(best)
+        ob_ = best.get('objetivos'); ob_ = ob_ if isinstance(ob_, list) else ([x.strip() for x in str(ob_).strip('[]').replace('"', '').split(',') if x.strip()] if ob_ else [])
+        x = {'org': C.NOME_FUNIL.get(fs[0].get('_dono'), ''), 'ad': C.nome_ad(com_ad.get('utm_content'))[:70], 'cmp': C.nome_ad(com_ad.get('utm_campaign'))[:70],
+             'src': fs[0].get('utm_source') or '', 'nf': len(fs), 'mod': mod, 'pc': 1 if best.get('pesquisa_completa') else 0,
+             'obj': [str(y).strip()[:70] for y in ob_ if str(y).strip()][:5], 'sgf': str(best.get('seguidores') or '')[:30]}
+        for k, v in x.items():
+            if v not in (None, '', []) and not g.get(k): g[k] = v
+        if not g.get('fts'): g['fts'] = int(float(best.get('ts') or 0))
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
+    out['reus'], out['ev'] = C.reus_ev(F, out['pessoas'])
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
         print('social selling: %d meses, %d posts, %d pessoas' % (len(ms), len(posts), len(out['pessoas'])))
