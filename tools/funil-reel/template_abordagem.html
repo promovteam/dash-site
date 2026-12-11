@@ -591,12 +591,12 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 .cfr{border:1px solid rgba(110,168,255,.35);background:linear-gradient(135deg,rgba(110,168,255,.09),rgba(34,201,131,.04));border-radius:18px;padding:14px 16px;margin:0 0 16px}
 .cfr-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.cfr-h h2{margin:0;font-size:19px}.cfr-h .cfr-p{margin-left:auto;font-weight:800;font-size:13px;color:var(--text2,#93a39e)}
 .cfr-bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin:0 0 10px}.cfr-bar i{display:block;height:100%;background:#3ddc97;border-radius:9px;transition:width .4s}
-.cfr-l{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.cfr-l>h3{grid-column:1/-1}.cfr-i{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+.cfr-l{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 8px;overscroll-behavior-x:contain}.cfr-l>.cfr-i{flex:0 0 240px;scroll-snap-align:start}.cfr-i{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
 .cfr-i{cursor:pointer;transition:border-color .15s,background .15s}.cfr-i:hover{border-color:rgba(110,168,255,.55);background:rgba(110,168,255,.06)}.cfr-i:focus-visible{outline:2px solid #6ea8ff}.cfr-i.ok{border-color:rgba(61,220,151,.5);background:rgba(61,220,151,.07)}.cfr-i.nr{border-color:rgba(246,163,80,.5)}.cfr-i.rm{border-color:rgba(255,154,90,.5);background:rgba(255,154,90,.06)}.cfr-i.passou{opacity:.55}
 .cfr-hr{font:800 17px Inter,sans-serif;text-align:center}.cfr-hr small{display:block;font-size:11px;font-weight:600;color:var(--text2,#93a39e)}
 .cfr-n{min-width:0}.cfr-n b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cfr-n small{display:block;color:var(--text2,#93a39e);font-size:12.5px}.cfr-st{display:inline-block;margin-top:3px;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px}
 .cfr-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cfr-b .ab{padding:6px 10px;font-size:12.5px}.cfr-b .ab[aria-pressed=true]{outline:2px solid currentColor}
-@media(max-width:700px){.cfr-l{grid-template-columns:1fr 1fr}}@media(max-width:420px){.cfr-l{grid-template-columns:1fr}}
+@media(max-width:700px){.cfr-l>.cfr-i{flex-basis:200px}}
 .envg{border:2px solid #6cb6ff;background:linear-gradient(135deg,rgba(108,182,255,.14),rgba(108,182,255,.04));border-radius:18px;padding:14px 16px;margin:0 0 16px}
 .envg.novo{animation:envPisca 1.1s ease-in-out infinite}@keyframes envPisca{0%,100%{box-shadow:0 0 0 0 rgba(108,182,255,0)}50%{box-shadow:0 0 0 6px rgba(108,182,255,.45)}}
 .envg h2{margin:0 0 4px;font-size:19px;color:#9fd0ff}.envg>p{margin:0 0 10px;color:var(--text2,#93a39e);font-size:13px}
@@ -984,15 +984,18 @@ function dcToque(){try{const ag=Date.now(),u=+localStorage.getItem('toqueDCem')|
   for(let i=0;i<3;i++){const ini=t0+i*1.3,fim=ini+1.05;[853,960].forEach(f=>{const o=A.createOscillator(),g=A.createGain();o.type='square';o.frequency.value=f;
     g.gain.setValueAtTime(0,ini);g.gain.linearRampToValueAtTime(.5,ini+.02);g.gain.setValueAtTime(.5,fim-.03);g.gain.linearRampToValueAtTime(0,fim);o.connect(g).connect(mg);o.start(ini);o.stop(fim+.05)})}
   try{navigator.vibrate&&navigator.vibrate([900,250,900,250,900])}catch(e){}}
+const dcQualif=p=>{if(!p)return false;if(p.mcp||/mcp/i.test(p.org||''))return true;if(Array.isArray(p.ev)&&p.ev[1])return true;   // comprou o MCP ou o ingresso
+  const iv=String(p.inv||'').toLowerCase().replace(/\./g,'');const n=(iv.match(/\d+/)||[])[0];if(!n||!/mil/.test(iv))return false;return +n>=2&&+n<1000};   // investimento a partir de R$ 2 mil ("R$ 2–3 mil", "R$ 3–4 mil", "R$ 5 a 15 mil")
 function dcNovos(){if(!dcLigado())return;const L=novosDe('hoje'),ks=L.map(p=>PV.t8(p)||p.u||String(p.fts||''));
   if(!DC.vis){DC.vis=new Set(ks);return}   // 1ª leitura: só guarda (não toca pelo que já estava lá)
-  const nv=L.filter((p,i)=>!DC.vis.has(ks[i]));ks.forEach(k=>DC.vis.add(k));if(!nv.length)return;
-  const p=nv[0];dcToque();avisoTela(`🚨 ${nv.length>1?nv.length+' leads novos chegaram':'Lead novo chegou'}: ${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`)}
+  // 11/12/2026 (pedido: "esse da defesa civil coloque para leads de 2 a 4 mil e leads do MCP e ingressos comprados"): só toca para os muito qualificados
+  const nv=L.filter((p,i)=>!DC.vis.has(ks[i])&&dcQualif(p));ks.forEach(k=>DC.vis.add(k));if(!nv.length)return;
+  const p=nv[0];dcToque();avisoTela(`🚨 ${nv.length>1?nv.length+' leads qualificados chegaram':'Lead qualificado chegou'}: ${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`)}
 const AV_K='avisoLeadA';
 function avisoA(){const el=document.getElementById('nv-av');if(!el)return;const N=typeof Notification!=='undefined'?Notification:null,perm=N?N.permission:'nao';
   el.innerHTML=perm==='granted'?'<p class="nota" style="text-align:left;margin:0 0 10px">🔔 Aviso ligado neste aparelho: lead nota A sem ninguém há 5 minutos toca aqui (com o painel aberto).</p>'
     :N&&perm!=='denied'?'<button type="button" class="chip" data-avon="1" style="margin:0 0 10px">🔔 Ligar aviso: lead A sem ninguém há 5 min</button>':'';
-  el.insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-dctg="1" style="margin:0 0 10px 6px" title="Toca um alerta quando chega lead novo aqui">${dcLigado()?'🚨 Toque de alerta: ligado':'🔕 Toque de alerta: desligado'}</button>${dcLigado()?'<button type="button" class="chip" data-dcteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}`);try{dcNovos()}catch(x){}
+  el.insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-dctg="1" style="margin:0 0 10px 6px" title="Toca um alerta quando chega lead muito qualificado: investimento a partir de R$ 2 mil, comprou o MCP ou comprou ingresso">${dcLigado()?'🚨 Toque de alerta: ligado':'🔕 Toque de alerta: desligado'}</button>${dcLigado()?'<button type="button" class="chip" data-dcteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}`);try{dcNovos()}catch(x){}
   let vis={};try{vis=JSON.parse(localStorage.getItem(AV_K)||'{}')}catch(x){}const ag=Date.now();
   Object.keys(vis).forEach(k=>{if(ag-vis[k]>864e5)delete vis[k]});
   const L=novosDe('hoje').filter(p=>String(p.no||'').toUpperCase()==='A'&&p.fts&&ag-p.fts*1000>=5*60e3&&ag-p.fts*1000<=90*60e3);
@@ -1961,13 +1964,16 @@ function cfrDesenha(){const sec=document.getElementById('cfr-sec');if(!sec)retur
   // resultado: o deste aparelho, ou a atividade "Confirmar reunião" de hoje registrada por alguém do time
   const stDe=(e,o)=>{const id=e.id||(e._k+'|'+e.startTime+'|'+e.title);if(M0[id])return M0[id];try{const hj=agISO(agora);const a=(PV.ativDe?PV.ativDe(o):[]).filter(x=>x.tp==='Confirmar reunião'&&String(x.em||'').slice(0,10)===hj).sort((x,y)=>String(y.em).localeCompare(String(x.em)))[0];
     if(a){const s=Object.keys(CFS).find(k=>CFS[k][0]===a.rs);if(s)return {s,por:a.q}}}catch(er){}return null};
-  let nok=0;const rows=L.map((e,i)=>{const gh=todos&&(i===0||sdrDe(L[i-1])!==sdrDe(e))?`<h3 style="margin:${i?'10px':'0'} 0 2px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2,#93a39e)">SDR ${esc(sdrDe(e))} · ${L.filter(z=>sdrDe(z)===sdrDe(e)).length}</h3>`:'';return gh+(()=>{const o=cfrLead(e),r=stDe(e,o),id=e.id||(e._k+'|'+e.startTime+'|'+e.title),passou=agMin(e.startTime)+30<min;if(r&&r.s==='ok')nok++;
+  let nok=0;const itens=L.map((e,i)=>{return (()=>{const o=cfrLead(e),r=stDe(e,o),id=e.id||(e._k+'|'+e.startTime+'|'+e.title),passou=agMin(e.startTime)+30<min;if(r&&r.s==='ok')nok++;
     const sd=agSdr(e.title),cl=AGN[e._k]||e._k,st=r?CFS[r.s]:null;CFR.R=CFR.R||{};CFR.R[i]=r;
     // 📇 11/12/2026 (pedido: "tem que ter um card menor que ao clicar abre"): card pequeno (hora, nome, closer/SDR, situação); tocar abre a janela com as ações
     return `<div class="cfr-i${r?' '+r.s:''}${passou?' passou':''}" data-cfi="${i}" role="button" tabindex="0" aria-label="Abrir ${esc(agNome(e.title))}"><div class="cfr-hr">${esc(e.startTime||'')}<small>${passou?'já foi':agMin(e.startTime)-min<=60&&agMin(e.startTime)>=min?'em breve':''}</small></div>
-      <div class="cfr-n"><b>${esc(agNome(e.title))}</b><small>${['closer '+esc(String(cl).split(' ')[0]),sd&&!todos?'SDR '+esc(sd.split(' ')[0]):''].filter(Boolean).join(' · ')}</small><span class="cfr-st" style="${st?`background:${st[1]}22;color:${st[1]}`:'background:rgba(110,168,255,.12);color:#6ea8ff'}">${st?st[0]:'⏳ Confirmar'}</span></div></div>`})()}).join('');
+      <div class="cfr-n"><b>${esc(agNome(e.title))}</b><small>${['closer '+esc(String(cl).split(' ')[0]),sd&&!todos?'SDR '+esc(sd.split(' ')[0]):''].filter(Boolean).join(' · ')}</small><span class="cfr-st" style="${st?`background:${st[1]}22;color:${st[1]}`:'background:rgba(110,168,255,.12);color:#6ea8ff'}">${st?st[0]:'⏳ Confirmar'}</span></div></div>`})()});
+  // ↔️ 11/12/2026 (pedido: "tem que ser um card horizontal que só clicar ele abre"): uma fileira que rola de lado; o Admin tem uma fileira por SDR
+  const H3=(t,n,i)=>`<h3 style="margin:${i?'12px':'0'} 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2,#93a39e)">SDR ${esc(t)} · ${n}</h3>`;
+  let rows='';if(todos){const G=[];L.forEach((e,i)=>{const k=sdrDe(e);let g=G.find(x=>x.k===k);if(!g)G.push(g={k,h:[]});g.h.push(itens[i])});rows=G.map((g,gi)=>H3(g.k,g.h.length,gi)+`<div class="cfr-l">${g.h.join('')}</div>`).join('')}else rows=`<div class="cfr-l">${itens.join('')}</div>`;
   const pc=L.length?Math.round(nok/L.length*100):0;
-  const h=`<div class="cfr"><div class="cfr-h"><h2>✅ Confirmar reuniões <em>de hoje</em></h2><span class="cfr-p">${nok} de ${L.length} confirmada${L.length===1?'':'s'}</span></div>${L.length?`<div class="cfr-bar"><i style="width:${pc}%"></i></div><div class="cfr-l">${rows}</div>`:'<p class="nota" style="margin:0">Nenhuma reunião marcada para hoje na agenda.</p>'}</div>`;
+  const h=`<div class="cfr"><div class="cfr-h"><h2>✅ Confirmar reuniões <em>de hoje</em></h2><span class="cfr-p">${nok} de ${L.length} confirmada${L.length===1?'':'s'}</span></div>${L.length?`<div class="cfr-bar"><i style="width:${pc}%"></i></div>${rows}`:'<p class="nota" style="margin:0">Nenhuma reunião marcada para hoje na agenda.</p>'}</div>`;
   if(sec.__h!==h){sec.innerHTML=h;sec.__h=h}}
 // 📇 11/12/2026 (pedido: "na confirmação de reunião coloca um card para abrir"): tocar na reunião (fora dos botões) abre o card completo do lead
 const cfrAbre=i=>{const e=(CFR.L||[])[+i];if(e){AGX.wk=agISO(agSeg(new Date()));agFicha(e._k+':'+e._i)}};
