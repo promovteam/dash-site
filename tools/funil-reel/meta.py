@@ -106,9 +106,13 @@ def _num(v):
     except Exception: return 0.0
 
 
-def _url():
+def _urls():
+    """Endereços para pedir: primeiro o robô do Facebook (conta comercial3, cota própria), depois o robô principal.
+    O do Facebook vem de FUNIL_META_URL ou do META_ROBO_URL do index.html (vazio = não existe ainda)."""
     idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
-    return re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+    fb = os.environ.get('FUNIL_META_URL') or (re.search(r"META_ROBO_URL *= *'([^']*)'", idx) or [None, ''])[1]
+    principal = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", idx).group(1)
+    return [u for u in (fb, principal) if u]
 
 
 def _cota(txt):
@@ -117,10 +121,19 @@ def _cota(txt):
 
 def _buscar(desde, ate):
     """Uma chamada ao robô. Devolve (anúncios, erro)."""
+    erros = []
+    for u in _urls():   # robô do Facebook primeiro; se falhar, o principal
+        L, erro = _buscar_em(u, desde, ate)
+        if L is not None: return L, ''
+        erros.append(erro)
+    return None, ' | '.join(erros)
+
+
+def _buscar_em(url, desde, ate):
     t0 = time.time()
     try:
         q = urllib.parse.quote(json.dumps({'action': 'metaAnuncios', 'desde': desde, 'ate': ate}))
-        with urllib.request.urlopen(_url() + '?payload=' + q, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(url + '?payload=' + q, timeout=TIMEOUT) as r:
             bruto = r.read().decode('utf-8', 'replace')
     except Exception as e:
         bruto, erro = '', str(e)
