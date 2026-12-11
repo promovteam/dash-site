@@ -408,7 +408,7 @@ def eventos_por_tel(linhas=None):
             if any(ev[1:5]) and (t8 not in out or ev[5][6:10] + ev[5][3:5] + ev[5][:2] > out[t8][5][6:10] + out[t8][5][3:5] + out[t8][5][:2]): out[t8] = ev
     except Exception as e:
         print('aviso: eventos para a ficha indisponíveis (%s)' % e)
-    return {k: v[:5] for k, v in out.items()}
+    return {k: v[:6] for k, v in out.items()}   # 11/12/2026: + 1º dia (data do evento, para o caminho do lead)
 
 
 

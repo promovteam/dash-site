@@ -21,7 +21,8 @@
   if(document.readyState==='loading')addEventListener('DOMContentLoaded',pronto);else pronto();
   addEventListener('hashchange',()=>agenda(120));
   // funis (funilRico): as faixas do SVG descem em cascata quando o funil aparece
-  try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1||n.tagName!=='svg'&&n.tagName!=='SVG')continue;const g=[...n.querySelectorAll(':scope>g,:scope>path,:scope>rect')].slice(0,14);if(g.length<2||n.dataset.m3d)continue;n.dataset.m3d=1;
+  try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1||n.tagName!=='svg'&&n.tagName!=='SVG')continue;const g=[...n.querySelectorAll(':scope>g,:scope>path,:scope>rect')].slice(0,14);if(g.length<2||n.dataset.m3d||n.dataset.f3d)continue;   // data-f3d: o funilRico 3D já tem a entrada dele
+      n.dataset.m3d=1;
       g.forEach((x,i)=>{try{x.animate([{opacity:0,transform:'translateY(-10px)'},{opacity:1,transform:'none'}],{duration:380,delay:i*45,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}catch(e){}})}}).observe(document.body||document.documentElement,{childList:true,subtree:true})}catch(e){}
   // 2) inclinação com o mouse
   if(!mm('(hover: hover) and (pointer: fine)'))return;
