@@ -226,8 +226,20 @@ def contato(F, f):
     t8 = f.get('t8'); tel = re.sub(r'\D', '', str(f.get('tel') or ''))
     o = {}
     if tel_ok(t8) and t8 in F['crm']: o.update(F['crm'][t8])
-    if tel_ok(t8) and len(tel) >= 10: o['w'] = tel.lstrip('0') if len(tel.lstrip('0')) > 11 else '55' + tel.lstrip('0')   # 09/12/2026: DDD 55 (RS) com 10–11 dígitos também ganha o 55; zero de tronco sai
+    if tel_ok(t8) and len(tel) >= 10: o['w'] = wa_num(tel)   # 09/12/2026: DDD 55 (RS) com 10–11 dígitos também ganha o 55; zero de tronco sai; 11/12/2026: 55 repetido (wa_num)
     return o or None
+
+
+def wa_num(tel):
+    """📱 11/12/2026 (auditoria do celular, A7): número do link do WhatsApp (wa.me). Conserta o 55 repetido (555511987287928 → 5511987287928)
+    e o 55 com zero de tronco (55045991470737 → 5545991470737); DDD + número brasileiro (10–11 dígitos) ganha o 55; número de fora (351…, 44…) fica igual."""
+    d = re.sub(r'\D', '', str(tel or '')).lstrip('0')
+    if d.startswith('55') and len(d) >= 12:
+        r = d[2:].lstrip('0')                                    # zero de tronco depois do 55
+        if r.startswith('55') and len(r) > 11: r = r[2:].lstrip('0')   # 55 repetido (DDD 55 do RS com 10–11 dígitos fica)
+        if len(r) >= 10: d = '55' + r
+    elif 10 <= len(d) <= 11: d = '55' + d
+    return d if len(d) >= 10 else ''
 
 
 def tel_ok(t8):

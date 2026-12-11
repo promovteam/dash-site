@@ -53,7 +53,7 @@ let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;docu
   let dentro=false;try{dentro=window.top!==window&&/\/funil-acompanhamento\//.test(window.top.location.pathname)}catch(e){}
   const s=document.createElement('div');s.className='eu';if(dentro)s.style.display='none';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
   s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+(ps.length>1?' · '+ps.map(p=>({sdr:'SDR',ss:'social selling',closer:'closer'})[p]||p).join(' + '):'')+' · <a href="#" id="sair">Sair</a>';document.body.appendChild(s);
-  document.getElementById('sair').onclick=e=>{e.preventDefault();apagarAcesso();location.reload()};
+  document.getElementById('sair').onclick=e=>{e.preventDefault();if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;apagarAcesso();location.reload()};   // 11/12/2026: pergunta antes (um toque sem querer deslogava)
   iniciar(D);try{PV.carregar()}catch(e){}try{lugar()}catch(e){}};
 // 29/11/2026: trocar de painel sem perder o lugar. (1) a barra mostra o painel atual (no celular ela rola de lado e ele podia ficar escondido);
 // (2) os meses escolhidos vão junto no link para Comentários, Anúncios, Bio e Todos os leads (#ms=2026-10,2026-11);
