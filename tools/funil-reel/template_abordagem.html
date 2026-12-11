@@ -965,10 +965,26 @@ function fichaAb(o){const p=o.lead,t=PV.t8(p),u=p.u?'@'+String(p.u).toLowerCase(
 function caminhoAb(p){const t=PV.t8(p),u=p.u?'@'+String(p.u).toLowerCase():'',c=PV.cid(p);
   return caminhoLead({fts:p.fts,fd:'',nf:p.nf,org:p.org,ad:p.ad,reus:HIST.filter(x=>t&&x.a.t===t).map(x=>x.a),abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null})}
 // 🔔 04/12/2026 (pedido: "aviso no celular quando chegar lead A e ninguém assumir em 5 minutos"): aviso do aparelho (com o painel aberto) + faixa na tela
+// 🚨 11/12/2026 (pedido: "coloque um toque da defesa civil nestes leads"): lead novo em "Chegaram e ninguém chamou" toca um alerta no estilo da Defesa Civil
+// (dois tons juntos, 853 Hz + 960 Hz, em pulsos, ~4 s) e mostra a faixa. Liga/desliga por aparelho (chip 🚨). O navegador só deixa tocar som depois do 1º toque na página.
+const DC={k:'toqueDC',vis:null};
+const dcLigado=()=>{try{return localStorage.getItem(DC.k)!=='0'}catch(e){return true}};
+function dcCtx(){try{const A=window._dcA||(window._dcA=new (window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();return A}catch(e){return null}}
+addEventListener('pointerdown',()=>{if(dcLigado())dcCtx()},{once:true,capture:true});
+function dcToque(){try{const ag=Date.now(),u=+localStorage.getItem('toqueDCem')||0;if(ag-u<4000)return;localStorage.setItem('toqueDCem',ag)}catch(e){}   // um toque só, mesmo com Pré-venda e Venda abertas juntas
+  const A=dcCtx();if(!A||A.state!=='running')return;const t0=A.currentTime+.05,mg=A.createGain();mg.gain.value=.22;const cp=A.createDynamicsCompressor();mg.connect(cp).connect(A.destination);
+  for(let i=0;i<3;i++){const ini=t0+i*1.3,fim=ini+1.05;[853,960].forEach(f=>{const o=A.createOscillator(),g=A.createGain();o.type='square';o.frequency.value=f;
+    g.gain.setValueAtTime(0,ini);g.gain.linearRampToValueAtTime(.5,ini+.02);g.gain.setValueAtTime(.5,fim-.03);g.gain.linearRampToValueAtTime(0,fim);o.connect(g).connect(mg);o.start(ini);o.stop(fim+.05)})}
+  try{navigator.vibrate&&navigator.vibrate([900,250,900,250,900])}catch(e){}}
+function dcNovos(){if(!dcLigado())return;const L=novosDe('hoje'),ks=L.map(p=>PV.t8(p)||p.u||String(p.fts||''));
+  if(!DC.vis){DC.vis=new Set(ks);return}   // 1ª leitura: só guarda (não toca pelo que já estava lá)
+  const nv=L.filter((p,i)=>!DC.vis.has(ks[i]));ks.forEach(k=>DC.vis.add(k));if(!nv.length)return;
+  const p=nv[0];dcToque();avisoTela(`🚨 ${nv.length>1?nv.length+' leads novos chegaram':'Lead novo chegou'}: ${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`)}
 const AV_K='avisoLeadA';
 function avisoA(){const el=document.getElementById('nv-av');if(!el)return;const N=typeof Notification!=='undefined'?Notification:null,perm=N?N.permission:'nao';
   el.innerHTML=perm==='granted'?'<p class="nota" style="text-align:left;margin:0 0 10px">🔔 Aviso ligado neste aparelho: lead nota A sem ninguém há 5 minutos toca aqui (com o painel aberto).</p>'
     :N&&perm!=='denied'?'<button type="button" class="chip" data-avon="1" style="margin:0 0 10px">🔔 Ligar aviso: lead A sem ninguém há 5 min</button>':'';
+  el.insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-dctg="1" style="margin:0 0 10px 6px" title="Toca um alerta quando chega lead novo aqui">${dcLigado()?'🚨 Toque de alerta: ligado':'🔕 Toque de alerta: desligado'}</button>${dcLigado()?'<button type="button" class="chip" data-dcteste="1" style="margin:0 0 10px 6px">▶ Ouvir</button>':''}`);try{dcNovos()}catch(x){}
   let vis={};try{vis=JSON.parse(localStorage.getItem(AV_K)||'{}')}catch(x){}const ag=Date.now();
   Object.keys(vis).forEach(k=>{if(ag-vis[k]>864e5)delete vis[k]});
   const L=novosDe('hoje').filter(p=>String(p.no||'').toUpperCase()==='A'&&p.fts&&ag-p.fts*1000>=5*60e3&&ag-p.fts*1000<=90*60e3);
@@ -2102,6 +2118,8 @@ document.addEventListener('click',ev=>{
   if(b.dataset.rkp){RK.per=b.dataset.rkp;ranking();return}
 
   if(b.dataset.avon){Notification.requestPermission().then(()=>avisoA());return}
+  if(b.dataset.dctg){try{localStorage.setItem(DC.k,dcLigado()?'0':'1')}catch(x){}if(dcLigado()){dcCtx();try{localStorage.removeItem('toqueDCem')}catch(x){}dcToque()}avisoA();return}
+  if(b.dataset.dcteste){dcCtx();try{localStorage.removeItem('toqueDCem')}catch(x){}setTimeout(dcToque,60);return}
   if(b.dataset.nvd!==undefined){const x=((window._fxL||{}).nv||[])[+b.dataset.nvd];if(x)PV.dqLivre(b,x.p);return}
   if(b.dataset.lvn!==undefined){SL.n=b.dataset.lvn;SL.q=24;livres();return}if(b.dataset.lvp!==undefined){SL.p=b.dataset.lvp;SL.q=24;livres();return}if(b.dataset.lvo!==undefined){SL.o=b.dataset.lvo;SL.q=24;livres();return}if(b.dataset.lvm){SL.q+=48;livres();return}
   if(b.dataset.lva!==undefined){const x=((window._fxL||{}).lv||[])[+b.dataset.lva];if(x){PV.cliqueO(b,x.p);setTimeout(livres,1500)}return}
