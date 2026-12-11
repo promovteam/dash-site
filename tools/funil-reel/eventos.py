@@ -48,6 +48,37 @@ def mes_ed(nome, d2):
     return (MESES[d2.month - 1] + '/' + str(d2.year)[2:]) if d2 else ''
 
 
+def compradores_mcp(F, linhas, vis=()):
+    """🛒 Compradores do MCP da aba "Workshop (Lovable)" (regras em montar, logo abaixo): uma pessoa por telefone, a compra mais nova primeiro.
+    vis = edições que aparecem no painel (para o "ed"). 11/12/2026: separado de montar para a Pré-venda (canal.abordagem) usar a mesma lista."""
+    mcp, mvis = [], {}
+    for r in linhas:
+        prog = r.get('Programa')
+        if prog not in ('MCP', 'ILD', 'WLD'): continue
+        dm = data(r.get('MCP comprado em')) or (data(r.get('Ingresso pago em')) if prog == 'MCP' else None)
+        if prog != 'MCP' and not dm: continue
+        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]; tel = re.sub(r'\D', '', r.get('Telefone') or '')
+        ek = ''
+        if prog != 'MCP':
+            ek = ('p:' if prog == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), data(r.get('2º dia')) or data(r.get('1º dia')))
+            if ek not in vis: ek = ''
+        o = {'n': (r.get('Nome') or '').strip()[:80], 'u': B.handle(r.get('Instagram')), 't8': t8 if B.tel_ok(t8) else '', 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
+             'em': dm.strftime('%d/%m/%Y %H:%M') if dm else '', 'ts': int(dm.timestamp()) if dm else 0, 'pg': prog if prog != 'MCP' else '',
+             'wk': (r.get('Workshop') or '').strip() if prog != 'MCP' else '', 'ed': ek, 'sdr': (r.get('SDR (workshop)') or '').strip(),
+             'cl': (r.get('Closer (workshop)') or '').strip(), 'tp': (r.get('Temperatura') or '').strip(), 'crm': (r.get('CRM do workshop') or '').strip()}
+        o = {k: v for k, v in o.items() if v not in (None, '', 0)}
+        ch = o.get('t8') or 'n:' + B.norm(o.get('n'))
+        if ch in mvis:   # a mesma pessoa em duas linhas: junta (fica a compra mais antiga e o evento, se houver)
+            a = mvis[ch]
+            for k, v in o.items():
+                if k not in a: a[k] = v
+            if o.get('ts') and (not a.get('ts') or o['ts'] < a['ts']): a['ts'], a['em'] = o['ts'], o['em']
+            continue
+        mvis[ch] = o; mcp.append(o)
+    mcp.sort(key=lambda o: -(o.get('ts') or 0))
+    return mcp
+
+
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
     CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
@@ -183,35 +214,30 @@ def montar(F, senha):
     # números das edições (WLD/ILD continuam iguais). Entram as linhas com Programa MCP e quem é do WLD/ILD e tem "MCP comprado em".
     # Uma pessoa por telefone (sem telefone que sirva, pelo nome). Data da compra: "MCP comprado em" (sem ela, "Ingresso pago em" da linha MCP).
     # ed = edição do WLD/ILD em que a pessoa está no painel (o card e a ficha usam a pessoa do evento); pg/wk = programa e nome do evento.
-    mcp, mvis = [], {}
-    for r in linhas:
-        prog = r.get('Programa')
-        if prog not in ('MCP', 'ILD', 'WLD'): continue
-        dm = data(r.get('MCP comprado em')) or (data(r.get('Ingresso pago em')) if prog == 'MCP' else None)
-        if prog != 'MCP' and not dm: continue
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]; tel = re.sub(r'\D', '', r.get('Telefone') or '')
-        ek = ''
-        if prog != 'MCP':
-            ek = ('p:' if prog == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), data(r.get('2º dia')) or data(r.get('1º dia')))
-            if ek not in vis: ek = ''
-        o = {'n': (r.get('Nome') or '').strip()[:80], 'u': B.handle(r.get('Instagram')), 't8': t8 if B.tel_ok(t8) else '', 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
-             'em': dm.strftime('%d/%m/%Y %H:%M') if dm else '', 'ts': int(dm.timestamp()) if dm else 0, 'pg': prog if prog != 'MCP' else '',
-             'wk': (r.get('Workshop') or '').strip() if prog != 'MCP' else '', 'ed': ek, 'sdr': (r.get('SDR (workshop)') or '').strip(),
-             'cl': (r.get('Closer (workshop)') or '').strip(), 'tp': (r.get('Temperatura') or '').strip(), 'crm': (r.get('CRM do workshop') or '').strip()}
-        o = {k: v for k, v in o.items() if v not in (None, '', 0)}
-        ch = o.get('t8') or 'n:' + B.norm(o.get('n'))
-        if ch in mvis:   # a mesma pessoa em duas linhas: junta (fica a compra mais antiga e o evento, se houver)
-            a = mvis[ch]
-            for k, v in o.items():
-                if k not in a: a[k] = v
-            if o.get('ts') and (not a.get('ts') or o['ts'] < a['ts']): a['ts'], a['em'] = o['ts'], o['em']
-            continue
-        mvis[ch] = o; mcp.append(o)
-    mcp.sort(key=lambda o: -(o.get('ts') or 0))
+    mcp = compradores_mcp(F, linhas, vis)
+    # 11/12/2026 (pedido: "cadê o funil do MCP"): reunião e compra de cada comprador, pela aba Vendas (a mesma fonte do canal.historico), pelo
+    # telefone e com QUALQUER origem (o g.rv das pessoas do evento só tem as reuniões de origem Workshop/ILD). Só contam as linhas do dia da compra
+    # do MCP em diante (sem data da compra: todas). rr = {m: reuniões, a: compareceu, v: vendido (high ticket), d: dd/mm e s: status da última, vl: valor vendido}
+    vpt = {}
+    for v in F['vendas']:
+        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]
+        if B.tel_ok(t8): vpt.setdefault(t8, []).append(v)
+    for o in mcp:
+        rr = None; d0 = dia0(datetime.fromtimestamp(o['ts'], B.BRT)) if o.get('ts') else 0
+        for v in vpt.get(o.get('t8') or '-', []):
+            sn = B.norm(v.get('Status')); dt = data(v.get('Data')) or data(v.get('Carimbo agendamento'))
+            if dt and dia0(dt) > h0 and sn in C.RG.REAL: dt = datetime.fromtimestamp(h0, B.BRT)   # resultado com data futura conta hoje
+            if d0 and (not dt or dia0(dt) < d0): continue
+            rr = rr or {'m': 0, 'a': 0, 'v': 0, 'd': '', 's': '', 'vl': 0}
+            rr['m'] += 1; rr['a'] |= int(sn in C.RG.COMP); rr['v'] |= int(sn == 'vendido')
+            rr['d'] = dt.strftime('%d/%m') if dt else ''; rr['s'] = (v.get('Status') or '').strip()[:30]
+            if sn == 'vendido': rr['vl'] = round(rr['vl'] + B.valor_br(v.get('Valor')), 2)
+        if rr: o['rr'] = {k: x for k, x in rr.items() if x not in ('', 0)} | {'m': rr['m']}
     ix = {x[0]: i for i, x in enumerate(edt)}
     pt = {t8: ('p:' if x.get('Programa') == 'ILD' else 'o:') + mes_ed(x.get('Workshop'), data(x.get('2º dia')) or data(x.get('1º dia'))) for t8, x in porT.items()}
     D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'edt': edt, 'pt': {t8: ix[k] for t8, k in pt.items() if k in ix}, 'nv': len(F['vendas'])}, 'eds': eds, 'pessoas': out, 'mcp': mcp}
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
-    print('Eventos: %d pessoas em %d edições, %d compradores do MCP (%d também no WLD/ILD), %s' % (len(out), len(eds), len(mcp), sum(1 for o in mcp if o.get('pg')), 'atualizado' if novo else 'sem mudança'))
+    print('Eventos: %d pessoas em %d edições, %d compradores do MCP (%d também no WLD/ILD; depois da compra: %d com reunião, %d compareceram, %d compraram), %s' % (len(out), len(eds), len(mcp), sum(1 for o in mcp if o.get('pg')),
+          sum(1 for o in mcp if o.get('rr')), sum(1 for o in mcp if (o.get('rr') or {}).get('a')), sum(1 for o in mcp if (o.get('rr') or {}).get('v')), 'atualizado' if novo else 'sem mudança'))
     for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · com resultado %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
     return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o'), 'mcp': len(mcp)}

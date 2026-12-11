@@ -286,12 +286,12 @@ def historico(F):
     return H
 
 
-def eventos_por_tel():
+def eventos_por_tel(linhas=None):
     """06/12/2026 (pedido: "todas as informações do lead do evento no dash"): a participação de cada pessoa nos eventos (aba Workshop (Lovable)),
     pelo telefone: [edição, ingresso pago em, dias presentes, aplicou em, situação da aplicação]. A mais recente de cada pessoa."""
     out = {}
     try:
-        for r in B.aba('Workshop (Lovable)', 'Tel8') or []:
+        for r in (linhas if linhas is not None else B.aba('Workshop (Lovable)', 'Tel8')) or []:
             if r.get('Programa') not in ('ILD', 'WLD'): continue
             t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
             if not B.tel_ok(t8): continue
@@ -324,9 +324,51 @@ def pst_de(F, pessoas):
     return out
 
 
+ORG_MCP = '🛒 Compra do MCP'
+
+
+def mcp_na_prevenda(F, P, linhas):
+    """11/12/2026 (pedido do gestor: "os leads do MCP devem chegar aqui também NOS LEADS DO DIA"): cada comprador do MCP (a mesma lista do
+    painel de Eventos, eventos.compradores_mcp: Programa MCP + WLD/ILD com "MCP comprado em") entra na Pré-venda como um lead novo no dia da
+    compra: org = "🛒 Compra do MCP", fts = hora da compra (só a data: 9h), 'mcp' = "dd/mm/aaaa hh:mm" (etiqueta no card). Quem já está no
+    índice (mesmo telefone ou mesmo @) é a mesma pessoa: ganha 'mcp' e, se a compra é mais nova que o formulário, a origem e a hora da compra
+    (formulário mais novo que a compra: fica o formulário). Não muda nenhum número (e = zeros para quem só comprou). Devolve (novos, juntados)."""
+    import eventos as E   # aqui dentro: eventos importa canal
+    try: L = E.compradores_mcp(F, linhas)
+    except Exception as e:
+        print('aviso: compradores do MCP fora da Pré-venda (%s)' % e); return (0, 0)
+    pt, pu = {}, {}
+    for q in P:
+        w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
+        if len(w) >= 8 and B.tel_ok(w[-8:]): pt.setdefault(w[-8:], q)
+        if q.get('u'): pu.setdefault(q['u'], q)
+    nov = jun = 0
+    for o in L:
+        ts = int(o.get('ts') or 0)
+        if ts:
+            d = datetime.fromtimestamp(ts, B.BRT)
+            if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp())   # só a data: 9h de Brasília
+        em = datetime.fromtimestamp(ts, B.BRT).strftime('%d/%m/%Y %H:%M') if ts else ''
+        q = (pt.get(o['t8']) if o.get('t8') else None) or (pu.get(o['u']) if o.get('u') else None)
+        if q is not None and q.get('so'):   # só no Instagram (sem formulário): vira lead de verdade, como quem só comprou
+            q.pop('so', None)
+        if q is None:
+            q = {'e': [0] * len(ETAPAS)}; P.append(q); nov += 1
+            if o.get('t8'): pt[o['t8']] = q
+            if o.get('u'): pu[o['u']] = q
+        else: jun += 1
+        q['mcp'] = em or 'sim'
+        if not q.get('n') and o.get('n'): q['n'] = o['n'][:60]
+        if not q.get('u') and o.get('u'): q['u'] = o['u']
+        if o.get('ct'): q['ct'] = {**o['ct'], **(q.get('ct') or {})}
+        if ts and ts >= int(q.get('fts') or 0):   # a compra é o acontecimento mais novo: o lead "chega" no dia da compra
+            q['fts'] = ts; q['org'] = ORG_MCP; q['fd'] = em
+    return (nov, jun)
+
+
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf')   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
@@ -334,7 +376,10 @@ def abordagem(F, pessoas, senha, at):
     OBJ = []   # objetivos do formulário: a lista de frases vai uma vez só; cada pessoa leva os números delas
     for q in P:
         if q.get('obj'): q['obj'] = [OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1) for x in q['obj']]
-    EV = eventos_por_tel()
+    try: WL = B.aba('Workshop (Lovable)', 'Tel8') or []
+    except Exception as e: WL = None; print('aviso: aba Workshop (Lovable) indisponível (%s)' % e)
+    nmcp = mcp_na_prevenda(F, P, WL or [])
+    EV = eventos_por_tel(WL)
     for q in P:
         w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
         if len(w) >= 8 and w[-8:] in EV: q['ev'] = EV[w[-8:]]
@@ -359,7 +404,7 @@ def abordagem(F, pessoas, senha, at):
     except Exception: velho = ''
     if velho != html:
         os.makedirs(os.path.dirname(red), exist_ok=True); open(red, 'w', encoding='utf-8').write(html)
-    print('Time · leads e prazos: %d leads no índice, %s' % (len(P), 'atualizado' if novo else 'sem mudança'))
+    print('Time · leads e prazos: %d leads no índice (MCP: %d novos, %d juntados a um lead), %s' % (len(P), nmcp[0], nmcp[1], 'atualizado' if novo else 'sem mudança'))
 
 
 def reunioes(F):
