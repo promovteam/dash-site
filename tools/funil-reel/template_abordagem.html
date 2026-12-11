@@ -592,7 +592,7 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 .cfr-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.cfr-h h2{margin:0;font-size:19px}.cfr-h .cfr-p{margin-left:auto;font-weight:800;font-size:13px;color:var(--text2,#93a39e)}
 .cfr-bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin:0 0 10px}.cfr-bar i{display:block;height:100%;background:#3ddc97;border-radius:9px;transition:width .4s}
 .cfr-l{display:grid;gap:8px}.cfr-i{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
-.cfr-i.ok{border-color:rgba(61,220,151,.5);background:rgba(61,220,151,.07)}.cfr-i.nr{border-color:rgba(246,163,80,.5)}.cfr-i.rm{border-color:rgba(255,154,90,.5);background:rgba(255,154,90,.06)}.cfr-i.passou{opacity:.55}
+.cfr-i{cursor:pointer;transition:border-color .15s,background .15s}.cfr-i:hover{border-color:rgba(110,168,255,.55);background:rgba(110,168,255,.06)}.cfr-i:focus-visible{outline:2px solid #6ea8ff}.cfr-i.ok{border-color:rgba(61,220,151,.5);background:rgba(61,220,151,.07)}.cfr-i.nr{border-color:rgba(246,163,80,.5)}.cfr-i.rm{border-color:rgba(255,154,90,.5);background:rgba(255,154,90,.06)}.cfr-i.passou{opacity:.55}
 .cfr-hr{font:800 20px Inter,sans-serif;text-align:center}.cfr-hr small{display:block;font-size:11px;font-weight:600;color:var(--text2,#93a39e)}
 .cfr-n{min-width:0}.cfr-n b{display:block;font-size:15px;overflow-wrap:anywhere}.cfr-n small{color:var(--text2,#93a39e);font-size:12.5px}.cfr-st{display:inline-block;margin-top:3px;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px}
 .cfr-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cfr-b .ab{padding:6px 10px;font-size:12.5px}.cfr-b .ab[aria-pressed=true]{outline:2px solid currentColor}
@@ -1940,22 +1940,28 @@ function cfrEventos(){const h=new Date(),wk=agISO(agSeg(h)),hj=agISO(h);let d=AG
   return out.sort((a,b)=>agMin(a.startTime)-agMin(b.startTime))}
 function cfrDesenha(){const sec=document.getElementById('cfr-sec');if(!sec)return;const eu=PV.eu();if(TV.on||!eu){sec.hidden=true;return}
   const ev=cfrEventos();if(!ev){sec.hidden=true;return}if(ev.erro){sec.hidden=true;return}
-  const todos=VT(),me=pn1(eu),L=ev.filter(e=>todos||pn1(agSdr(e.title))===me||pn1(AGN[e._k]||'')===me);
+  // 11/12/2026 (pedido: "cada um com os seus"): cada pessoa vê só as reuniões que marcou (SDR) ou que vai fazer (closer); só o Admin vê todas, separadas por SDR
+  const todos=eu==='Admin',me=pn1(eu),L0=ev.filter(e=>todos||pn1(agSdr(e.title))===me||pn1(AGN[e._k]||'')===me);
+  const sdrDe=e=>{const x=agSdr(e.title);return x?x.split(' ')[0]:'Sem SDR'},L=todos?L0.slice().sort((a,b)=>sdrDe(a).localeCompare(sdrDe(b))||agMin(a.startTime)-agMin(b.startTime)):L0;
   if(!L.length&&!todos){sec.hidden=true;return}sec.hidden=false;
   const M0=cfrLer(),agora=new Date(),min=agora.getHours()*60+agora.getMinutes();CFR.L=L;
   // resultado: o deste aparelho, ou a atividade "Confirmar reunião" de hoje registrada por alguém do time
   const stDe=(e,o)=>{const id=e.id||(e._k+'|'+e.startTime+'|'+e.title);if(M0[id])return M0[id];try{const hj=agISO(agora);const a=(PV.ativDe?PV.ativDe(o):[]).filter(x=>x.tp==='Confirmar reunião'&&String(x.em||'').slice(0,10)===hj).sort((x,y)=>String(y.em).localeCompare(String(x.em)))[0];
     if(a){const s=Object.keys(CFS).find(k=>CFS[k][0]===a.rs);if(s)return {s,por:a.q}}}catch(er){}return null};
-  let nok=0;const rows=L.map((e,i)=>{const o=cfrLead(e),r=stDe(e,o),id=e.id||(e._k+'|'+e.startTime+'|'+e.title),passou=agMin(e.startTime)+30<min;if(r&&r.s==='ok')nok++;
+  let nok=0;const rows=L.map((e,i)=>{const gh=todos&&(i===0||sdrDe(L[i-1])!==sdrDe(e))?`<h3 style="margin:${i?'10px':'0'} 0 2px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2,#93a39e)">SDR ${esc(sdrDe(e))} · ${L.filter(z=>sdrDe(z)===sdrDe(e)).length}</h3>`:'';return gh+(()=>{const o=cfrLead(e),r=stDe(e,o),id=e.id||(e._k+'|'+e.startTime+'|'+e.title),passou=agMin(e.startTime)+30<min;if(r&&r.s==='ok')nok++;
     const sd=agSdr(e.title),cl=AGN[e._k]||e._k,st=r?CFS[r.s]:null;
-    return `<div class="cfr-i${r?' '+r.s:''}${passou?' passou':''}" data-cfi="${i}"><div class="cfr-hr">${esc(e.startTime||'')}<small>${passou?'já foi':agMin(e.startTime)-min<=60&&agMin(e.startTime)>=min?'em breve':''}</small></div>
+    return `<div class="cfr-i${r?' '+r.s:''}${passou?' passou':''}" data-cfi="${i}" role="button" tabindex="0" aria-label="Abrir o card de ${esc(agNome(e.title))}"><div class="cfr-hr">${esc(e.startTime||'')}<small>${passou?'já foi':agMin(e.startTime)-min<=60&&agMin(e.startTime)>=min?'em breve':''}</small></div>
       <div class="cfr-n"><b>${esc(agNome(e.title))}</b><small>${[agTipo(e.title),'closer '+esc(String(cl).split(' ')[0]),sd?'SDR '+esc(sd.split(' ')[0]):''].filter(Boolean).join(' · ')}</small>${st?`<div><span class="cfr-st" style="background:${st[1]}22;color:${st[1]}">${st[0]}${r.por&&r.por!==eu?' · '+esc(String(r.por).split(' ')[0]):''}</span></div>`:''}</div>
-      <div class="cfr-b">${o._w?`<button type="button" class="ab" data-cfw="${i}" style="color:#3ddc97">💬 Mensagem</button>`:''}${Object.keys(CFS).map(k=>`<button type="button" class="ab" data-cfs="${i}:${k}" aria-pressed="${!!r&&r.s===k}" style="color:${CFS[k][1]}">${CFS[k][0]}</button>`).join('')}<button type="button" class="ab" data-cfa="${i}">Ficha</button></div></div>`}).join('');
+      <div class="cfr-b">${o._w?`<button type="button" class="ab" data-cfw="${i}" style="color:#3ddc97">💬 Mensagem</button>`:''}${Object.keys(CFS).map(k=>`<button type="button" class="ab" data-cfs="${i}:${k}" aria-pressed="${!!r&&r.s===k}" style="color:${CFS[k][1]}">${CFS[k][0]}</button>`).join('')}<button type="button" class="ab" data-cfa="${i}" style="color:#6ea8ff">📇 Abrir card</button></div></div>`})()}).join('');
   const pc=L.length?Math.round(nok/L.length*100):0;
   const h=`<div class="cfr"><div class="cfr-h"><h2>✅ Confirmar reuniões <em>de hoje</em></h2><span class="cfr-p">${nok} de ${L.length} confirmada${L.length===1?'':'s'}</span></div>${L.length?`<div class="cfr-bar"><i style="width:${pc}%"></i></div><div class="cfr-l">${rows}</div>`:'<p class="nota" style="margin:0">Nenhuma reunião marcada para hoje na agenda.</p>'}</div>`;
   if(sec.__h!==h){sec.innerHTML=h;sec.__h=h}}
+// 📇 11/12/2026 (pedido: "na confirmação de reunião coloca um card para abrir"): tocar na reunião (fora dos botões) abre o card completo do lead
+const cfrAbre=i=>{const e=(CFR.L||[])[+i];if(e){AGX.wk=agISO(agSeg(new Date()));agFicha(e._k+':'+e._i)}};
+document.addEventListener('click',ev=>{const r=ev.target.closest('.cfr-i[data-cfi]');if(r&&!ev.target.closest('button,a'))cfrAbre(r.dataset.cfi)});
+document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const r=ev.target.closest&&ev.target.closest('.cfr-i[data-cfi]');if(r&&ev.target===r){ev.preventDefault();cfrAbre(r.dataset.cfi)}});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-cfw],[data-cfs],[data-cfa]');if(!b||!CFR.L)return;
-  if(b.dataset.cfa){const e=CFR.L[+b.dataset.cfa];if(e){AGX.wk=agISO(agSeg(new Date()));agFicha(e._k+':'+e._i)}return}
+  if(b.dataset.cfa){cfrAbre(b.dataset.cfa);return}
   if(b.dataset.cfw){const e=CFR.L[+b.dataset.cfw];if(!e)return;const o=cfrLead(e),nm=String(o.n||'').trim().split(/\s+/)[0]||'',cl=String(AGN[e._k]||'').split(' ')[0];
     const tx='Oi'+(nm?' '+nm:'')+'! Tudo bem? Passando para confirmar a nossa reunião de *hoje às '+(e.startTime||'')+'*'+(cl?' com o '+cl:'')+'. Posso confirmar a sua presença?'+(e.meetLink?'\n\nO link da reunião: '+e.meetLink:'');
     window.open('https://wa.me/'+o._w+'?text='+encodeURIComponent(tx),'_blank','noopener');try{PV.registrar(o,{tipo:'Mandar mensagem',texto:'Mensagem de confirmação da reunião de hoje às '+(e.startTime||'')})}catch(er){}return}
