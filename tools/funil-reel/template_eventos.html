@@ -245,6 +245,9 @@ html.notime #nav{display:none!important}html.notime .hero{display:none!important
 /* 10/12/2026: funil completo em largura total (como no dash); os cartões ao lado vão para baixo em colunas */
 @media(min-width:941px){.hero{grid-template-columns:minmax(0,1fr)!important}.hero>div:last-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}}
 #fig svg{max-width:1000px;display:block;margin:0 auto}
+/* 11/12/2026: 🛒 Compradores do MCP */
+.mcw .cd{border-left:4px solid #ffb020}.mcw .ab.mm{background:rgba(37,211,102,.2);color:#4ee38a;border-color:rgba(37,211,102,.5)}
+.kpi.mck b{color:#ffb020}
 </style>
 <div class="wrap">
   <nav class="nav" id="nav"><a href="../funil/">← Escolher painel</a><a href="../funil-leads/">👥 Todos os leads</a><a href="../funil-eventos/" class="on">🎟️ Eventos</a><a href="../funil-acompanhamento/">🙋 Time</a></nav>
@@ -270,6 +273,11 @@ html.notime #nav{display:none!important}html.notime .hero{display:none!important
     <div class="sech"><h2>Quadro dos <em>leads</em></h2><p class="kbd">da edição escolhida · toque no card para abrir</p></div>
     <div class="kbp" id="kbp"></div><div class="kbf" id="kbf"></div><input type="search" class="kbq" id="kbq" placeholder="🔎 Procurar lead no quadro: nome, @ ou telefone" aria-label="Procurar lead">
     <div class="kq" id="kb"></div>
+  </section>
+  <section class="sec" id="mcpsec">
+    <div class="sech"><h2>🛒 Compradores do <em>MCP</em></h2><p class="kbd" id="mcd"></p><a class="ab" href="https://mcp.joaostecca.com/org?utm_source=org&amp;utm_medium=bio" target="_blank" rel="noopener" style="margin-top:6px;display:inline-block">🔗 Ver a página do produto ↗</a></div>
+    <div class="ncch" id="mcch"></div>
+    <div class="lista mcw" id="mcl"></div>
   </section>
   <section class="sec">
     <div class="sech"><h2>Por <em>edição</em></h2></div>
@@ -386,6 +394,56 @@ function ninguem(){const el=document.getElementById('ncl');if(!el)return;const o
   const A=L[NCS.k],f=NC[NCS.k];window._nc=A;
   el.style.setProperty('--c',f.c);
   el.innerHTML=A.length?A.slice(0,NCS.n).map((g,i)=>card(g,i).replace('data-i="'+i+'"','data-ni="'+i+'"').replace('<div class="tags">','<div class="tags">'+espera(g,NCS.k))).join('')+(A.length>NCS.n?`<button type="button" class="ncm" data-ncm="1">Mostrar mais (${fmt(A.length-NCS.n)} restantes)</button>`:''):`<p class="ncok">✅ Todo mundo de “${esc(f.t.replace(/^\S+\s/,''))}” já foi chamado.</p>`}
+// 🛒 11/12/2026 (pedido: "por que os MCP não estão no dash??"): quem comprou o MCP (D.mcp, montado no eventos.py), a compra mais nova primeiro.
+// O MCP é produto, não edição: a lista não depende da edição escolhida e não muda os números do WLD/ILD. Quem também está numa edição
+// usa a pessoa do evento (o mesmo card e a mesma ficha); quem só comprou o MCP vira uma pessoa sem edição (EDM, g.mso).
+const EDM={k:'mcp',r:'MCP',tipo:'m',nome:'MCP (produto, não é edição)',d1:''};
+const MCP=D.mcp||[],MCS={p:'tudo',nc:0,n:24};
+const MCP_P=[['7','7 dias',7],['30','30 dias',30],['tudo','Tudo',0]];
+function mcpPessoa(b){const g0=b.t8?(G.find(g=>g.t8===b.t8&&g.ed===b.ed)||G.find(g=>g.t8===b.t8)):null;
+  const g=Object.assign({},g0||{n:b.n,u:b.u,t8:b.t8,ct:b.ct,ed:'mcp',e:[0,0,0,0,0,0,0,0,0],mso:1});
+  delete g.mcp;g.mcpb=b;if(b.tp)g.tp=b.tp;if(b.crm&&!g.crm)g.crm=b.crm;if(!g.u&&b.u)g.u=b.u;if(!g.ct&&b.ct)g.ct=b.ct;return g}
+const mcpDias=b=>b.ts?Math.floor((Date.now()/1000-b.ts)/86400):null;
+const mcpEv=b=>b.pg?(b.ed&&ED[b.ed]?ED[b.ed].r:(b.wk||b.pg).replace(/^(Workshop|Imersão) Legado Digital\s*[—-]?\s*/i,b.pg+' ')):'';
+function mcpTags(b){const d=mcpDias(b),t=[];
+  t.push(`<span class="t ${d!=null&&d<=7?'ok':'ht'}">🛒 comprou ${b.em?esc(b.em.slice(0,10)):'(sem data)'}${d!=null?' · '+(d<=0?'hoje':d===1?'ontem':'há '+d+' dias'):''}</span>`);
+  t.push(b.pg?`<span class="t ok">🎟️ também no ${esc(mcpEv(b))}</span>`:'<span class="t">só o MCP (sem WLD/ILD)</span>');
+  if(b.sdr)t.push(`<span class="t">SDR: ${esc(b.sdr)}</span>`);if(b.cl)t.push(`<span class="t">Closer: ${esc(b.cl)}</span>`);
+  return t.join('')}
+// mensagem pós-compra: {nome} = primeiro nome do lead; {quem} = primeiro nome de quem está no painel (Admin: "Aqui é do time Legado Digital").
+// A linha do perfil só vai quando a pessoa tem Instagram. No link do WhatsApp vai SEM emoji (o 😊 aparecia como "�"); no Copiar vai com ele.
+function mcpMsg(g,emo){const p=String(g.n||'').trim().split(/\s+/)[0]||'',nome=p?p.charAt(0).toUpperCase()+p.slice(1).toLowerCase():'';
+  const eu=(PV.eu&&PV.eu())||'',quem=eu&&eu!=='Admin'?eu.trim().split(/\s+/)[0]:'';
+  return `Oi${nome?', '+nome:''}! Tudo bem? ${quem?'Aqui é '+quem+' do time Legado Digital':'Aqui é do time Legado Digital'}${emo?' 😊':''}\nPassando para saber se deu tudo certo com a sua compra do MCP e se você já recebeu o e-mail com o acesso. Se não chegou, me avisa que eu resolvo agora.`
+    +(g.u?'\nAproveitei e dei uma olhada no seu perfil: você tem muito a ver com os cases que a gente acompanha aqui dentro. Posso te mostrar como alguns deles começaram? Leva 2 minutinhos.':'')}
+function mcpReg(g){try{PV.registrar(g,{tipo:'Mandar mensagem',texto:'Mensagem pós-compra do MCP'})}catch(e){}}
+function mcpWa(g){const w=String((g.ct||{}).w||'').replace(/\D/g,''),tx=encodeURIComponent(mcpMsg(g,false)),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  window.open(cel?'https://wa.me/'+w+'?text='+tx:'https://web.whatsapp.com/send?'+(w?'phone='+w+'&':'')+'text='+tx,'_blank','noopener');mcpReg(g)}
+function mcpCp(g,bt){const tx=mcpMsg(g,true),ok=()=>{mcpReg(g);if(bt){const t0=bt.textContent;bt.textContent='✓ Mensagem copiada';setTimeout(()=>{bt.textContent=t0},2200)}};
+  try{navigator.clipboard.writeText(tx).then(ok,()=>{prompt('Copie a mensagem:',tx);ok()})}catch(e){prompt('Copie a mensagem:',tx);ok()}}
+const mcpBts=k=>`<button type="button" class="ab mm" data-mcw="${k}" title="Abre o WhatsApp com a mensagem pronta">💬 Mensagem pós-compra</button><button type="button" class="ab" data-mcc="${k}">📋 Copiar mensagem</button>`;
+function mcpFicha(g){const b=g.mcpb;if(!b)return '';
+  return `<h4>🛒 Compra do MCP</h4>${linF('Comprou em',b.em||'sem data')}${linF('Também no evento',b.pg?mcpEv(b):'não (só o MCP)')}${linF('SDR',b.sdr)}${linF('Closer',b.cl)}${linF('Temperatura',b.tp)}${linF('Etapa no CRM do workshop',b.crm)}
+  <div class="ac" style="margin:8px 0 4px">${mcpBts('f')}</div>`}
+function mcpLista(){const el=document.getElementById('mcl');if(!el)return;
+  const P=MCP.map(mcpPessoa),noP=(g,p)=>{const d=MCP_P.find(x=>x[0]===p)[2],n=mcpDias(g.mcpb);return !d||(n!=null&&n<d)},
+    naoCh=g=>!chamou(g),A=P.filter(g=>noP(g,MCS.p)&&(!MCS.nc||naoCh(g)));window._mc=A;
+  const tb=P.filter(g=>g.mcpb.pg).length,nc=P.filter(naoCh).length;
+  document.getElementById('mcd').textContent=fmt(P.length)+(P.length===1?' pessoa comprou':' pessoas compraram')+' o MCP · '+fmt(tb)+' também no WLD/ILD · '+fmt(nc)+' ainda não chamad'+(nc===1?'o':'os')+'. Todas as compras (não depende da edição escolhida). 💬 Mensagem pós-compra abre o WhatsApp com o texto pronto.';
+  document.getElementById('mcch').innerHTML=MCP_P.map(([k,t])=>`<button type="button" class="chip${MCS.p===k?' on':''}" data-mcp="${k}">${t}<small>${fmt(P.filter(g=>noP(g,k)&&(!MCS.nc||naoCh(g))).length)}</small></button>`).join('')
+    +`<button type="button" class="chip${MCS.nc?' on':''}" data-mcn="1">🆕 Ainda não chamado<small>${fmt(P.filter(g=>noP(g,MCS.p)&&naoCh(g)).length)}</small></button>`;
+  el.innerHTML=A.length?A.slice(0,MCS.n).map((g,i)=>card(g,i).replace('data-i="'+i+'"','data-mi="'+i+'"').replace('<div class="tags">','<div class="tags">'+mcpTags(g.mcpb)).replace('<div class="ac">','<div class="ac">'+mcpBts(i))).join('')
+    +(A.length>MCS.n?`<button type="button" class="ncm" data-mcm="1">Mostrar mais (${fmt(A.length-MCS.n)} restantes)</button>`:''):`<p class="ncok">Ninguém comprou o MCP ${MCS.p==='tudo'?'':'nos últimos '+MCS.p+' dias'}${MCS.nc?' sem ter sido chamado':''}.</p>`}
+document.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target;if(!t)return;
+  const pick=k=>k==='f'?EV.fg:(window._mc||[])[+k];
+  const w=t.closest('[data-mcw]');if(w){ev.preventDefault();ev.stopPropagation();const g=pick(w.dataset.mcw);if(g)mcpWa(g);return}
+  const c=t.closest('[data-mcc]');if(c){ev.preventDefault();ev.stopPropagation();const g=pick(c.dataset.mcc);if(g)mcpCp(g,c);return}
+  const ch=t.closest('.cd[data-mi] [data-ch]');if(ch){ev.preventDefault();ev.stopPropagation();const g=(window._mc||[])[+ch.closest('.cd').dataset.mi];if(g&&PV.cliqueO)PV.cliqueO(ch,g);return}   // Assumir no lead certo (o PV.clique procura na lista do modal)
+  const p=t.closest('[data-mcp]');if(p){MCS.p=p.dataset.mcp;MCS.n=24;mcpLista();return}
+  const n=t.closest('[data-mcn]');if(n){MCS.nc=MCS.nc?0:1;MCS.n=24;mcpLista();return}
+  const m=t.closest('[data-mcm]');if(m){MCS.n+=24;mcpLista();return}
+  const k=t.closest('[data-mck]');if(k){document.getElementById('mcpsec').scrollIntoView({behavior:'smooth',block:'start'});return}
+  const cd=t.closest('.cd[data-mi]');if(cd&&!t.closest('a,button')){const g=(window._mc||[])[+cd.dataset.mi];if(g){ev.stopPropagation();ficha(g)}}},true);
 function filtra(){const sel=new Set(edsSel());GV=G.filter(g=>sel.has(g.ed))}
 // 05/12/2026 (pedido: "presente nos dias? cadê a etapa"): a etapa Presentes no evento (Presença D1/D2/D3 da aba Workshop), entre o ingresso e a pesquisa
 // 💬 05/12/2026 (pedido: "a data da última mensagem no Lead Center"): o robô entrega a hora da última mensagem do lead e do time
@@ -445,9 +503,9 @@ function render(){
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
   const k=(v,t,e)=>`<button type="button" class="kpi"${e?` data-e="${e}"`:''}><b>${v}</b><span>${t}</span></button>`;
-  document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento');
+  document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento')+(MCP.length?`<button type="button" class="kpi mck" data-mck="1" title="Ver os compradores do MCP"><b>${fmt(MCP.length)}</b><span>🛒 compraram o MCP</span></button>`:'');   // 11/12/2026: o MCP fica fora das edições (não muda os números acima)
   const top=c.ins||1;
-  funil(c);kanban();ninguem();
+  funil(c);kanban();ninguem();mcpLista();
   document.getElementById('filas').innerHTML=Object.entries(FILA).map(([key,f])=>{const n=GV.filter(f.f).length,ab=GV.filter(g=>f.f(g)&&!PV.de(g)).length;return `<button type="button" class="fila${key==='qnt'?' hot':key==='nap'||key==='ncp'?' ss':''}" data-fila="${key}"><b>${f.t} · ${fmt(n)}</b><span>${f.d.charAt(0).toUpperCase()+f.d.slice(1)}. ${fmt(ab)} ainda sem abordagem.</span></button>`}).join('');
   const sel=new Set(S.eds);
   document.getElementById('grade').innerHTML=edsVis().map(e=>{const L=G.filter(g=>g.ed===e.k),x=conta(L);return `<button type="button" class="gc${sel.has(e.k)?' sel':''}" data-gk="${e.k}"><span class="tp2 ${e.tipo}">${e.tipo==='p'?'🏛️ Presencial':'💻 Online'}${e.fut?' · em breve':''}</span><h4>${esc(e.r)}</h4><small>${esc(e.d1)}</small>
@@ -470,7 +528,8 @@ function lista(){
   window._lista=L;const max=400;
   document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map((g,ix)=>card(g,ix)).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
 }
-function tagsDe(g){const t=[],E=ED[g.ed];
+function tagsDe(g){const t=[],E=ED[g.ed];if(g.mso)return [];   // 11/12/2026: quem só comprou o MCP não tem ingresso nem pesquisa (as etiquetas da compra vêm de mcpTags)
+
   const X=g.cx||{},tk=X.tk||{},pq=X.pq;   // 08/12/2026: a Central (Lovable) completa o que a planilha não tem
   if(/reembols|cancel/i.test(tk.st||''))t.push(`<span class="t no">Ingresso ${esc(tk.st.toLowerCase())}</span>`);
   else t.push(g.e[1]||tk.st==='Paga'?`<span class="t ok">Ingresso pago${g.pg||tk.pg?' '+esc(g.pg||tk.pg):''}</span>`:'<span class="t no">Ingresso não pago</span>');
@@ -486,9 +545,9 @@ function tagsDe(g){const t=[],E=ED[g.ed];
   if((g.ou||[]).length)t.push(`<span class="t">também em ${g.ou.map(k=>esc((ED[k]||{}).r||'')).join(', ')}</span>`);
   return t}
 function card(g,ix){
-  const ct=g.ct||{},r=reuInfo(g.rv),E=ED[g.ed],c=PV.de(g),ig=encodeURIComponent(g.u||'');const bd=[];
+  const ct=g.ct||{},r=reuInfo(g.rv),E=ED[g.ed]||EDM,c=PV.de(g),ig=encodeURIComponent(g.u||'');const bd=[];
   if(g.fx)bd.push(`<span class="t ${esc(g.fx)}">${esc(g.fx)}${g.nt?' · '+esc(g.nt):''}</span>`);
-  bd.push(`<span class="t">${E.tipo==='p'?'🏛️':'💻'} ${esc(E.r)}</span>`);
+  bd.push(`<span class="t">${E.tipo==='p'?'🏛️':E.tipo==='m'?'🛒':'💻'} ${esc(E.r)}</span>`);
   return `<article class="cd${c?' feito':''}" data-i="${ix}" tabindex="0" role="button" aria-label="Abrir a ficha completa">
   <div class="cd-h"><div style="display:flex;gap:10px;align-items:center;min-width:0">${g.u&&(D.fotos||{})[g.u]?`<img class="cd-ft" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[g.u])}=w96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="cd-n"><b class="cd-nm">${esc(g.n||(g.u?'@'+g.u:'Telefone final '+(g.t8||'?').slice(-4)))}</b><small>${g.u?'@'+esc(g.u):'sem Instagram'}${g.crm?' · '+esc(g.crm):''}</small></div></div><div class="cd-b">${bd.join('')}</div></div>
   <div class="tags">${tagsDe(g).join('')}</div>
@@ -498,13 +557,13 @@ function card(g,ix){
 </article>`}
 const linF=(k,v)=>v||v===0?`<div class="fl"><span>${k}</span><b>${esc(v)}</b></div>`:'';
 function ficha(g){EV.fg=g;
-  const m=document.getElementById('ficha'),ct=g.ct||{},r=reuInfo(g.rv),E=ED[g.ed],c=PV.de(g);
+  const m=document.getElementById('ficha'),ct=g.ct||{},r=reuInfo(g.rv),E=ED[g.ed]||EDM,c=PV.de(g);
   m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div style="display:flex;gap:12px;align-items:center">${g.u&&(D.fotos||{})[g.u]?`<img class="cd-ft" style="width:72px;height:72px" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[g.u])}=w160" alt="Foto do Instagram" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><h3>${esc(g.n||(g.u?'@'+g.u:'Lead'))}</h3>${g.u?`<a href="https://instagram.com/${encodeURIComponent(g.u)}" target="_blank" rel="noopener">@${esc(g.u)} ↗</a>`:''}</div></div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
   <div class="fbt">${tagsDe(g).join('')}</div>
   <div class="ac" style="margin:10px 0 4px">${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(g.n||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(g.n||'')}&insta=${encodeURIComponent(g.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}</div>
   ${(t=>t?`<p class="fvz">${esc(t)}</p>`:'')(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct,ultMsg(ct)):'')}
-  <h4>Evento</h4>${linF('Edição',E.nome)}${linF('Tipo',E.tipo==='p'?'Presencial':'Online')}${linF('1º dia',E.d1)}${linF('Ingresso pago em',g.pg)}${linF('Presença',g.pr?'dia '+g.pr.split('').join(', '):'')}${linF('Etapa no CRM do workshop',g.crm)}${linF('Também em',(g.ou||[]).map(k=>(ED[k]||{}).r).join(', '))}
-  <h4>Pesquisa e aplicação</h4>${linF('Pesquisa em',g.pq)}${linF('Faixa',g.fx)}${linF('Nota',g.nt)}${linF('Receita',g.rc)}${linF('Aplicou em',g.ap)}${linF('Aplicação',g.as)}${linF('Investimento',g.iv&&g.iv.replace(/_/g,' '))}${linF('Compra (aplicação)',g.ca)}${linF('Aplicação paga em',g.apgem)}${linF('Motivo do compromisso',g.mo)}${linF('Horário preferido',g.hp)}${linF('MCP comprado em',g.mcp)}
+  ${mcpFicha(g)}${g.mso?'':`<h4>Evento</h4>${linF('Edição',E.nome)}${linF('Tipo',E.tipo==='p'?'Presencial':'Online')}${linF('1º dia',E.d1)}${linF('Ingresso pago em',g.pg)}${linF('Presença',g.pr?'dia '+g.pr.split('').join(', '):'')}${linF('Etapa no CRM do workshop',g.crm)}${linF('Também em',(g.ou||[]).map(k=>(ED[k]||{}).r).join(', '))}
+  <h4>Pesquisa e aplicação</h4>${linF('Pesquisa em',g.pq)}${linF('Faixa',g.fx)}${linF('Nota',g.nt)}${linF('Receita',g.rc)}${linF('Aplicou em',g.ap)}${linF('Aplicação',g.as)}${linF('Investimento',g.iv&&g.iv.replace(/_/g,' '))}${linF('Compra (aplicação)',g.ca)}${linF('Aplicação paga em',g.apgem)}${linF('Motivo do compromisso',g.mo)}${linF('Horário preferido',g.hp)}${linF('MCP comprado em',g.mcp)}`}
   ${(()=>{const X=g.cx;if(!X)return '';const tk=X.tk||{},pq=X.pq||{},ap=X.ap||{},dg=X.dg||{},sn=v=>v===true?'sim':v===false?'não':v,lim=v=>v?String(v).replace(/_/g,' '):'';
     return `<h4>📋 O que preencheu (Central do Workshop)</h4>
     ${X.tk?linF('Ingresso',[tk.st,tk.v?brl(tk.v):'',tk.pg?'em '+tk.pg:''].filter(Boolean).join(' · ')):''}${linF('Presença no evento',X.pr?'✅ esteve presente':'')}
@@ -542,7 +601,7 @@ document.getElementById('kbq').addEventListener('input',e=>{clearTimeout(KBS.t);
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
 window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else{if(String(S.et).startsWith('q:'))kanban();lista()}}catch(e){}});   // 09/12/2026 (auditoria): a tela cheia de uma coluna do quadro usa window._kb, que só o kanban() refaz
 /* fora do Time a seção Ninguém chamou fica depois do kanban */try{if(!/^#ws/.test(location.hash)){const k=document.getElementById('kbsec');k.parentNode.insertBefore(document.getElementById('ncsec'),k.nextSibling)}}catch(e){}
-try{if(/^#ws/.test(location.hash)){document.documentElement.classList.add('notime');S.tipo='o';const e=EDS.filter(x=>x.tipo==='o'&&!x.fut&&x.d1)[0]||EDS.filter(x=>x.tipo==='o'&&!x.fut)[0];   /* 09/12/2026: edição nova sem data (jan/27 sábado, 1 inscrito) não é a atual: abre na última que já aconteceu */if(e)S.eds=[e.k];const h=document.querySelector('.hero');h.parentNode.insertBefore(document.getElementById('ncsec'),h);h.parentNode.insertBefore(document.getElementById('kbsec'),h)}}catch(e){}
+try{if(/^#ws/.test(location.hash)){document.documentElement.classList.add('notime');S.tipo='o';const e=EDS.filter(x=>x.tipo==='o'&&!x.fut&&x.d1)[0]||EDS.filter(x=>x.tipo==='o'&&!x.fut)[0];   /* 09/12/2026: edição nova sem data (jan/27 sábado, 1 inscrito) não é a atual: abre na última que já aconteceu */if(e)S.eds=[e.k];const h=document.querySelector('.hero');h.parentNode.insertBefore(document.getElementById('ncsec'),h);h.parentNode.insertBefore(document.getElementById('kbsec'),h);h.parentNode.insertBefore(document.getElementById('mcpsec'),h)}}catch(e){}
 // 08/12/2026 (pedido: "que todos possam ir para o Lead Center"): sem o link do contato, procura pelo telefone (igual à pré-venda)
 function lcPorTel(tel,nome){const g=(D.meta||{}).gas,base=((D.meta||{}).lc||'https://leads.legado.club/ir').replace(/\/$/,'');if(!g){window.open(base+'/chat','_blank','noopener');return}
   const w=window.open('','_blank');const nm=String(nome||'este lead').replace(/</g,'&lt;');
