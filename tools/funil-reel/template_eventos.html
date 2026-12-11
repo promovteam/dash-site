@@ -401,7 +401,7 @@ function ninguem(){const el=document.getElementById('ncl');if(!el)return;const o
 // usa a pessoa do evento (o mesmo card e a mesma ficha); quem só comprou o MCP vira uma pessoa sem edição (EDM, g.mso).
 const EDM={k:'mcp',r:'MCP',tipo:'m',nome:'MCP (produto, não é edição)',d1:''};
 const MCP=D.mcp||[],MCS={p:'tudo',nc:0,n:24,fe:''};
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.seg[data-mfe]')){const k=e.target.dataset.mfe;MCS.fe=k==='mc'||MCS.fe===k?'':k;MCS.n=24;mcpLista()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.seg[data-mfe]')){abrir('mcp:'+e.target.dataset.mfe)}});
 const MCP_P=[['7','7 dias',7],['30','30 dias',30],['tudo','Tudo',0]];
 function mcpPessoa(b){const g0=b.t8?(G.find(g=>g.t8===b.t8&&g.ed===b.ed)||G.find(g=>g.t8===b.t8)):null;
   const g=Object.assign({},g0||{n:b.n,u:b.u,t8:b.t8,ct:b.ct,ed:'mcp',e:[0,0,0,0,0,0,0,0,0],mso:1});
@@ -450,7 +450,7 @@ function mcpFunil(P){const el=document.getElementById('mcf');if(!el)return;
 function mcpLista(){const el=document.getElementById('mcl');if(!el)return;
   const P=MCP.map(mcpPessoa),noP=(g,p)=>{const d=MCP_P.find(x=>x[0]===p)[2],n=mcpDias(g.mcpb);return !d||(n!=null&&n<d)},
     fe=MCS.fe&&MCF.find(x=>x[0]===MCS.fe),naoCh=g=>!chamou(g),A=P.filter(g=>noP(g,MCS.p)&&(!MCS.nc||naoCh(g))&&(!fe||fe[2](g)));window._mc=A;
-  mcpFunil(P.filter(g=>noP(g,MCS.p)));
+  window._mcpP=P.filter(g=>noP(g,MCS.p));mcpFunil(window._mcpP);
   const tb=P.filter(g=>g.mcpb.pg).length,nc=P.filter(naoCh).length;
   document.getElementById('mcd').textContent=fmt(P.length)+(P.length===1?' pessoa comprou':' pessoas compraram')+' o MCP · '+fmt(tb)+' também no WLD/ILD · '+fmt(nc)+' ainda não chamad'+(nc===1?'o':'os')+'. Todas as compras (não depende da edição escolhida). 💬 Mensagem pós-compra abre o WhatsApp com o texto pronto.';
   document.getElementById('mcch').innerHTML=MCP_P.map(([k,t])=>`<button type="button" class="chip${MCS.p===k?' on':''}" data-mcp="${k}">${t}<small>${fmt(P.filter(g=>noP(g,k)&&(!MCS.nc||naoCh(g))).length)}</small></button>`).join('')
@@ -464,7 +464,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target;if(!
   const c=t.closest('[data-mcc]');if(c){ev.preventDefault();ev.stopPropagation();const g=pick(c.dataset.mcc);if(g)mcpCp(g,c);return}
   const ch=t.closest('.cd[data-mi] [data-ch]');if(ch){ev.preventDefault();ev.stopPropagation();const g=(window._mc||[])[+ch.closest('.cd').dataset.mi];if(g&&PV.cliqueO)PV.cliqueO(ch,g);return}   // Assumir no lead certo (o PV.clique procura na lista do modal)
   const p=t.closest('[data-mcp]');if(p){MCS.p=p.dataset.mcp;MCS.n=24;mcpLista();return}
-  const fe=t.closest('[data-mfe]');if(fe){ev.stopPropagation();const k=fe.dataset.mfe;MCS.fe=!k||k==='mc'||MCS.fe===k?'':k;MCS.n=24;mcpLista();if(MCS.fe)document.getElementById('mcch').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+  const fe=t.closest('[data-mfe]');if(fe){ev.stopPropagation();const k=fe.dataset.mfe;if(k&&fe.closest('#mcf')){abrir('mcp:'+k);return}MCS.fe=!k||k==='mc'||MCS.fe===k?'':k;MCS.n=24;mcpLista();return}
   const n=t.closest('[data-mcn]');if(n){MCS.nc=MCS.nc?0:1;MCS.n=24;mcpLista();return}
   const m=t.closest('[data-mcm]');if(m){MCS.n+=24;mcpLista();return}
   const k=t.closest('[data-mck]');if(k){document.getElementById('mcpsec').scrollIntoView({behavior:'smooth',block:'start'});return}
@@ -540,15 +540,17 @@ function render(){
 function abrir(key){document.getElementById('lst').classList.toggle('cheio',String(key).startsWith('q:'));S.et=key;S.f={};S.busca='';document.getElementById('busca').value='';lista();document.getElementById('lst').hidden=false;document.body.style.overflow='hidden'}
 function fechar(){document.getElementById('lst').hidden=true;document.body.style.overflow='';render()}
 function lista(){
-  const k=S.et,qk=String(k).startsWith('q:')?k.slice(2):'',qc=qk&&KBC.find(c=>c[0]===qk),fl=qc?{t:qc[1],d:'quadro dos leads · '+(KBS.p==='todos'?'todos':KBS.p.split(' ')[0]),f:()=>1}:FILA[k]||PRES[k],i=IX[k];if(i==null&&!fl)return;
-  const base=qc?((window._kb||{})[qk]||[]):GV.filter(g=>fl?fl.f(g):g.e[i]);
-  const fs=['tipo','fx','ab','cx','zap'];
+  // 🔻 11/12/2026 (pedido: "tem que ser clicável para abrir"): camada do funil do MCP abre a lista dessas pessoas (chave mcp:<etapa>)
+  const mk=String(S.et).startsWith('mcp:')?S.et.slice(4):'',mf=mk&&MCF.find(x=>x[0]===mk);
+  const k=S.et,qk=String(k).startsWith('q:')?k.slice(2):'',qc=qk&&KBC.find(c=>c[0]===qk),fl=mf?{t:mf[1],d:'funil do MCP',f:()=>1}:qc?{t:qc[1],d:'quadro dos leads · '+(KBS.p==='todos'?'todos':KBS.p.split(' ')[0]),f:()=>1}:FILA[k]||PRES[k],i=IX[k];if(i==null&&!fl)return;
+  const base=mf?(window._mcpP||[]).filter(mf[2]):qc?((window._kb||{})[qk]||[]):GV.filter(g=>fl?fl.f(g):g.e[i]);
+  const fs=mf?[]:['tipo','fx','ab','cx','zap'];   // MCP: quem só comprou o MCP não tem edição (os filtros do evento não servem)
   document.getElementById('fgs').innerHTML=fs.map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${base.filter(fn).length}</small></button>`).join('')+'</div>'}).join('');
   const b=S.busca.trim().toLowerCase();
   const L=base.filter(g=>{for(const f of fs){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||((g.u||'')+' '+(g.n||'')+' '+(g.t8||'')).toLowerCase().includes(b)});
   const ord={A:0,B:1,C:2,D:3},chM=new Map(),ch=g=>{let v=chM.get(g);if(v===undefined)chM.set(g,v=!!PV.de(g));return v};   // uma conta por lead (antes, milhões de vezes dentro da ordenação)
-  L.sort((a,c)=>(ch(a)-ch(c))||(c.e[6]-a.e[6])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||((ord[a.fx]??9)-(ord[c.fx]??9))||(c.e[1]-a.e[1]));
-  document.getElementById('m-kick').textContent=nomeSel().toUpperCase()+' · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS')+(fl?' · '+fl.d.toUpperCase():'');
+  const E0=[],eE=g=>g.e||E0;L.sort((a,c)=>(ch(a)-ch(c))||((eE(c)[6]||0)-(eE(a)[6]||0))||((eE(c)[4]||0)-(eE(a)[4]||0))||((eE(c)[3]||0)-(eE(a)[3]||0))||((ord[a.fx]??9)-(ord[c.fx]??9))||((eE(c)[1]||0)-(eE(a)[1]||0)));
+  document.getElementById('m-kick').textContent=(mf?'MCP':nomeSel()).toUpperCase()+' · '+fmt(L.length)+(L.length===1?' PESSOA':' PESSOAS')+(fl?' · '+fl.d.toUpperCase():'');
   const lt=document.getElementById('ltit');lt.textContent=fl?fl.t:NOME[k];lt.style.color=fl?'#6ea8ff':COR[k];
   window._lista=L;const max=400;
   document.getElementById('lista').innerHTML=L.length?L.slice(0,max).map((g,ix)=>card(g,ix)).join('')+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
