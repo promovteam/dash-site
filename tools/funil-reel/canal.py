@@ -95,6 +95,45 @@ def chave_ad(t):
     return re.sub(r'[^a-z0-9]+', ' ', B.norm(t)).strip()
 
 
+# 💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo", "quero que fique como o da Gestão de funis"): o gasto da Meta por mês (meta.py, cache
+#   meta_cache.json) entra nos painéis em D['mt'] = {'t': {mes: {família: [gasto, impressões, cliques, leads da Meta]}}, 'sem': [meses sem dados], 'f': [famílias]}.
+#   Famílias = as do "Todos" da Gestão de funis (meta.fam): Anúncios usa 'quente' (a chave Tráfego pago do dash: campanhas de diagnóstico, sem SCP/MCP,
+#   sem distribuição); MCP usa 'mcp'; Todos usa todas. Cada anúncio do painel ganha g['mt'] = [gasto, impressões, cliques, leads da Meta] do mês dele.
+FAM_CANAL = {'ads': ('quente',), 'mcp': ('mcp',), 'todos': ('quente', 'mcp', 'distri', 'outra', 'ws', 'pres')}
+
+
+def meta_dados(D, ms, canal):
+    fams = FAM_CANAL[canal]
+    try:
+        import meta as MT
+        dados = MT.ler(ms)
+        D['mt'] = {'t': MT.totais(dados, fams), 'sem': [m for m in ms if m and m not in dados], 'f': list(fams)}
+        if MT.resumo_build().get('bloq'): D['mt']['bloq'] = 1
+        if canal == 'ads':
+            PA = {}
+            for g in D['grupos']:
+                if g['mes'] not in dados or g['nome'].startswith('('): continue
+                if g['mes'] not in PA: PA[g['mes']] = MT.por_anuncio(dados[g['mes']], fams)
+                x = MT.do_grupo(g['nome'], *PA[g['mes']])
+                if x: g['mt'] = x
+        return dados
+    except Exception as e:
+        print('aviso: dados do Facebook fora deste painel (%s)' % e); D['mt'] = {'t': {}, 'sem': list(ms), 'f': list(fams), 'erro': 1}
+        return {}
+
+
+def meta_hub(D, out, canal):
+    """Resumo do mês corrente para o cartão da entrada: gasto, leads (pessoas com formulário), vendas e faturamento do mês."""
+    try:
+        ms = [x[0] for x in D['meta']['meses']]; m = ms[-1]; t = (D.get('mt') or {}).get('t', {}).get(m)
+        if t is None: return None
+        g = round(sum(v[0] for k, v in t.items() if k in FAM_CANAL[canal]), 2)
+        P = [p for p in out if D['grupos'][p['g']]['mes'] == m]
+        return {'m': m, 'g': g, 'l': len({p['pk'] for p in P if p['e'][0]}), 'v': sum(p['e'][6] for p in P), 'f': round(sum(p.get('fv') or 0 for p in P), 2)}
+    except Exception as e:
+        print('aviso: resumo do Facebook para a entrada (%s)' % e); return None
+
+
 def montar(F, canal, mes, n, senha):
     """Painel por canal, com os números da Gestão de funis do dash (regras.py). Cada linha é uma pessoa NUM MÊS: quem mandou
     formulário em dois meses aparece nos dois. Agendou, compareceu e comprou contam as reuniões da aba Vendas com a data da
@@ -224,6 +263,7 @@ def montar(F, canal, mes, n, senha):
     D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
+    if canal in FAM_CANAL: meta_dados(D, ms, canal)   # 💸 12/12/2026: gasto da Meta (Anúncios e Todos; o Link na bio não tem anúncio)
     D['reus'], D['ev'] = reus_ev(F, D['pessoas'])   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
@@ -237,8 +277,12 @@ def montar(F, canal, mes, n, senha):
         except Exception as e: print('aviso: painel de acompanhamento não gerado (%s)' % e)
     # 08/12/2026 (auditoria): resumo da entrada igual ao painel: leads = pessoas distintas COM formulário (e[0]) e MQL = pessoas
     #   distintas com e[2] (antes somava por mês: quem mandou em dois meses contava duas vezes). 'pessoas' segue com todo mundo.
-    return {'pessoas': len({p['pk'] for p in out}), 'leads': len({p['pk'] for p in out if p['e'][0]}), 'mql': len({p['pk'] for p in out if p['e'][2]}),
-            'vend': sum(p['e'][6] for p in out)}
+    r = {'pessoas': len({p['pk'] for p in out}), 'leads': len({p['pk'] for p in out if p['e'][0]}), 'mql': len({p['pk'] for p in out if p['e'][2]}),
+         'vend': sum(p['e'][6] for p in out)}
+    if canal in FAM_CANAL:
+        mh = meta_hub(D, out, canal)
+        if mh: r['mt'] = mh   # 💸 12/12/2026: gasto do mês no cartão da entrada
+    return r
 
 
 def montar_mcp(F, mes, n, senha):
@@ -337,12 +381,16 @@ def montar_mcp(F, mes, n, senha):
     D = {'meta': {'canal': 'mcp', 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': 'MCP', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas']),
                   'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
          'grupos': grupos, 'pessoas': out}
+    meta_dados(D, [m for m in ms if m], 'mcp')   # 💸 12/12/2026: gasto das campanhas do MCP/SCP na Meta
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-mcp', 'index.html'), senha, template='template_canal.html')
     print('MCP: %d compradores em %d meses (%d com formulário, %d MQL, %d com reunião depois da compra, %d compareceram, %d compraram: %s), %s' % (
         len(out), len(grupos), sum(1 for p in out if p.get('nf')), sum(p['e'][2] for p in out), sum(1 for p in out if p['e'][4]),
         sum(1 for p in out if p['e'][5]), sum(1 for p in out if p['e'][6]), 'R$ %.0f' % sum(p.get('fv') or 0 for p in out), 'atualizado' if novo else 'sem mudança'))
-    return {'pessoas': len(out), 'leads': len(out), 'mql': sum(p['e'][2] for p in out), 'marc': sum(1 for p in out if p['e'][4]),
-            'vend': sum(p['e'][6] for p in out), 'fat': round(sum(p.get('fv') or 0 for p in out), 2)}
+    r = {'pessoas': len(out), 'leads': len(out), 'mql': sum(p['e'][2] for p in out), 'marc': sum(1 for p in out if p['e'][4]),
+         'vend': sum(p['e'][6] for p in out), 'fat': round(sum(p.get('fv') or 0 for p in out), 2)}
+    mh = meta_hub(D, out, 'mcp')
+    if mh: r['mt'] = mh
+    return r
 
 
 def por_pessoa(F, out):

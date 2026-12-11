@@ -1,0 +1,79 @@
+// 💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo" + "quero que fique como o da Gestão de funis"): o bloco do investimento na Meta,
+// com os mesmos nomes, a mesma ordem, as mesmas contas e os mesmos formatos da Gestão de funis do dash (index.html: _trfKpi, _trfFnBlocos,
+// _trfRs, _trfN, _trfK; "Retorno" = vendido ÷ investido com 1 casa e "x"; "Custo por venda" = investido ÷ vendas; "R$ X cada" em cada passo).
+// O build coloca este arquivo no lugar de /*__META_UI__*/ (template_canal.html e template_eventos.html). Os dados vêm do build (D.mt / g.mt / e.mt,
+// meta.py). O CSS (.fb-*) está no design.css. Tudo dentro de MTA (não declare MTA em outro lugar).
+var MTA = (function() {
+  var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var E = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var N = function(n) { return Math.round(+n || 0).toLocaleString('pt-BR'); };                                   // _trfN
+  var RS = function(v) { return 'R$ ' + Math.round(+v || 0).toLocaleString('pt-BR'); };                          // _trfRs
+  var RC = function(v) { return v >= 10 ? RS(v) : 'R$ ' + (+v).toFixed(2).replace('.', ','); };                    // custo "cada" do _trfFnBlocos
+  var K = function(n) { n = +n || 0; if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' mi'; if (n >= 1e4) return Math.round(n / 1e3) + ' mil'; if (n >= 1e3) return (n / 1e3).toFixed(1).replace('.', ',') + ' mil'; return String(Math.round(n)); };   // _trfK
+  var X = function(v) { return v.toFixed(1).replace('.', ',') + 'x'; };
+  var PC = function(a, b, d) { return b ? (a / b * 100).toFixed(d == null ? 1 : d).replace('.', ',') + '%' : '—'; };
+  var mes = function(m) { return m ? MESES[+m.slice(5, 7) - 1] + '/' + m.slice(2, 4) : 'sem data'; };
+  var meses = function(L) { L = (L || []).filter(Boolean); return L.length <= 3 ? L.map(mes).join(', ') : L.length + ' meses'; };
+  // soma do gasto das famílias (fams) nos meses (ms) de D.mt.t; sem = meses sem dados do Facebook
+  function soma(mt, ms, fams) {
+    var z = { g: 0, i: 0, c: 0, l: 0, sem: [], com: 0, porF: {} }; if (!mt || !mt.t) { z.sem = ms.slice(); return z; }
+    ms.forEach(function(m) { if (!m) return; var t = mt.t[m]; if (!t) { z.sem.push(m); return; } z.com++;
+      Object.keys(t).forEach(function(f) { if (fams && fams.indexOf(f) < 0) return; var v = t[f]; z.g += v[0]; z.i += v[1]; z.c += v[2]; z.l += v[3] || 0; z.porF[f] = (z.porF[f] || 0) + v[0]; }); });
+    return z;
+  }
+  function kpi(rot, val, sub, cls, tit) { return '<div class="fb-kpi ' + (cls || '') + '"' + (tit ? ' title="' + E(tit) + '"' : '') + '><span>' + rot + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+  // a linha de KPIs da Gestão de funis (chave Tráfego pago): Investido · Vendido · Retorno · Vendas · Ticket médio · Vendido / reunião · Custo por venda
+  function kpisVenda(z, v) {
+    var ret = z.g ? v.fat / z.g : 0;
+    return kpi('Investido', RS(z.g), v.subInv || 'gasto na Meta', 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
+      + kpi('Retorno', z.g ? X(ret) : '—', 'vendido ÷ investido' + (z.g && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
+      + kpi('Ticket médio', v.vend ? RS(v.fat / v.vend) : '—', 'vendido ÷ vendas', '') + (v.real != null ? kpi('Vendido / reunião', v.real ? RS(v.fat / v.real) : '—', 'vendido ÷ reuniões com resultado', '') : '')
+      + kpi('Custo por venda', v.vend && z.g ? RS(z.g / v.vend) : '—', 'investido ÷ vendas', '');
+  }
+  // a linha da Meta: impressões, cliques, CTR, CPM, CPC e o custo de cada etapa pedida (cs = [[rótulo, divisor, explicação]])
+  function kpisMeta(z, cs) {
+    return kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c))
+      + kpi('CTR', z.i ? PC(z.c, z.i, 2) : '—', 'cliques ÷ impressões', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')
+      + kpi('CPC', z.c ? RC(z.g / z.c) : '—', 'investido ÷ cliques', 'l')
+      + (cs || []).map(function(c) { return kpi(c[0], z.g && c[1] ? RC(z.g / c[1]) : '—', c[2], 'l'); }).join('');
+  }
+  // os passos do funil com o custo de cada um, como o _trfFnBlocos: nome e explicação · número · "↓ X% do passo anterior" · "R$ X cada"
+  var COR = { imp: '#6ea8ff', cli: '#6ea8ff', ini: '#b98aff', comp: '#b98aff', mql: '#f6a350', marc: '#ffd166', real: '#ffd166', apar: '#ffd166', pag: '#3ddc97', insc: '#6ea8ff', prs: '#6ea8ff', apl: '#b98aff' };
+  function passos(PS, gasto) {
+    var ant = null, h = '';
+    PS.forEach(function(p) {
+      var k = p[0], v = +p[3] || 0, conv = ant != null && ant > 0 ? v / ant * 100 : null, cst = gasto && v ? gasto / v : null;
+      if (p[4]) conv = p[4][0];
+      h += '<div class="fb-fn" style="--c:' + (COR[k] || '#6ea8ff') + '"><span class="fb-fn-r"><b>' + p[1] + '</b><small>' + p[2] + '</small></span><b class="fb-fn-n">' + N(v) + '</b>'
+        + '<span class="fb-fn-p">' + (conv == null ? '&nbsp;' : conv > 100 ? '<em>↑ maior que o de cima</em>' : '↓ ' + (conv >= 10 ? Math.round(conv) : conv.toFixed(conv < 1 ? 2 : 1).replace('.', ',')) + '%<small>' + (p[4] ? E(p[4][1]) : 'do passo anterior') + '</small>') + '</span>'
+        + '<span class="fb-fn-c">' + (cst == null ? '&nbsp;' : RC(cst) + '<small>cada</small>') + '</span></div>';
+      ant = v;
+    });
+    return '<details class="fb-fns"' + (matchMedia('(max-width:700px)').matches ? '' : ' open') + '><summary>Custo de cada passo <small>investido ÷ pessoas em cada passo</small></summary><div>' + h + '</div></details>';
+  }
+  // as famílias de campanha (META_TIPOS + META_ORIG_DIAG do dash), para o "Todos"
+  var FAM = [['quente', '🔥 Lead quente', '#6ea8ff', 'campanhas DIAGNOSTICO (formulário)'], ['mcp', '🎬 SCP · MCP', '#5eead4', 'campanhas MCP/SCP (VSL do Mapa de Conteúdo Pedagógico)'], ['distri', '📣 Distribuição', '#c9a8ff', 'distribuição / engajamento'], ['outra', '• Outras', '#9aa3b2', 'outras campanhas que caem no diagnóstico'],
+    ['ws', '🎓 Workshop', '#b084ff', 'campanhas WLD / workshop'], ['pres', '🏟️ Imersão (ILD)', '#f6a350', 'campanhas ILD / imersão / Goiânia / DF']];
+  function tipos(z) {
+    var tot = 0; FAM.forEach(function(f) { tot += z.porF[f[0]] || 0; }); if (!tot) return '';
+    return '<div class="fb-tipos"><span class="fb-sub">Por tipo de campanha</span>' + FAM.filter(function(f) { return (z.porF[f[0]] || 0) > 0.5; }).map(function(f) {
+      return '<span class="fb-tp" title="' + E(f[3]) + '"><i style="background:' + f[2] + '"></i>' + f[1] + ' <b>' + RS(z.porF[f[0]]) + '</b> <small>' + Math.round(z.porF[f[0]] / tot * 100) + '%</small></span>'; }).join('') + '</div>';
+  }
+  var nK = function(h) { return (h.match(/class="fb-kpi /g) || []).length; };   // quantos quadros: uma linha só no computador (como os .trf-kpis.k6/k8 do dash)
+  function bloco(o) {
+    return '<div class="fb-box"><div class="fb-bt"><h3>' + o.tit + '</h3>' + (o.sub ? '<span class="fb-sub">' + o.sub + '</span>' : '') + '</div>' + (o.avisos || '')
+      + (o.kv ? '<div class="fb-kpis" style="--n:' + nK(o.kv) + '">' + o.kv + '</div>' : '') + (o.km ? '<div class="fb-kpis fb-km" style="--n:' + nK(o.km) + '">' + o.km + '</div>' : '') + (o.extra || '') + (o.passos || '') + (o.nota ? '<p class="fb-nota">' + o.nota + '</p>' : '') + '</div>';
+  }
+  function quieto(t) { return '<p class="fb-q">💸 ' + t + '</p>'; }
+  function avisoSem(z, ms) { return z.sem.length && z.com ? '<div class="fb-aviso">⚠️ Sem dados do Facebook em ' + E(meses(z.sem)) + ': o investido conta só ' + (z.com === 1 ? 'o mês que tem' : 'os ' + z.com + ' meses que têm') + ' dados.</div>' : ''; }
+  // chips de um cartão de anúncio (a grade): investido, impressões, cliques, CTR, por lead, por MQL, retorno
+  function chips(m, c) {
+    if (!m) return '';
+    var g = m[0], ch = function(t, tit, cls) { return '<span class="fb-ch' + (cls ? ' ' + cls : '') + '"' + (tit ? ' title="' + E(tit) + '"' : '') + '>' + t + '</span>'; };
+    return '<div class="fb-chs">' + ch('💸 ' + RS(g), 'investido na Meta', 'inv') + ch(K(m[1]) + ' imp.', N(m[1]) + ' impressões') + ch(K(m[2]) + ' cliques', N(m[2]) + ' cliques')
+      + (m[1] ? ch('CTR ' + PC(m[2], m[1], 2), 'cliques ÷ impressões') : '') + (g && c.ini ? ch(RC(g / c.ini) + '/lead', 'investido ÷ leads') : '') + (g && c.mql ? ch(RC(g / c.mql) + '/MQL', 'investido ÷ MQL') : '')
+      + (g && c.fat ? ch(X(c.fat / g) + ' retorno', 'vendido ÷ investido', c.fat >= g ? 'bom' : '') : '') + '</div>';
+  }
+  function somaG(L) { var t = null; L.forEach(function(m) { if (!m) return; t = t || [0, 0, 0, 0]; for (var i = 0; i < 4; i++) t[i] += +m[i] || 0; }); return t; }
+  return { E: E, N: N, RS: RS, RC: RC, K: K, X: X, PC: PC, mes: mes, meses: meses, soma: soma, kpi: kpi, kpisVenda: kpisVenda, kpisMeta: kpisMeta, passos: passos, tipos: tipos, bloco: bloco, quieto: quieto, avisoSem: avisoSem, chips: chips, somaG: somaG };
+})();

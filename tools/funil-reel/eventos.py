@@ -176,6 +176,39 @@ def mcp_enriquecer(F, mcp, linhas, CX):
     return n
 
 
+def meta_edicoes(todas, h0):
+    """💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo", "como o da Gestão de funis"): o investido de cada edição, com a régua do dash
+    (_trfDadosWsConta, e.jan): os anúncios do workshop não trazem a edição no nome, então o gasto da edição é o da captação dela — do dia seguinte
+    ao 1º dia da edição anterior do MESMO tipo até o 1º dia dela (inclusive; no máximo até hoje). Sem edição anterior: 45 dias antes (on-line) ou
+    90 (presencial). On-line = campanhas workshop/WLD; presencial = ILD/imersão/Goiânia/DF (meta.tipo = metaTipoCampanha do dash).
+    APROXIMAÇÃO: o robô é lido por MÊS (meta_cache.json), então cada mês entra na proporção dos dias da janela que caem nele (meta.janela).
+    E['mt'] = {g: gasto, i: impressões, c: cliques, j: [início, fim) da janela em segundos, sem: meses da janela sem dados do Facebook}."""
+    try:
+        import meta as MT
+        amanha = h0 + 86400; ant = {}; jan = {}
+        for e in todas:
+            if not e['d1t']: continue
+            a = ant.get(e['tipo'])
+            ini = a['d1t'] + 86400 if a else e['d1t'] - (90 if e['tipo'] == 'p' else 45) * 86400
+            jan[e['k']] = (ini, min(e['d1t'] + 86400, amanha)); ant[e['tipo']] = e
+        if not jan: return
+        m0 = datetime.fromtimestamp(min(j[0] for j in jan.values()), B.BRT)
+        hoje = datetime.fromtimestamp(h0, B.BRT); ms = []
+        y, mo = m0.year, m0.month
+        while (y, mo) <= (hoje.year, hoje.month):
+            ms.append('%04d-%02d' % (y, mo)); y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+        dados = MT.ler(ms)
+        for e in todas:
+            j = jan.get(e['k'])
+            if not j or j[1] <= j[0]: continue
+            g, imp, cli, sem = MT.janela(dados, ('pres',) if e['tipo'] == 'p' else ('ws',), j[0], j[1])
+            if sem and not (g or imp): continue   # nenhum mês da captação tem dados do Facebook: o painel diz "sem dados do Facebook"
+            e['mt'] = {'g': g, 'i': imp, 'c': cli, 'j': [int(j[0]), int(j[1])]}
+            if sem: e['mt']['sem'] = sem
+    except Exception as ex:
+        print('aviso: Eventos sem os dados do Facebook (%s)' % ex)
+
+
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
     CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
@@ -205,6 +238,7 @@ def montar(F, senha):
         E['fut'] = 1 if E['d1t'] and E['d1t'] > h0 else 0   # 06/12/2026: no dia do evento ele já conta (antes ficava "em breve" até o fim do último dia)
         E['um'] = 1 if E['d1t'] and E['d1t'] == E['d2t'] else 0   # evento de 1 dia: uma etapa de presença só
     todas = sorted(ed.values(), key=lambda e: e['d1t'])
+    meta_edicoes(todas, h0)   # 💸 12/12/2026: gasto da Meta na captação de cada edição (E['mt'])
     edt = [[e['k'], e['tipo'], int(e['d1t'])] for e in todas]   # 09/12/2026: para o ao vivo do painel (ver D['meta'])
     def ed_na_data(tipo, ts):
         for e in reversed(todas):

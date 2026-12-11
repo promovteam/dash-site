@@ -594,6 +594,7 @@ def escrever(D, saida, senha, template='template.html', extra=''):
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read())   # 03/12/2026: o card do lead é um só (card_lead.js)
     tpl = tpl.replace('/*__DESIGN__*/', open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read())   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
+    tpl = tpl.replace('/*__META_UI__*/', open(os.path.join(AQUI, 'meta_ui.js'), encoding='utf-8').read())   # 💸 12/12/2026: bloco do investimento na Meta (meta_ui.js, MTA)
     # 🧊 11/12/2026 (pedido: "animações 3d em todo o dash"): camada 3D (m3d.css no <head>, m3d.js no fim) em todas as páginas do funil
     if '</style>' in tpl:
         tpl = tpl.replace('</style>', open(os.path.join(AQUI, 'm3d.css'), encoding='utf-8').read() + '\n</style>', 1)

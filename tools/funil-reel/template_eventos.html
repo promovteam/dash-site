@@ -301,6 +301,7 @@ html.notime #nav{display:none!important}html.notime .hero{display:none!important
     <p class="dica">Toque em mais de uma edição para somar.</p>
     <div class="kpis" id="kpis"></div>
   </header>
+  <section class="fbm" id="fbm" aria-label="Investimento no Facebook"></section>
   <section class="hero">
     <div><div class="fig" id="fig"></div><p class="dica">Cada pessoa conta uma vez. Toque numa camada para ver quem é.</p></div>
     <div><div class="filas" id="filas"></div></div>
@@ -346,6 +347,7 @@ const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,
 // Lead Center pelo telefone (lcPorTel) vêm do card_lead.js, como nos outros painéis. As cópias que existiam aqui saíram (eram iguais; reuInfo do card_lead.js
 // também aceita a lista de gravações). Não declare aqui nomes que já existem no card_lead.js (a página não abre: "Identifier has already been declared").
 /*__CARD_LEAD__*/
+/*__META_UI__*/
 const ET=['ins','pag','pes','apl','marc','apar','vend','real','apg'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const NOME={ins:'Na lista',pag:'Inscritos',pd1:'Presentes no 1º dia',pd2:'Presentes no dia do pitch',prs:'Presentes',pes:'Fizeram a pesquisa',apl:'Fizeram aplicação',marc:'Marcada',real:'Com resultado',apar:'Compareceu',vend:'Entrou',apg:'Pagaram aplicação'};
 const COR={ins:'#c9d1d3',pag:'#6ea8ff',pd1:'#5eead4',pd2:'#38bdf8',prs:'#5eead4',real:'#f0c674',apg:'#f6a350',pes:'#7fd1ff',apl:'#f6a350',marc:'#ffd166',apar:'#b98aff',vend:'#3ddc97'};
@@ -601,6 +603,28 @@ function funil(c){   // 10/12/2026: funil completo (funilRico, cópia no fim do 
   const cam=funDe(c).map(k=>({k,rot:(k==='pd1'&&c.pdUm?'Presentes':NOME[k]),desc:DSC[k]||'',n:c[k],co:COR[k]}));
   funilRico('fig',cam,{titulo:'Funil do evento'});
 }
+// 💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo" + "como o da Gestão de funis"): o investimento na Meta das edições escolhidas, com
+// os quadros da chave 🎓 Workshop da Gestão de funis: Investido · Vendido · Retorno (ROI) · Vendas · Ticket médio · Custo por venda; embaixo impressões,
+// cliques, CTR, CPM, CPC, custo por inscrito e por presente; e o custo de cada passo. O gasto de cada edição (e.mt, eventos.meta_edicoes) é o da
+// captação dela, como no dash (do dia seguinte ao 1º dia da edição anterior do mesmo tipo até o 1º dia dela; on-line = campanhas workshop/WLD,
+// presencial = ILD/imersão), só que a partir do gasto de cada MÊS, na proporção dos dias (aproximação: o robô é lido por mês).
+function fbPinta(c){const el=document.getElementById('fbm');if(!el||typeof MTA==='undefined')return;
+  const ks=edsSel().filter(k=>ED[k]),com=ks.filter(k=>ED[k].mt),per=MTA.E(nomeSel());
+  if(!com.length){el.innerHTML=MTA.quieto('sem dados do Facebook para '+per);return}
+  const z={g:0,i:0,c:0,sem:[]};com.forEach(k=>{const m=ED[k].mt;z.g+=m.g;z.i+=m.i;z.c+=m.c;(m.sem||[]).forEach(x=>{if(!z.sem.includes(x))z.sem.push(x)})});
+  if(!z.g&&!z.i){el.innerHTML=MTA.quieto('sem gasto em campanhas de evento no Facebook para '+per);return}
+  const um=com.length===1?ED[com[0]].mt:null,dd=t=>new Date(t*1000).toLocaleDateString('pt-BR').slice(0,5),jan=um?dd(um.j[0])+' a '+dd(um.j[1]-86400):'';
+  const falta=ks.length-com.length,av=(z.sem.length?'<div class="fb-aviso">⚠️ Sem dados do Facebook em '+MTA.E(MTA.meses(z.sem.sort()))+': o investido conta só os meses que têm dados.</div>':'')+(falta?'<div class="fb-aviso">⚠️ '+falta+(falta===1?' edição escolhida está':' edições escolhidas estão')+' sem dados do Facebook e fica'+(falta===1?'':'m')+' fora do investido.</div>':'');
+  const PS=[['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios do evento',z.c],['insc','Inscritos','têm ingresso pago',c.pag]];
+  if(c.pdOk)PS.push(['prs',c.pdUm?'Presentes':'Presentes no 1º dia','entraram na sala',c.pd1]);
+  if(!semApl(c))PS.push(['apl','Aplicaram','preencheram a aplicação',c.apl]);
+  PS.push(['marc','Marcada','tem reunião com origem do evento na planilha',c.marc],['real','Com resultado','o dia da reunião chegou e o resultado foi lançado',c.real],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Entrou','pagou tudo · status Vendido',c.vend]);
+  const cs=[['Custo por inscrito',c.pag,'investido ÷ ingressos pagos']];if(c.pdOk)cs.push(['Custo por presente',c.pd1,'investido ÷ presentes'+(c.pdUm?'':' no 1º dia')]);
+  el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+per,sub:'anúncios do evento na Meta durante a captação'+(jan?' · '+jan:'')+' · como a chave 🎓 Workshop da Gestão de funis',avisos:av,
+    kv:MTA.kpisVenda(z,{fat:c.fat,vend:c.vend,subInv:'anúncios do evento na Meta'+(jan?' · '+jan:''),subVd:'mentorias vendidas a quem é da edição',roi:1}),
+    km:MTA.kpisMeta(z,cs),passos:MTA.passos(PS,z.g),
+    nota:'Investido, impressões e cliques: campanhas do evento na Meta (on-line = workshop/WLD; presencial = ILD/imersão) durante a captação de cada edição, do dia seguinte ao início da edição anterior até o dia em que ela começa, como no dash. Aqui o gasto vem por mês e cada mês entra na proporção dos dias da captação dentro dele (o dash pede os dias exatos; a diferença costuma ser pequena). O retorno conta só as mentorias vendidas, sem a receita dos ingressos.'});
+}
 function render(){
   filtra();const c=conta(GV);
   document.getElementById('h-tit').innerHTML='Eventos · <em>'+esc(nomeSel())+'</em>';
@@ -611,6 +635,7 @@ function render(){
   const k=(v,t,e)=>`<button type="button" class="kpi"${e?` data-e="${e}"`:''}><b>${v}</b><span>${t}</span></button>`;
   document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento')+(MCP.length?`<button type="button" class="kpi mck" data-mck="1" title="Ver os compradores do MCP"><b>${fmt(MCP.length)}</b><span>🛒 compraram o MCP</span></button>`:'');   // 11/12/2026: o MCP fica fora das edições (não muda os números acima)
   const top=c.ins||1;
+  try{fbPinta(c)}catch(e){const f=document.getElementById('fbm');if(f)f.innerHTML=''}
   funil(c);kanban();ninguem();mcpLista();mcpQuadro();
   document.getElementById('filas').innerHTML=Object.entries(FILA).map(([key,f])=>{const n=GV.filter(f.f).length,ab=GV.filter(g=>f.f(g)&&!PV.de(g)).length;return `<button type="button" class="fila${key==='qnt'?' hot':key==='nap'||key==='ncp'?' ss':''}" data-fila="${key}"><b>${f.t} · ${fmt(n)}</b><span>${f.d.charAt(0).toUpperCase()+f.d.slice(1)}. ${fmt(ab)} ainda sem abordagem.</span></button>`}).join('');
   const sel=new Set(S.eds);
