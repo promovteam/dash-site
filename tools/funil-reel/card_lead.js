@@ -87,7 +87,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   const mcpO=/mcp/i.test(o.org||''),mm=String(o.mcp||'').match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/),mT=mm?d0(`${mm[3]}-${mm[2]}-${mm[1]}T${mm[4]||'09'}:${mm[5]||'00'}:00-03:00`):(mcpO?f1:0);
   if(mT)ev.push({ts:mT,ic:'🛒',cor:'#22d3ee',tx:'Comprou o MCP',sub:'origem: compra do MCP'});
   // 🎟️ 11/12/2026 (pedido: "mostre se ele participou do workshop e etc"): ingresso, presença (ou falta) e aplicação no evento (aba Workshop: o.ev = [edição, ingresso, dias presentes, aplicou, situação, 1º dia])
-  {const E=o.ev,dB=s=>{const m=String(s||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?d0(`${m[3]}-${m[2]}-${m[1]}T12:00:00-03:00`):0};
+  {const E=o.ev,dB=s=>{const m=String(s||'').match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);return m?d0(`${m[3]}-${m[2]}-${m[1]}T${m[4]&&!(m[4]==='12'&&m[5]==='00')?m[4]+':'+m[5]:'12:00'}:00-03:00`):0};   // 12/12/2026: com a hora quando a planilha tem
    if(Array.isArray(E)){const ed=E[0]||'evento',ti=dB(E[1]),td=dB(E[5])||ti,ta=dB(E[3]);
     // 👆 11/12/2026 (pedido: "ao clicar tenha como foi a participação do lead no workshop"): "ver como foi" abre o resumo da participação
     const det=[['Evento',ed],['1º dia',E[5]||''],['Ingresso pago em',E[1]||'não pagou'],['Presença',E[2]?String(E[2]).split('').map(d=>'dia '+d).join(', '):(td&&td<Date.now()-864e5?'sem registro de presença na planilha':'ainda não aconteceu')],['Aplicou para a mentoria',E[3]?E[3]+(E[4]?' · '+E[4]:''):'não aplicou']].filter(x=>x[1]);
@@ -104,7 +104,15 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
    const lk=x=>`<a href="https://www.instagram.com/p/${encodeURIComponent(x.c)}/" target="_blank" rel="noopener">ver o post ↗</a>${x.pg?` <a href="../funil-mes/${encodeURIComponent(x.c)}/" target="_top">funil do post →</a>`:''}`;
    const lst=CI.length>1?CI.map(x=>`<span><em>${esc(fdt(x.ts))}</em>${esc(x.tp)} de ${esc(x.d)}${x.tx?' · “'+esc(x.tx)+'”':''} · ${lk(x)}</span>`).join(''):'';
    CI.forEach((x,i)=>ev.push({ts:x.ts,ic:'💬',cor:'#6CC6B0',tx:'Comentou no '+x.tp+' de '+x.d+(i===0&&nP>1?` · comentou em ${nP} posts`:''),sub:x.tx?'“'+x.tx+'”':'',lk:lk(x),detH:i===0?lst:'',detT:'ver cada post'}))}
-  (o.abord||[]).forEach(a=>{const t=d0(a.em);if(t)ev.push({ts:t,ic:/lead ?center/i.test(a.o||'')?'💜':'🙋',cor:'#b98aff',tx:(/lead ?center/i.test(a.o||'')?'Conversa no Lead Center':'Assumiu pelo painel')+(a.q?' · '+a.q:'')})});
+  (o.abord||[]).forEach(a=>{const t=d0(a.em);if(t)ev.push({ts:t,ic:/lead ?center/i.test(a.o||'')?'💜':'🙋',cor:'#b98aff',tx:(/transferid|enviad/i.test(a.o||'')?'Lead enviado'+(a.q?' para '+a.q:'')+((String(a.o).match(/por ([^()·]+)/)||[])[1]?' por '+String(a.o).match(/por ([^()·]+)/)[1].trim():''):(/lead ?center/i.test(a.o||'')?'Conversa no Lead Center':'Assumiu pelo painel')+(a.q?' · '+a.q:''))})});
+  // 📞 12/12/2026 (gestor: "coloque todos os pontos de contato necessários"): as atividades registradas pelo time (ligação, mensagem, reunião…), o próximo
+  // contato agendado (passo futuro), a desqualificação (motivo, quem e quando) e o envio do lead pelo gestor. Tudo com dia e hora.
+  try{const pv=typeof PV!=='undefined'?PV:null,lo={k:o.u?'@'+String(o.u).replace(/^@/,'').toLowerCase():'',u:o.u,c:lcC,t:o.t,ct:o.ct};
+    const AT=o.at||(pv&&pv.ativDe?pv.ativDe(o.lead||lo):[]);(AT||[]).forEach(x=>{const t=d0(x.em);if(!t)return;
+      ev.push({ts:t,ic:/liga|telef/i.test(x.tp||'')?'📞':/reuni/i.test(x.tp||'')?'📅':/whats|mensag|direct|dm/i.test(x.tp||'')?'💬':'🗒️',cor:'#8FB0E0',tx:'Atividade: '+(x.tp||'registro')+(x.rs?' · '+x.rs:''),sub:[x.q?'por '+x.q:'',x.tx?'“'+String(x.tx).slice(0,90)+(String(x.tx).length>90?'…':'')+'”':''].filter(Boolean).join(' · ')});
+      const tp=x.px?d0(String(x.px).length<=10?x.px+'T12:00:00-03:00':x.px):0;if(tp&&!x.fe)ev.push({ts:tp,ic:'⏰',cor:'#E0C068',tx:'Próximo contato agendado',sub:(x.q?'por '+x.q:'')+(x.tp?' · '+x.tp:''),fut:tp>Date.now()})});
+    const dq=o.dq||(pv&&pv.dqDe?pv.dqDe(o.lead||lo):null);if(dq&&d0(dq.em))ev.push({ts:d0(dq.em),ic:'🚫',cor:'#EF5B5B',tx:'Desqualificado'+((dq.por||dq.q)?' por '+(dq.por||dq.q):''),sub:String(dq.mo||'').replace(/^🚫 Desqualificar: /,'')});
+  }catch(e){}
   const r=o.resp||[];if(r[1])ev.push({ts:r[1],ic:'💬',cor:'#8f6bff',tx:'O time mandou mensagem'});if(r[0])ev.push({ts:r[0],ic:'🟢',cor:'#3FBF7F',tx:'O lead respondeu'});
   const vist=new Set();(o.reus||[]).slice().sort((a,b)=>(a.em||'').localeCompare(b.em||'')).forEach(x=>{const k=(x.dt||'')+'|'+(x.c||'')+'|'+(x.s||'');if(vist.has(k))return;vist.add(k);
     const s=String(x.s||'').toLowerCase(),quando=x.dt?d0(x.dt+'T'+((!x.mc&&x.em)?new Date(x.em).toTimeString().slice(0,5):'12:00')+':00-03:00'):0,dd=x.dt?x.dt.slice(8,10)+'/'+x.dt.slice(5,7):'';
@@ -112,9 +120,28 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
     if(!quando)return;const fut=quando>Date.now()&&!x.a&&!x.v;
     const res=x.v?['✅','#3FBF7F','Comprou'+(x.vl?' · '+brl(x.vl):'')]:x.a?['🤝','#6edcb4','Compareceu'+(/n[aã]o vend/.test(s)?' e não comprou':x.s?' · '+x.s:'')]:/no.?show/.test(s)?['❌','#EF5B5B','Não compareceu']:/remarc/.test(s)?['🔁','#ff9a5a','Remarcou']:fut?['⏳','#E0C068','Reunião vai acontecer']:['📅','#9aa4b2',x.s||'Reunião'];
     ev.push({ts:quando,ic:res[0],cor:res[1],tx:res[2],sub:x.c?'closer '+x.c:'',fut})});
+  // 📤 12/12/2026 (gestor: "mostre quando mandamos o primeiro contato no Lead Center e o horário"): a 1ª mensagem do time na conversa do Lead Center
+  // (e a 1ª resposta do lead depois dela), com dia e hora. As mensagens vêm do robô (ação de leitura pvMensagens, PV.msgs) quando a ficha abre;
+  // enquanto chegam, o passo aparece como "conferindo…" e o caminho se redesenha sozinho (data-camc). Só lê: nada é gravado.
+  const lcC=o.c||((o.abord||[]).find(a=>a&&a.c)||{}).c||'';
+  if(lcC){const LCM=window.__LCM=window.__LCM||{},M=LCM[lcC];
+    if(Array.isArray(M)){const tm=x=>d0(x.em),ord=M.filter(x=>tm(x)&&!+x.nota&&!/^(true|1)$/i.test(String(x.nota))).sort((a,b)=>tm(a)-tm(b));
+      // 12/12/2026 (gestor: "no Lead Center coloque escondido para ver melhor no clique"): a conversa vira UM passo (o primeiro contato do time, com a hora),
+      // com o resumo (1ª resposta do lead, quantas mensagens em quantos dias); "ver a conversa" abre as mensagens dia a dia (hora, quem, texto, 🎙️ áudio).
+      const tim=ord.find(x=>!+x.lead),re=tim?ord.find(x=>+x.lead&&tm(x)>=tm(tim)):null,dias=new Set(ord.map(x=>new Date(tm(x)).toDateString())).size;
+      const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')},dm=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
+      let ult='';const linhas=ord.slice(-80).map(x=>{const t=tm(x),dd=dm(t),cab=dd!==ult?`<span class="cm-dia"><b>${dd}</b></span>`:'';ult=dd;
+        const quem=+x.lead?'Lead':(x.q||'Time'),corpo=x.tp==='audio'?(x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">🎙️ ouvir o áudio</a>`:'🎙️ áudio'):x.tp==='image'?(x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">🖼️ ver a imagem</a>`:'🖼️ imagem'):esc(String(x.tx||'').slice(0,220))+(String(x.tx||'').length>220?'…':'');
+        return cab+`<span class="cm-msg${+x.lead?' ld':''}"><em>${hm(t)} · ${esc(quem)}</em>${corpo}</span>`}).join('');
+      const nT=ord.filter(x=>!+x.lead).length,nL=ord.length-nT;
+      if(!tim)ev.push({ts:ord.length?tm(ord[0]):Date.now(),ic:'📤',cor:'#9aa4b2',tx:'Ainda sem mensagem do time no Lead Center',sub:nL?'o lead escreveu '+nL+(nL>1?' mensagens':' mensagem'):'',fut:!ord.length,detH:ord.length?linhas:'',detT:'ver a conversa'});
+      else ev.push({ts:tm(tim),ic:'📤',cor:'#9A8FE0',tx:'Primeiro contato no Lead Center',sub:[tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
+    else if(M!=='…'&&typeof PV!=='undefined'&&PV.msgs){LCM[lcC]='…';window.__LCO=window.__LCO||{};window.__LCO[lcC]=o;
+      PV.msgs(lcC,ms=>{LCM[lcC]=Array.isArray(ms)?ms:'x';try{document.querySelectorAll('[data-camc="'+lcC+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcC]);if(h)el.outerHTML=h})}catch(e){}});}
+  }
   if(!ev.length)return '';ev.sort((a,b)=>a.ts-b.ts||(a.ic==='📝'?-1:b.ic==='📝'?1:0));
   const dias=Math.floor((Date.now()-ev[0].ts)/864e5);
-  return `<div class="cm"><p class="cm-r">${dias<=0?'Primeiro contato hoje':dias===1?'Primeiro contato ontem':`${dias} dias desde o primeiro contato`} · ${ev.length} ${ev.length===1?'passo':'passos'}</p>${ev.map(e=>`<div class="cm-e${e.fut?' fut':''}" style="--c:${e.cor}"><i>${e.ic}</i><div><b>${esc(e.tx)}</b><small>${fdt(e.ts)}${e.sub?' · '+esc(e.sub):''}</small>${e.lk?`<small class="cm-lk">${e.lk}</small>`:''}${e.detH?`<details class="cm-dt"><summary>${e.detT}</summary><div>${e.detH}</div></details>`:''}${e.det?`<details class="cm-dt"><summary>${e.detT||'ver como foi'}</summary><div>${e.det.map(([k,v])=>`<span><em>${esc(k)}</em>${esc(v)}</span>`).join('')}</div></details>`:''}</div></div>`).join('')}</div>`}
+  return `<div class="cm"${lcC?` data-camc="${esc(lcC)}"`:''}><p class="cm-r">${dias<=0?'Primeiro contato hoje':dias===1?'Primeiro contato ontem':`${dias} dias desde o primeiro contato`} · ${ev.length} ${ev.length===1?'passo':'passos'}</p>${ev.map(e=>`<div class="cm-e${e.fut?' fut':''}" style="--c:${e.cor}"><i>${e.ic}</i><div><b>${esc(e.tx)}</b><small>${fdt(e.ts)}${e.sub?' · '+esc(e.sub):''}</small>${e.lk?`<small class="cm-lk">${e.lk}</small>`:''}${e.detH?`<details class="cm-dt"><summary>${e.detT}</summary><div>${e.detH}</div></details>`:''}${e.det?`<details class="cm-dt"><summary>${e.detT||'ver como foi'}</summary><div>${e.det.map(([k,v])=>`<span><em>${esc(k)}</em>${esc(v)}</span>`).join('')}</div></details>`:''}</div></div>`).join('')}</div>`}
 // 🪟 04/12/2026 (pedido: marcar, remarcar e lançar resultado sem sair do painel): abre o PRÓPRIO dash numa janela por cima do painel.
 // É o mesmo código do dash (agenda, planilha, Lead Center e avisos no WhatsApp continuam iguais); o painel só mostra e chama as funções dele.
 // url: endereço do dash (ex.: '../?painel=agenda#marcar=55…'); pronto(w): roda quando o dash carregou (w = window do dash); fechou(): ao fechar
@@ -328,7 +355,7 @@ function fichaLead0(o){o=o||{};const l=o.l||{},R=(o.reus||[]).slice().sort((a,b)
   const extra=(o.extra||[]).map(([t,ls])=>bl(esc(t),ls.map(([k,v])=>lin(esc(k),v)).join(''))).join('');
   const ev=l.ev,evH=ev?bl('🎟️ Evento',lin('Edição',ev[0])+lin('Ingresso pago em',ev[1])+lin('Presença',ev[2]?(ev[2].length===1&&ev[2]==='1'?'esteve presente':'dias '+ev[2].split('').join(', ')):'sem presença registrada')+lin('Aplicou em',ev[3])+lin('Aplicação',ev[4]?(ev[4]==='paga'?ch('✅ paga','#3FBF7F'):ch('⏳ '+ev[4],'#E08F5C')):'')):'';   // 06/12/2026: a participação nos eventos (aba Workshop (Lovable))
   const resumo=extra+evH+perfilLead(l,{topo:bl('📇 Contato',contato),atend:[],fim:bl('⏱ Atendimento',atend)});
-  const cam=caminhoLead({u:l.u,fts:l.fts,fd:l.fd&&/^\d{4}-/.test(l.fd)?l.fd:'',pf:l.pf,nf:l.nf,org:l.org,mcp:l.mcp,ev:l.ev,fl:l.fl,ad:l.ad,reus:o.reus,abord:o.abord,resp:o.resp});
+  const cam=caminhoLead({lead:o.lead||l,ct:o.ct||l.ct,u:l.u,fts:l.fts,fd:l.fd&&/^\d{4}-/.test(l.fd)?l.fd:'',pf:l.pf,nf:l.nf,org:l.org,mcp:l.mcp,ev:l.ev,fl:l.fl,ad:l.ad,reus:o.reus,abord:o.abord,resp:o.resp});
   const ult=R[0],st=r=>r.v?['💰 Comprou','#3FBF7F']:r.pm?['🔒 '+(r.s||'Entrada/bloqueio'),'#b48cff']:r.a?['🤝 Compareceu'+(/n[aã]o vend/i.test(r.s||'')?' · não comprou':''),'#6edcb4']:/no.?show/i.test(r.s||'')?['❌ No-show','#EF5B5B']:/remarc/i.test(r.s||'')?['🔁 Remarcada','#ff9a5a']:(r.dt||'')>=hoje?['📅 Vai acontecer','#E0C068']:['📅 '+(r.s||'Reunião'),'#9aa4b2'];
   const dmy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
   const gl=r=>{const g=r.g;if(!g||!g[1])return null;const doc=(g.length>3?g[3]:g[2])||'';return {d:g[0]||dmy(r.dt).slice(0,5),u:g[1],doc:/^[\w-]{10,}$/.test(doc)?doc:((String(doc).match(/\/d\/([^/?#]+)/)||[])[1]||'')}};

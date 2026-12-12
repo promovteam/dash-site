@@ -753,7 +753,8 @@ def eventos_por_tel(linhas=None):
             nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
             pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
             ca = B.norm(r.get('Compra (aplicação)'))
-            ev = [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('Ingresso pago em') or '')[:10], pres, (r.get('Aplicou em') or '')[:10],
+            ev = [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('Ingresso pago em') or '')[:16], pres, (r.get('Aplicou em') or '')[:16],   # 12/12/2026 (gestor: "coloque os horários"): com a hora (dd/mm/aaaa hh:mm)
+                 
                   'paga' if ca.startswith('comprou') else ('aguardando pagamento' if ca else ''), (r.get('1º dia') or '')[:10]]
             if any(ev[1:5]) and (t8 not in out or ev[5][6:10] + ev[5][3:5] + ev[5][:2] > out[t8][5][6:10] + out[t8][5][3:5] + out[t8][5][:2]): out[t8] = ev
     except Exception as e:

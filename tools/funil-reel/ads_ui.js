@@ -30,6 +30,7 @@ var ADU = (function() {
     if (document.getElementById('adu-css')) return; var s = document.createElement('style'); s.id = 'adu-css'; s.textContent = [
       '.adu-cv{position:relative;display:block;overflow:hidden;background:linear-gradient(135deg,var(--sf,#1A211E),var(--bg,#111513));flex:none}',
       '.adu-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}',
+      '.adu-pcv .adu-emb{position:absolute;top:0;left:50%;width:326px;height:760px;border:0;pointer-events:none;transform-origin:top center;transform:translate(-50%,-54px) scale(.62);background:transparent}.adu-pcv .adu-pt{z-index:1}',
       '.adu-ph{position:absolute;inset:0;display:grid;place-items:center}.adu-ph i{font:800 13px/1 Inter,sans-serif;font-style:normal;color:var(--tx,#ECEFEA);opacity:.8}',
       '.adu-pl{position:absolute;right:4px;bottom:4px;font:700 10px/1 Inter,sans-serif;color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:3px 5px;z-index:1}',
       /* linha do card */
@@ -82,6 +83,7 @@ var ADU = (function() {
       '.adu-fn{margin:6px auto 8px;max-width:600px}.adu-fn svg{display:block;margin:0 auto}',   /* ≤600 px: o funilRico desenha o funil compacto (Vidro), legível e com etapas grandes para tocar */
       '.adu-bar{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.adu-bar i{height:10px;border-radius:9px;background:rgba(236,239,234,.07);overflow:hidden}.adu-bar s{display:block;height:100%;background:var(--neu,#C9D0CC)}.adu-bar b{text-align:right;font-variant-numeric:tabular-nums}',
       '.adu-ld{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.adu-ld button{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--ln,rgba(236,239,234,.1));background:var(--sf2,#212A26);color:var(--tx,#ECEFEA);font:500 13px Inter,sans-serif;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.adu-cds{display:grid;gap:10px;margin-top:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.adu-cds .cd{cursor:pointer;margin:0}',
       '.adu-ld button small{color:var(--tx2,#A7B1AC);margin-left:4px}.adu-m5{font:700 15px Inter,sans-serif;margin:14px 0 4px}',
       '@media(max-width:600px){#adu-m{padding:0}#adu-m .adu-w{border-radius:0;min-height:100%;padding:14px 12px}.adu-mh .adu-cv{width:84px;height:84px}.adu-mh h3{font-size:17px}.adu-k{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     ].join('\n'); document.head.appendChild(s);
@@ -148,7 +150,9 @@ var ADU = (function() {
     return { tp: pp[0] || cp[1] || ps[1] || 'Post', d: String(pp[1] || cp[2] || ps[2] || '').slice(0, 5), leg: pp[2] || ps[3] || '', pg: pp[6] || cp[3] || 0 };
   }
   // capa do post: o mesmo quadrado IG/▶ da linha "🎬 Post" do card (os posts não têm imagem nos dados)
-  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? '▶' : 'IG') + '</i></span><b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
+  // 12/12/2026 (gestor no iPhone: "por que não conseguimos ver?"): a planilha e o robô não guardam a capa dos posts; o quadrinho mostra o próprio post
+  // (embed do Instagram, o mesmo da janela do post) recortado na imagem, por cima do quadrinho IG/▶ (que fica de reserva se o Instagram não carregar).
+  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? '▶' : 'IG') + '</i></span>' + (c ? '<iframe class="adu-emb" src="https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/" loading="lazy" tabindex="-1" scrolling="no" title="" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '') + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
   function cardCri(o, i, ms, sg) {
     var pg = o.t === 'a', cv, tit, sub, at;
     if (pg) { var e = ax(o.a); cv = capa(o.a, e); tit = o.a; sub = (o.L[0] && o.L[0].cmp) || (e && e[0]) || ''; at = 'data-adv="' + E(o.a) + '"'; }
@@ -250,6 +254,16 @@ var ADU = (function() {
   // (Impressões, Cliques, Visualizações: x.mt) continuam sem clique. Tocar de novo na etapa (ou "Ver todos") volta para todos os leads.
   var FATR = function(x) { return 'data-adfe="' + E(x.k) + '" aria-label="' + E(x.rot) + ': ver os leads desta etapa"'; };
   function naEtapa(g, k) { var e = g.e || []; return !k || k === 'pes' ? true : k === 'ini' ? !!e[0] : k === 'comp' ? !!e[1] : k === 'mql' ? !!e[2] : k === 'ht' ? !!e[3] : k === 'marc' ? +e[4] > 0 : k === 'apar' ? +e[5] > 0 : k === 'vend' ? +e[6] > 0 : true; }
+  // 🃏 12/12/2026 (gestor: "a visualização dos leads deve ter a mesma"): nas janelas do anúncio e do post, a lista da etapa usa o MESMO card de lead
+  // dos painéis (cardHtml do card_lead.js), e não mais botõezinhos com o nome. Tocar no card (fora dos botões dele) abre a ficha; os botões do card
+  // (Assumir, Lead Center, WhatsApp…) funcionam como em qualquer card. Sem cardHtml na página, volta para os botõezinhos.
+  function cdOk() { return typeof cardHtml === 'function'; }
+  function cdLead(x, i) {
+    var r = x.ref || {}, e = x.e || [], ct = r.ct || (r.w || r.t ? { w: String(r.w || r.t || '') } : {}), st = e[6] ? '💰 comprou' : e[5] ? '🤝 compareceu' : e[4] ? '📅 reunião marcada' : e[2] ? 'MQL' : e[0] ? '📝 formulário' : '';
+    var o = { nome: x.n || r.n || r.nome || '', u: x.u || r.u || '', ct: ct, org: r.org || r.or || '', ad: r.ad || '', cmp: r.cmp || '', sub: (typeof cdTel === 'function' ? cdTel(ct.w) : ''), btn: 'data-adl="' + i + '"',
+      tags: [(typeof cdNota === 'function' ? cdNota(x.no || r.no || r.nota) : ''), st ? '<span class="t">' + E(st) + '</span>' : ''].filter(Boolean), lead: r.ct || r.u ? r : null };
+    try { return cardHtml(o).replace('<article class="cd', '<article data-adl="' + i + '" class="cd'); } catch (err) { return '<button type="button" data-adl="' + i + '">' + E(o.nome || (o.u ? '@' + o.u : 'Lead')) + '</button>'; }
+  }
   function etapa(m, k, ini) {
     if (!ini && k && k === m._k) k = '';
     m._k = k; var L = (m._L || []).filter(function(g) { return naEtapa(g, k); }), mx = 60, rot = (m._rot || {})[k] || k; m._Lv = L;
@@ -257,12 +271,13 @@ var ADU = (function() {
     var h = '<div class="adu-lh"><p class="adu-m5">' + (k ? E(rot) + ': ' + N(L.length) + (L.length === 1 ? ' lead' : ' leads') : E(m._t || 'Leads') + ' (' + N(L.length) + ')') + '</p>'
       + (k ? '<button type="button" class="chip" data-adfe="' + E(k) + '">✕ Ver todos</button>' : (m._L || []).length ? '<small class="adu-dica">Toque numa etapa do funil para ver quem está nela.</small>' : '') + '</div>';
     var b = !L.length ? '<p class="adu-vz">' + (k ? 'Ninguém nesta etapa.' : E(m._vz || 'Nenhum lead.')) + '</p>'
-      : '<div class="adu-ld">' + L.slice(0, mx).map(function(x, i) { var e = x.e || [], st = e[6] ? '💰' : e[5] ? '🤝' : e[4] ? '📅' : e[2] ? 'MQL' : e[0] ? '📝' : ''; return '<button type="button" data-adl="' + i + '"' + (m._ab ? '' : ' disabled') + ' title="Abrir a ficha">' + E(x.n || (x.u ? '@' + x.u : 'Lead')) + (x.no ? '<small>' + E(x.no) + '</small>' : '') + (st ? '<small>' + st + '</small>' : '') + '</button>'; }).join('') + (L.length > mx ? '<span class="adu-vz">e mais ' + N(L.length - mx) + '</span>' : '') + '</div>';
+      : (cdOk() ? '<div class="adu-cds">' + L.slice(0, mx).map(function(x, i) { return cdLead(x, i); }).join('') + '</div>' + (L.length > mx ? '<p class="adu-vz">e mais ' + N(L.length - mx) + '</p>' : '') : '<div class="adu-ld">' + L.slice(0, mx).map(function(x, i) { var e = x.e || [], st = e[6] ? '💰' : e[5] ? '🤝' : e[4] ? '📅' : e[2] ? 'MQL' : e[0] ? '📝' : ''; return '<button type="button" data-adl="' + i + '"' + (m._ab ? '' : ' disabled') + ' title="Abrir a ficha">' + E(x.n || (x.u ? '@' + x.u : 'Lead')) + (x.no ? '<small>' + E(x.no) + '</small>' : '') + (st ? '<small>' + st + '</small>' : '') + '</button>'; }).join('') + (L.length > mx ? '<span class="adu-vz">e mais ' + N(L.length - mx) + '</span>' : '') + '</div>');
     var w = m.querySelector('.adu-lw'); if (!w) return; w.innerHTML = h + b;
     if (!ini && k) try { w.scrollIntoView({ block: 'nearest' }); } catch (x) {}
   }
   function janClique(ev, t, m, fch) {
     var fe = t.closest('[data-adfe]'); if (fe) { ev.preventDefault(); ev.stopPropagation(); etapa(m, fe.getAttribute('data-adfe')); return true; }
+    var ctl = t.closest('a,button,input,select,textarea'); if (ctl && !ctl.hasAttribute('data-adl') && ctl.closest('.adu-cds')) return false;   // botões do próprio card
     var lb = t.closest('[data-adl]'); if (lb) { ev.preventDefault(); ev.stopPropagation(); var g = (m._Lv || [])[+lb.getAttribute('data-adl')], ab = m._ab; if (g && ab) { fch(); ab(g.ref || g); } return true; }
     return false;
   }
