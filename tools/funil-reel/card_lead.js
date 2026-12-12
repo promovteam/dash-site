@@ -108,9 +108,13 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   const FL=Array.isArray(o.fl)?o.fl:[],flDet=FL.length>1?FL.map((f,i)=>[(i+1)+'º · '+fdt(f[0]*1000),[f[2]?'nota '+f[2]:'',f[3],f[4],f[5],f[6]?'completo':'parou no meio',f[1]].filter(Boolean).join(' · ')]):null;
   // 📣 12/12/2026 (gestor: "ela deve ter o impacto do anúncio depois o formulário"): o lead do anúncio pago ganha o passo do anúncio logo antes do formulário,
   // com o criativo (capa, nome e campanha; tocar abre o anúncio). O lead orgânico ganha o post de onde veio (D.pst) quando não comentou nele. Sem hora: a Meta não diz quando clicou.
-  if(f1&&!mcpO)try{if(cdEhAd(o.ad,o.ado||o.org)){if(typeof ADU!=='undefined'&&ADU.linhaCard)ev.push({ts:f1-1,ic:'📣',cor:'#E0C068',tx:'Viu o anúncio e clicou',sub:'antes de preencher o formulário'+(o.cmp?' · '+o.cmp:''),semH:1,bl:ADU.linhaCard({ad:String(o.ad).trim(),cmp:o.cmp,org:o.org})})}
+  if(f1&&!mcpO&&!/aplica[cç][aã]o do workshop/i.test(o.org||''))try{if(cdEhAd(o.ad,o.ado||o.org)){if(typeof ADU!=='undefined'&&ADU.linhaCard)ev.push({ts:f1-1,ic:'📣',cor:'#E0C068',tx:'Viu o anúncio e clicou',sub:'antes de preencher o formulário'+(o.cmp?' · '+o.cmp:''),semH:1,bl:ADU.linhaCard({ad:String(o.ad).trim(),cmp:o.cmp,org:o.org})})}
     else{const ps=((typeof D!=='undefined'&&D.pst)||{})[String(o.u||'').replace(/^@/,'').toLowerCase()],ci=typeof ADU!=='undefined'&&ADU.ciDe?ADU.ciDe(o.u):[];if(ps&&ps[0]&&!ci.some(x=>x.c===ps[0]))ev.push({ts:f1-1,ic:'🌱',cor:'#6CC6B0',tx:'Veio do post'+(ps[4]?' (provável)':''),sub:'antes de preencher o formulário',semH:1,bl:cdPost(ps)})}}catch(e){}
-  if(f1&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#8FB0E0',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'});
+  // 📝 12/12/2026: quando o lead "chegou" pela aplicação do Workshop (org), a hora de chegada é a da aplicação (passo próprio, vindo do evento):
+  // o formulário aparece pela hora do último formulário (o.fl), ou não aparece se ele não tem formulário
+  const aplO=/aplica[cç][aã]o do workshop/i.test(o.org||'');
+  if(aplO&&FL.length){const fu=FL[FL.length-1][0]*1000;if(fu)ev.push({ts:fu,ic:'📝',cor:'#8FB0E0',tx:'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'})}
+  if(f1&&!aplO&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#8FB0E0',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'});
   // 💬 12/12/2026 (pedido do gestor: "coloque os contatos nos posts no caminho do lead"): cada comentário num post do Instagram (D.cp/D.ci, ADU.ciDe),
   // com o texto/palavra e os links para o post e para a página do post (funil-mes/<código>/). No 1º, "comentou em N posts" e "ver cada post".
   {const CI=o.ci||(typeof ADU!=='undefined'?ADU.ciDe(o.u):[]),nP=new Set(CI.map(x=>x.c)).size;

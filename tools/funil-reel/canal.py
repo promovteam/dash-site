@@ -850,6 +850,47 @@ def mcp_na_prevenda(F, P, linhas):
     return (nov, jun)
 
 
+ORG_APL = '📝 Aplicação do Workshop'
+
+
+def apl_na_prevenda(F, P, linhas, dias=45):
+    """📝 12/12/2026 (pedido do gestor: "quando o lead fizer uma aplicação no Workshop ele deve cair em Chegaram e ninguém chamou"): cada aplicação do
+    Workshop (aba Workshop (Lovable), "Aplicou em", WLD ou ILD, dos últimos `dias`) entra na Pré-venda como lead novo na hora da aplicação, igual à
+    compra do MCP (mcp_na_prevenda): org = ORG_APL, fts = hora da aplicação, 'apl' = "dd/mm/aaaa hh:mm". Quem já está no índice (mesmo telefone ou @)
+    é a mesma pessoa e "chega de novo" se a aplicação é o acontecimento mais novo. Não muda nenhum número. Devolve (novos, juntados)."""
+    import eventos as E
+    lim = datetime.now(B.BRT).timestamp() - dias * 86400
+    pt, pu = {}, {}
+    for q in P:
+        w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
+        if len(w) >= 8 and B.tel_ok(w[-8:]): pt.setdefault(w[-8:], q)
+        if q.get('u'): pu.setdefault(q['u'], q)
+    nov = jun = 0
+    for r in linhas:
+        if r.get('Programa') not in ('WLD', 'ILD'): continue
+        d = E.data(r.get('Aplicou em'))
+        if not d: continue
+        ts = int(d.timestamp())
+        if ts < lim: continue
+        if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp())
+        em = datetime.fromtimestamp(ts, B.BRT).strftime('%d/%m/%Y %H:%M')
+        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]; t8 = t8 if B.tel_ok(t8) else ''
+        u = B.handle(r.get('Instagram'))
+        q = (pt.get(t8) if t8 else None) or (pu.get(u) if u else None)
+        if q is not None and q.get('so'): q.pop('so', None)
+        if q is None:
+            q = {'e': [0] * len(ETAPAS)}; P.append(q); nov += 1
+            if t8: pt[t8] = q
+            if u: pu[u] = q
+        else: jun += 1
+        q['apl'] = em
+        if not q.get('n') and r.get('Nome'): q['n'] = str(r['Nome']).strip()[:60]
+        if not q.get('u') and u: q['u'] = u
+        if not q.get('ct') and t8: q['ct'] = B.contato(F, {'t8': t8, 'tel': re.sub(r'\D', '', r.get('Telefone') or '')})
+        if ts >= int(q.get('fts') or 0): q['fts'] = ts; q['org'] = ORG_APL; q['fd'] = em
+    return (nov, jun)
+
+
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
     campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf', 'fl')   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
@@ -863,6 +904,8 @@ def abordagem(F, pessoas, senha, at):
     try: WL = B.aba('Workshop (Lovable)', 'Tel8') or []
     except Exception as e: WL = None; print('aviso: aba Workshop (Lovable) indisponível (%s)' % e)
     nmcp = mcp_na_prevenda(F, P, WL or [])
+    try: napl = apl_na_prevenda(F, P, WL or [])
+    except Exception as e: napl = (0, 0); print('aviso: aplicações do Workshop fora da Pré-venda (%s)' % e)
     EV = eventos_por_tel(WL)
     for q in P:
         w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
@@ -888,7 +931,7 @@ def abordagem(F, pessoas, senha, at):
     except Exception: velho = ''
     if velho != html:
         os.makedirs(os.path.dirname(red), exist_ok=True); open(red, 'w', encoding='utf-8').write(html)
-    print('Time · leads e prazos: %d leads no índice (MCP: %d novos, %d juntados a um lead), %s' % (len(P), nmcp[0], nmcp[1], 'atualizado' if novo else 'sem mudança'))
+    print('Time · leads e prazos: %d leads no índice (MCP: %d novos, %d juntados a um lead; aplicações do Workshop: %d novas, %d juntadas), %s' % (len(P), nmcp[0], nmcp[1], napl[0], napl[1], 'atualizado' if novo else 'sem mudança'))
 
 
 def reunioes(F):
