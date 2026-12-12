@@ -100,7 +100,7 @@ def ld_data(v):
     "2026-08-13T11:53:23.670Z" (UTC) e "29/06/2026" ou "29/06/2026 14:05"."""
     v = str(v or '').strip()
     if not v: return None
-    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z)?', v)
+    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|\+00(?::?00)?)?', v)   # 12/12/2026: \"+00\" (do Supabase) também é UTC
     if m: return datetime(*map(int, m.groups()[:6]), tzinfo=timezone.utc if m[7] else BRT)
     m = re.match(r'^(\d{4})-(\d{2})-(\d{2})', v)
     if m: return datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=BRT)
@@ -119,19 +119,50 @@ def planilha_ler():
         try:
             with urllib.request.urlopen(url, timeout=240) as r:
                 linhas = list(csv.DictReader(io.StringIO(r.read().decode('utf-8'))))
-            if linhas and 'Qual o seu nome?' in linhas[0]: return linhas
+            if linhas and 'Qual o seu nome?' in linhas[0]:
+                if 'gviz' in url: _gviz_datas(linhas)
+                return linhas
         except Exception as e:
             print('aviso: aba de leads por %s indisponível (%s)' % ('exportação' if 'export' in url else 'gviz', e))
     return []
 
 
-def planilha_linhas(linhas):
-    """Linhas da aba de leads no formato dos painéis. Data nos 3 formatos; sem data, a do vizinho (a aba guarda os leads em ordem de chegada)."""
-    rows = []
+def _gviz_datas(linhas):
+    """12/12/2026 (gestor: "por que em julho está 7 mil?"): o gviz apaga a coluna Data de 13/07/2026 em diante (ali a data é texto e a coluna é lida
+    como data pela maioria). Pedindo SÓ o trecho depois da última data (range=A<linha>:R<fim>, sem cabeçalho), o texto vira maioria e a data volta.
+    Confere o telefone de cada linha antes de usar a data."""
+    try:
+        ult = max(i for i, x in enumerate(linhas) if (x.get('Data') or '').strip())
+        if ult >= len(linhas) - 1: return
+        ini = ult + 3   # linha da planilha (1 = cabeçalho) da primeira sem data
+        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=0&gid=975100334&range=%s' % (PLANILHA, urllib.parse.quote('A%d:R%d' % (ini, len(linhas) + 50)))
+        with urllib.request.urlopen(u, timeout=240) as r: R = list(csv.reader(io.StringIO(r.read().decode('utf-8'))))
+        ok = ruim = 0
+        for j, row in enumerate(R):
+            i = ult + 1 + j
+            if i >= len(linhas) or len(row) < 18: break
+            x = linhas[i]
+            if re.sub(r'\D', '', row[1] or '') != re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '') or (row[0] or '').strip() != (x.get('Qual o seu nome?') or '').strip():
+                ruim += 1; continue
+            if row[17] and not (x.get('Data') or '').strip(): x['Data'] = row[17]; ok += 1
+        print('aba de leads (gviz): %d datas recuperadas de 13/07/2026 em diante%s' % (ok, ', %d linhas não bateram' % ruim if ruim else ''))
+    except Exception as e: print('aviso: datas da aba de leads depois de 13/07/2026 (%s)' % e)
+
+
+def planilha_linhas(linhas, ref=None):
+    """Linhas da aba de leads no formato dos painéis. Data nos 3 formatos; sem data, a do vizinho (a aba guarda os leads em ordem de chegada).
+    12/12/2026 (gestor: "por que em julho está 7 mil?"): pelo gviz a data some de 13/07/2026 em diante e o vizinho jogava ~17 mil leads em 13/07.
+    Agora, sem data, vale a data do mesmo telefone na base do site (ref: t8 -> datas), e só os que não estão lá pegam a do vizinho anterior."""
+    rows = []; ach = 0
     for x in linhas:
         nome = (x.get('Qual o seu nome?') or '').strip(); tel0 = (x.get('Qual o seu número do WhatsApp?') or '').strip()
         if not nome and not tel0: continue
-        rows.append([x, ld_data(x.get('Data')), False])
+        dt = ld_data(x.get('Data'))
+        if not dt and ref:
+            t8 = re.sub(r'\D', '', tel0)[-8:]; ts = ref.get(t8) if len(t8) == 8 else None
+            if ts: dt = datetime.fromtimestamp(ts, BRT); ach += 1
+        rows.append([x, dt, False])
+    if ref is not None: print('aba de leads: %d sem data ganharam a data da base do site' % ach)
     ult = None
     for l in rows:
         if l[1]: ult = l[1]
@@ -285,7 +316,11 @@ def carregar(leads_path=None):
         leads = base_site(datetime(2026, 1, 1, tzinfo=timezone.utc))
         try: ant = base_antiga(datetime(2025, 1, 1, tzinfo=timezone.utc))
         except Exception as e: print('aviso: tabela antiga da base indisponível (%s)' % e); ant = []
-        try: pl = planilha_linhas(planilha_ler())
+        ref = {}
+        for r in leads + ant:   # a primeira data de cada telefone na base do site (de 13/07/2026 em diante, o trecho sem data no gviz)
+            t8 = r.get('t8') or ''; ts = float(r.get('ts') or 0)
+            if len(t8) == 8 and ts >= 1783911600 and (t8 not in ref or ts < ref[t8]): ref[t8] = ts
+        try: pl = planilha_linhas(planilha_ler(), ref)
         except Exception as e: print('aviso: aba de leads indisponível (%s)' % e); pl = []
         leads = juntar_leads(leads, ant, pl)
     leads.sort(key=lambda r: float(r.get('ts') or 0))

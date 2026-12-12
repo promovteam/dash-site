@@ -1023,6 +1023,10 @@ def acompanhamento(F, pessoas, senha, at):
 
 
 META_MES_DASH = {'2026-10': 1000000}   # o mesmo do dash (index.html, card "Meta do mês": outubro 1 milhão; os outros meses 800 mil)
+# 12/12/2026 (gestor: "coloque os checkpoints da meta P, M, G e GG"): a mesma escada do dash (index.html METAS_TIME_MES) e os mesmos feriados (FERIADOS_BR)
+METAS_ESCADA = [('2026-10', {'P': 500000, 'M': 650000, 'G': 800000, 'GG': 1000000}), ('0000-00', {'P': 450000, 'M': 600000, 'G': 800000})]
+FERIADOS_BR = {'2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-05-24', '2026-09-07', '2026-10-12', '2026-10-24', '2026-11-02', '2026-11-15', '2026-11-20', '2026-12-25',
+               '2027-01-01', '2027-03-26', '2027-04-21', '2027-05-01', '2027-05-24', '2027-09-07', '2027-10-12', '2027-10-24', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-25'}
 
 
 def resultado_mes(F):
@@ -1040,18 +1044,19 @@ def resultado_mes(F):
         for v in vd: o = ks.setdefault(v['ko'], [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
         L = [r for r in R['L'] if a <= float(r.get('ts') or 0) < b and r['_k'] not in R['teste']]
         return {'l': len({r['_k'] for r in L}), 'mql': len({r['_k'] for r in L if RG.mql(r.get('investimento'))}),
-                'marc': len(V), 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL),
+                'marc': len(V), 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL), 'ns': sum(1 for v in V if v['sn'] == 'no show'),
                 'v': len(vd), 'f': round(sum(v['vl'] or 0 for v in vd), 2), 'k': {k: [n, round(f, 2)] for k, (n, f) in ks.items()}}
     m = i0.strftime('%Y-%m'); meta = META_MES_DASH.get(m, 800000)
     du = rest = 0; d = hj
     import calendar as _c
     for dia in range(1, _c.monthrange(hj.year, hj.month)[1] + 1):
         x = hj.replace(day=dia)
-        if x.weekday() < 5:
+        if x.weekday() < 5 and x.strftime('%Y-%m-%d') not in FERIADOS_BR:
             du += 1
             if x >= hj: rest += 1
     return {'m': m, 'ate': hj.strftime('%d/%m'), 'pm': pi.strftime('%Y-%m'), 'pate': (pf - timedelta(days=1)).strftime('%d/%m'),
-            'a': conta(i0, fim), 'p': conta(pi, pf), 'meta': meta, 'du': du, 'rest': rest}
+            'a': conta(i0, fim), 'p': conta(pi, pf), 'meta': meta, 'du': du, 'rest': rest,
+            'mt': next(e for d0, e in METAS_ESCADA if m >= d0)}
 
 
 def hub(F, mes, senha, resumo):

@@ -154,5 +154,14 @@ def montar(F, mes, senha, n=3, so_ss=False):
     _bo = lambda g: __import__('functools').reduce(lambda x, y: x | y, [b for _, b in g['p']], 0)
     resumo_p['per'] = out['meta']['meses'][0][0] if out['meta']['meses'] else ''   # 🗓️ 12/12/2026 (auditoria, item 1): o cartão da entrada diz "desde <mês>"
     resumo_p['pal'] = sum(1 for g in G if _bo(g) & 2); resumo_p['ssf'] = sum(1 for g in G if _bo(g) & 2 and not _bo(g) & 4 and not g.get('old') and not g.get('fo'))   # 10/12/2026: cartão do Social selling na entrada
+    # 📅 12/12/2026 (gestor: "tem que estar filtrado em dezembro"): na entrada, Social selling e Comentários mostram o mês atual (pessoas que comentaram
+    # nos posts do mês; etapas alcançadas nesses posts), como Anúncios e Todos os leads ("Em dezembro (até hoje)")
+    try:
+        mc = ms[-1]; PM = {i for i, x in enumerate(resumo) if x.get('mes') == mc}
+        bm = lambda g: __import__('functools').reduce(lambda x, y: x | y, [b for i, b in g['p'] if i in PM], 0)
+        Gm = [(g, bm(g)) for g in G if any(i in PM for i, _ in g['p'])]
+        resumo_p['hm'] = {'m': mc, 'l': len(Gm), 'mql': sum(1 for g, b in Gm if (b >> 4) & 1), 'v': sum(1 for g, b in Gm if (b >> 8) & 1),
+                          'pal': sum(1 for g, b in Gm if b & 2), 'ssf': sum(1 for g, b in Gm if b & 2 and not b & 4 and not g.get('old') and not g.get('fo'))}
+    except Exception as e: print('aviso: mês atual na entrada (%s)' % e)
     print('meses %s: %d posts (%d páginas atualizadas), %d pessoas, painel %s' % ('/'.join(ms), len(posts), mudaram, len(pessoas), 'atualizado' if novo else 'sem mudança'))
     return resumo_p
