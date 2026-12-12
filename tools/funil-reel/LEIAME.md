@@ -372,3 +372,5 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Comentários e Social selling (mes.py DESDE = '2025-05')**: só posts e meses a partir de maio/2025.
 - **Evolução da pessoa (template_abordagem evoFun)**: nos meses antes do registro de abordagens, Abordados e Responderam mostram — (antes repetiam o Marcou reunião).
 - **Criativos (ads_ui.js lista com cri)**: 'De qual criativo vieram os leads' virou carrossel para o lado (setas ‹ ›, arrastar no celular, contador '1–4 de 20'); as outras listas de anúncios seguem em grade.
+- **Entrada (template_hub)**: título 'Resultado e painéis', atalhos no topo (Resultado, Time, Agir agora, Canais, Eventos, Criativos), resultado do mês em duas colunas (números à esquerda, de onde veio o faturado com barrinha à direita), grupos separados: Canais (Anúncios, Bio, Comentários) e Eventos e MCP (Workshop, MCP); criativos ocupam a largura toda.
+- **Cartões da entrada**: período virou selo, os 3 números em quadrinhos logo abaixo do texto (mesma altura em todos), barra embaixo e o investido no rodapé.
