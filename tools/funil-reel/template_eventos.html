@@ -385,11 +385,11 @@ const KF={
   ndg:['Sem diagnóstico',g=>!CX(g).dg],
   apl:['📝 Aplicou',g=>!!(g.e[3]||CX(g).ap)],
   apg:['💰 Pagou a aplicação',g=>!!(g.e[8]||(CX(g).ap||{}).pa)],
-  pr:['✅ Foi ao evento',g=>!!g.pr],
-  npr:['🚫 Não foi ao evento',g=>!g.pr&&!!(ED[g.ed]||{}).pd],   // 09/12/2026: só edição com presença registrada (antes, edição futura/sem presença contava todo mundo como "não foi")
+  pr:['✅ Presença registrada pelo nome',g=>!!g.pr],   // 12/12/2026 (auditoria, item 9): a contagem da sala (presentes) é maior que a lista com nome
+  npr:['Sem presença registrada',g=>!g.pr&&!!(ED[g.ed]||{}).pd],   // 09/12/2026: só edição com presença registrada (antes, edição futura/sem presença contava todo mundo como "não foi")
   ab:['🔥 Faixa A/B',g=>/^[AB]$/.test(g.fx||(CX(g).pq||{}).f||'')],
   pq:['📋 Fez a pesquisa',g=>!!(g.e[2]||CX(g).pq)],
-  pago:['💳 Ingresso pago',g=>!!(g.e[1]||(CX(g).tk||{}).st==='Paga')],
+  pago:['💳 Ingresso pago (lista)',g=>!!(g.e[1]||(CX(g).tk||{}).st==='Paga')],
   reemb:['↩️ Reembolsou/cancelou',g=>/reembols|cancel/i.test((CX(g).tk||{}).st||'')],
   prod:['📦 Já tem produto',g=>(CX(g).dg||{}).hp===true]};
 FD.cx=['Central',Object.entries(KF).map(([k,[t,f]])=>[k,t,f])];
@@ -428,11 +428,14 @@ function kanban(){const R=quadro({el:'kb',pe:'kbp',fe:'kbf',base:GV,col:kbCol,st
 // 09/12/2026 (auditoria): aplicou, pagou a aplicação e faixa A/B pelas MESMAS regras dos filtros (KF: planilha ou Central). Antes só a planilha,
 // que está atrás nas aplicações: quem pagou a aplicação na Central caía em "Outros inscritos"
 const ncApl=KF.apl[1],ncApg=KF.apg[1],ncAB=KF.ab[1];
+// 12/12/2026 (auditoria, item 10): já teve reunião = reunião na planilha (e[4]), aplicação "agendado" (planilha ou Central) ou etapa de reunião no
+// Lead Center (No-show, Reunião Closer, agendado…). Essas pessoas não entram em "Ninguém chamou" (alguém já falou com elas).
+const jaReu=g=>{if(g.e[4])return true;const ap=CX(g).ap||{};if(/agendad/i.test([g.as,ap.s,ap.ps].map(x=>String(x||'')).join(' ')))return true;let lc=null;try{lc=PV.lcDe&&PV.lcDe(g)}catch(e){}return !!(lc&&/no.?show|reuni|closer|agend/i.test(lc.etapa||''))};
 const NC={
-  nc_apg:{t:'💰 Pagaram a aplicação',d:'pagaram a aplicação e ninguém marcou a reunião',c:'#ffb020',f:g=>ncApg(g)&&!g.e[4]},
-  nc_apl:{t:'📝 Aplicaram',d:'aplicaram e ninguém marcou a reunião',c:'#E08F5C',f:g=>ncApl(g)&&!ncApg(g)&&!g.e[4]},
-  nc_ab:{t:'🔥 Inscritos A/B',d:'pesquisa A ou B, sem aplicação nem reunião',c:'#E0C068',f:g=>g.e[1]&&!ncApl(g)&&!ncApg(g)&&!g.e[4]&&ncAB(g)},
-  nc_ins:{t:'💳 Outros inscritos',d:'ingresso pago, sem aplicação nem reunião',c:'#8FB0E0',f:g=>g.e[1]&&!ncApl(g)&&!ncApg(g)&&!g.e[4]&&!ncAB(g)},
+  nc_apg:{t:'💰 Pagaram a aplicação',d:'pagaram a aplicação e ninguém marcou a reunião',c:'#ffb020',f:g=>ncApg(g)&&!jaReu(g)},
+  nc_apl:{t:'📝 Aplicaram',d:'aplicaram e ninguém marcou a reunião',c:'#E08F5C',f:g=>ncApl(g)&&!ncApg(g)&&!jaReu(g)},
+  nc_ab:{t:'🔥 Inscritos A/B',d:'pesquisa A ou B, sem aplicação nem reunião',c:'#E0C068',f:g=>g.e[1]&&!ncApl(g)&&!ncApg(g)&&!jaReu(g)&&ncAB(g)},
+  nc_ins:{t:'💳 Outros inscritos',d:'ingresso pago, sem aplicação nem reunião',c:'#8FB0E0',f:g=>g.e[1]&&!ncApl(g)&&!ncApg(g)&&!jaReu(g)&&!ncAB(g)},
   nc_nsh:{t:'❌ Não compareceram',d:'agendaram e não apareceram: remarcar',c:'#EF5B5B',f:g=>g.e[4]&&!g.e[5]&&!fut(g)},
   nc_ncp:{t:'🤝 Não compraram',d:'compareceram e não compraram: retomar',c:'#b98aff',f:g=>g.e[5]&&!g.e[6]}};
 const NCS={k:'',n:24};
@@ -505,7 +508,7 @@ function mcpFunil(P){const el=document.getElementById('mcf');if(!el)return;
   // não sumirem), número grande, conversão entre os passos e cada linha clicável (abre a lista dessas pessoas)
   const mx=Math.max(1,cam[0].n),ic={mc:'🛒',ch:'🙋',rs:'💬',re:'📅',ap:'🤝',vd:'💰'};
   el.innerHTML=`<div class="mfb">${cam.map((x,i)=>{const pv=i?(x.prev!=null?x.prev:cam[i-1].n):0,pc=i&&pv?Math.round(x.n/pv*100):null,w=x.n?Math.max(7,Math.sqrt(x.n/mx)*100):0;
-    return (i?`<div class="mfb-c"><span>↓ <b>${pc==null?'–':pc+'%'}</b> ${x.pcTxt||'do passo anterior'}</span></div>`:'')+
+    return (i?`<div class="mfb-c"><span>→ <b>${pc==null?'–':pc+'%'}</b> seguiram (${x.pcTxt||'do passo anterior'})</span></div>`:'')+
     `<div class="mfb-r seg" data-mfe="${x.k}" role="button" tabindex="0" style="--c:${x.co}" aria-label="${esc(x.rot)}: ${x.n}"><div class="mfb-l"><b>${esc(x.rot)}</b><small>${esc(x.desc||'')}</small></div>
       <div class="mfb-t"><i style="width:${w.toFixed(1)}%"></i><em>${fmt(x.n)}</em>${x.nota?`<u>${esc(x.nota)}</u>`:''}</div></div>`}).join('')}</div>`;
 
@@ -610,7 +613,8 @@ function funil(c){   // 10/12/2026: funil completo (funilRico, cópia no fim do 
   funilRico('fig',cam,{titulo:'Funil do evento'});
 }
 // os números do Facebook das edições escolhidas (os mesmos do bloco 💸); null = sem dados: o funil começa nos inscritos, como antes
-function fbZ(){if(typeof MTA==='undefined')return null;const com=edsSel().filter(k=>ED[k]&&ED[k].mt);if(!com.length)return null;
+function fbZ(){if(typeof MTA==='undefined')return null;const ks=edsSel().filter(k=>ED[k]),com=ks.filter(k=>ED[k].mt);if(!com.length)return null;
+  if(com.length<ks.length||com.some(k=>(ED[k].mt.sem||[]).length))return null;   // 12/12/2026 (auditoria, item 2): falta gasto de parte da captação: funil sem "R$ X cada"
   const z={g:0,i:0,c:0};com.forEach(k=>{const m=ED[k].mt;z.g+=m.g;z.i+=m.i;z.c+=m.c});return z.i||z.c?z:null}
 // 💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo" + "como o da Gestão de funis"): o investimento na Meta das edições escolhidas, com
 // os quadros da chave 🎓 Workshop da Gestão de funis: Investido · Vendido · Retorno (ROI) · Vendas · Ticket médio · Custo por venda; embaixo impressões,
@@ -623,7 +627,9 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el||typeof MTA==
   const z={g:0,i:0,c:0,sem:[]};com.forEach(k=>{const m=ED[k].mt;z.g+=m.g;z.i+=m.i;z.c+=m.c;(m.sem||[]).forEach(x=>{if(!z.sem.includes(x))z.sem.push(x)})});
   if(!z.g&&!z.i){el.innerHTML=MTA.quieto('sem gasto em campanhas de evento no Facebook para '+per);return}
   const um=com.length===1?ED[com[0]].mt:null,dd=t=>new Date(t*1000).toLocaleDateString('pt-BR').slice(0,5),jan=um?dd(um.j[0])+' a '+dd(um.j[1]-86400):'';
-  const falta=ks.length-com.length,av=(z.sem.length?'<div class="fb-aviso">⚠️ Sem dados do Facebook em '+MTA.E(MTA.meses(z.sem.sort()))+': o investido conta só os meses que têm dados.</div>':'')+(falta?'<div class="fb-aviso">⚠️ '+falta+(falta===1?' edição escolhida está':' edições escolhidas estão')+' sem dados do Facebook e fica'+(falta===1?'':'m')+' fora do investido.</div>':'');
+  const falta=ks.length-com.length,av=(z.sem.length?'<div class="fb-aviso">⚠️ Sem dados do Facebook para '+MTA.E(MTA.meses(z.sem.sort()))+'. O investido conta só a parte da captação que tem dados, por isso o retorno e os custos não aparecem (dariam um número inflado).</div>':'')+(falta?'<div class="fb-aviso">⚠️ '+falta+(falta===1?' edição escolhida está':' edições escolhidas estão')+' sem dados do Facebook e fica'+(falta===1?'':'m')+' fora do investido.</div>':'');
+  // 12/12/2026 (auditoria, item 2): mês da captação sem dados (ex.: novembro) ou edição sem dados: o investido é só uma parte; sem retorno nem custos
+  if(z.sem.length||falta){z.parc=[z.sem.length?MTA.meses(z.sem.slice().sort()):'',falta?falta+(falta===1?' edição':' edições'):''].filter(Boolean).join(' e ');z.com_txt='a parte da captação com dados'}
   const PS=[['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios do evento',z.c],['insc','Inscritos','têm ingresso pago',c.pag]];
   if(c.pdOk)PS.push(['prs',c.pdUm?'Presentes':'Presentes no 1º dia','entraram na sala',c.pd1]);
   if(!semApl(c))PS.push(['apl','Aplicaram','preencheram a aplicação',c.apl]);
@@ -631,18 +637,21 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el||typeof MTA==
   const cs=[['Custo por inscrito',c.pag,'investido ÷ ingressos pagos']];if(c.pdOk)cs.push(['Custo por presente',c.pd1,'investido ÷ presentes'+(c.pdUm?'':' no 1º dia')]);
   el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+per,sub:'anúncios do evento na Meta durante a captação'+(jan?' · '+jan:'')+' · como a chave 🎓 Workshop da Gestão de funis',avisos:av,
     kv:MTA.kpisVenda(z,{fat:c.fat,vend:c.vend,subInv:'anúncios do evento na Meta'+(jan?' · '+jan:''),subVd:'mentorias vendidas a quem é da edição',roi:1}),
-    km:MTA.kpisMeta(z,cs,!!fbZ()),passos:fbZ()?'':MTA.passos(PS,z.g),
+    km:MTA.kpisMeta(z,cs,!!fbZ()),passos:fbZ()?'':MTA.passos(PS,z.parc?null:z.g),
     nota:'Investido, impressões e cliques: campanhas do evento na Meta (on-line = workshop/WLD; presencial = ILD/imersão) durante a captação de cada edição, do dia seguinte ao início da edição anterior até o dia em que ela começa, como no dash. Aqui o gasto vem por mês e cada mês entra na proporção dos dias da captação dentro dele (o dash pede os dias exatos; a diferença costuma ser pequena). O retorno conta só as mentorias vendidas, sem a receita dos ingressos.'});
 }
 function render(){
   filtra();const c=conta(GV);
   document.getElementById('h-tit').innerHTML='Workshop · <em>'+esc(nomeSel())+'</em>';
-  document.getElementById('h-sub').textContent=fmt(GV.length)+(GV.length===1?' pessoa':' pessoas')+(evHr()?' · reuniões '+evHr():'');
+  document.getElementById('h-sub').textContent=fmt(GV.length)+(GV.length===1?' pessoa na lista':' pessoas na lista')+(evHr()?' · reuniões '+evHr():'');
   const np=EDS.filter(e=>e.tipo==='p').length,no=EDS.filter(e=>e.tipo==='o').length;
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
   const k=(v,t,e)=>`<button type="button" class="kpi"${e?` data-e="${e}"`:''}><b>${v}</b><span>${t}</span></button>`;
-  document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento')+(MCP.length?`<button type="button" class="kpi mck" data-mck="1" title="Ver os compradores do MCP"><b>${fmt(MCP.length)}</b><span>🛒 compraram o MCP</span></button>`:'');   // 11/12/2026: o MCP fica fora das edições (não muda os números acima)
+  // 🎟️ 12/12/2026 (auditoria, item 9): um número por definição. Inscritos = ingressos pagos até o evento e presentes = contagem da sala (Central do evento,
+  // quando a edição tem); os filtros do quadro contam pessoa por pessoa na lista (ingresso pago também depois do evento; presença registrada pelo nome).
+  const nPago=GV.filter(KF.pago[1]).length,nPr=GV.filter(KF.pr[1]).length,nota=[nPago!==c.pag?`${fmt(nPago)} com ingresso pago na lista (inclui quem pagou depois do evento)`:'',c.pdOk&&nPr!==c.pd1?`${fmt(nPr)} com presença registrada pelo nome`:''].filter(Boolean);
+  document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos (pagaram até o evento)','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento')+(MCP.length?`<button type="button" class="kpi mck" data-mck="1" title="Ver os compradores do MCP"><b>${fmt(MCP.length)}</b><span>🛒 compraram o MCP</span></button>`:'')+(nota.length?`<p class="kpi-n" style="flex-basis:100%;width:100%;grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.4;color:var(--text2);text-align:center">Na lista do evento, pessoa por pessoa: ${nota.join(' · ')}. Os filtros do quadro usam a lista.</p>`:'');   // 11/12/2026: o MCP fica fora das edições (não muda os números acima)
   const top=c.ins||1;
   try{fbPinta(c)}catch(e){const f=document.getElementById('fbm');if(f)f.innerHTML=''}
   funil(c);kanban();ninguem();mcpLista();mcpQuadro();
@@ -736,13 +745,13 @@ function fichaEv(g){const ct=g.ct||{},t=PV.t8(g)||g.t8||'',u=g.u?'@'+String(g.u)
     ev:g.mso?undefined:[E.nome||E.r||'',cA(g.pg),g.pr||'',cA(g.ap),g.e&&g.e[IX.apg]?'paga':(g.as||''),E.d1||'']};
   const sn=v=>v===true?'sim':v===false?'não':v,lim=v=>v?String(v).replace(/_/g,' '):'',tk=X.tk||{},pq=X.pq||{},ap=X.ap||{},dg=X.dg||{};
   const ex=[];
-  if(!g.mso)ex.push(['🎟️ No workshop',[['Edição',E.nome],['Tipo',E.tipo==='p'?'Presencial':'Online'],['Etapa no CRM do workshop',g.crm],['Também em',(g.ou||[]).map(k=>(ED[k]||{}).r).join(', ')],['Pesquisa em',g.pq],['Faixa',g.fx],['Nota',g.nt],['Receita',g.rc],['Aplicou em',g.ap],['Aplicação',g.as],['Investimento',lim(g.iv)],['Compra (aplicação)',g.ca],['Aplicação paga em',g.apgem],['Motivo do compromisso',g.mo],['Horário preferido',g.hp],['MCP comprado em',g.mcp],['No grupo do WhatsApp',g.gz?'sim':'']]]);
+  if(!g.mso)ex.push(['🎟️ No workshop',[['Edição',E.nome],['Tipo',E.tipo==='p'?'Presencial':'Online'],['Etapa no CRM do workshop',g.crm],['Também em',(g.ou||[]).map(k=>(ED[k]||{}).r).join(', ')],['Pesquisa em',g.pq],['Faixa',g.fx],['Nota',g.nt],['Receita',g.rc],['Aplicou em',g.ap],['Situação da aplicação',g.as],['Investimento',lim(g.iv)],['Pagou a aplicação (não é a mentoria)',g.ca],['Aplicação paga em',g.apgem],['Motivo do compromisso',g.mo],['Horário preferido',g.hp],['MCP comprado em',g.mcp],['No grupo do WhatsApp',g.gz?'sim':'']]]);
   if(g.cx)ex.push(['📋 O que preencheu (Central do Workshop)',[['Ingresso',X.tk?[tk.st,tk.v?brl(tk.v):'',tk.pg?'em '+tk.pg:''].filter(Boolean).join(' · '):''],['Presença no evento',X.pr?'✅ esteve presente':''],
     ['Pesquisa',X.pq?[pq.f?'faixa '+pq.f:'',pq.s!=null?'nota '+pq.s:''].filter(Boolean).join(' · '):''],['Renda mensal',pq.rm],['Fonte de renda',pq.fr],['Atuação',pq.at],['Objetivos',pq.ob],
     ['Aplicou em',ap.em],['Situação da aplicação',[lim(ap.s),lim(ap.ps)].filter(Boolean).join(' · ')],['Pagou a aplicação',ap.pa],['Investimento (aplicação)',lim(ap.i)],['Horário preferido',ap.h],['Por que quer',ap.mo],['O que decidiu',ap.d],
     ['Diagnóstico em',dg.em],['Nicho',dg.n],['Tem produto',sn(dg.hp)],['Produtos',dg.pd],['Dor do público',dg.dor],['Faturamento mensal',dg.r]].map(([k,v])=>[k,v==null?'':String(v)])]);
   if(b){const d=mcpDias(b);ex.unshift(['🛒 Compra do MCP',[['Comprou em',(b.em||'sem data')+(d!=null?' · '+(d<=0?'hoje':d===1?'ontem':'há '+d+' dias'):'')],['Também no evento',x.ev],['Etapa no CRM do workshop',b.crm],['SDR do workshop',b.sdr],['Closer do workshop',b.cl],['Temperatura',b.tp],['Objetivo',x.ob],['Nicho',x.ni],['Anúncio do 1º formulário',b.ad],['Formulários',b.nf>1?b.nf+' enviados':'']]])}
-  const corpo=fichaLead({l,w:ct.w,u:g.u,nome:g.n,ct,reus:reusEv(g),abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null,
+  const corpo=fichaLead({l,w:ct.w,u:g.u,nome:g.n,ct,reus:reusEv(g),abord:PV.lista().filter(a=>(t&&a.t===t)||(u&&a.k===u)||(c&&a.c===c)),resp:c?PV.respC(c):null,apAg:!g.mso&&jaReu(g),
     dono:dn&&!dn.r?dn.q:'',resta:dn&&!dn.r&&PV.resta?PV.resta(dn):null,lcDono:(lx&&lx.dono)||ct.dono,lcEtapa:(lx&&lx.etapa)||ct.etapa,
     extra:ex.map(([tt,ls])=>[tt,ls.filter(([,v])=>v||v===0)]).filter(([,ls])=>ls.length)});
   fichaAbrir({lead:g,u:g.u,nome:g.n||(g.u?'@'+g.u:'Lead'),ct,badges:[cdNota(l.no,l.sc),...tagsDe(g)],corpo})}
@@ -754,7 +763,7 @@ function fichaEv0(g){EV.fg=g;
   <div class="ac" style="margin:10px 0 4px">${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(g.n||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="../#marcar=${esc(ct.w)}&nome=${encodeURIComponent(g.n||'')}&insta=${encodeURIComponent(g.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}</div>
   ${(t=>t?`<p class="fvz">${esc(t)}</p>`:'')(typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct,ultMsg(ct)):'')}
   ${mcpFicha(g)}${g.mso?'':`<h4>Evento</h4>${linF('Edição',E.nome)}${linF('Tipo',E.tipo==='p'?'Presencial':'Online')}${linF('1º dia',E.d1)}${linF('Ingresso pago em',g.pg)}${linF('Presença',g.pr?'dia '+g.pr.split('').join(', '):'')}${linF('Etapa no CRM do workshop',g.crm)}${linF('Também em',(g.ou||[]).map(k=>(ED[k]||{}).r).join(', '))}
-  <h4>Pesquisa e aplicação</h4>${linF('Pesquisa em',g.pq)}${linF('Faixa',g.fx)}${linF('Nota',g.nt)}${linF('Receita',g.rc)}${linF('Aplicou em',g.ap)}${linF('Aplicação',g.as)}${linF('Investimento',g.iv&&g.iv.replace(/_/g,' '))}${linF('Compra (aplicação)',g.ca)}${linF('Aplicação paga em',g.apgem)}${linF('Motivo do compromisso',g.mo)}${linF('Horário preferido',g.hp)}${linF('MCP comprado em',g.mcp)}`}
+  <h4>Pesquisa e aplicação</h4>${linF('Pesquisa em',g.pq)}${linF('Faixa',g.fx)}${linF('Nota',g.nt)}${linF('Receita',g.rc)}${linF('Aplicou em',g.ap)}${linF('Situação da aplicação',g.as)}${linF('Investimento',g.iv&&g.iv.replace(/_/g,' '))}${linF('Pagou a aplicação (não é a mentoria)',g.ca)}${linF('Aplicação paga em',g.apgem)}${linF('Motivo do compromisso',g.mo)}${linF('Horário preferido',g.hp)}${linF('MCP comprado em',g.mcp)}`}
   ${(()=>{const X=g.cx;if(!X)return '';const tk=X.tk||{},pq=X.pq||{},ap=X.ap||{},dg=X.dg||{},sn=v=>v===true?'sim':v===false?'não':v,lim=v=>v?String(v).replace(/_/g,' '):'';
     return `<h4>📋 O que preencheu (Central do Workshop)</h4>
     ${X.tk?linF('Ingresso',[tk.st,tk.v?brl(tk.v):'',tk.pg?'em '+tk.pg:''].filter(Boolean).join(' · ')):''}${linF('Presença no evento',X.pr?'✅ esteve presente':'')}

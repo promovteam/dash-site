@@ -134,6 +134,19 @@ def meta_hub(D, out, canal):
         print('aviso: resumo do Facebook para a entrada (%s)' % e); return None
 
 
+def mes_hub(D, out):
+    """🗓️ 12/12/2026 (auditoria, item 1): os números do cartão da entrada, todos do MESMO mês (o último do painel, o mesmo do gasto da Meta):
+    leads = pessoas distintas com formulário no mês, MQL = pessoas distintas, vendas e faturamento das reuniões do mês. Antes o cartão misturava
+    o total desde o começo com o dinheiro do mês."""
+    try:
+        m = D['meta']['meses'][-1][0]
+        P = [p for p in out if D['grupos'][p['g']]['mes'] == m]
+        return {'m': m, 'l': len({p['pk'] for p in P if p['e'][0]}), 'mql': len({p['pk'] for p in P if p['e'][2]}),
+                'v': sum(p['e'][6] for p in P), 'f': round(sum(p.get('fv') or 0 for p in P), 2)}
+    except Exception as e:
+        print('aviso: números do mês para a entrada (%s)' % e); return None
+
+
 def montar(F, canal, mes, n, senha):
     """Painel por canal, com os números da Gestão de funis do dash (regras.py). Cada linha é uma pessoa NUM MÊS: quem mandou
     formulário em dois meses aparece nos dois. Agendou, compareceu e comprou contam as reuniões da aba Vendas com a data da
@@ -282,6 +295,8 @@ def montar(F, canal, mes, n, senha):
     if canal in FAM_CANAL:
         mh = meta_hub(D, out, canal)
         if mh: r['mt'] = mh   # 💸 12/12/2026: gasto do mês no cartão da entrada
+    hm = mes_hub(D, out)
+    if hm: r['hm'] = hm   # 🗓️ 12/12/2026: os números do cartão, do mesmo mês do gasto
     return r
 
 
@@ -390,6 +405,8 @@ def montar_mcp(F, mes, n, senha):
          'vend': sum(p['e'][6] for p in out), 'fat': round(sum(p.get('fv') or 0 for p in out), 2)}
     mh = meta_hub(D, out, 'mcp')
     if mh: r['mt'] = mh
+    hm = mes_hub(D, out)
+    if hm: r['hm'] = hm   # 🗓️ 12/12/2026: os números do cartão, do mesmo mês do gasto
     return r
 
 

@@ -23,12 +23,15 @@ var MTA = (function() {
   }
   function kpi(rot, val, sub, cls, tit) { return '<div class="fb-kpi ' + (cls || '') + '"' + (tit ? ' title="' + E(tit) + '"' : '') + '><span>' + rot + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
   // a linha de KPIs da Gestão de funis (chave Tráfego pago): Investido · Vendido · Retorno · Vendas · Ticket médio · Vendido / reunião · Custo por venda
+  // 12/12/2026 (auditoria, item 2): z.parc = texto dos meses (ou edições) do período SEM dados do Facebook. Aí o investido é só de uma parte do período e
+  // dividir dinheiro por contagens do período inteiro infla o retorno e baixa o custo: os quadros de divisão mostram "—" e "sem dados do Facebook para …".
+  function semFb(z) { return 'sem dados do Facebook para ' + E(z.parc); }
   function kpisVenda(z, v) {
-    var ret = z.g ? v.fat / z.g : 0;
-    return kpi('Investido', RS(z.g), v.subInv || 'gasto na Meta', 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
-      + kpi('Retorno', z.g ? X(ret) : '—', 'vendido ÷ investido' + (z.g && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
+    var ret = z.g ? v.fat / z.g : 0, pa = !!z.parc;
+    return kpi('Investido', RS(z.g), pa ? 'só ' + E(z.com_txt || 'o que tem dados') + ' · ' + semFb(z) : (v.subInv || 'gasto na Meta'), 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
+      + kpi('Retorno', pa ? '—' : z.g ? X(ret) : '—', pa ? semFb(z) : 'vendido ÷ investido' + (z.g && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), !pa && ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
       + kpi('Ticket médio', v.vend ? RS(v.fat / v.vend) : '—', 'vendido ÷ vendas', '') + (v.real != null ? kpi('Vendido / reunião', v.real ? RS(v.fat / v.real) : '—', 'vendido ÷ reuniões com resultado', '') : '')
-      + kpi('Custo por venda', v.vend && z.g ? RS(z.g / v.vend) : '—', 'investido ÷ vendas', '');
+      + kpi('Custo por venda', pa ? '—' : v.vend && z.g ? RS(z.g / v.vend) : '—', pa ? semFb(z) : 'investido ÷ vendas', '');
   }
   // a linha da Meta: impressões, cliques, CTR, CPM, CPC e o custo de cada etapa pedida (cs = [[rótulo, divisor, explicação]])
   // noFunil: impressões e cliques já estão no funil (12/12/2026, pedido do gestor: "As impressões devem estar no funil, não separado"): saem daqui
@@ -36,17 +39,17 @@ var MTA = (function() {
     return (noFunil ? '' : kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c)))
       + kpi('CTR', z.i ? PC(z.c, z.i, 2) : '—', 'cliques ÷ impressões', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')
       + kpi('CPC', z.c ? RC(z.g / z.c) : '—', 'investido ÷ cliques', 'l')
-      + (cs || []).map(function(c) { return kpi(c[0], z.g && c[1] ? RC(z.g / c[1]) : '—', c[2], 'l'); }).join('');
+      + (cs || []).map(function(c) { return kpi(c[0], !z.parc && z.g && c[1] ? RC(z.g / c[1]) : '—', z.parc ? semFb(z) : c[2], 'l'); }).join('');
   }
   // os passos do funil com o custo de cada um, como o _trfFnBlocos: nome e explicação · número · "↓ X% do passo anterior" · "R$ X cada"
   var COR = { pag: 'var(--ok,#3FBF7F)' };   // 12/12/2026 (parte 2): passos neutros, só o último (venda) verde
-  function passos(PS, gasto) {
+  function passos(PS, gasto) {   // gasto = null quando o período é parcial (sem "R$ X cada")
     var ant = null, h = '';
     PS.forEach(function(p) {
       var k = p[0], v = +p[3] || 0, conv = ant != null && ant > 0 ? v / ant * 100 : null, cst = gasto && v ? gasto / v : null;
       if (p[4]) conv = p[4][0];
       h += '<div class="fb-fn" style="--c:' + (COR[k] || '#A7B1AC') + '"><span class="fb-fn-r"><b>' + p[1] + '</b><small>' + p[2] + '</small></span><b class="fb-fn-n">' + N(v) + '</b>'
-        + '<span class="fb-fn-p">' + (conv == null ? '&nbsp;' : conv > 100 ? '<em>↑ maior que o de cima</em>' : '↓ ' + (conv >= 10 ? Math.round(conv) : conv.toFixed(conv < 1 ? 2 : 1).replace('.', ',')) + '%<small>' + (p[4] ? E(p[4][1]) : 'do passo anterior') + '</small>') + '</span>'
+        + '<span class="fb-fn-p">' + (conv == null ? '&nbsp;' : conv > 100 ? '<em>↑ maior que o de cima</em>' : '→ ' + (conv >= 10 ? Math.round(conv) : conv.toFixed(conv < 1 ? 2 : 1).replace('.', ',')) + '% seguiram<small>' + (p[4] ? E(p[4][1]) : 'do passo anterior') + '</small>') + '</span>'
         + '<span class="fb-fn-c">' + (cst == null ? '&nbsp;' : RC(cst) + '<small>cada</small>') + '</span></div>';
       ant = v;
     });
@@ -66,7 +69,9 @@ var MTA = (function() {
       + (o.kv ? '<div class="fb-kpis" style="--n:' + nK(o.kv) + '">' + o.kv + '</div>' : '') + (o.km ? '<div class="fb-kpis fb-km" style="--n:' + nK(o.km) + '">' + o.km + '</div>' : '') + (o.extra || '') + (o.passos || '') + (o.nota ? '<p class="fb-nota">' + o.nota + '</p>' : '') + '</div>';
   }
   function quieto(t) { return '<p class="fb-q">💸 ' + t + '</p>'; }
-  function avisoSem(z, ms) { return z.sem.length && z.com ? '<div class="fb-aviso">⚠️ Sem dados do Facebook em ' + E(meses(z.sem)) + ': o investido conta só ' + (z.com === 1 ? 'o mês que tem' : 'os ' + z.com + ' meses que têm') + ' dados.</div>' : ''; }
+  function avisoSem(z, ms) { return z.sem.length && z.com ? '<div class="fb-aviso">⚠️ Sem dados do Facebook para ' + E(meses(z.sem)) + '. O investido conta só ' + (z.com === 1 ? 'o mês que tem' : 'os ' + z.com + ' meses que têm') + ' dados, por isso o retorno e os custos não aparecem (dariam um número inflado). Escolha só ' + (z.com === 1 ? 'o mês com dados' : 'os meses com dados') + ' para ver.</div>' : ''; }
+  // marca z como parcial (meses do período sem dados): z.parc e z.com_txt (os meses que têm)
+  function parcial(z, ms) { if (z.sem.length && z.com) { z.parc = meses(z.sem); z.com_txt = meses((ms || []).filter(function(m) { return m && z.sem.indexOf(m) < 0; })); } return z; }
   // chips de um cartão de anúncio (a grade): investido, impressões, cliques, CTR, por lead, por MQL, retorno
   function chips(m, c) {
     if (!m) return '';
@@ -76,5 +81,5 @@ var MTA = (function() {
       + (g && c.fat ? ch(X(c.fat / g) + ' retorno', 'vendido ÷ investido', c.fat >= g ? 'bom' : '') : '') + '</div>';
   }
   function somaG(L) { var t = null; L.forEach(function(m) { if (!m) return; t = t || [0, 0, 0, 0]; for (var i = 0; i < 4; i++) t[i] += +m[i] || 0; }); return t; }
-  return { E: E, N: N, RS: RS, RC: RC, K: K, X: X, PC: PC, mes: mes, meses: meses, soma: soma, kpi: kpi, kpisVenda: kpisVenda, kpisMeta: kpisMeta, passos: passos, tipos: tipos, bloco: bloco, quieto: quieto, avisoSem: avisoSem, chips: chips, somaG: somaG };
+  return { semFb: semFb, parcial: parcial, E: E, N: N, RS: RS, RC: RC, K: K, X: X, PC: PC, mes: mes, meses: meses, soma: soma, kpi: kpi, kpisVenda: kpisVenda, kpisMeta: kpisMeta, passos: passos, tipos: tipos, bloco: bloco, quieto: quieto, avisoSem: avisoSem, chips: chips, somaG: somaG };
 })();

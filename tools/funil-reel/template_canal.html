@@ -366,6 +366,7 @@ function funil(c){   // 10/12/2026: funil completo (funilRico em card_lead.js)
 }
 // os números do Facebook que entram no funil (os mesmos do bloco 💸): só Anúncios e MCP, só com dados no período; null = funil começa no formulário, como antes
 function fbZ(){if(!FBV||!(M.canal==='ads'||MCP))return null;const ms=fbMeses(),z=MTA.soma(FBV,ms,FBV.f);if(!z.com)return null;
+  if(z.sem.length&&!(S.ad&&M.canal==='ads'))return null;   // 12/12/2026 (auditoria, item 2): período com meses sem dados do Facebook: o funil começa no formulário, sem "R$ X cada"
   if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&(!S.ms.length||S.ms.includes(x.mes))).map(x=>x.mt));if(!t)return null;z.g=t[0];z.i=t[1];z.c=t[2]}
   return z.i||z.c?z:null}
 function quente(g){const w=[];let qi=0,fi=0;
@@ -418,7 +419,8 @@ function topo(c){const fat=c.fat;
 function agrupa(){const m={};GV.forEach(g=>{const gr=Gs[g.g],k=BIO?gr.mes:gr.nome;const o=m[k]||(m[k]={nome:BIO?(MS.find(x=>x[0]===gr.mes)||['',gr.mes||'sem data da compra'])[1]:gr.nome,sub:gr.sub,mes:gr.mes,L:[],ids:new Set()});o.L.push(g);o.ids.add(g.g)});
   return Object.values(m).map(o=>{const c=conta(o.L);o.c=c;o.n=c.tod;o.fat=c.fat;delete o.L;return o})}
 // 💸 12/12/2026: no cartão de cada anúncio, o gasto dele na Meta nos meses escolhidos (g.mt de cada mês, somado)
-const fbCard=o=>{if(!FBV||M.canal!=='ads'||!o.ids)return '';const t=MTA.somaG([...o.ids].map(i=>(Gs[i]||{}).mt));return t?MTA.chips(t,o.c):''};
+const fbCard=o=>{if(!FBV||M.canal!=='ads'||!o.ids)return '';const t=MTA.somaG([...o.ids].map(i=>(Gs[i]||{}).mt));if(!t)return '';
+  const ids=[...o.ids],par=ids.some(i=>Gs[i]&&Gs[i].mes&&!(Gs[i].mt)&&(FBV.t||{})[Gs[i].mes]===undefined);return MTA.chips(t,par?{}:o.c)};   // 12/12/2026 (auditoria, item 2): mês sem dados do Facebook no período: só o gasto, sem R$/lead e retorno
 function grade(){
   const ords=[['mql','Mais MQL'],['ini','Mais leads'],['vend','Mais vendas'],['fat','Mais faturamento']];
   document.getElementById('ord').innerHTML=BIO||TOD?'':'<span>Ordem</span>'+ords.map(([k,t])=>`<button type="button" class="chip${S.ord===k?' on':''}" data-o="${k}">${t}</button>`).join('');
@@ -511,28 +513,28 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
   if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&(!S.ms.length||S.ms.includes(x.mes))).map(x=>x.mt));
     if(!t){el.innerHTML=MTA.quieto('este anúncio não aparece nos dados do Facebook em '+MTA.E(per)+' (o nome do anúncio não bate com o utm_content)');return}
     z.g=t[0];z.i=t[1];z.c=t[2];z.l=t[3];z.sem=[]}
-  const av=MTA.avisoSem(z,ms);
+  const av=MTA.avisoSem(z,ms);MTA.parcial(z,ms);const pa=!!z.parc,G0=pa?null:z.g;   // 12/12/2026 (auditoria, item 2): parcial = sem divisões
   if(M.canal==='todos'){const ret=z.g?c.fat/z.g:0;
     el.innerHTML=MTA.bloco({tit:'💸 Investimento em anúncios · '+MTA.E(per),sub:'todo o gasto na Meta no período (diagnóstico, SCP/MCP, distribuição, workshop e imersão) · como o “Tudo junto” dos Funis finais da Gestão de funis',avisos:av,
-      kv:MTA.kpi('Investido em anúncios',MTA.RS(z.g),'gasto na Meta','inv')+MTA.kpi('Vendido',MTA.RS(c.fat),'vendas fechadas no período','vd')+MTA.kpi('Retorno',z.g&&c.fat?MTA.X(ret):'—','vendido ÷ investido',ret>=1?'bom':'')
-        +MTA.kpi('Custo por venda',z.g&&c.vend?MTA.RS(z.g/c.vend):'—','investido ÷ vendas','')+MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','vendido ÷ vendas','')
-        +MTA.kpi('Custo por lead',z.g&&c.ini?MTA.RC(z.g/c.ini):'—','investido ÷ quem preencheu o formulário','')+MTA.kpi('Custo por MQL',z.g&&c.mql?MTA.RC(z.g/c.mql):'—','investido ÷ MQL',''),
+      kv:MTA.kpi('Investido em anúncios',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'gasto na Meta','inv')+MTA.kpi('Vendido',MTA.RS(c.fat),'vendas fechadas no período','vd')+MTA.kpi('Retorno',G0&&c.fat?MTA.X(ret):'—',pa?MTA.semFb(z):'vendido ÷ investido',!pa&&ret>=1?'bom':'')
+        +MTA.kpi('Custo por venda',G0&&c.vend?MTA.RS(z.g/c.vend):'—',pa?MTA.semFb(z):'investido ÷ vendas','')+MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','vendido ÷ vendas','')
+        +MTA.kpi('Custo por lead',G0&&c.ini?MTA.RC(z.g/c.ini):'—',pa?MTA.semFb(z):'investido ÷ quem preencheu o formulário','')+MTA.kpi('Custo por MQL',G0&&c.mql?MTA.RC(z.g/c.mql):'—',pa?MTA.semFb(z):'investido ÷ MQL',''),
       extra:MTA.tipos(z),
       nota:'O custo por lead e por MQL divide TODO o gasto pelos leads de todos os canais (anúncio, bio, ManyChat): é uma referência do conjunto; o custo do anúncio pago está no painel 📣 Anúncios. Como venda de um mês pode vir de anúncio pago no mês anterior (principalmente nos eventos), o retorno de períodos curtos é só uma referência.'});return}
   if(MCP){const nC=c.ini,rec=nC*289,ret=z.g?(rec+c.fat)/z.g:0;
     if(!z.g&&!z.i){el.innerHTML=MTA.quieto('sem campanha do MCP encontrada no Facebook em '+MTA.E(per));return}
     el.innerHTML=MTA.bloco({tit:'💸 Investimento no MCP · '+MTA.E(per),sub:'campanhas MCP/SCP na Meta · como a chave 🧩 SCP da Gestão de funis',avisos:av,
-      kv:MTA.kpi('Investido',MTA.RS(z.g),'anúncios do MCP na Meta','inv')+MTA.kpi('Compras do MCP',MTA.N(nC),z.g&&nC?MTA.RS(z.g/nC)+' investidos por compra':'compras no período','')
+      kv:MTA.kpi('Investido',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'anúncios do MCP na Meta','inv')+MTA.kpi('Compras do MCP',MTA.N(nC),G0&&nC?MTA.RS(z.g/nC)+' investidos por compra':'compras no período','')
         +MTA.kpi('Receita do MCP',MTA.RS(rec),MTA.N(nC)+' compras × R$ 289 (preço de lista)','')+MTA.kpi('Viraram clientes',MTA.N(c.vend)+(c.fat?' · '+MTA.RS(c.fat):''),'mentoria vendida a quem comprou o MCP, por qualquer origem','vd')
-        +MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','das mentorias vendidas a quem comprou o MCP','')+MTA.kpi('Retorno',z.g?MTA.X(ret):'—','(MCP + mentoria) ÷ investido'+(z.g?' · só mentoria '+MTA.X(c.fat/z.g):''),ret>=1?'bom':''),
+        +MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','das mentorias vendidas a quem comprou o MCP','')+MTA.kpi('Retorno',G0?MTA.X(ret):'—',pa?MTA.semFb(z):'(MCP + mentoria) ÷ investido'+(z.g?' · só mentoria '+MTA.X(c.fat/z.g):''),!pa&&ret>=1?'bom':''),
       km:MTA.kpisMeta(z,[['Custo por compra',nC,'investido ÷ compradores do MCP']],!!fbZ()),
-      passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Compraram o MCP','compra no período',nC],['marc','Tiveram reunião','reuniões da compra em diante, por qualquer funil',c.marc],['real','Com resultado','o dia chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Viraram cliente','mentoria vendida · status Vendido',c.vend]],z.g),
+      passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Compraram o MCP','compra no período',nC],['marc','Tiveram reunião','reuniões da compra em diante, por qualquer funil',c.marc],['real','Com resultado','o dia chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Viraram cliente','mentoria vendida · status Vendido',c.vend]],G0),
       nota:'Receita do MCP: o dash usa o valor real do checkout (Eduzz); aqui é a reserva do dash, compras × R$ 289. “Só mentoria” = vendido em high ticket ÷ investido.'});return}
   // 📣 Anúncios (chave Tráfego pago)
   el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+MTA.E(S.ad?S.ad:per),sub:S.ad?'só este anúncio, nos meses escolhidos':'campanhas de diagnóstico (lead quente) · como a chave 📣 Tráfego pago da Gestão de funis',avisos:av,
     kv:MTA.kpisVenda(z,{fat:c.fat,vend:c.vend,real:c.rr,subVd:'vendas fechadas no período'}),
     km:MTA.kpisMeta(z,[['Custo por lead',c.ini,'investido ÷ leads com formulário'],['Custo por MQL',c.mql,'investido ÷ MQL'],['Custo por reunião',c.marc,'investido ÷ reuniões marcadas']],!!fbZ()),
-    passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Iniciou o formulário','deixou nome e WhatsApp',c.ini],['comp','Formulário completo','respondeu a pesquisa até o fim',c.comp],['mql','MQL','marcou algum investimento',c.mql],['marc','Marcada','tem reunião na planilha',c.marc],['real','Com resultado','o dia da reunião chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar,c.rr?[c.apar/c.rr*100,'das reuniões que já aconteceram']:null],['pag','Entrou','pagou tudo · status Vendido',c.vend]],z.g),
+    passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Iniciou o formulário','deixou nome e WhatsApp',c.ini],['comp','Formulário completo','respondeu a pesquisa até o fim',c.comp],['mql','MQL','marcou algum investimento',c.mql],['marc','Marcada','tem reunião na planilha',c.marc],['real','Com resultado','o dia da reunião chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar,c.rr?[c.apar/c.rr*100,'das reuniões que já aconteceram']:null],['pag','Entrou','pagou tudo · status Vendido',c.vend]],G0),
     nota:'Investido, impressões e cliques: campanhas de diagnóstico na Meta (sem SCP/MCP e sem distribuição), igual à chave Tráfego pago do dash; o gasto é do mês inteiro de cada mês escolhido. As visitas à página do diagnóstico, que o dash mostra entre cliques e formulário, não chegam aos painéis.'});
 }
 function render(){
