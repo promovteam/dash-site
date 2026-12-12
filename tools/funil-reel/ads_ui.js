@@ -58,6 +58,11 @@ var ADU = (function() {
       '.adu-n .v b{color:var(--ok,#3FBF7F)}',
       '.adu-f{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px;color:var(--tx2,#A7B1AC);margin-top:auto;padding-top:8px;border-top:1px solid var(--ln,rgba(236,239,234,.1))}',
       '.adu-f b{color:var(--tx,#ECEFEA)}.adu-f b.bom{color:var(--ok,#3FBF7F)}.adu-f .vf{margin-left:auto;color:var(--info,#8FB0E0);font-weight:600}',
+      '.adu-cw{position:relative}.adu-g.adu-car{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px)/4);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 0 6px}.adu-car::-webkit-scrollbar{display:none}.adu-car>.adu-c{scroll-snap-align:start}',
+      '@media(max-width:1100px){.adu-g.adu-car{grid-auto-columns:calc((100% - 24px)/3)}}@media(max-width:820px){.adu-g.adu-car{grid-auto-columns:calc((100% - 12px)/2)}}',
+      '.adu-ar{position:absolute;top:calc(50% - 26px);z-index:3;width:44px;height:44px;border-radius:50%;border:1px solid var(--ln2,rgba(236,239,234,.18));background:rgba(17,21,19,.9);color:var(--tx,#ECEFEA);font:400 28px/1 Inter,sans-serif;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}',
+      '.adu-ar[data-aduar="-1"]{left:-14px}.adu-ar[data-aduar="1"]{right:-14px}.adu-ar:disabled{opacity:0;pointer-events:none}.adu-ar:hover{background:var(--sf2,#222a26)}.adu-ar:focus-visible{outline:2px solid var(--tx,#ECEFEA);outline-offset:2px}',
+      '.adu-cn{margin:4px 0 0;font-size:12.5px;color:var(--tx2,#A7B1AC);text-align:center;min-height:1em}',
       '.adu-mais{grid-column:1/-1;justify-self:center;padding:10px 18px;min-height:44px}',
       '.adu-vz{color:var(--tx2,#A7B1AC);font-size:14px;margin:6px 0}.adu-nt{color:var(--tx3,#8A9691);font-size:12.5px;margin:8px 0 0}',
       /* 🎬 criativos: pago × orgânico */
@@ -71,6 +76,7 @@ var ADU = (function() {
       '.adp-per{margin:0 0 8px;font-size:12.5px;color:var(--o-com,#6CC6B0);font-weight:600}',
       '@media(max-width:600px){.adu-bd{right:auto;left:6px;top:auto;bottom:6px;font-size:11px;padding:3px 6px}.adu-cr .adu-pt{display:none}}',
       '@media(max-width:600px){.adu-g{grid-template-columns:minmax(0,1fr);gap:10px}.adu-c{display:grid;grid-template-columns:96px minmax(0,1fr)}.adu-c>.adu-cv{aspect-ratio:auto;height:100%;min-height:132px}',
+      '.adu-g.adu-car{grid-auto-columns:84%;gap:10px}.adu-car>.adu-c{display:flex}.adu-car>.adu-c>.adu-cv{aspect-ratio:16/10;height:auto;min-height:0}.adu-ar{display:none}',
       '.adu-n[style*="--n:5"]{grid-template-columns:repeat(3,minmax(0,1fr))}.adu-n span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adu-c>.adu-cv .adu-ph i{width:40px;height:40px;font-size:15px}.adu-b{padding:10px}}',
       /* janela do anúncio */
       '#adu-m{position:fixed;inset:0;z-index:9990;background:rgba(5,8,7,.72);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:24px 12px}',
@@ -209,13 +215,22 @@ var ADU = (function() {
     var h = '<div class="adu-h"><div><h3>' + (o.tit || '📣 Anúncios que mais venderam') + '</h3>' + (o.sub ? '<p>' + o.sub + '</p>' : '') + '</div>' + (o.link ? '<a href="' + E(o.link) + '">' + (o.linkT || 'Ver em Anúncios →') + '</a>' : '') + '</div>' + (tch ? '<div class="adu-fx">' + (o.chips || '') + tch + '</div>' : (o.chips || ''));
     if (!R.length) { el.innerHTML = h + '<p class="adu-vz">' + (o.vazio || 'Nenhum anúncio no período.') + '</p>'; return; }
     if (st.f && !R.some(function(x) { return x.t === st.f; })) { el.innerHTML = h + '<p class="adu-vz">' + (st.f === 'a' ? 'Nenhum criativo pago no período.' : 'Nenhum post do Instagram trouxe lead no período.') + '</p>'; return; }
-    el.innerHTML = h + '<div class="adu-g" data-adul="' + E(id) + '"></div>' + (o.nota ? '<p class="adu-nt">' + o.nota + '</p>' : '');
+    // ↔️ 12/12/2026 (gestor: "coloque numa lógica de clicar para o lado ao invés de para baixo"): os criativos viram um carrossel (uma fileira que
+    // passa para o lado com as setas ‹ › ou arrastando o dedo), com todos os criativos e o contador "1–4 de 20". As outras listas seguem em grade.
+    el.innerHTML = h + (o.cri ? '<div class="adu-cw"><button type="button" class="adu-ar" data-aduar="-1" aria-label="Criativos anteriores">‹</button><div class="adu-g adu-car" data-adul="' + E(id) + '" tabindex="0" role="region" aria-label="Criativos (passe para o lado)"></div><button type="button" class="adu-ar" data-aduar="1" aria-label="Próximos criativos">›</button></div><p class="adu-cn" aria-live="polite"></p>'
+      : '<div class="adu-g" data-adul="' + E(id) + '"></div>') + (o.nota ? '<p class="adu-nt">' + o.nota + '</p>' : '');
     pinta(id);
   }
   function pinta(id) {
     var st = LS[id], el = document.getElementById(id); if (!st || !el) return; var g = el.querySelector('.adu-g'); if (!g) return;
-    var R = st.f ? st.R.filter(function(x) { return x.t === st.f; }) : st.R, n = Math.min(st.n, R.length);
+    var R = st.f ? st.R.filter(function(x) { return x.t === st.f; }) : st.R, car = g.classList.contains('adu-car'), n = car ? R.length : Math.min(st.n, R.length), sl = car ? g.scrollLeft : 0;
     g.innerHTML = R.slice(0, n).map(function(o, i) { return st.cri ? cardCri(o, i, st.ms, st.sg) : cardLista(o, i, st.ms, st.so, st.sg); }).join('') + (R.length > n ? '<button type="button" class="chip adu-mais" data-adum="' + E(id) + '">' + (n <= 12 ? 'Ver todos os ' + N(R.length) + (st.cri ? ' criativos' : ' anúncios') : 'Ver mais ' + Math.min(24, R.length - n) + ' (faltam ' + N(R.length - n) + ')') + '</button>' : '');
+    if (car) { g.scrollLeft = sl; carAt(g); if (!g.__car) { g.__car = 1; g.addEventListener('scroll', function() { clearTimeout(g.__ct); g.__ct = setTimeout(function() { carAt(g); }, 60); }, { passive: true }); } }
+  }
+  function carAt(g) {   // setas ligadas/desligadas nas pontas e o contador "1–4 de 20"
+    var w = g.parentNode, cs = g.children, n = cs.length; if (!w || !n) return; var c0 = cs[0].getBoundingClientRect().width + 12, a = Math.round(g.scrollLeft / c0), vis = Math.max(1, Math.round((g.clientWidth + 12) / c0));
+    var bs = w.querySelectorAll('[data-aduar]'); if (bs[0]) bs[0].disabled = g.scrollLeft < 4; if (bs[1]) bs[1].disabled = g.scrollLeft + g.clientWidth >= g.scrollWidth - 4;
+    var p = w.nextElementSibling; if (p && p.classList.contains('adu-cn')) p.textContent = n > vis ? (a + 1) + '–' + Math.min(n, a + vis) + ' de ' + n + ' criativos · passe para o lado' : '';
   }
   function fecha() { var m = document.getElementById('adu-m'); if (!m || m.hidden) return; m.hidden = true; m.innerHTML = ''; try { document.body.style.overflow = m._ov || ''; } catch (e) {} try { if (m._f && m._f.focus) m._f.focus(); } catch (e) {} }
   // abre o anúncio: no painel Anúncios, o #adbox de lá; com leads na página, a janela com o funil; sem nada, o painel Anúncios já no anúncio
@@ -322,6 +337,7 @@ var ADU = (function() {
   // cliques: na fase de captura, antes dos cliques dos cards (que abrem a ficha)
   document.addEventListener('click', function(ev) {
     var t = ev.target; if (!t || !t.closest) return;
+    var arw = t.closest('[data-aduar]'); if (arw) { ev.preventDefault(); var gg = arw.parentNode.querySelector('.adu-car'); if (gg) { var c1 = gg.children[0], pas = c1 ? c1.getBoundingClientRect().width + 12 : 260; gg.scrollBy({ left: +arw.dataset.aduar * Math.max(pas, Math.floor(gg.clientWidth / pas) * pas), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } return; }
     var mais = t.closest('[data-adum]'); if (mais) { ev.preventDefault(); ev.stopPropagation(); var st = LS[mais.dataset.adum]; if (st) { st.n += st.n <= 12 ? 24 : 24; pinta(mais.dataset.adum); } return; }
     var m = document.getElementById('adu-m');
     if (m && !m.hidden) {

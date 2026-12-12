@@ -1,7 +1,7 @@
 """Painéis por canal: Anúncios (funil-anuncios/) e Link na bio (funil-bio/), no mesmo formato do painel de posts,
 e a página de entrada (funil/) onde a pessoa põe a senha e escolhe o painel."""
 import os, re
-from datetime import datetime
+from datetime import datetime, timedelta
 import build as B
 import mes as Mm
 import regras as RG
@@ -1022,7 +1022,41 @@ def acompanhamento(F, pessoas, senha, at):
     print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
 
 
+META_MES_DASH = {'2026-10': 1000000}   # o mesmo do dash (index.html, card "Meta do mês": outubro 1 milhão; os outros meses 800 mil)
+
+
+def resultado_mes(F):
+    """📊 12/12/2026 (gestor: "card do resultado do mês… isso você tem no dash principal"): o mês até hoje, com as regras do dash/painéis:
+    reuniões da aba Vendas pela data (regras.preparar: resultado com data futura conta hoje), compareceu = COMP, vendas = Vendido, faturado = Valor
+    das vendidas; leads = pessoas distintas com formulário no mês, MQL = pessoas distintas que marcaram investimento (regras.mql). Compara com o mês
+    passado até o MESMO dia. Origem das vendas pela ORIGEM da linha (regras.orig_linha). Meta = a do dash (META_MES_DASH; sem ela, 800 mil)."""
+    R = RG.preparar(F); agora = datetime.now(B.BRT); hj = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    i0 = hj.replace(day=1); fim = (hj + timedelta(days=1))
+    pi = (i0 - timedelta(days=1)).replace(day=1); import calendar
+    pd_ = min(hj.day, calendar.monthrange(pi.year, pi.month)[1]); pf = pi.replace(day=pd_) + timedelta(days=1)
+    def conta(a, b):
+        a, b = a.timestamp(), b.timestamp(); V = [v for v in R['V'] if v['t'] is not None and a <= v['t'] < b]
+        vd = [v for v in V if v['sn'] == 'vendido']; ks = {}
+        for v in vd: o = ks.setdefault(v['ko'], [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
+        L = [r for r in R['L'] if a <= float(r.get('ts') or 0) < b and r['_k'] not in R['teste']]
+        return {'l': len({r['_k'] for r in L}), 'mql': len({r['_k'] for r in L if RG.mql(r.get('investimento'))}),
+                'marc': len(V), 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL),
+                'v': len(vd), 'f': round(sum(v['vl'] or 0 for v in vd), 2), 'k': {k: [n, round(f, 2)] for k, (n, f) in ks.items()}}
+    m = i0.strftime('%Y-%m'); meta = META_MES_DASH.get(m, 800000)
+    du = rest = 0; d = hj
+    import calendar as _c
+    for dia in range(1, _c.monthrange(hj.year, hj.month)[1] + 1):
+        x = hj.replace(day=dia)
+        if x.weekday() < 5:
+            du += 1
+            if x >= hj: rest += 1
+    return {'m': m, 'ate': hj.strftime('%d/%m'), 'pm': pi.strftime('%Y-%m'), 'pate': (pf - timedelta(days=1)).strftime('%d/%m'),
+            'a': conta(i0, fim), 'p': conta(pi, pf), 'meta': meta, 'du': du, 'rest': rest}
+
+
 def hub(F, mes, senha, resumo):
+    try: resumo = dict(resumo, res=resultado_mes(F))
+    except Exception as e: print('aviso: resultado do mês na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')
     print('entrada: %s' % ('atualizada' if novo else 'sem mudança'))

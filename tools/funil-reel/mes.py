@@ -39,8 +39,11 @@ def mes_do(p):
     return t.astimezone(B.BRT).strftime('%Y-%m') if t else ''
 
 
+DESDE = '2025-05'   # 12/12/2026 (gestor: "Comentários que só tenha a partir de maio de 2025"): antes disso não entra post nem mês
+
+
 def posts_da_janela(F, mes, n):
-    ms = set(meses_da_janela(mes, n))
+    ms = set(m for m in meses_da_janela(mes, n) if m >= DESDE)
     posts = [p for p in F['posts'] if mes_do(p) in ms]
     posts.sort(key=lambda p: p.get('Data', ''), reverse=True)
     return posts
@@ -48,7 +51,7 @@ def posts_da_janela(F, mes, n):
 
 def montar(F, mes, senha, n=3, so_ss=False):
     # 10/12/2026 (pedido: "todos os meses" na aba Social selling): so_ss=True monta só funil-ss/ com a janela inteira (sem reescrever as páginas dos posts nem funil-mes/)
-    ms = meses_da_janela(mes, n)
+    ms = [m for m in meses_da_janela(mes, n) if m >= DESDE]
     posts = posts_da_janela(F, mes, n)
     ms = [m for m in ms if any(mes_do(p) == m for p in posts)] or ms   # 10/12/2026: só os meses que têm post (com todos os meses, 2018 em diante)
     F['painel'] = set(B.cod_post(p['Post']) for p in posts)
