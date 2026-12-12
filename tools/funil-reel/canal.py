@@ -506,6 +506,9 @@ def montar(F, canal, mes, n, senha):
     D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
+    if canal == 'todos':   # 🎬 12/12/2026 ("de qual criativo … pago ou orgânico"): o post de onde veio cada lead orgânico (lista de criativos e linha "🎬 Post" do card)
+        try: D['pst'] = pst_de(F, [p for p in out if p.get('u') and not p.get('so') and p.get('org') != NOME_FUNIL['pago']])
+        except Exception as e: print('aviso: posts de origem no Todos (%s)' % e)
     if canal in FAM_CANAL: meta_dados(D, ms, canal)   # 💸 12/12/2026: gasto da Meta (Anúncios e Todos; o Link na bio não tem anúncio)
     D['reus'], D['ev'] = reus_ev(F, D['pessoas'])   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
@@ -535,6 +538,23 @@ def montar(F, canal, mes, n, senha):
             r['top'] = {'m': m, 'n': len(gs), 'L': [[g['nome'][:70], (g.get('sub') or '')[:70], (g.get('cri') or {}).get('f') or '', 1 if (g.get('cri') or {}).get('v') else 0,
                                                      g['c']['ini'], g['c']['mql'], g['c']['marc'], g['c']['vend'], round(g['fat']), (g.get('mt') or [0])[0]] for g in gs[:3]]}
         except Exception as e: print('aviso: anúncios da entrada (%s)' % e)
+    if canal == 'todos':   # 🎬 12/12/2026: os 3 posts (criativos orgânicos) que mais venderam no mês, para "Criativos que mais venderam" da entrada
+        try:
+            m = D['meta']['meses'][-1][0]; pst = D.get('pst') or {}; ag = {}
+            for p in out:
+                g = grupos[p['g']]
+                if p.get('so') or g['mes'] != m or g.get('fn') not in ('bio', 'manychat', 'sem'): continue
+                mm = re.match(r'post:\s*([A-Za-z0-9_-]{5,})', str(p.get('ad') or ''), re.I)
+                c = mm.group(1) if mm else (pst.get(str(p.get('u') or '').lstrip('@').lower()) or [''])[0]
+                if not c or c not in F['info']: continue
+                a = ag.setdefault(c, {'ini': set(), 'mql': set(), 'marc': 0, 'vend': 0, 'fat': 0})
+                if p['e'][0]: a['ini'].add(p['pk'])
+                if p['e'][2]: a['mql'].add(p['pk'])
+                a['marc'] += p['e'][4]; a['vend'] += p['e'][6]; a['fat'] += p.get('fv') or 0
+            L = sorted(ag.items(), key=lambda kv: (-kv[1]['vend'], -kv[1]['fat'], -len(kv[1]['mql']), -len(kv[1]['ini'])))[:3]
+            leg = {B.cod_post(x.get('Post')): re.sub(r'\s+', ' ', str(x.get('Legenda') or '')).strip()[:70] for x in F.get('posts', [])}
+            if L: r['topo'] = {'m': m, 'n': len(ag), 'L': [[c, F['info'][c][0], F['info'][c][1], leg.get(c, ''), len(a['ini']), len(a['mql']), a['marc'], a['vend'], round(a['fat'])] for c, a in L]}
+        except Exception as e: print('aviso: posts da entrada (%s)' % e)
     return r
 
 
