@@ -1723,14 +1723,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-vt]');if(!
 // 🎯 Closer Score de cada reunião (o mesmo do dash: robô scoreDados, com o acesso do dash guardado neste aparelho)
 const SCO={ped:false,ok:false,sem:false,idx:{},nomes:{}};
 function scoCarregar(){SCO.ped=true;let tok='';try{tok=localStorage.getItem('comPainelTok')||localStorage.getItem('scoreTok')||''}catch(e){}
-  if(!tok||!M.gas||typeof DecompressionStream!=='function'){SCO.sem=true;return}
+  // 12/12/2026 (gestor: "o Closer Score deve ficar na aba do lead sem precisar de senha"): sem o acesso do dash neste aparelho, pede ao robô com o
+  // próprio acesso do painel (ação de leitura pvScore, robô novo — ver robo/COMO_INSTALAR.md). Robô antigo responde "ação desconhecida": aí volta o aviso.
+  let pa=null;if(!tok){for(const k of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[k].getItem('funilAcesso')||'null');if(v&&v.n){pa=v;break}}catch(e){}}}
+  if((!tok&&!pa)||!M.gas||typeof DecompressionStream!=='function'){SCO.sem=true;return}
   const nm='sco'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');let feito=0;
   window[nm]=d=>{if(feito)return;feito=1;try{sc.remove()}catch(e){}if(!(d&&d.success&&d.z)){SCO.sem=true;gravSec();return}
     const b=atob(d.z),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
     new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(t=>{const dd=JSON.parse(t);SCO.nomes=(dd.closer||{}).nomes||{};
       ((dd.closer||{}).reun||[]).forEach(r=>{SCO.idx[String(r.tel||'').replace(/\D/g,'').slice(-8)+'|'+r.data]=r});SCO.ok=true;gravSec()}).catch(()=>{SCO.sem=true;gravSec()})};
   sc.onerror=()=>{if(!feito){feito=1;SCO.sem=true;gravSec()}};setTimeout(()=>{if(!feito){feito=1;SCO.sem=true}},90000);
-  sc.src=M.gas+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify({action:'scoreDados',token:tok,z:1}));document.head.appendChild(sc)}
+  sc.src=M.gas+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(tok?{action:'scoreDados',token:tok,z:1}:{action:'pvScore',n:pa.n,s:pa.s,z:1}));document.head.appendChild(sc)}
 const scoDe=a=>{if(!SCO.ok||!a||!a.t||!a.dt)return null;let r=SCO.idx[a.t+'|'+a.dt];if(!r){const d=new Date(a.dt+'T12:00:00');for(const o of [-1,1]){r=SCO.idx[a.t+'|'+new Date(d.getTime()+o*864e5).toISOString().slice(0,10)];if(r)break}}return r||null};
 const scoN=v=>v==null||v===''?'—':(+v).toFixed(1).replace('.',','),scoCor=v=>v>=8?'#3FBF7F':v>=6?'#E0C068':'#EF5B5B';
 window.scoreReu=a=>{if(!SCO.ped)scoCarregar();const r=scoDe(a);return r?{r,nomes:SCO.nomes}:null};window.scoreEstado=()=>SCO.ok?'ok':SCO.sem?'sem':'carregando';
@@ -2076,7 +2079,7 @@ function funPessoa(){const el=document.getElementById('fun'),q=SM.q;if(!el)retur
   clearTimeout(funPessoa.t);const ek=EVO['m:fun|'+q+'|'+ms.join(',')];if(ek&&Date.now()-ek.t<60000){try{evoFun(q,ms)}catch(e){}}else funPessoa.t=setTimeout(()=>{try{evoFun(q,ms)}catch(e){console.error('evolução',e)}},120)}
 // 📈 12/12/2026 (aprovado pelo gestor): "Evolução de cada etapa por mês" embaixo do funil da pessoa (evoPinta em card_lead.js). Cada mês = a MESMA conta do
 // funil (funItens com o período daquele mês: S.per='per' do dia 1 ao fim do mês, ou até hoje no mês atual), nos últimos 6 meses. Guardada por 1 minuto.
-function evoFun(q,ms){const w=document.getElementById('evo-fun');if(!w)return;const C=evoMeses(6),hj=diaIso(Date.now());
+function evoFun(q,ms){const w=document.getElementById('evo-fun');if(!w)return;const C=evoMeses(12),hj=diaIso(Date.now());
   const os=evoMemo('fun|'+q+'|'+ms.join(','),60000,()=>{const sv={per:S.per,de:S.de,ate:S.ate},R={};ms.forEach(m=>R[m]=ETF[m].map(()=>[]));
     try{C.forEach(c=>{const y=+c.k.slice(0,4),mm=+c.k.slice(5,7),fim=new Date(y,mm,0);S.per='per';S.de=c.k+'-01';S.ate=c.hoje?hj:diaIso(fim.getTime());base();
       ms.forEach(m=>{const I=funItens(q,m);ETF[m].forEach(([k,,f],i)=>R[m][i].push(I.filter(f).length))})})}
