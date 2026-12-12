@@ -30,6 +30,7 @@ var ADU = (function() {
     if (document.getElementById('adu-css')) return; var s = document.createElement('style'); s.id = 'adu-css'; s.textContent = [
       '.adu-cv{position:relative;display:block;overflow:hidden;background:linear-gradient(135deg,var(--sf,#1A211E),var(--bg,#111513));flex:none}',
       '.adu-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}',
+      '.cd-ad .adu-pcv .adu-emb{transform:translate(-50%,-7px) scale(.123)}.cd-ad .adu-pcv .adu-pt{display:none}.pf-ad .cd-ad .adu-cv{width:64px;height:64px;border-radius:10px}.pf-ad .cd-ad .adu-pcv .adu-emb{transform:translate(-50%,-11px) scale(.197)}',
       '.adu-pcv .adu-emb{position:absolute;top:0;left:50%;width:326px;height:760px;border:0;pointer-events:none;transform-origin:top center;transform:translate(-50%,-54px) scale(.62);background:transparent}.adu-pcv .adu-pt{z-index:1}',
       '.adu-ph{position:absolute;inset:0;display:grid;place-items:center}.adu-ph i{font:800 13px/1 Inter,sans-serif;font-style:normal;color:var(--tx,#ECEFEA);opacity:.8}',
       '.adu-pl{position:absolute;right:4px;bottom:4px;font:700 10px/1 Inter,sans-serif;color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:3px 5px;z-index:1}',

@@ -768,9 +768,36 @@ def pst_de(F, pessoas):
     pessoa comentou/pediu antes do formulário (ou o último, se não houver antes). {handle: [código, tipo, dd/mm, começo da legenda]}."""
     leg = {B.cod_post(p.get('Post')): re.sub(r'\s+', ' ', str(p.get('Legenda') or '')).strip()[:70] for p in F.get('posts', [])}
     out = {}
+    # 12/12/2026 (gestor no iPhone: lead do ManyChat sem o post na ficha, "Não tem o post??"): quando o @ do formulário não bate com quem comentou,
+    # tenta o @ sem ponto/underline e, para quem veio do ManyChat, o post dos pedidos (palavra-chave) de até 30 min antes do formulário
+    # (o mais pedido nessa janela; senão, nas 24 h antes). Esses saem com o 5º campo 1 = "provável" (a ficha avisa).
+    hist = F.get('hist') or {}
+    seco = lambda h: re.sub(r'[._]', '', h)
+    porSeco = {}
+    for k in hist: porSeco.setdefault(seco(k), k)
+    ped = []
+    for r in F.get('pedidos') or []:
+        c = B.cod_post(r.get('Post'))
+        if not c or c not in F['info']: continue
+        try: t = B.iso(r.get('Quando')).timestamp()
+        except Exception: continue
+        ped.append((t, c))
+    ped.sort(); pk = [x[0] for x in ped]
+    import bisect
+    def pedido_perto(ts):
+        for jan in (1800, 86400):
+            cs = [c for _, c in ped[bisect.bisect_left(pk, ts - jan):bisect.bisect_right(pk, ts + 120)]]
+            if cs: return max(set(cs), key=lambda c: (cs.count(c), F['info'][c][2] or 0))
+        return None
     for p in pessoas:
         h = str(p.get('u') or '').lstrip('@').lower()
-        cs = [c for c in (F.get('hist') or {}).get(h, ()) if c in F['info']]
+        cs = [c for c in hist.get(h, ()) if c in F['info']]
+        if not cs and h and len(seco(h)) >= 6 and seco(h) in porSeco:
+            cs = [c for c in hist.get(porSeco[seco(h)], ()) if c in F['info']]
+        if not cs and h and p.get('fts') and re.search('manychat', str(p.get('org') or '') + ' ' + str(p.get('src') or ''), re.I):
+            c = pedido_perto(float(p['fts']))
+            if c: out[h] = [c, F['info'][c][0], F['info'][c][1], leg.get(c, ''), 1]
+            continue
         if not h or not cs: continue
         cs.sort(key=lambda c: F['info'][c][2] or 0)
         lim = (p.get('fts') or 0) + 86400
