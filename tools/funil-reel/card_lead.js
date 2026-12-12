@@ -891,13 +891,14 @@ function evoGraf(o,i){const P=o.passos[i],C=o.cols,W=Math.round(Math.max(300,Mat
     +C.map((c,j)=>`<text class="evo-mx" x="${x(j).toFixed(1)}" y="${H-10}" text-anchor="${j===0&&n>1?'start':j===n-1&&n>1?'end':'middle'}">${es(c.rot)}</text>`).join('')+'</svg>'}
 function evoCorpo(o){const C=o.cols,sel=EVO.sel[o.id],es=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const head=`<tr><th scope="col" class="evo-e">Etapa</th>${C.map(c=>`<th scope="col"${c.hoje?' class="hj"':''}>${es(c.rot)}${c.hoje?'<small>até hoje</small>':c.sub?'<small>'+es(c.sub)+'</small>':''}</th>`).join('')}</tr>`;
-  const rows=o.passos.map((P,i)=>{const ant=i?o.passos[i-1]:null,ab=sel===i;
-    return `<tr class="evo-r${ab?' on':''}" data-evo="${es(o.id)}" data-evi="${i}" tabindex="0" role="button" aria-expanded="${ab}" title="Ver ${es(P.rot)} mês a mês"><th scope="row" class="evo-e"><span>${es(P.rot)}</span><em aria-hidden="true">${ab?'▾':'📈'}</em></th>${C.map((c,j)=>{const v=P.v[j],pc=ant?evoPc(v,ant.v[j]):'';
+  const U=o.un||'mês',UU=o.un?'edição a edição':'mês a mês';   // 12/12/2026: o Workshop compara EDIÇÕES (o.un='edição'); P.aux = linha de apoio (sem "seguiram" e fora da conta da próxima)
+  const rows=o.passos.map((P,i)=>{let ant=null;for(let q=i-1;q>=0;q--)if(!o.passos[q].aux){ant=o.passos[q];break}if(P.aux)ant=null;const ab=sel===i;
+    return `<tr class="evo-r${ab?' on':''}" data-evo="${es(o.id)}" data-evi="${i}" tabindex="0" role="button" aria-expanded="${ab}" title="Ver ${es(P.rot)} ${UU}"><th scope="row" class="evo-e"><span>${es(P.rot)}</span><em aria-hidden="true">${ab?'▾':'📈'}</em></th>${C.map((c,j)=>{const v=P.v[j],pc=ant?evoPc(v,ant.v[j]):'';
       return `<td${c.hoje?' class="hj"':''}><b>${evoNum(v,P.mt)}</b>${pc?`<small>→ ${pc} seguiram</small>`:''}${j?evoDelta(v,P.v[j-1]):''}</td>`}).join('')}</tr>`
-      +(ab?`<tr class="evo-gr"><td colspan="${C.length+1}"><div class="evo-gw"><b>${es(P.rot)}</b> mês a mês${P.mt?' <small>(número da Meta/Instagram, sem lista)</small>':''}${evoGraf(o,i)}</div></td></tr>`:'')}).join('');
+      +(ab?`<tr class="evo-gr"><td colspan="${C.length+1}"><div class="evo-gw"><b>${es(P.rot)}</b> ${UU}${P.mt&&!P.aux?' <small>(número da Meta/Instagram, sem lista)</small>':''}${evoGraf(o,i)}</div></td></tr>`:'')}).join('');
   return `<div class="evo-h"><span class="evo-k">Relatório · evolução</span><h3>${es(o.tit||'Evolução de cada etapa por mês')}</h3>${o.sub?`<p>${o.sub}</p>`:''}</div>
   <div class="evo-tw" tabindex="0" role="region" aria-label="Tabela da evolução por mês (role de lado no celular)"><table class="evo-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-  <p class="evo-n">→ % = quantos seguiram do passo anterior, no mesmo mês · ↑/↓ = comparado com o mês anterior${C.some(c=>c.hoje)?' · o mês atual vai até hoje':''} · toque numa etapa para ver o gráfico.${o.nota?' '+o.nota:''}</p>`}
+  <p class="evo-n">→ % = quantos seguiram do passo anterior, ${o.un?'na mesma edição':'no mesmo mês'} · ↑/↓ = comparado com ${o.un?'a edição anterior':'o mês anterior'}${C.some(c=>c.hoje)&&!o.un?' · o mês atual vai até hoje':''} · toque numa etapa para ver o gráfico.${o.nota?' '+o.nota:''}</p>`}
 function evoPinta(el,o){if(typeof el==='string')el=document.getElementById(el);if(!el)return;if(!o||!o.passos||!o.passos.length||!o.cols||!o.cols.length){el.innerHTML='';el.hidden=true;return}
   if(EVO.sel[o.id]!=null&&EVO.sel[o.id]>=o.passos.length)delete EVO.sel[o.id];
   EVO.o[o.id]=o;el.hidden=false;o._w=el.clientWidth||o._w;el.classList.add('evo');el.dataset.evoid=o.id;const h=evoCorpo(o);if(el.__h===h)return;const tw=el.querySelector('.evo-tw'),sl=tw?tw.scrollLeft:null;el.innerHTML=h;el.__h=h;
