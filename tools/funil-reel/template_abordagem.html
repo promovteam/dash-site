@@ -620,6 +620,8 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 .envi:hover{border-color:var(--blue);background:rgba(108,182,255,.08)}.envi b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.envi small{display:block;color:var(--text2,#93a39e);font-size:12.5px}
 .envi .nv{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--blue);color:#06121f}.envi .vt{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;color:var(--ok)}
 @media (prefers-reduced-motion:reduce){.envg.novo{animation:none}}
+/* 12/12/2026: lead que chegou pela compra do MCP ou pela aplicação do Workshop: o mesmo card, com a faixa da cor da origem */
+.cd.ev-mcp{box-shadow:inset 4px 0 0 #22d3ee!important}.cd.ev-apl{box-shadow:inset 4px 0 0 #b98aff!important}
 </style>
 <div class="wrap">
   <div id="tvh"></div><section class="sec" id="tvnv" hidden></section>
@@ -990,6 +992,27 @@ function buscarVivo(){const sb=M.sb;if(!sb||!sb.url)return;const desde=new Date(
        .filter(p=>{const t=p.ct?String(p.ct.w).slice(-8):'',k=t?'t'+t:p.u?'@'+p.u:'';if(!k||tem.has(k)||(p.u&&tem.has('@'+p.u))||vis.has(k))return false;vis.add(k);return true});
      novos();if(!escondida('hoje'))try{hoje()}catch(e){}if(!escondida('lv'))try{livres()}catch(e){}}).catch(()=>{})}   // 09/12/2026 (auditoria): a Base também usa o VIVO
 setInterval(()=>{if(!document.hidden)buscarVivo()},60000);setTimeout(buscarVivo,1500);
+// ⚡ 12/12/2026 (gestor: "os do MCP devem chegar depois de 10 minutos… aplicações devem cair imediatamente… tem que aparecer ali rápido"): a cada minuto
+// lê a aba "Workshop (Lovable)" (a mesma que o build usa; o robô copia a base do app do workshop para ela) e põe em "Chegaram e ninguém chamou" quem
+// aplicou no Workshop (na hora) ou comprou o MCP (10 min depois da compra) nas últimas 30 h. Quem já está na página "chega de novo" (hora e origem da
+// compra/aplicação); quem não está entra como lead novo (EVV). O card é o mesmo dos leads do formulário, com a faixa e o selo da origem.
+let EVV=[];const ORG_MCPv='🛒 Compra do MCP',ORG_APLv='📝 Aplicação do Workshop';
+const evData=v=>{const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);if(!m)return 0;const t=Date.parse(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}T${(m[4]||'09').padStart(2,'0')}:${m[5]||'00'}:00-03:00`);return isNaN(t)?0:t};
+async function buscarEvVivo(){if(typeof vvCSV!=='function'||typeof VV==='undefined')return;try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent('Workshop (Lovable)')+'&_='+Date.now());if(!r.ok)return;
+  const L=vvCSV(await r.text());if(!L.length||String(Object.keys(L[0])[0]).trim()!=='Tel8')return;const lim=Date.now()-30*3600e3,ev=[];
+  L.forEach(x=>{const pg=String(x.Programa||'').trim(),ta=(pg==='WLD'||pg==='ILD')?evData(x['Aplicou em']):0,tm=evData(x['MCP comprado em'])||(pg==='MCP'?evData(x['Ingresso pago em']):0);
+    if(ta>=lim)ev.push({x,ts:ta,org:ORG_APLv,k:'apl'});if(tm>=lim)ev.push({x,ts:tm,org:ORG_MCPv,k:'mcp'})});
+  const sg=JSON.stringify(ev.map(e=>[e.k,e.ts,e.x.Tel8]));if(sg===buscarEvVivo.sg)return;buscarEvVivo.sg=sg;
+  const idx=new Map();P.concat(VIVO).forEach(p=>{const t=PV.t8(p);if(t&&!idx.has('t'+t))idx.set('t'+t,p);if(p.u&&!idx.has('@'+p.u))idx.set('@'+p.u,p)});
+  const novos=[];ev.sort((a,b)=>a.ts-b.ts).forEach(e=>{const x=e.x,t8=String(x.Tel8||'').replace(/\D/g,'').slice(-8),u=hdl(x.Instagram),d=String(x.Telefone||'').replace(/\D/g,''),w=d.length>=10&&d.length<=11?'55'+d:d;
+    const quando=new Date(e.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
+    let p=(t8&&idx.get('t'+t8))||(u&&idx.get('@'+u));
+    if(!p){p={u,n:String(x.Nome||'').trim().slice(0,60),ct:w?{w}:null,e:[],vivo:1};novos.push(p);if(t8)idx.set('t'+t8,p);if(u)idx.set('@'+u,p)}
+    if(p.so)delete p.so;p[e.k]=quando;if(Math.floor(e.ts/1000)>=(p.fts||0)){p.fts=Math.floor(e.ts/1000);p.org=e.org;p.fd=quando}});
+  EVV=novos;VIVO=VIVO.slice();novos_();}catch(e){}}
+function novos_(){try{novos()}catch(e){}if(!escondida('hoje'))try{hoje()}catch(e){}}
+setInterval(()=>{if(!document.hidden)buscarEvVivo()},60000);setTimeout(buscarEvVivo,2500);
+setInterval(()=>{if(!document.hidden&&EVV.concat(P).some(p=>p.mcp&&p.fts&&Date.now()-p.fts*1000<12*6e4)){VIVO=VIVO.slice();novos_()}},60000);   // o MCP aparece sozinho quando completa 10 min
 // 04/12/2026: a etapa e o dono no Lead Center NÃO provam que alguém chamou: a automação do Lead Center põe a Selina como dona e muda a
 // etapa para Conexão/Qualificação sozinha (dos leads de 14 dias, quase todos estão assim). O que prova é mensagem de alguém do time:
 // a que o robô já entrega (resp) e o "Assumir"/Lead Center no painel. chamouAgora: marcado neste aparelho logo depois de Assumir.
@@ -1574,7 +1597,7 @@ function qcDesenha(){const eu=PV.eu(),sec=document.getElementById('nv-sec'),agor
     +(L.length>QS.n?`<button type="button" class="chip" data-qcm="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-QS.n)} restantes)</button>`:''))}
 // ⚡ 11/12/2026: guardado enquanto a lista do robô (PV.ver), os formulários ao vivo e o meio minuto não mudam (cada desenho de "Chegaram" contava a base 5 vezes)
 const NVC={};function novosDe(f){const k=[f,SN.de,SN.ate,PV.ver?PV.ver():0,Math.floor(Date.now()/3e4)].join('|'),c=NVC[f];if(c&&c.k===k&&c.vv===VIVO)return c.v.slice();const v=novosDe0(f);NVC[f]={k,vv:VIVO,v};return v.slice()}
-function novosDe0(f){const [a,b]=nvJanela(f);return P.concat(VIVO).filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!chamouAgora(p)).sort((x,y)=>y.fts-x.fts)}
+function novosDe0(f){const [a,b]=nvJanela(f),ag=Date.now();return P.concat(VIVO,EVV).filter(p=>!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!(/compra do mcp/i.test(p.org||'')&&ag-p.fts*1000<6e5)&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!chamouAgora(p)).sort((x,y)=>y.fts-x.fts)}
 setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hidden)novos()}catch(e){}},30000);
 // 📣 12/12/2026 (pedido do gestor: "coloque os anúncios nos dashs"): "De qual anúncio vieram os leads", logo abaixo de "Chegaram e ninguém chamou",
 // para a SDR ver de relance o anúncio de onde vieram os leads de hoje (Hoje / 7 dias / 30 dias). Leads de anúncio pago da Pré-venda (P) e os que
@@ -1606,8 +1629,8 @@ function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.e
   const X=L.slice(0,SN.n).map(p=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:p.fts*1000}));window._fxL=Object.assign(window._fxL||{},{nv:X});
   setH(document.getElementById('nv'),X.map((x,ix)=>{const p=x.p,r=PV.respC(PV.cid(p)),min=(agora-x.ts)/6e4,t=[min<5?`<span class="t nv5">⚡ chegou ${qd(x.ts)} · responda em ${Math.max(1,Math.ceil(5-min))} min</span>`:min<60*24?`<span class="t nvx">⏱️ chegou ${qd(x.ts)} · passou dos 5 min</span>`:`<span class="t st-sem">🆕 chegou ${qd(x.ts)}</span>`];
     if(r&&r[0])t.push(`<span class="t sr">💬 escreveu no Lead Center, ninguém respondeu</span>`);if(p.org)t.push(`<span class="t or">📍 ${esc(p.org)}</span>`);if(p.inv)t.push(`<span class="t cdx">💰 ${esc(p.inv)}</span>`);if(PV.dq(p))t.push(`<span class="t nc">🚫 já foi desqualificado</span>`);
-    return cardHtml({ad:(p&&p.ad)||'',cmp:(p&&p.cmp)||'',ado:(p&&p.org)||'',fx:'nv:'+ix,u:p.u||'',nome:p.n||(p.u?'@'+p.u:'Lead'),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',badges:(p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[]).concat(p.mcp?[`<span class="t" style="background:rgba(34,211,238,.16);color:#22d3ee;font-weight:700" title="Comprou o MCP em ${esc(p.mcp)}">🛒 MCP</span>`]:[]),tags:t,reu:null,ct:p.ct,ch:null})
-      .replace('<article class="cd',min<5?'<article class="cd nv5':'<article class="cd')
+    return cardHtml({ad:(p&&p.ad)||'',cmp:(p&&p.cmp)||'',ado:(p&&p.org)||'',fx:'nv:'+ix,u:p.u||'',nome:p.n||(p.u?'@'+p.u:'Lead'),sub:x.a.t?'tel. final '+esc(x.a.t.slice(-4)):'',badges:(p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[]).concat(p.mcp?[`<span class="t" style="background:rgba(34,211,238,.16);color:#22d3ee;font-weight:700" title="Comprou o MCP em ${esc(p.mcp)}">🛒 MCP</span>`]:[]).concat(p.apl?[`<span class="t" style="background:rgba(185,138,255,.18);color:#c9a8ff;font-weight:700" title="Aplicou no Workshop em ${esc(p.apl)}">📝 Aplicação</span>`]:[]),tags:t,reu:null,ct:p.ct,ch:null})
+      .replace('<article class="cd',(min<5?'<article class="cd nv5':'<article class="cd')+(/compra do mcp/i.test(p.org||'')?' ev-mcp':/aplica/i.test(p.org||'')?' ev-apl':''))
       .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,eu==='Admin'?'':`<button type="button" class="ab ok prim" data-nva="${ix}">🙋 Assumir</button><button type="button" class="ab" data-nvd="${ix}" style="color:#ff8a8a" title="Número errado, fora do perfil… sai da lista">🚫 Desqualificar</button>`)
       .replace(p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')
     +(L.length>SN.n?`<button type="button" class="chip" data-nvm="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SN.n)} restantes)</button>`:''))}
