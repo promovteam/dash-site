@@ -31,6 +31,8 @@ function corOrigem(t){t=String(t||'').toLowerCase();return /mcp/.test(t)?'#5BC4D
 function cdNota(no,sc){no=String(no||'').toUpperCase();return /^[A-D]$/.test(no)?`<span class="t ${no}" title="Nota ${no}${sc!=null&&sc!==''?' · '+esc(sc)+' pontos':''}">${no}</span>`:''}
 function cdTel(w){const t=String(w||'').replace(/\D/g,'').slice(-4);return t?'tel. final '+t:''}
 function cdTag(txt,cls,tit,href){if(!txt)return '';const a=`class="t${cls?' '+cls:''}"${tit?` title="${esc(tit)}"`:''}`;return href?`<a ${a} href="${esc(href)}" target="_blank" rel="noopener">${txt}</a>`:`<span ${a}>${txt}</span>`}
+// 🎨 12/12/2026 (opção A "Plantão vivo"): avatar com as iniciais (anel na cor da origem pelo CSS) quando o lead não tem foto ou a foto não carrega
+function cdIni(t){const w=String(t||'').replace(/^@/,'').trim().split(/[\s._]+/).filter(Boolean),p=x=>(Array.from(x||'')[0]||'');return ((p(w[0])||'?')+(w.length>1?p(w[w.length-1]):'')).toUpperCase()}
 function cardHtml(o){
   try{const ps=((typeof D!=='undefined'&&D.pst)||{})[String(o.u||'').replace(/^@/,'').toLowerCase()];if(ps&&!(o.tags||[]).some(t=>/🎬/.test(t))){o.tags=(o.tags||[]).concat(`<a class="t pst" href="https://www.instagram.com/p/${encodeURIComponent(ps[0])}/" target="_blank" rel="noopener" title="${esc(ps[3]||'')}">🎬 veio do ${esc(ps[1]||'post')} de ${esc(ps[2]||'')}${ps[3]?': “'+esc(ps[3].slice(0,38))+'…”':''}</a>`)}}catch(e){}   // 🎬 08/12/2026: o post de onde o lead veio
   if(o.org&&!(o.tags||[]).some(t=>/📍/.test(t)))o.tags=(o.tags||[]).concat(`<span class="t or">📍 ${esc(o.org)}</span>`);   // 12/12/2026: a origem vira a etiqueta 📍 (como na Pré-venda) quando a página só passa o.org
@@ -38,7 +40,7 @@ function cardHtml(o){
   // 🎨 12/12/2026 (revisão de design, parte 2): a etiqueta 📍 da origem fica neutra (ícone + texto); a cor da origem é só a faixa lateral (oc)
   const nome=o.btn?`<button type="button" class="nm" ${o.btn}>${esc(o.nome||'@'+o.u)}</button>`:`<b class="cd-nm">${esc(o.nome||'@'+o.u)}</b>`;
   return `<article class="cd${o.ch?' feito':''}${oc?' cd-or':''}"${oc?` style="--oc:${oc}"`:''}${o.fx?` data-fx="${o.fx}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}" style="cursor:pointer"`:''}${o.i!=null?` data-i="${o.i}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}"`:''}>
-  <div class="cd-h"><div style="display:flex;gap:10px;align-items:center;min-width:0">${(D.fotos||{})[o.u]?`<img class="cd-ft" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="cd-n">${nome}<small>${o.u?'@'+esc(o.u):''}${o.sub?(o.u?' · ':'')+o.sub:''}</small></div></div><div class="cd-b" style="display:flex;gap:8px;align-items:center">${o.dono?avTime(o.dono,28,'Com '+o.dono):''}${(o.badges||[]).join('')}</div></div>
+  <div class="cd-h"><div style="display:flex;gap:10px;align-items:center;min-width:0">${(D.fotos||{})[o.u]?`<img class="cd-ft" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.nextElementSibling)this.nextElementSibling.hidden=false;this.remove()"><span class="cd-av" aria-hidden="true" hidden>${esc(cdIni(o.nome||o.u))}</span>`:`<span class="cd-av" aria-hidden="true">${esc(cdIni(o.nome||o.u))}</span>`}<div class="cd-n">${nome}<small>${o.u?'@'+esc(o.u):''}${o.sub?(o.u?' · ':'')+o.sub:''}</small></div></div><div class="cd-b" style="display:flex;gap:8px;align-items:center">${o.dono?avTime(o.dono,28,'Com '+o.dono):''}${(o.badges||[]).join('')}</div></div>
   ${(o.tags||[]).length?`<div class="tags">${o.tags.join('')}</div>`:''}${typeof ADU!=='undefined'&&o.ad?ADU.linhaCard(o):''}${atvBadge({u:o.u,ct:o.ct,n:o.nome})}
   ${r?`<div class="cd-r cd-${r.cls}"><b>${esc(r.sit)}</b>${r.lan?`<button type="button" class="cd-lan" data-lancar="1">Abrir e lançar →</button>`:''}<div>${[r.d?'📅 '+esc(r.d):'',r.c?'👤 '+esc(r.c):''].filter(Boolean).join(' · ')}</div>${r.vl||r.p?`<div class="cd-vl">💰 ${r.vl?brl(r.vl):''}${r.p?(r.vl?' · ':'')+esc(r.p):''}</div>`:''}${r.g?`<a class="cd-g" data-doc="${esc(r.g[3]||'')}" href="${esc(r.g[1])}" target="_blank" rel="noopener">🎬 Assistir a gravação (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''})</a>`:''}</div>`:''}
   ${o.det?`<div class="det">${o.det}</div>`:''}
@@ -343,7 +345,8 @@ function fichaLead0(o){o=o||{};const l=o.l||{},R=(o.reus||[]).slice().sort((a,b)
   const atvB=ativHtml(LA,{reu:rv1?['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(rv1.dt+'T12:00:00').getDay()]+', '+dmy(rv1.dt).slice(0,5):''});
   const tabs=[['resumo','Resumo'],['ativ','📝 Atividades'+(nA?' ('+nA+')':'')],['caminho','Caminho'],['reuniao','Reunião'+(R.length?' ('+R.length+')':'')],['pagamento','Pagamento'+(vds.length?' 💰':'')]];
   const ab=[o.aba,(window.__fltMem||{})[fk]].find(k=>k&&tabs.some(t=>t[0]===k))||'resumo';
-  return `<div class="fl2" data-fk="${esc(fk)}"><div class="fl2-top">${pri}${sit}${dd!=null?`<span class="fl2-d">🧭 ${dd<=0?'1º toque hoje':dd===1?'1º toque ontem':dd+' dias desde o 1º toque'}</span>`:''}</div>
+  const foc=corOrigem(l.org||'');   // 🎨 12/12/2026 (Plantão vivo): a ficha ganha o tom da origem (o observador do #ficha passa para --oc)
+  return `<div class="fl2" data-fk="${esc(fk)}"${foc?` data-foc="${foc}"`:''}><div class="fl2-top">${pri}${sit}${dd!=null?`<span class="fl2-d">🧭 ${dd<=0?'1º toque hoje':dd===1?'1º toque ontem':dd+' dias desde o 1º toque'}</span>`:''}</div>
     ${l.org?`<div class="fl2-cam">${[l.org,R.some(r=>r.v)?'💰 Venda':R.some(r=>r.a)?'🤝 Reunião':R.length?'📅 Reunião marcada':''].filter(Boolean).map((x,i,a)=>`<span>${esc(x)}</span>${i<a.length-1?'<i>→</i>':''}`).join('')}</div>`:''}
     <div class="fl2-tabs" role="tablist">${tabs.map(([k,t])=>`<button type="button" role="tab" data-flt="${k}" aria-selected="${k===ab}">${t}</button>`).join('')}</div>
     <div data-flp="ativ"${ab==='ativ'?'':' hidden'}>${atvB}</div>
@@ -529,13 +532,15 @@ const FUN_DESC={com:'pessoas que comentaram qualquer coisa nos posts',pal:'comen
 // O SVG leva data-f3d (o m3d.js não anima de novo).
 // 🎨 12/12/2026 (revisão de design, parte 2): uma família só (Giz/cinza-azulado), do claro para o escuro, ALTERNANDO claro/escuro para os anéis vizinhos
 // continuarem bem diferentes (pedido do gestor: contraste entre as etapas); o último degrau (venda) é Fechou (verde). Texto escuro nos anéis claros, branco nos escuros.
-const F3P=['#C3CDD6','#46525E','#B0BCC7','#404B56','#9DAAB6','#3A444F','#8C99A6','#343E48'],F3C=(i,n)=>i===n-1&&n>2?'#3FBF7F':F3P[i%F3P.length];
+// 🎨 12/12/2026 (opção A "Plantão vivo", aprovada pelo gestor): o funil volta a ter cor — azul → índigo → violeta → água, cada tom em par claro/escuro
+// (os anéis vizinhos continuam bem diferentes); o último degrau (venda) é Fechou (verde). As mesmas cores (--st-1…8 no design.css) pintam os números e as barrinhas de cada etapa.
+const F3P=['#8EA9E8','#3D5BA8','#9C9BEA','#4B4899','#B79BE8','#5F4494','#8FC6DD','#2E6A80'],F3C=(i,n)=>i===n-1&&n>2?'#3FBF7F':F3P[i%F3P.length];
 // passos da Meta e custo: x.mt = passo do Facebook (Impressões, Cliques: sem lista, sem clique); x.cst = investido ÷ pessoas no passo ("R$ X cada")
 const F3K=v=>{v=+v||0;return v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':v>=1e4?Math.round(v/1e3)+' mil':v>=1e3?(v/1e3).toFixed(1).replace('.',',')+' mil':String(Math.round(v))},
-  F3N=x=>(x.mt||(+x.n||0)>=1e5)?F3K(x.n):Number(x.n||0).toLocaleString('pt-BR'),
+  F3N=x=>x.nt!=null?String(x.nt):(x.mt||(+x.n||0)>=1e5)?F3K(x.n):Number(x.n||0).toLocaleString('pt-BR'),   // x.nt: texto no lugar do número (ex.: "—" = não deu para conferir)
   F3PC=v=>v>=10?String(Math.round(v)):v>=1?(Math.round(v*10)/10).toFixed(1).replace('.',','):v>0?v.toFixed(2).replace('.',','):'0',
   F3RC=v=>v>=10?'R$ '+Math.round(v).toLocaleString('pt-BR'):'R$ '+(+v).toFixed(2).replace('.',','),
-  F3AT=(o,x,esc)=>x.mt?'data-mt="1" role="img" tabindex="-1"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
+  F3AT=(o,x,esc)=>x.mt||o.nc?'data-mt="1" role="img" tabindex="-1"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
 // 🔻 12/12/2026 (pedido do gestor no iPhone: "Tem opções de melhora? — Visualmente", escolheu M2-A "Vidro"): modo compacto (celular, < 700px) do funilRico.
 // Funil 3D estreito à esquerda (anéis de vidro com o nº da etapa, lábio visível em todos) e, à direita de cada anel, uma etiqueta de vidro fosco
 // (nome, número grande, "↓ X%" do passo anterior; a 1ª diz "início"). Anel e etiqueta são <g class="seg"> com o mesmo attr (o toque abre a lista).
@@ -615,9 +620,9 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
     if(i===0)c+=`<text x="${cX+cW-10}" y="${f2(cy+(temC?36:41))}" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="600" fill="#A7B1AC">início</text>`;
     else if(pc!=null)c+=pil(cX+cW-7,cy+(temC?33:36.5),'→ '+pc+'%','#fff','#2A3330','rgba(236,239,234,.22)',10.5,'end');
     if(x.nota){const tx='💰 '+x.nota;if(i===n-1&&larg(tx,11.5,800)+16<=cW)c+=ouro(cX,cy+ch+15,tx);else notas.push([i,x])}
-    const tit=esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${desc?' · '+desc:''}`),at=F3AT(o,x,esc);
-    G[i]=`<g class="seg${x.mt?' nc':''}" ${at} style="--i:${i}"><title>${tit}</title>${s}</g>`;
-    C[i]=`<g class="seg${x.mt?' nc':''}" ${at.replace('tabindex="0"','tabindex="-1"')} style="--i:${i}"><title>${tit}</title>${c}`});
+    const tit=esc(`${x.rot}: ${x.nt!=null?x.nt:F(x.n)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${desc?' · '+desc:''}`),at=F3AT(o,x,esc);
+    G[i]=`<g class="seg${x.mt||o.nc?' nc':''}" ${at} style="--i:${i}"><title>${tit}</title>${s}</g>`;
+    C[i]=`<g class="seg${x.mt||o.nc?' nc':''}" ${at.replace('tabindex="0"','tabindex="-1"')} style="--i:${i}"><title>${tit}</title>${c}`});
   // bico e base iluminada
   const yL=n?y0+(n-1)*st+hh+Bs(n-1)*K:40,sw=20,sh=12,sr=sw*.2,Rb=56,rb=Rb*.19,yb=yL+sh+22;
   const tubo=(yy,w,r,h)=>`M${cx-w/2} ${yy}L${cx-w/2} ${yy+h}A${w/2} ${r} 0 0 0 ${cx+w/2} ${yy+h}L${cx+w/2} ${yy}A${w/2} ${r} 0 0 1 ${cx-w/2} ${yy}Z`;
@@ -705,7 +710,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
         if(pc!=null)g+=pilula(xr+4,yP,'→ '+pc+'% seguiram',cc,'#232B28','rgba(236,239,234,.22)',15)+`<text x="${xr+8}" y="${yP+26}" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#A7B1AC">${esc(x.pcTxt||'do passo anterior')}</text>`;
         if(x.cst!=null)g+=`<text x="${xr+8}" y="${pc!=null?yP+44:ym+5}" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#ECEFEA">${esc(F3RC(x.cst))} <tspan font-weight="500" font-size="12" fill="#A7B1AC">cada</tspan></text>`;
         if(x.nota){const L=quebra(x.nota,34,1)[0]||'',yN=pc!=null?yP+(x.cst!=null?64:48):ym;g+=pilula(xr+4,yN,L,'#ECEFEA','rgba(236,239,234,.08)','rgba(236,239,234,.3)',12.5)}}}
-    G[i]=`<g class="seg${x.mt?' nc':''}" ${F3AT(o,x,esc)} style="--i:${i}"><title>${esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}`)}</title>${g}`});
+    G[i]=`<g class="seg${x.mt||o.nc?' nc':''}" ${F3AT(o,x,esc)} style="--i:${i}"><title>${esc(`${x.rot}: ${x.nt!=null?x.nt:F(x.n)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}`)}</title>${g}`});
   // bico, facho de luz com pontinhos e base iluminada
   const yL=Y(Math.max(0,n-1))+hh,sw=cmp?30:36,sh=cmp?22:26,sr=sw*.2,yb=yL+sh+(cmp?50:60),Rb=cmp?112:150,rb=Rb*.19;
   let deco=n?`<ellipse cx="${cx}" cy="${yb+6}" rx="${Rb*1.7}" ry="${rb*3.2}" fill="url(#${id}g)" opacity=".3"/>
@@ -757,6 +762,8 @@ if(!window.__fichaA11y){window.__fichaA11y=1;
   const liga=()=>{const m=document.getElementById('ficha');if(!m||m.__a11y)return;m.__a11y=1;
     new MutationObserver(()=>{
       if(!m.hidden){const d=m.querySelector('[role=dialog]');if(d&&d.getAttribute('aria-modal')!=='true')d.setAttribute('aria-modal','true');limpaIg(m);
+        // 🎨 12/12/2026 (Plantão vivo): cor da origem na ficha (--oc): a da fichaLead (data-foc) ou a do card que abriu
+        try{const fo=m.querySelector('[data-foc]');let c=fo?fo.dataset.foc:'';if(!c&&ult&&ult.isConnected)c=getComputedStyle(ult).getPropertyValue('--oc').trim();if(c)m.style.setProperty('--oc',c);else m.style.removeProperty('--oc')}catch(_){}
         if(!m.__ab){m.__ab=1;if(!ult||!ult.isConnected){const a=document.activeElement;if(a&&a!==document.body&&!m.contains(a))ult=a}
           ovf=document.body.style.overflow;document.body.style.overflow='hidden';foca(m)}
         else if(!m.contains(document.activeElement))foca(m)}   // trocou de lead com a ficha aberta: o foco volta para dentro

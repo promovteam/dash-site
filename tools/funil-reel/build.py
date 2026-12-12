@@ -623,13 +623,16 @@ def escrever(D, saida, senha, template='template.html', extra=''):
     _ads = open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read()   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read() + '\n' + _ads).replace('/*__ADS_UI__*/', _ads)   # 03/12/2026: o card do lead é um só (card_lead.js)
     _dz = open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read()
-    tpl = tpl.replace('/*__DESIGN__*/', open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read())   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
+    # 🎨 12/12/2026 (opção A "Plantão vivo"): o bloco entre VIVO:INI e VIVO:FIM do design.css vai para o fim do 1º <style> de TODA página (depois do m3d.css),
+    #   para valer por último; a entrada e a página do post (que só recebem os tokens) também o recebem
+    _vv = _dz[_dz.index('/*VIVO:INI*/'):_dz.index('/*VIVO:FIM*/') + len('/*VIVO:FIM*/')] if '/*VIVO:INI*/' in _dz else ''
+    tpl = tpl.replace('/*__DESIGN__*/', _dz.replace(_vv, '') if _vv else _dz)   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
     if '/*__TOKENS__*/' in tpl:   # 🎨 12/12/2026 (revisão de design, parte 2): entrada e página do post recebem só o :root único do design.css
         tpl = tpl.replace('/*__TOKENS__*/', _dz[_dz.index('/*TOKENS:INI*/'):_dz.index('/*TOKENS:FIM*/')])
     tpl = tpl.replace('/*__META_UI__*/', open(os.path.join(AQUI, 'meta_ui.js'), encoding='utf-8').read())   # 💸 12/12/2026: bloco do investimento na Meta (meta_ui.js, MTA)
     # 🧊 11/12/2026 (pedido: "animações 3d em todo o dash"): camada 3D (m3d.css no <head>, m3d.js no fim) em todas as páginas do funil
     if '</style>' in tpl:
-        tpl = tpl.replace('</style>', open(os.path.join(AQUI, 'm3d.css'), encoding='utf-8').read() + '\n</style>', 1)
+        tpl = tpl.replace('</style>', open(os.path.join(AQUI, 'm3d.css'), encoding='utf-8').read() + '\n' + _vv + '\n</style>', 1)
         js = '<script>' + open(os.path.join(AQUI, 'm3d.js'), encoding='utf-8').read() + '</script>\n'
         tpl = tpl.rstrip('\n') + '\n' + js   # no fim do arquivo (há "</body>" dentro de textos do JS; procurar por ele quebrava a página)
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
