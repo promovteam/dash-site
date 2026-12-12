@@ -597,6 +597,11 @@ def montar_post(F, codigo):
 FOTOS = {}
 
 
+# 🏷️ 12/12/2026 (revisão de design, parte 1): cada página com o seu nome na aba do navegador (antes 4 páginas eram "Funil de canal")
+TITULOS = {'funil-anuncios': 'Anúncios · Painéis', 'funil-bio': 'Link na bio · Painéis', 'funil-leads': 'Todos os leads · Painéis', 'funil-mcp': 'MCP · Painéis',
+           'funil-mes': 'Comentários · Painéis', 'funil-ss': 'Social selling · Painéis', 'funil-eventos': 'Workshop · Painéis'}
+
+
 def escrever(D, saida, senha, template='template.html', extra=''):
     import hashlib
     if FOTOS and 'fotos' not in D:   # só as fotos de quem aparece nesta página
@@ -604,6 +609,8 @@ def escrever(D, saida, senha, template='template.html', extra=''):
         D = dict(D, fotos={u: FOTOS[u] for u in us if u in FOTOS})
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
+    _pasta = os.path.basename(os.path.dirname(os.path.abspath(saida)))
+    if _pasta in TITULOS: tpl = re.sub(r'<title>[^<]*</title>', '<title>%s</title>' % TITULOS[_pasta], tpl, count=1)
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read())   # 03/12/2026: o card do lead é um só (card_lead.js)
     tpl = tpl.replace('/*__DESIGN__*/', open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read())   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
     tpl = tpl.replace('/*__META_UI__*/', open(os.path.join(AQUI, 'meta_ui.js'), encoding='utf-8').read())   # 💸 12/12/2026: bloco do investimento na Meta (meta_ui.js, MTA)

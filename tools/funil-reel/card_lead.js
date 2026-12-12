@@ -1,6 +1,16 @@
 // 🃏 03/12/2026: o card do lead é UM SÓ para todos os painéis (Leads e prazos, Time, funis de Anúncios/Bio/Todos, Comentários, post).
 // O build coloca este arquivo no lugar de /*__CARD_LEAD__*/ em cada template (dentro do iniciar, onde já existem esc, brl e D).
 // Mudou o card aqui, muda em todo lugar. Não copie esta função para dentro de um template.
+// 🎯 12/12/2026 (revisão de design, parte 1, aprovada pelo gestor): UM botão principal por lead. "Assumir" vem primeiro e cheio (âmbar, texto escuro);
+// Lead Center, WhatsApp, Instagram e Direct ficam neutros e "Marcar reunião" só com borda. Vale para o card (cardHtml) e para a barra da ficha (.fac).
+// O "Assumir" é o [data-ch] ainda sem dono (sem .ok/.lk; o abordagem.js troca as classes ao vivo), o #ficha-ab e os botões marcados com .prim nos templates.
+(()=>{try{if(document.getElementById('cd-prim-css'))return;const s=document.createElement('style');s.id='cd-prim-css';s.textContent=`
+.ac .ab.prim,.ac .ab[data-ch]:not(.ok):not(.lk),#ficha-ab:not(.ok):not(.lk){background:#FFB547!important;color:#1A1206!important;border-color:#FFB547!important;font-weight:800!important}
+@media(hover:hover){.ac .ab.prim:hover,.ac .ab[data-ch]:not(.ok):not(.lk):hover,#ficha-ab:not(.ok):not(.lk):hover{background:#FFC46B!important;border-color:#FFC46B!important}}
+.ac .ab.prim:disabled,.ac .ab[data-ch]:disabled,#ficha-ab:disabled{opacity:.6}
+.ac .ab.lc,.ac .ab.wa,.ac .ab.dm,.ac a.ab[href^="https://instagram.com/"]{background:rgba(236,239,234,.05)!important;color:#DCE3E0!important;border-color:rgba(236,239,234,.16)!important}
+.ac a.ab.ag,.ac .ab.ag{background:transparent!important;color:#ECEFEA!important;border:1px solid rgba(236,239,234,.42)!important}
+`;document.head.appendChild(s)}catch(e){}})();
 function reuInfo(v){if(!v)return null;const s=(v.s||'').toLowerCase();
   const sit=v.v?['✅ Compareceu e comprou','ok']:/no.?show/.test(s)?['❌ Agendou e não compareceu','no']:/remarc/.test(s)?['🔁 Agendou e remarcou','ht']:/agendad/.test(s)?['📅 Reunião ainda vai acontecer','ht']:v.a?['🤝 Compareceu · '+(/n[aã]o vend/.test(s)?'não comprou':(v.s||'em negociação')),'ok']:['📅 Agendou'+(v.s?' · '+v.s:''),'ht'];
   return {sit:sit[0],cls:sit[1],d:v.d,c:v.c,vl:v.vl,p:v.p,g:(Array.isArray((v.g||[])[0])?v.g.slice(-1)[0]:v.g)}}
@@ -19,12 +29,12 @@ function cardHtml(o){
   const ig=encodeURIComponent(o.u||''),ct=o.ct||{},r=o.reu,orgT=o.org||(((o.tags||[]).join('').match(/📍 ([^<]+)/)||[])[1]||''),oc=corOrigem(orgT);
   if(oc)o.tags=(o.tags||[]).map(t=>/📍/.test(t)?t.replace(/class="t( or)?"/,`class="t or" style="color:${oc};background:color-mix(in srgb,${oc} 14%,transparent);border-color:color-mix(in srgb,${oc} 35%,transparent)"`):t);
   const nome=o.btn?`<button type="button" class="nm" ${o.btn}>${esc(o.nome||'@'+o.u)}</button>`:`<b class="cd-nm">${esc(o.nome||'@'+o.u)}</b>`;
-  return `<article class="cd${o.ch?' feito':''}${oc?' cd-or':''}"${oc?` style="--oc:${oc}"`:''}${o.fx?` data-fx="${o.fx}" tabindex="0" role="button" aria-label="Abrir a ficha completa" style="cursor:pointer"`:''}${o.i!=null?` data-i="${o.i}" tabindex="0" role="button" aria-label="Abrir a ficha completa"`:''}>
+  return `<article class="cd${o.ch?' feito':''}${oc?' cd-or':''}"${oc?` style="--oc:${oc}"`:''}${o.fx?` data-fx="${o.fx}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}" style="cursor:pointer"`:''}${o.i!=null?` data-i="${o.i}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}"`:''}>
   <div class="cd-h"><div style="display:flex;gap:10px;align-items:center;min-width:0">${(D.fotos||{})[o.u]?`<img class="cd-ft" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="cd-n">${nome}<small>${o.u?'@'+esc(o.u):''}${o.sub?(o.u?' · ':'')+o.sub:''}</small></div></div><div class="cd-b" style="display:flex;gap:8px;align-items:center">${o.dono?avTime(o.dono,28,'Com '+o.dono):''}${(o.badges||[]).join('')}</div></div>
   ${(o.tags||[]).length?`<div class="tags">${o.tags.join('')}</div>`:''}${atvBadge({u:o.u,ct:o.ct,n:o.nome})}
   ${r?`<div class="cd-r cd-${r.cls}"><b>${esc(r.sit)}</b><div>${[r.d?'📅 '+esc(r.d):'',r.c?'👤 '+esc(r.c):''].filter(Boolean).join(' · ')}</div>${r.vl||r.p?`<div class="cd-vl">💰 ${r.vl?brl(r.vl):''}${r.p?(r.vl?' · ':'')+esc(r.p):''}</div>`:''}${r.g?`<a class="cd-g" data-doc="${esc(r.g[3]||'')}" href="${esc(r.g[1])}" target="_blank" rel="noopener">🎬 Assistir a gravação (${esc(r.g[0])}${r.g[2]?' · '+esc(r.g[2]):''})</a>`:''}</div>`:''}
   ${o.det?`<div class="det">${o.det}</div>`:''}
-  <div class="ac">${o.acao?`<span class="acao ${o.acao[0]}">${esc(o.acao[1])}</span>`:''}${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(o.nome||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="${typeof RAIZ!=='undefined'?RAIZ:'../'}#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${igOk(o.u)?`<a class="ab" href="https://instagram.com/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener">Direct</a>`:''}<button type="button" class="ab${o.ch?(o.ch.q===PV.eu()?' ok':' lk'):''}" data-ch="${esc(o.u)}" title="${o.ch?esc('Abordado por '+o.ch.q+(PV.quando(o.ch)?' em '+PV.quando(o.ch):'')):'Marcar que você abordou (fica com você pelo seu prazo e muda no Lead Center)'}">${esc(PV.rot(o.ch))}</button></div>
+  <div class="ac">${o.acao?`<span class="acao ${o.acao[0]}">${esc(o.acao[1])}</span>`:''}<button type="button" class="ab${o.ch?(o.ch.q===PV.eu()?' ok':' lk'):''}" data-ch="${esc(o.u)}" title="${o.ch?esc('Abordado por '+o.ch.q+(PV.quando(o.ch)?' em '+PV.quando(o.ch):'')):'Marcar que você abordou (fica com você pelo seu prazo e muda no Lead Center)'}">${esc(PV.rot(o.ch))}</button>${ct.lk?`<a class="ab lc" href="${esc(ct.lk)}" target="_blank" rel="noopener">Lead Center</a>`:ct.w?`<button type="button" class="ab lc" data-lct="${esc(ct.w)}" data-lcn="${esc(o.nome||'')}" title="Procura pelo telefone no Lead Center">Lead Center</button>`:''}${ct.w?`<a class="ab wa" href="https://wa.me/${esc(ct.w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${ct.w?`<a class="ab ag" href="${typeof RAIZ!=='undefined'?RAIZ:'../'}#marcar=${esc(ct.w)}&nome=${encodeURIComponent(o.nome||'')}&insta=${encodeURIComponent(o.u||'')}" target="_blank" rel="noopener" title="Abre a agenda do dash com este lead já preenchido">📅 Marcar reunião</a>`:''}${igOk(o.u)?`<a class="ab" href="https://instagram.com/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener">Instagram</a><a class="ab dm" href="https://ig.me/m/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener">Direct</a>`:''}</div>
   ${(()=>{const um=ultMsgLC(ct);let t='';try{t=typeof PV!=='undefined'&&PV.lcLinha?PV.lcLinha(ct,um):''}catch(e){}if(!t&&(ct.dono||ct.etapa||um))t='Lead Center: '+[ct.dono,ct.etapa,um].filter(Boolean).join(' · ');return t?`<small class="cd-o">${esc(t)}</small>`:''})()}
 </article>`}
 // 📇 04/12/2026 (pedido: "analise o card do lead no dash principal e inclua nos dados dos leads, organizado e bonito"): o PERFIL do lead,
@@ -612,9 +622,9 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
 .f3d .seg .lado{transition:filter .15s}.f3d .seg:hover .lado{filter:brightness(1.12)}.f3d .seg:focus{outline:none}.f3d .seg:focus-visible .lado{stroke:#fff;stroke-width:2.5}
 .f3d .f3d-bar{transform-box:fill-box;transform-origin:0 50%;animation:f3dBar .6s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--i,0)*45ms + .15s)}
 .f3d .f3d-deco{animation:f3dFade .5s ease .25s both}
-.f3d .f3d-gota{animation:f3dGota var(--d,2.6s) linear var(--dl,0s) infinite;opacity:0}
-.f3d .f3d-bri{animation:f3dBri 3.2s ease-in-out infinite alternate}
-.f3d .f3d-fl{animation:f3dFl 5s ease-in-out infinite alternate}
+/* 12/12/2026 (revisão de design, parte 1): o funil 3D se monta uma vez (f3dIn/f3dBar/f3dFade) e fica parado; as gotas caindo, o brilho pulsando e os cartões flutuando rodavam sem parar */
+.f3d .f3d-gota{display:none}
+.f3d .f3d-bri{opacity:.6}
 .f3d-pausa .f3d-gota,.f3d-pausa .f3d-bri,.f3d-pausa .f3d-fl{animation-play-state:paused}
 @keyframes f3dIn{from{opacity:0;transform:translateY(-26px)}}
 @keyframes f3dBar{from{transform:scaleX(0)}}
@@ -690,8 +700,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
   el.innerHTML=`<svg class="f3d" data-f3d="1" viewBox="0 0 ${W} ${H+(notasCmp.length?6:0)}" role="img" aria-label="${esc(o.titulo||'Funil')}" style="max-width:${cmp?520:1000}px"><defs>${defs}</defs><g class="f3d-deco" aria-hidden="true">${deco}</g>${G.map(g=>g+'</g>').reverse().join('')}</svg>`}
   const red=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sv=el.firstChild;
-  if(!red&&window.requestAnimationFrame&&sv){const T=[...sv.querySelectorAll('[data-frn]')].map(t=>[t,+t.dataset.frn]),t0=performance.now();T.forEach(([e])=>e.textContent='0');
-    const passo=t=>{const k=Math.min(1,(t-t0)/650),e=1-Math.pow(1-k,3);T.forEach(([el,v])=>{el.textContent=F(Math.round(v*e))});if(k<1)requestAnimationFrame(passo)};requestAnimationFrame(passo)}
+  // 12/12/2026 (revisão de design, parte 1): os números do funil aparecem já com o valor (antes contavam de 0 até o número em 0,65 s: o número chegava atrasado)
   if(window.IntersectionObserver&&sv){if(el._f3dIO)el._f3dIO.disconnect();el._f3dIO=new IntersectionObserver(E=>E.forEach(e=>sv.classList.toggle('f3d-pausa',!e.isIntersecting)));el._f3dIO.observe(sv)}
   if(!funilRico._rs){funilRico._rs=1;let tw=innerWidth<640;addEventListener('resize',()=>{const nw=innerWidth<640;if(nw!==tw){tw=nw;try{window.dispatchEvent(new Event('funil-tela'))}catch(e){}}})}}
 

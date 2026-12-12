@@ -52,8 +52,14 @@ let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;docu
   // 08/12/2026 ("a tela não é adaptável"): dentro do painel do Time a página não põe o seu "👤 nome · Sair" (o Time já tem um), para não ficar duplicado em cima do conteúdo
   let dentro=false;try{dentro=window.top!==window&&/\/funil-acompanhamento\//.test(window.top.location.pathname)}catch(e){}
   const s=document.createElement('div');s.className='eu';if(dentro)s.style.display='none';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
-  s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+(ps.length>1?' · '+ps.map(p=>({sdr:'SDR',ss:'social selling',closer:'closer'})[p]||p).join(' + '):'')+' · <a href="#" id="sair">Sair</a>';document.body.appendChild(s);
-  document.getElementById('sair').onclick=e=>{e.preventDefault();if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;apagarAcesso();location.reload()};   // 11/12/2026: pergunta antes (um toque sem querer deslogava)
+  s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+(ps.length>1?' · '+ps.map(p=>({sdr:'SDR',ss:'social selling',closer:'closer'})[p]||p).join(' + '):'')+' · <button type="button" class="eu-sair">Sair</button>';
+  // 🎯 12/12/2026 (revisão de design, parte 1, item 4): o "👤 nome · Sair" não fica mais solto por cima da página (cobria valores no celular e o "Abrir na TV"):
+  // no Time vai para a barra de cima, ao lado das abas (no celular, onde a barra só tem as abas, vai para o fim da página); nos funis, no fim da barra de páginas.
+  // Página sem barra (entrada, post): continua no canto, como antes. O Sair é um botão (um link dentro da barra de páginas era pego pelo clique de trocar de página).
+  const tp=dentro?null:document.querySelector('header.top .in'),nv=dentro?null:document.getElementById('nav');
+  if(tp||nv){s.classList.add('eu-bar');(tp||nv).appendChild(s);if(tp){const p=s.cloneNode(true);p.classList.remove('eu-bar');p.classList.add('eu-pe');(document.getElementById('app')||document.body).appendChild(p)}}
+  else document.body.appendChild(s);
+  document.querySelectorAll('.eu .eu-sair').forEach(b=>b.onclick=e=>{e.preventDefault();if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;apagarAcesso();location.reload()});   // 11/12/2026: pergunta antes (um toque sem querer deslogava)
   iniciar(D);try{PV.carregar()}catch(e){}try{lugar()}catch(e){}};
 // 29/11/2026: trocar de painel sem perder o lugar. (1) a barra mostra o painel atual (no celular ela rola de lado e ele podia ficar escondido);
 // (2) os meses escolhidos vão junto no link para Comentários, Anúncios, Bio e Todos os leads (#ms=2026-10,2026-11);
