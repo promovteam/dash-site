@@ -70,8 +70,16 @@ def _grav(F, o, t8, corte):
     if gs: o['g'] = [[g[0][8:10] + '/' + g[0][5:7], g[1], g[2], (g[3] if len(g) > 3 else '')] for g in sorted(gs)][-3:]
 
 
+_CRI = {}
+
+
 def criativos():
-    """Miniatura e link de cada anúncio (robô: metaCriativosTodos), pelo nome do anúncio."""
+    """Miniatura e link de cada anúncio (robô: metaCriativosTodos), pelo nome do anúncio. 12/12/2026: lido uma vez por build (memória)."""
+    if 'm' not in _CRI: _CRI['m'] = _criativos_ler()
+    return _CRI['m']
+
+
+def _criativos_ler():
     import json, urllib.parse, urllib.request
     try:
         idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
@@ -93,6 +101,149 @@ def criativos():
 
 def chave_ad(t):
     return re.sub(r'[^a-z0-9]+', ' ', B.norm(t)).strip()
+
+
+def cri_de(nome, CRI):
+    """O criativo (capa) de um anúncio pelo nome: chave igual ou começo de nome (8+ letras), a mesma regra do grupo() de montar."""
+    ka = chave_ad(nome); c = CRI.get(ka)
+    if not c and ka and len(ka) >= 8:
+        c = next((v for k2, v in CRI.items() if k2.startswith(ka) or ka.startswith(k2)), None)
+    return c
+
+
+# 📣 12/12/2026 (pedidos do gestor: "coloque os anúncios nos dashs" e "nos cards não tem o anúncio ou criativo que a pessoa veio"):
+#   cada página recebe UMA tabela dos anúncios que aparecem nela, D['ax'] = {nome do anúncio (utm_content): [campanha, capa, vídeo 0/1, link do criativo,
+#   {mês: [gasto, impressões, cliques, leads da Meta]}, família]}. O lead continua com o nome em 'ad' (já existia) e o card/ficha/lista acham o resto aqui
+#   (ads_ui.js, ADU). O gasto é o do anúncio em todas as campanhas (meta.por_anuncio sem filtro de família), casado como meta.do_grupo (id da Meta,
+#   chave do dash ou começo de nome). Só entra anúncio com capa ou com gasto.
+_AXB, _AXM = {}, {}
+
+
+def _ax_base():
+    if 'b' in _AXB: return _AXB['b']
+    PA, INF, IDS = {}, {}, {}
+    try:
+        import meta as MT
+        hoje = datetime.now(B.BRT); ms = []; a, m = 2025, 7
+        while (a, m) <= (hoje.year, hoje.month):
+            ms.append('%04d-%02d' % (a, m)); a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+        dados = MT.ler(ms)
+        for mes_, L in dados.items():
+            PA[mes_] = MT.por_anuncio(L, None)[0]
+            for x in L:
+                k = MT.chave(x['anuncio'])
+                if not k: continue
+                if x.get('adId'): IDS[x['adId']] = k
+                y = INF.get(k)
+                if not y or x['gasto'] > y[2]: INF[k] = [x['anuncio'], x['campanha'], x['gasto'], MT.fam(x)]
+    except Exception as e:
+        print('aviso: anúncios da Meta fora da tabela das páginas (%s)' % e)
+    try: CRI = criativos()
+    except Exception: CRI = {}
+    _AXB['b'] = (PA, INF, IDS, CRI)
+    return _AXB['b']
+
+
+def _ax_chave(nome, INF, IDS):
+    import meta as MT
+    i = MT.id_de(nome)
+    if i and i in IDS: return IDS[i]
+    k = MT.chave(re.sub(r'\|?\d{15,20}', '', str(nome or '')))
+    if not k or k in INF: return k
+    if len(k) >= 8:
+        for k2 in INF:
+            if k2.startswith(k) or (k.startswith(k2) and len(k2) >= 8): return k2
+    return k
+
+
+def ax_um(nome):
+    """[campanha, capa, vídeo, link, {mês: [gasto, imp, cliques, leads Meta]}, família] do anúncio, ou None (sem capa e sem gasto)."""
+    if nome in _AXM: return _AXM[nome]
+    PA, INF, IDS, CRI = _ax_base()
+    r = None
+    try:
+        k = _ax_chave(nome, INF, IDS) if PA else ''
+        ms = {m: [round(v[k][0]), v[k][1], v[k][2], v[k][3]] for m, v in PA.items() if k and k in v and (v[k][0] or v[k][1])}
+        c = cri_de(nome, CRI) or {}
+        inf = INF.get(k) if k else None
+        if ms or c.get('f') or c.get('l'):
+            r = [(inf[1] if inf else '')[:80], c.get('f') or '', 1 if c.get('v') else 0, c.get('l') or '', ms, inf[3] if inf else '']
+    except Exception as e:
+        print('aviso: anúncio %s fora da tabela (%s)' % (nome[:40], e))
+    _AXM[nome] = r
+    return r
+
+
+def ax_familia(fams, meses):
+    """Os nomes (da Meta) dos anúncios das famílias pedidas com gasto nos meses (MCP: 'mcp'; Workshop: 'ws'/'pres')."""
+    PA, INF, IDS, CRI = _ax_base()
+    ks = {k for m in meses for k in (PA.get(m) or {}) if k in INF and INF[k][3] in fams and (PA[m][k][0] or PA[m][k][1])}
+    return [INF[k][0] for k in ks]
+
+
+# 💬 12/12/2026 (pedido do gestor: "coloque os contatos nos posts no caminho do lead"): cada vez que o lead comentou num post (aba IG Pedidos, com o
+#   texto/palavra; aba IG Comentaram, sem texto), para a aba Caminho da ficha. Página: D['cp'] = [[código, tipo, dd/mm, tem página em funil-mes/ 0/1]]
+#   (uma vez) e D['ci'] = {@: [[índice do post, hora (ts ÷ 3600), texto até 80]]} (os 10 mais novos de cada lead que está na página; quem só comentou,
+#   sem formulário, fica de fora: o card dele já mostra os comentários e eram 40 mil pessoas no Todos os leads; nos Comentários/Social selling, só quem tem formulário).
+_IGX = {}
+
+
+def _ig_idx(F):
+    if 'x' in _IGX: return _IGX['x']
+    X = {}
+    for tabela, com_txt in ((F.get('pedidos') or [], 1), (F.get('comentaram') or [], 0)):
+        for r in tabela:
+            u = str(r.get('Perfil') or '').lstrip('@').lower().strip(); c = B.cod_post(r.get('Post'))
+            if not u or not c or c not in F['info']: continue
+            t = B.iso(r.get('Quando'))
+            ts = int(t.timestamp()) if t else int(F['info'][c][2] or 0)
+            tx = re.sub(r'\s+', ' ', str(r.get('Texto') or '')).strip()[:80] if com_txt else ''
+            X.setdefault(u, {})
+            k = (c, ts // 60)
+            if k not in X[u] or (tx and not X[u][k]): X[u][k] = tx
+    _IGX['x'] = {u: sorted(((k[0], k[1] * 60, tx) for k, tx in d.items()), key=lambda z: z[1]) for u, d in X.items()}
+    return _IGX['x']
+
+
+def extra_pagina(D, template, F):
+    """Põe D['ax'] (anúncios) e D['cp']/D['ci'] (posts que os leads comentaram) na página. Chaves auxiliares: _axn (nomes de anúncio fora de 'ad'),
+    _us (@ fora de 'u'), _axf = [famílias, meses] (anúncios da Meta dessas famílias, para a lista do MCP)."""
+    axn = set(x for x in (D.get('_axn') or ()) if x); us = set(str(x).lstrip('@').lower() for x in (D.get('_us') or ()) if x); axf = D.get('_axf')
+    D = {k: v for k, v in D.items() if not k.startswith('_')}
+    if template == 'template_hub.html' or not F: return D
+    so_form = template == 'template_mes.html'   # Comentários e Social selling: todos ali comentaram; o Caminho com os posts só para quem tem formulário (nf)
+    pilha = [D]
+    while pilha:
+        x = pilha.pop()
+        if isinstance(x, dict):
+            a = x.get('ad'); u = x.get('u')
+            if isinstance(a, str) and a.strip(): axn.add(a)
+            if isinstance(u, str) and u and not x.get('so') and (not so_form or x.get('nf')): us.add(u.lstrip('@').lower())   # quem só comentou (sem formulário) já mostra os comentários no card
+            pilha.extend(v for v in x.values() if isinstance(v, (dict, list)))
+        elif isinstance(x, list):
+            pilha.extend(v for v in x if isinstance(v, (dict, list)))
+    if axf:
+        try: axn.update(ax_familia(axf[0], axf[1]))
+        except Exception as e: print('aviso: anúncios da família %s (%s)' % (axf[0], e))
+    ax = {}
+    for n in sorted(axn):
+        e = ax_um(n)
+        if e: ax[n] = e
+    if ax: D['ax'] = ax
+    if template != 'template.html':   # a página de um post ainda usa a ficha antiga (sem a aba Caminho)
+        IG = _ig_idx(F); cp, cpi, ci = [], {}, {}
+        for u in us:
+            L = IG.get(u)
+            if not L: continue
+            o = []
+            for c, ts, tx in L[-10:]:
+                if c not in cpi:
+                    cpi[c] = len(cp); inf = F['info'][c]
+                    cp.append([c, inf[0], inf[1], 1 if os.path.exists(os.path.join(RAIZ, 'funil-mes', c, 'index.html')) else 0])
+                o.append([cpi[c], ts // 3600] + ([tx] if tx else []))   # hora (ts ÷ 3600): a página fica menor
+            ci[u] = o
+        if ci: D['cp'], D['ci'] = cp, ci
+    return D
 
 
 # 💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo", "quero que fique como o da Gestão de funis"): o gasto da Meta por mês (meta.py, cache
@@ -297,6 +448,14 @@ def montar(F, canal, mes, n, senha):
         if mh: r['mt'] = mh   # 💸 12/12/2026: gasto do mês no cartão da entrada
     hm = mes_hub(D, out)
     if hm: r['hm'] = hm   # 🗓️ 12/12/2026: os números do cartão, do mesmo mês do gasto
+    if canal == 'ads':   # 📣 12/12/2026 (pedido: "coloque os anúncios nos dashs"): os 3 anúncios que mais venderam no mês do cartão, para a entrada
+        try:
+            m = D['meta']['meses'][-1][0]
+            gs = [g for g in grupos if g['mes'] == m and not g['nome'].startswith('(')]
+            gs.sort(key=lambda g: (-g['c']['vend'], -g['fat'], -g['c']['mql'], -g['c']['ini']))
+            r['top'] = {'m': m, 'n': len(gs), 'L': [[g['nome'][:70], (g.get('sub') or '')[:70], (g.get('cri') or {}).get('f') or '', 1 if (g.get('cri') or {}).get('v') else 0,
+                                                     g['c']['ini'], g['c']['mql'], g['c']['marc'], g['c']['vend'], round(g['fat']), (g.get('mt') or [0])[0]] for g in gs[:3]]}
+        except Exception as e: print('aviso: anúncios da entrada (%s)' % e)
     return r
 
 
@@ -397,6 +556,7 @@ def montar_mcp(F, mes, n, senha):
                   'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
          'grupos': grupos, 'pessoas': out}
     meta_dados(D, [m for m in ms if m], 'mcp')   # 💸 12/12/2026: gasto das campanhas do MCP/SCP na Meta
+    D['_axf'] = [('mcp',), [m for m in ms if m]]   # 📣 12/12/2026: os anúncios do MCP/SCP na Meta entram na tabela (lista "Anúncios" do MCP)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-mcp', 'index.html'), senha, template='template_canal.html')
     print('MCP: %d compradores em %d meses (%d com formulário, %d MQL, %d com reunião depois da compra, %d compareceram, %d compraram: %s), %s' % (
         len(out), len(grupos), sum(1 for p in out if p.get('nf')), sum(p['e'][2] for p in out), sum(1 for p in out if p['e'][4]),
@@ -686,6 +846,7 @@ def acompanhamento(F, pessoas, senha, at):
     except Exception: pass
     D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
+    D['_axn'] = [r[18] for r in L if len(r) > 18 and r[18]]; D['_us'] = [r[1] for r in L if len(r) > 1 and r[1]]   # 📣💬 12/12/2026: anúncio e posts (extra_pagina); as linhas são listas
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
     print('Time · acompanhamento: %d reuniões, %d leads no índice, %s' % (len(D['reu']), len(L), 'atualizado' if novo else 'sem mudança'))
 

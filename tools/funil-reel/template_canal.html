@@ -260,6 +260,7 @@ h1{font-size:28px}
     <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p></div>
     <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
+  <section class="adus" id="adus" hidden aria-label="Anúncios"></section>
   <section class="sec">
     <div class="sech"><h2 id="g-tit">Por <em>anúncio</em></h2><div class="ord" id="ord"></div></div>
     <div class="grade2" id="grade"></div>
@@ -472,7 +473,7 @@ function lista(){
     if(g.rd)t.push(`<span class="t">Renda: ${esc(g.rd)}</span>`);if(g.nf>1)t.push(`<span class="t">mandou ${g.nf} vezes</span>`);
     if(g.ad&&!BIO&&(!TOD||/an[uú]ncio/i.test(g.org||'')))t.push(`<span class="t pst" style="background:rgba(143,176,224,.12);color:#9cc2ff;border-color:rgba(143,176,224,.3)" title="${esc(g.ad+(g.cmp?' · '+g.cmp:''))}">📣 ${esc(g.ad)}${g.cmp?' · '+esc(g.cmp):''}</span>`);
     if(g.at)t.push(`<span class="t">${esc(g.at)}</span>`);
-    return cardHtml({i:ix,u:g.u||'',nome:g.n,sub:cdTel((g.ct||{}).w),badges:bd,tags:t.filter(Boolean),reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:orgCard(g)})})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
+    return cardHtml({ad:g.ad||'',cmp:g.cmp||'',i:ix,u:g.u||'',nome:g.n,sub:cdTel((g.ct||{}).w),badges:bd,tags:t.filter(Boolean),reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:orgCard(g)})})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém aqui com estes filtros.</p>';
 }
 function fichaDe(g){
   if(MCP)return fichaMcp(g);
@@ -537,6 +538,22 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
     passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Iniciou o formulário','deixou nome e WhatsApp',c.ini],['comp','Formulário completo','respondeu a pesquisa até o fim',c.comp],['mql','MQL','marcou algum investimento',c.mql],['marc','Marcada','tem reunião na planilha',c.marc],['real','Com resultado','o dia da reunião chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar,c.rr?[c.apar/c.rr*100,'das reuniões que já aconteceram']:null],['pag','Entrou','pagou tudo · status Vendido',c.vend]],G0),
     nota:'Investido, impressões e cliques: campanhas de diagnóstico na Meta (sem SCP/MCP e sem distribuição), igual à chave Tráfego pago do dash; o gasto é do mês inteiro de cada mês escolhido. As visitas à página do diagnóstico, que o dash mostra entre cliques e formulário, não chegam aos painéis.'});
 }
+// 📣 12/12/2026 (pedido do gestor: "coloque os anúncios nos dashs"): a lista de anúncios (ads_ui.js, ADU) — no Todos os leads (aba Funis do Time)
+// os leads de anúncio pago do período, os que mais venderam primeiro; no MCP, os anúncios das campanhas MCP/SCP na Meta (a compra não traz o anúncio).
+// No painel Anúncios a grade de lá já é a lista: o anúncio do card (📣 Anúncio: …) e o endereço #ad=<nome> abrem o #adbox daqui.
+const adNorm=g=>({ad:g.ad,pk:g.pk||g.u,u:g.u,n:g.n,no:g.no,e:g.e,fv:g.fv,rr:g.rr,fts:g.fts,cmp:g.cmp,ref:g});
+const adK=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function adAbre(n){let nm=Gs.some(x=>x.nome===n)?n:'';if(!nm){const kn=adK(n),g=kn.length>=8&&Gs.find(x=>{const k=adK(x.nome);return k===kn||(k.length>=8&&(k.startsWith(kn)||kn.startsWith(k)))});nm=g?g.nome:''}
+  if(!nm)return false;if(S.ms.length&&!Gs.some(x=>x.nome===nm&&S.ms.includes(x.mes)))S.ms=[];S.ad=nm;
+  try{document.getElementById('ficha').hidden=true;if(!document.getElementById('lst').hidden)fechar()}catch(e){}render();scrollTo({top:0,behavior:'smooth'});return true}
+function adusPinta(){const el=document.getElementById('adus');if(!el)return;
+  const ms=S.ms.length?S.ms.slice():null,per=nomeP()||'todo o período';
+  ADU.ctx(M.canal==='ads'?{aoAbrir:adAbre}:{L:GV.filter(g=>g.ad).map(adNorm),ms,per,abre:fichaDe});
+  if(M.canal==='ads'||M.canal==='bio'||S.ad){el.hidden=true;el.innerHTML='';return}   // (BIO também é verdadeiro no MCP)
+  if(MCP){const T=D.ax||{},meta=[];Object.keys(T).forEach(n=>{if(T[n][5]!=='mcp')return;const g=ADU.gasto(n,ms);if(g&&(g[0]>=1||g[1]))meta.push([n,g[0],g[1],g[2],g[3]])});
+    el.hidden=false;ADU.lista(el,{meta,L:GV.filter(g=>g.ad).map(adNorm),ms,per,tit:'📣 Anúncios do MCP',sub:'Campanhas MCP/SCP na Meta · '+esc(per)+'. A compra não traz o anúncio: os números são os da Meta; “no painel” = compradores com este anúncio no formulário.',vazio:'Nenhum anúncio do MCP com gasto no período'+(FBV&&FBV.t&&Object.keys(FBV.t).length?'.':' (sem dados do Facebook).'),abre:fichaDe});return}
+  const L=GV.filter(g=>!g.so&&g.ad&&(Gs[g.g]||{}).fn==='pago').map(adNorm);
+  el.hidden=false;ADU.lista(el,{L,ms,per,tit:'📣 Anúncios que mais venderam',sub:'Leads de anúncio pago · '+esc(per)+' · tocar abre o funil do anúncio',link:'../funil-anuncios/',linkT:'Abrir o painel Anúncios →',abre:fichaDe,vazio:'Nenhum lead de anúncio pago no período.'})}
 function render(){
   const cr=S.ad?criDe(S.ad):null,gAd=S.ad?Gs.find(x=>x.nome===S.ad):null;
   document.getElementById('h-tit').innerHTML=S.ad?esc(S.ad):(MCP?'MCP · ':BIO?'Link na bio · ':TOD?'Todos os leads · ':'Anúncios · ')+'<em>'+esc(nomeP())+'</em>';
@@ -544,7 +561,7 @@ function render(){
   document.querySelector('.sec').hidden=!!S.ad;
   document.getElementById('h-sub').textContent='atualizado '+String(M.at||'');
   document.getElementById('fmes').innerHTML=[['',MCP||MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
-  GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);try{fbPinta(c)}catch(e){document.getElementById('fbm').innerHTML=''}grade();
+  GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);try{fbPinta(c)}catch(e){document.getElementById('fbm').innerHTML=''}grade();try{adusPinta()}catch(e){console.error('anúncios',e)}
   const nQ=nP(GV.filter(ehQuente).filter(g=>!PV.de(g))),nS=nP(GV.filter(FILA.sdr.f).filter(g=>!PV.de(g))),nN=nP(GV.filter(FILA.nap.f));
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
     document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(nP(GV.filter(FILA[k].f)))}</b><span>${d}</span></button>`).join('')}
@@ -616,5 +633,6 @@ const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.b
 window.__lvCada=lvCada;setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});
 render();
 const m=location.hash.match(/^#etapa-([a-z_]+)$/);if(m)abrir(m[1]);
+{const ha=location.hash.match(/^#ad=(.+)$/);if(ha&&M.canal==='ads'){let n='';try{n=decodeURIComponent(ha[1])}catch(e){}if(n&&!adAbre(n))ADU.abrir(n)}}   // 📣 12/12/2026: link de outro painel (card do lead, entrada) já abre o anúncio
 }
 </script>

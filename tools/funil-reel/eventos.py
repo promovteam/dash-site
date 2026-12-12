@@ -205,6 +205,10 @@ def meta_edicoes(todas, h0):
             if sem and not (g or imp): continue   # nenhum mês da captação tem dados do Facebook: o painel diz "sem dados do Facebook"
             e['mt'] = {'g': g, 'i': imp, 'c': cli, 'j': [int(j[0]), int(j[1])]}
             if sem: e['mt']['sem'] = sem
+            try:   # 📣 12/12/2026 (pedido: "coloque os anúncios nos dashs"): os anúncios da captação da edição (mesmo rateio por dias)
+                ads = MT.janela_ads(dados, ('pres',) if e['tipo'] == 'p' else ('ws',), j[0], j[1])
+                if ads: e['mt']['ads'] = ads
+            except Exception as ex: print('aviso: anúncios da edição %s (%s)' % (e.get('k'), ex))
     except Exception as ex:
         print('aviso: Eventos sem os dados do Facebook (%s)' % ex)
 
@@ -368,6 +372,7 @@ def montar(F, senha):
     ix = {x[0]: i for i, x in enumerate(edt)}
     pt = {t8: ('p:' if x.get('Programa') == 'ILD' else 'o:') + mes_ed(x.get('Workshop'), data(x.get('2º dia')) or data(x.get('1º dia'))) for t8, x in porT.items()}
     D = {'meta': {'at': hoje.strftime('%d/%m às %Hh%M'), 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'edt': edt, 'pt': {t8: ix[k] for t8, k in pt.items() if k in ix}, 'nv': len(F['vendas'])}, 'eds': eds, 'pessoas': out, 'mcp': mcp}
+    D['_axn'] = [a[0] for x in eds for a in ((x.get('mt') or {}).get('ads') or [])]   # 📣 12/12/2026: capa e campanha dos anúncios de cada edição (canal.extra_pagina)
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-eventos', 'index.html'), senha, template='template_eventos.html')
     print('Eventos: %d pessoas em %d edições, %d compradores do MCP (%d também no WLD/ILD; depois da compra: %d com reunião, %d compareceram, %d compraram), %s' % (len(out), len(eds), len(mcp), sum(1 for o in mcp if o.get('pg')),
           sum(1 for o in mcp if o.get('rr')), sum(1 for o in mcp if (o.get('rr') or {}).get('a')), sum(1 for o in mcp if (o.get('rr') or {}).get('v')), 'atualizado' if novo else 'sem mudança'))

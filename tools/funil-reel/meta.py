@@ -274,6 +274,32 @@ def janela(dados, fams, ini_ts, fim_ts):
     return [round(g, 2), int(round(imp)), int(round(cli)), falta]
 
 
+def janela_ads(dados, fams, ini_ts, fim_ts, n=40):
+    """📣 12/12/2026: o mesmo rateio de `janela`, anúncio por anúncio (somado pelo nome, como por_anuncio): [[nome, gasto, impressões, cliques, leads da Meta]],
+    os n que mais gastaram. Para a lista "Anúncios" de cada edição do Workshop."""
+    hoje = datetime.now(BRT).date()
+    d0 = datetime.fromtimestamp(ini_ts, BRT).date(); d1 = min(datetime.fromtimestamp(fim_ts, BRT).date() - timedelta(days=1), hoje)
+    T = {}
+    if d1 < d0: return []
+    a, mo = d0.year, d0.month
+    while (a, mo) <= (d1.year, d1.month):
+        m = '%04d-%02d' % (a, mo)
+        p = datetime(a, mo, 1).date(); u = min((datetime(a + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)).date(), hoje)
+        dias = (min(d1, u) - max(d0, p)).days + 1
+        if dias > 0 and m in dados:
+            f = dias / ((u - p).days + 1)
+            for x in dados[m]:
+                if fam(x) not in fams: continue
+                k = chave(x['anuncio'])
+                if not k: continue
+                t = T.setdefault(k, [x['anuncio'], 0.0, 0.0, 0.0, 0.0])
+                t[1] += x['gasto'] * f; t[2] += x['impressoes'] * f; t[3] += x['cliques'] * f; t[4] += x['leadsMeta'] * f
+        a, mo = (a + 1, 1) if mo == 12 else (a, mo + 1)
+    L = [[t[0], round(t[1], 2), int(round(t[2])), int(round(t[3])), int(round(t[4]))] for t in T.values() if t[1] >= 1 or t[2] >= 1]
+    L.sort(key=lambda t: -t[1])
+    return L[:n]
+
+
 def resumo_build():
     """Para o painel: quando o cache foi lido e se o robô estava bloqueado nesta rodada."""
     return {'bloq': 1 if _EST['bloq'] else 0}
