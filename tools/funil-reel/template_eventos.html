@@ -304,7 +304,7 @@ html.notime #nav{display:none!important}html.notime .hero{display:none!important
   </header>
   <section class="fbm" id="fbm" aria-label="Investimento no Facebook"></section>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><p class="dica">Cada pessoa conta uma vez. Toque numa camada para ver quem é.</p></div>
+    <div><div class="fig" id="fig"></div><p class="dica">Cada pessoa conta uma vez. Toque numa camada para ver quem é.</p><div id="evo-w"></div></div>
     <div><div class="filas" id="filas"></div></div>
   </section>
   <section class="adus" id="adus" aria-label="Anúncios da captação"></section>
@@ -613,6 +613,24 @@ function funil(c){   // 10/12/2026: funil completo (funilRico, cópia no fim do 
     cam.unshift({k:'imp',rot:'Impressões',n:z.i,mt:1,desc:'vezes que os anúncios apareceram',cst:z.g&&z.i?z.g/z.i:null},{k:'cli',rot:'Cliques',n:z.c,mt:1,desc:'todos os cliques nos anúncios do evento',cst:z.g&&z.c?z.g/z.c:null});}
   funilRico('fig',cam,{titulo:'Funil do evento'});
 }
+// 📈 12/12/2026 (aprovado pelo gestor): "Evolução de cada etapa por edição" embaixo do funil (evoPinta em card_lead.js). No Workshop cada mês tem uma edição
+// de cada série (on-line, on-line de sábado, presencial): uma tabela por série das edições escolhidas, com as 6 últimas edições até a deste mês. Cada coluna =
+// a MESMA conta do funil (conta() das pessoas daquela edição; Impressões/Cliques da captação dela). Etapa que a edição não tem (presença, aplicação) = —.
+function evoEv(){const w=document.getElementById('evo-w');if(!w)return;const h=new Date(),hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');
+  const ser=e=>e.tipo+'|'+(/s[áa]bado/i.test(e.k)?'sab':''),nomeS={'o|':'💻 Workshop on-line','o|sab':'💻 Workshop de sábado','p|':'🏛️ Presencial (ILD)','p|sab':'🏛️ Presencial de sábado'};
+  const mesDe=e=>{const d=new Date((e.d1t||e.ts||0)*1000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+  const SS=[...new Set(edsSel().filter(k=>ED[k]).map(k=>ser(ED[k])))].sort();
+  const os=evoMemo('ev|'+SS.join(','),60000,()=>SS.map(sk=>{const t1=e=>e.d1t||e.ts||0,E=EDS.filter(e=>ser(e)===sk&&t1(e)&&mesDe(e)<=hj).sort((a,b)=>t1(a)-t1(b)).slice(-6);if(E.length<2)return null;
+    const cols=E.map(e=>({k:e.k,rot:e.k.slice(2).replace(/\s*s[áa]bado/i,''),hoje:mesDe(e)===hj,sub:e.fut?'em breve':''})).map(c=>c.hoje&&ED[c.k].fut?Object.assign(c,{hoje:false}):c);
+    const cs=E.map(e=>conta(G.filter(g=>g.ed===e.k)));
+    const ps=[['pag',NOME.pag,()=>true],['pd1','Presentes',c=>c.pdOk],['apl',NOME.apl,c=>!semApl(c)],['apg',NOME.apg,c=>!semApl(c)],['marc',NOME.marc],['real',NOME.real],['apar',NOME.apar],['vend',NOME.vend]]
+      .map(([k,rot,ok])=>({k,rot,v:cs.map(c=>!ok||ok(c)?c[k]:null)})).filter(x=>x.v.some(v=>v!=null));
+    const fb=E.map(e=>e.mt&&!(e.mt.sem||[]).length&&(e.mt.i||e.mt.c)?e.mt:null);
+    if(fb.some(Boolean))ps.unshift({k:'imp',rot:'Impressões',mt:1,v:fb.map(z=>z?z.i:null)},{k:'cli',rot:'Cliques',mt:1,v:fb.map(z=>z?z.c:null)});
+    return {id:'ev-'+sk,cols,passos:ps,tit:'Evolução de cada etapa por edição · '+(nomeS[sk]||'Workshop'),sub:'As mesmas etapas do funil acima, edição a edição (uma por mês), nas 6 últimas edições desta série. A escolha de edição do funil não muda esta tabela.',
+      nota:'— = a edição não tem essa etapa (presença ou aplicação) ou não tem dados do Facebook da captação inteira.'}}).filter(Boolean));
+  const ids=os.map(o=>o.id).join('|');if(w.__ids!==ids){w.innerHTML=os.map(o=>`<section data-evs="${esc(o.id)}"></section>`).join('');w.__ids=ids}
+  os.forEach(o=>evoPinta(w.querySelector(`[data-evs="${CSS.escape(o.id)}"]`),o))}
 // os números do Facebook das edições escolhidas (os mesmos do bloco 💸); null = sem dados: o funil começa nos inscritos, como antes
 function fbZ(){if(typeof MTA==='undefined')return null;const ks=edsSel().filter(k=>ED[k]),com=ks.filter(k=>ED[k].mt);if(!com.length)return null;
   if(com.length<ks.length||com.some(k=>(ED[k].mt.sem||[]).length))return null;   // 12/12/2026 (auditoria, item 2): falta gasto de parte da captação: funil sem "R$ X cada"
@@ -667,7 +685,7 @@ function render(){
   document.getElementById('kpis').innerHTML=k(fmt(c.pag),'inscritos (pagaram até o evento)','pag')+(c.pdOk?k(fmt(c.pd1),c.pdUm?'presentes':'presentes no 1º dia')+(c.pdUm?'':k(fmt(c.pd2),'no dia do pitch')):'')+(semApl(c)?'':k(fmt(c.apl),'fizeram aplicação','apl')+k(fmt(c.apg),'pagaram aplicação','apg'))+k(fmt(c.marc),'marcada','marc')+k(fmt(c.vend),'entraram','vend')+k(brl(c.fat),'faturamento')+(MCP.length?`<button type="button" class="kpi mck" data-mck="1" title="Ver os compradores do MCP"><b>${fmt(MCP.length)}</b><span>🛒 compraram o MCP</span></button>`:'')+(nota.length?`<p class="kpi-n" style="flex-basis:100%;width:100%;grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.4;color:var(--text2);text-align:center">Na lista do evento, pessoa por pessoa: ${nota.join(' · ')}. Os filtros do quadro usam a lista.</p>`:'');   // 11/12/2026: o MCP fica fora das edições (não muda os números acima)
   const top=c.ins||1;
   try{fbPinta(c)}catch(e){const f=document.getElementById('fbm');if(f)f.innerHTML=''}
-  funil(c);try{adusPinta()}catch(e){console.error('anúncios',e)}kanban();ninguem();mcpLista();mcpQuadro();
+  funil(c);try{evoEv()}catch(e){console.error('evolução',e)}try{adusPinta()}catch(e){console.error('anúncios',e)}kanban();ninguem();mcpLista();mcpQuadro();
   document.getElementById('filas').innerHTML=Object.entries(FILA).map(([key,f])=>{const n=GV.filter(f.f).length,ab=GV.filter(g=>f.f(g)&&!PV.de(g)).length;return `<button type="button" class="fila${key==='qnt'?' hot':key==='nap'||key==='ncp'?' ss':''}" data-fila="${key}"><b>${f.t} · ${fmt(n)}</b><span>${f.d.charAt(0).toUpperCase()+f.d.slice(1)}. ${fmt(ab)} ainda sem abordagem.</span></button>`}).join('');
   const sel=new Set(S.eds);
   document.getElementById('grade').innerHTML=edsVis().map(e=>{const L=G.filter(g=>g.ed===e.k),x=conta(L);return `<button type="button" class="gc${sel.has(e.k)?' sel':''}" data-gk="${e.k}"><span class="tp2 ${e.tipo}">${e.tipo==='p'?'🏛️ Presencial':'💻 Online'}${e.fut?' · em breve':''}</span><h4>${esc(e.r)}</h4><small>${esc(e.d1)}</small>
@@ -873,6 +891,8 @@ async function evVivo(){if(EV.busy||document.hidden||window.__pvPausa)return;EV.
     if(!fi.hidden&&EV.fg&&mud.has(EV.fg)){const f=fi.querySelector('.fcx'),y=f?f.scrollTop:0;ficha(EV.fg);const f2=fi.querySelector('.fcx');if(f2)f2.scrollTop=y}
   }catch(e){console.error('evVivo',e)}finally{EV.busy=0}}
 if(M.edt&&M.pt){setTimeout(evVivo,5000);setInterval(evVivo,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(EV.tent||0)>60000)evVivo()})}   // sem edt/pt (dados de um build antigo) não liga: zeraria as reuniões
+// 🎬 12/12/2026: a janela do post (ADU.post em ads_ui.js): os leads da lista que comentaram no post ou vieram dele
+try{ADU.pctx({L:()=>G.map(g=>({u:g.u,n:g.n,no:g.fx,e:[],ref:g})),abre:ficha})}catch(e){}
 render();
 }
 </script>

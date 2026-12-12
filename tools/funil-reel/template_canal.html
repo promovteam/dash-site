@@ -257,7 +257,7 @@ h1{font-size:28px}
   </header>
   <section class="fbm" id="fbm" aria-label="Investimento no Facebook"></section>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p></div>
+    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p><section id="evo" hidden aria-label="Evolução de cada etapa por mês"></section></div>
     <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
   <section class="adus" id="adus" hidden aria-label="Anúncios"></section>
@@ -363,8 +363,35 @@ function funil(c){   // 10/12/2026: funil completo (funilRico em card_lead.js)
   if(z){cam.forEach(x=>{if(z.g&&x.n)x.cst=z.g/x.n});
     cam.unshift({k:'imp',rot:'Impressões',n:z.i,mt:1,desc:'vezes que os anúncios apareceram',cst:z.g&&z.i?z.g/z.i:null},{k:'cli',rot:'Cliques',n:z.c,mt:1,desc:'todos os cliques nos anúncios',cst:z.g&&z.c?z.g/z.c:null});
     if(z.i&&z.c&&z.c<=z.i)cam[1].prev=z.i;}
+  // 📸 12/12/2026 (aprovado pelo gestor): no Link na bio o funil começa no Instagram: Visualizações → Visitas ao perfil (→ Cliques no link da bio, quando
+  // o Instagram mediu quase todos os posts) → Iniciou o formulário (bio). Soma dos posts publicados no período (planilha do dash: Conteudo hoje / Conteudo por dia /
+  // Bio por dia, D.ig do build). Números da Meta/Instagram: sem lista, sem clique (mt), número compacto. Período com mês sem os números: começa no formulário.
+  if(M.canal==='bio'){const ig=igZ(fbMeses());if(ig)cam.unshift(...igCam(ig))}
   funilRico('fig',cam,{titulo:'Funil'});
 }
+// 📸 os números do Instagram dos posts publicados nos meses ms (D.ig[mês] = [visualizações, visitas ao perfil, cliques na bio, posts com visualizações,
+// posts publicados, posts com cliques na bio, posts com visitas ao perfil]). null quando algum mês tem menos de 90% dos posts medidos.
+function igZ(ms){const I=D.ig;if(!I||!ms.length)return null;const z={v:0,pf:0,bio:0,nv:0,np:0,nb:0,npf:0};
+  for(const m of ms){const r=I[m];if(!r||!r[4]||r[3]<r[4]*.9)return null;z.v+=r[0];z.pf+=r[1];z.bio+=r[2]||0;z.nv+=r[3];z.np+=r[4];z.nb+=r[5]||0;z.npf+=r[6]||0}
+  z.temBio=z.nb>=z.np*.9&&z.bio>0;return z}
+function igCam(z){const c=[{k:'igv',rot:'Visualizações',n:z.v,mt:1,desc:'dos '+z.np+' posts publicados no período (Instagram)'}];
+  if(z.pf)c.push({k:'igp',rot:'Visitas ao perfil',n:z.pf,mt:1,desc:z.npf<z.nv?'medidas em '+z.npf+' dos '+z.nv+' posts (nos Reels o Instagram não informa)':'vindas desses posts'});
+  if(z.temBio)c.push({k:'igb',rot:'Cliques no link da bio',n:z.bio,mt:1,desc:'medidos pelo Instagram'});
+  for(let i=1;i<c.length;i++)c[i].prev=c[i-1].n;return c}
+// 📈 12/12/2026 (aprovado pelo gestor): "Evolução de cada etapa por mês" embaixo do funil (evoPinta em card_lead.js). Cada mês = a MESMA conta do funil
+// (conta() das pessoas daquele mês, com o anúncio/origem aberto, e o Facebook/Instagram daquele mês), nos últimos 6 meses do painel.
+function evoCanal(){const el=document.getElementById('evo');if(!el)return;
+  const C=evoMeses(6,MS.length?MS[MS.length-1][0]:undefined).filter(c=>MS.some(m=>m[0]===c.k));if(!C.length){el.hidden=true;return}
+  const o=evoMemo('canal|'+S.ad,60000,()=>{const ks=TOD?['tod','ini','comp','mql','marc','real','apar','vend']:['ini','comp','mql','marc','real','apar','vend'];
+    const cs=C.map(c=>{const x=conta(G.filter(g=>Gs[g.g].mes===c.k&&(!S.ad||Gs[g.g].nome===S.ad)));x.real=x.rr;return x});
+    const passos=ks.map(k=>({k,rot:NOME[k],v:cs.map(x=>x[k])}));
+    if(FBV&&(M.canal==='ads'||MCP)){const fb=C.map(c=>{if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&x.mes===c.k).map(x=>x.mt));return t?{i:t[1],c:t[2]}:null}const z=MTA.soma(FBV,[c.k],FBV.f);return z.com&&(z.i||z.c)?z:null});
+      if(fb.some(Boolean))passos.unshift({k:'imp',rot:'Impressões',mt:1,v:fb.map(z=>z?z.i:null)},{k:'cli',rot:'Cliques',mt:1,v:fb.map(z=>z?z.c:null)})}
+    if(M.canal==='bio'){const ig=C.map(c=>igZ([c.k]));if(ig.some(Boolean)){const add=[{k:'igv',rot:'Visualizações',mt:1,v:ig.map(z=>z?z.v:null)},{k:'igp',rot:'Visitas ao perfil',mt:1,v:ig.map(z=>z&&z.pf?z.pf:null)}];
+      if(ig.some(z=>z&&z.temBio))add.push({k:'igb',rot:'Cliques no link da bio',mt:1,v:ig.map(z=>z&&z.temBio?z.bio:null)});passos.unshift(...add)}}
+    return {id:'canal',cols:C,passos,sub:(S.ad?(TOD?'Origem aberta: ':'Anúncio aberto: ')+esc(S.ad)+'. ':'')+'As mesmas etapas do funil acima, mês a mês'+(MCP?' (pelo mês da compra)':'')+'. A escolha de mês do funil não muda esta tabela.',
+      nota:(passos.some(x=>x.mt)?'— = sem dados do '+(M.canal==='bio'?'Instagram':'Facebook')+' naquele mês. ':'')+'Reuniões e vendas pela data da reunião, como no funil.'}});
+  evoPinta(el,o)}
 // os números do Facebook que entram no funil (os mesmos do bloco 💸): só Anúncios e MCP, só com dados no período; null = funil começa no formulário, como antes
 function fbZ(){if(!FBV||!(M.canal==='ads'||MCP))return null;const ms=fbMeses(),z=MTA.soma(FBV,ms,FBV.f);if(!z.com)return null;
   if(z.sem.length&&!(S.ad&&M.canal==='ads'))return null;   // 12/12/2026 (auditoria, item 2): período com meses sem dados do Facebook: o funil começa no formulário, sem "R$ X cada"
@@ -561,7 +588,7 @@ function render(){
   document.querySelector('.sec').hidden=!!S.ad;
   document.getElementById('h-sub').textContent='atualizado '+String(M.at||'');
   document.getElementById('fmes').innerHTML=[['',MCP||MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
-  GV=G.filter(vis);const c=conta(GV);funil(c);topo(c);try{fbPinta(c)}catch(e){document.getElementById('fbm').innerHTML=''}grade();try{adusPinta()}catch(e){console.error('anúncios',e)}
+  GV=G.filter(vis);const c=conta(GV);funil(c);try{evoCanal()}catch(e){console.error('evolução',e)}topo(c);try{fbPinta(c)}catch(e){document.getElementById('fbm').innerHTML=''}grade();try{adusPinta()}catch(e){console.error('anúncios',e)}
   const nQ=nP(GV.filter(ehQuente).filter(g=>!PV.de(g))),nS=nP(GV.filter(FILA.sdr.f).filter(g=>!PV.de(g))),nN=nP(GV.filter(FILA.nap.f));
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário ou comentário no Instagram.'],['s_ig','📸 Somente no Instagram','Comentaram ou pediram a análise e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
     document.getElementById('filas').innerHTML=sg.map(([k,t,d])=>`<button type="button" class="fila${k==='quente'?' hot':k==='s_ig'?' ss':''}" data-fila="${k}"><b>${t} · ${fmt(nP(GV.filter(FILA[k].f)))}</b><span>${d}</span></button>`).join('')}
@@ -631,6 +658,8 @@ const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.b
     else document.getElementById('nota').textContent=lvNota()+document.getElementById('nota').textContent.replace(/^Atualizado em .*?\. /,'')}
   catch(e){console.error('reuniões ao vivo',e)}finally{LV.busy=0}};
 window.__lvCada=lvCada;setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});
+// 🎬 12/12/2026: a janela do post (ADU.post em ads_ui.js) mostra os leads desta página que comentaram no post ou vieram dele
+try{ADU.pctx({L:()=>G.map(adNorm),abre:fichaDe})}catch(e){}
 render();
 const m=location.hash.match(/^#etapa-([a-z_]+)$/);if(m)abrir(m[1]);
 {const ha=location.hash.match(/^#ad=(.+)$/);if(ha&&M.canal==='ads'){let n='';try{n=decodeURIComponent(ha[1])}catch(e){}if(n&&!adAbre(n))ADU.abrir(n)}}   // 📣 12/12/2026: link de outro painel (card do lead, entrada) já abre o anúncio

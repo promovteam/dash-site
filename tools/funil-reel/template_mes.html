@@ -223,7 +223,7 @@ h1{font-size:28px}
     <div class="kpis" id="kpis"></div>
   </header>
   <section class="hero">
-    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p></div>
+    <div><div class="fig" id="fig"></div><div class="fonte" id="fmes" style="margin-top:6px"></div><p class="dica">Toque em mais de um mês para somar. Cada pessoa conta uma vez no período; toque numa camada para ver quem é.</p><section id="evo" hidden aria-label="Evolução de cada etapa por mês"></section></div>
     <div><div class="filas" id="filas"></div><div class="cards" id="cards"></div></div>
   </section>
   <section class="sec">
@@ -309,8 +309,25 @@ const conta=L=>{const c={};ET.forEach(k=>c[k]=0);L.forEach(g=>ET.forEach((k,i)=>
 let GV=[];
 function funil(c,cam0,alvo){   // 10/12/2026: funil completo (funilRico em card_lead.js)
   const cam=(cam0||['com','pal','ini','comp','mql','marc','real','apar','vend'].map(k=>({k,rot:NOME[k],n:c[k]}))).map(x=>Object.assign({co:CORES[x.k]},x,{rot:x.rot&&x.rot.length>4&&x.rot===x.rot.toUpperCase()?x.rot.charAt(0)+x.rot.slice(1).toLowerCase():x.rot}));
+  // 📸 12/12/2026 (aprovado pelo gestor): nos Comentários o funil começa em Visualizações (soma dos posts publicados no período, do Instagram; sem lista,
+  // número compacto) → Comentaram → … Período com mês sem os números de quase todos os posts: começa em Comentaram, como antes.
+  if(!SSM&&!cam0&&(alvo||'fig')==='fig'){const z=igZ(S.ms.length?S.ms:MS.map(x=>x[0]));if(z)cam.unshift({k:'igv',rot:'Visualizações',n:z.v,mt:1,desc:'dos '+z.np+' posts publicados no período (Instagram)'})}
   funilRico(alvo||'fig',cam,{titulo:'Funil'});
 }
+function igZ(ms){const I=D.ig;if(!I||!ms.length)return null;const z={v:0,nv:0,np:0};for(const m of ms){const r=I[m];if(!r||!r[4]||r[3]<r[4]*.9)return null;z.v+=r[0];z.nv+=r[3];z.np+=r[4]}return z.v?z:null}
+// 📈 12/12/2026 (aprovado pelo gestor): "Evolução de cada etapa por mês" embaixo do funil (evoPinta em card_lead.js). Cada mês = as pessoas daquele mês
+// (pessoas() com só aquele mês) e a MESMA conta do funil (Comentários: conta(); Social selling: as filas do funil do direct), nos últimos 6 meses.
+function evoMes(){const el=document.getElementById('evo');if(!el)return;
+  const C=evoMeses(6,MS.length?MS[MS.length-1][0]:undefined).filter(c=>MS.some(m=>m[0]===c.k));if(!C.length){el.hidden=true;return}
+  const o=evoMemo('mes',SSM?30000:60000,()=>{const ms0=S.ms,cs=[];try{C.forEach(c=>{S.ms=[c.k];const L=pessoas(),x=conta(L);
+      if(SSM){const n=k=>L.filter(FILA[k].f).length;x.ss_nf=n('ss_nf');x.ss_ab=n('ss_ab');x.ss_resp=n('ss_resp');x.ss_nreu=n('ss_nreu');x.ss_napar=n('ss_napar');x.ss_nvend=n('ss_nvend')}cs.push(x)})}finally{S.ms=ms0}
+    const st=SSM?[['pal','Comentaram a palavra'],['ss_nf','Sem formulário completo'],['ss_ab','Abordados no direct'],['ss_resp','Responderam'],['ss_nreu','Marcaram reunião'],['ss_napar','Compareceram'],['ss_nvend','Compraram']]
+      :['com','pal','ini','comp','mql','marc','real','apar','vend'].map(k=>[k,NOME[k]]);
+    const passos=st.map(([k,rot])=>({k,rot,v:cs.map(x=>x[k])}));
+    if(!SSM){const ig=C.map(c=>igZ([c.k]));if(ig.some(Boolean))passos.unshift({k:'igv',rot:'Visualizações',mt:1,v:ig.map(z=>z?z.v:null)})}
+    return {id:'mes',cols:C,passos,sub:'As mesmas etapas do funil acima, mês a mês (cada mês: quem comentou nos posts daquele mês). A escolha de mês do funil não muda esta tabela.',
+      nota:(SSM?'':'Visualizações: soma dos posts publicados no mês (Instagram); — = sem os números de quase todos os posts daquele mês. ')+'Reuniões e vendas como no funil.'}});
+  evoPinta(el,o)}
 function topo(c){
   const PV=P.filter((p,i)=>vis(i)),nr=PV.filter(p=>p.tipo==='VIDEO').length,nc=PV.filter(p=>p.tipo==='CAROUSEL_ALBUM').length,cur=PV.reduce((a,p)=>a+p.cur,0),com=PV.reduce((a,p)=>a+p.coment,0);
   const k=(b,s,e)=>`<${e?'button type="button" data-e="'+e+'"':'div'} class="kpi"><b>${b}</b><span>${s}</span></${e?'button':'div'}>`;
@@ -456,7 +473,7 @@ function render(){
   document.getElementById('h-tit').innerHTML='Comentários · <em>'+esc(nomeP())+'</em>';
   document.getElementById('h-sub').textContent=P.filter((p,i)=>vis(i)).length+' posts · atualizado '+String(M.at||'');
   document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
-  GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();
+  GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();setTimeout(()=>{try{evoMes()}catch(e){console.error('evolução',e)}},0);
   if(!SSM){   // ⚡ 10/12/2026: no Social selling essas filas não aparecem (eram contadas e jogadas fora)
   const nS=GV.filter(FILA.sdr.f).filter(g=>!PV.de(g)).length,nSS=GV.filter(FILA.ss.f).filter(g=>!PV.de(g)).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!PV.de(g)).length;
   const nQ=GV.filter(ehQuente).filter(g=>!PV.de(g)).length;
@@ -549,6 +566,9 @@ const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.b
       const fi=document.getElementById('ficha');if(fi&&!fi.hidden&&fb){const w=GV.find(x=>Object.getPrototypeOf(x)===fb);if(w)fichaDe(w)}}}
   catch(e){console.error('reuniões ao vivo',e)}finally{LV.busy=0}};
 window.__lvCada=lvCada;setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});
+// 🎬 12/12/2026: a janela do post (ADU.post em ads_ui.js): os leads do post = quem comentou nele (g.p), com as etapas de cada um naquele post
+try{ADU.pctx({de:c=>{const i=P.findIndex(p=>p.cod===c);if(i<0)return [];const out=[];for(const g of G){const pb=g.p.find(([j])=>j===i);if(!pb)continue;const b=pb[1],e=[2,3,4,5,6,7,8].map(k=>(b>>k)&1);
+  out.push({u:g.u,n:g.n,no:g.no||g.fx,e,fv:e[6]&&g.rv?g.rv.vl||0:0,ref:Object.assign(Object.create(g),{e:ET.map((k,j)=>(b>>j)&1),ps:[i]})})}return out},abre:fichaDe})}catch(e){}
 render();
 const m=location.hash.match(/^#etapa-([a-z]+)$/);if(m)abrir(m[1]);
 window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô

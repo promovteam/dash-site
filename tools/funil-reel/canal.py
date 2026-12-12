@@ -205,12 +205,68 @@ def _ig_idx(F):
     return _IGX['x']
 
 
+_IGM = {}
+def ig_numeros(F):
+    """📸 12/12/2026: números do Instagram de cada post, como o dash (index.html, guardarNumeros/igmHtml): a leitura mais nova de cada post nas abas
+    "Conteudo hoje" (40 posts mais novos: visualizações, alcance, visitas ao perfil), "Conteudo por dia" (visualizações e visitas ao perfil, dia a dia) e
+    "Bio por dia" (cliques no link da bio). Devolve ({código: [visualizações, visitas ao perfil ou None, cliques na bio ou None, alcance ou None]},
+    {mês: [visualizações, visitas ao perfil, cliques na bio, posts com visualizações, posts publicados, posts com cliques na bio, posts com visitas ao perfil]}),
+    pelo mês de publicação (aba IG Posts). Sem a planilha: ({}, {})."""
+    if 'x' in _IGM: return _IGM['x']
+    num = {}
+    def dt(v):   # data e hora da leitura como texto que ordena (AAAA-MM-DD HH:MM)
+        v = str(v or '').strip(); m = re.match(r'(\d{4})-(\d{2})-(\d{2})', v)
+        if m: return '%s-%s-%s %s' % (m[1], m[2], m[3], v[10:].strip())
+        m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})', v)
+        if m: return '%s-%02d-%02d %s' % (m[3], int(m[2]), int(m[1]), v[len(m[0]):].strip().rjust(5, '0'))
+        return ''
+    def n(v):
+        v = str(v or '').strip().replace('.', '').replace(',', '.')
+        try: return int(float(v)) if v else None
+        except Exception: return None
+    def poe(c, quando, vw=None, pf=None, bio=None, al=None):
+        o = num.setdefault(c, {})
+        for k, v in (('vw', vw), ('pf', pf), ('bio', bio), ('al', al)):
+            if v is None: continue
+            if k not in o or quando >= o[k][0]: o[k] = (quando, v)
+    for nome, cq, campos in (('Conteudo por dia', 'Data', (('vw', 'Visualizacoes'), ('pf', 'Visitas ao perfil'))),
+                             ('Conteudo hoje', 'Conferido em', (('vw', 'Visualizacoes'), ('pf', 'Visitas ao perfil'), ('al', 'Alcance'))),
+                             ('Bio por dia', 'Quando', (('bio', 'Cliques na bio'),))):
+        try: L = B.aba(nome, 'Data' if nome == 'Conteudo por dia' else 'ID do post' if nome == 'Conteudo hoje' else 'Quando') or []
+        except Exception as e:
+            print('aviso: aba %s do Instagram fora (%s)' % (nome, e)); L = []
+        for r in L:
+            c = B.cod_post(r.get('Link'))
+            if not c: continue
+            q = dt(r.get(cq))
+            poe(c, q, **{k: n(r.get(col)) for k, col in campos})
+    out = {c: [o.get('vw', (0, None))[1], o.get('pf', (0, None))[1], o.get('bio', (0, None))[1], o.get('al', (0, None))[1]] for c, o in num.items()}
+    mes = {}
+    for c, inf in (F.get('info') or {}).items():
+        if not inf[2]: continue
+        m = datetime.fromtimestamp(inf[2], B.BRT).strftime('%Y-%m'); r = mes.setdefault(m, [0, 0, 0, 0, 0, 0, 0]); r[4] += 1
+        x = out.get(c)
+        if not x: continue
+        if x[0] is not None: r[0] += x[0]; r[3] += 1
+        if x[1] is not None: r[1] += x[1]; r[6] += 1
+        if x[2] is not None: r[2] += x[2]; r[5] += 1
+    _IGM['x'] = (out, mes)
+    print('Instagram: números de %d posts (%s)' % (len(out), ', '.join('%s %d/%d' % (m, mes[m][3], mes[m][4]) for m in sorted(mes)[-4:])))
+    return _IGM['x']
+
+
 def extra_pagina(D, template, F):
     """Põe D['ax'] (anúncios) e D['cp']/D['ci'] (posts que os leads comentaram) na página. Chaves auxiliares: _axn (nomes de anúncio fora de 'ad'),
     _us (@ fora de 'u'), _axf = [famílias, meses] (anúncios da Meta dessas famílias, para a lista do MCP)."""
     axn = set(x for x in (D.get('_axn') or ()) if x); us = set(str(x).lstrip('@').lower() for x in (D.get('_us') or ()) if x); axf = D.get('_axf')
     D = {k: v for k, v in D.items() if not k.startswith('_')}
     if template == 'template_hub.html' or not F: return D
+    try:   # 📸 12/12/2026: números do Instagram por mês (funil do Link na bio e dos Comentários) e de cada post (janela do post)
+        canal_ = (D.get('meta') or {}).get('canal')
+        if template == 'template_mes.html' or (template == 'template_canal.html' and canal_ == 'bio'):
+            out, mes = ig_numeros(F)
+            if mes: D['ig'] = mes
+    except Exception as e: print('aviso: números do Instagram fora (%s)' % e)
     so_form = template == 'template_mes.html'   # Comentários e Social selling: todos ali comentaram; o Caminho com os posts só para quem tem formulário (nf)
     pilha = [D]
     while pilha:
@@ -243,6 +299,26 @@ def extra_pagina(D, template, F):
                 o.append([cpi[c], ts // 3600] + ([tx] if tx else []))   # hora (ts ÷ 3600): a página fica menor
             ci[u] = o
         if ci: D['cp'], D['ci'] = cp, ci
+        try:   # 🎬 12/12/2026 (pedido do gestor: "Os posts devem abrir dentro do dash"): os posts que aparecem na página (Caminho, "veio do…", grade dos
+            # Comentários) com tipo, data, começo da legenda e os números do Instagram, para a janela do post (ADU.post em ads_ui.js).
+            # D.pp = {código: [tipo, dd/mm/aaaa, legenda até 160, visualizações, visitas ao perfil, cliques na bio, tem página do post]}
+            cods = set(x[0] for x in D.get('cp') or [])
+            cods.update(v[0] for v in (D.get('pst') or {}).values() if v)
+            cods.update(x.get('cod') for x in (D.get('posts') or []) if isinstance(x, dict) and x.get('cod'))
+            if cods:
+                num, _ = ig_numeros(F)
+                leg = _IGM.get('leg')
+                if leg is None:
+                    leg = _IGM['leg'] = {B.cod_post(p.get('Post')): re.sub(r'\s+', ' ', str(p.get('Legenda') or '')).strip()[:160] for p in F.get('posts', [])}
+                pp = {}
+                for c in cods:
+                    inf = F['info'].get(c)
+                    if not inf: continue
+                    x = num.get(c) or [None, None, None, None]
+                    d = datetime.fromtimestamp(inf[2], B.BRT).strftime('%d/%m/%Y') if inf[2] else inf[1]
+                    pp[c] = [inf[0], d, leg.get(c, ''), x[0], x[1], x[2], 1 if os.path.exists(os.path.join(RAIZ, 'funil-mes', c, 'index.html')) else 0]
+                if pp: D['pp'] = pp
+        except Exception as e: print('aviso: posts da página para a janela do post (%s)' % e)
     return D
 
 
