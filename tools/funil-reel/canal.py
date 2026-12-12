@@ -167,7 +167,8 @@ def ax_um(nome):
         c = cri_de(nome, CRI) or {}
         inf = INF.get(k) if k else None
         if ms or c.get('f') or c.get('l'):
-            r = [(inf[1] if inf else '')[:80], c.get('f') or '', 1 if c.get('v') else 0, c.get('l') or '', ms, inf[3] if inf else '']
+            r = [(inf[1] if inf else '')[:80], c.get('f') or '', 1 if c.get('v') else 0, c.get('l') or '', ms, inf[3] if inf else '',
+                 (c.get('pg') or '') + '|' + (c.get('vd') or '') + '|' + (c.get('ps') or '') if c.get('pg') else '']   # 🎬 12/12/2026: página|vídeo|post para tocar o criativo dentro do painel (player do Facebook)
     except Exception as e:
         print('aviso: anúncio %s fora da tabela (%s)' % (nome[:40], e))
     _AXM[nome] = r

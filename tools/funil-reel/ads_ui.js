@@ -30,6 +30,7 @@ var ADU = (function() {
     if (document.getElementById('adu-css')) return; var s = document.createElement('style'); s.id = 'adu-css'; s.textContent = [
       '.adu-cv{position:relative;display:block;overflow:hidden;background:linear-gradient(135deg,var(--sf,#1A211E),var(--bg,#111513));flex:none}',
       '.adu-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}',
+      '.adu-vid{margin:10px 0;border-radius:12px;overflow:hidden;background:#000;display:flex;justify-content:center}.adu-vid iframe{width:100%;max-width:500px;aspect-ratio:9/16;max-height:72vh;border:0;display:block}.adu-play{font:700 13px/1 Inter,sans-serif;padding:9px 14px;border-radius:10px;border:0;background:#FFB547;color:#1A1206;cursor:pointer;margin-right:8px}',
       '.cd-ad .adu-pcv .adu-emb{transform:translate(-50%,-7px) scale(.123)}.cd-ad .adu-pcv .adu-pt{display:none}.pf-ad .cd-ad .adu-cv{width:64px;height:64px;border-radius:10px}.pf-ad .cd-ad .adu-pcv .adu-emb{transform:translate(-50%,-11px) scale(.197)}',
       '.adu-pcv .adu-emb{position:absolute;top:0;left:50%;width:326px;height:760px;border:0;pointer-events:none;transform-origin:top center;transform:translate(-50%,-54px) scale(.62);background:transparent}.adu-pcv .adu-pt{z-index:1}',
       '.adu-ph{position:absolute;inset:0;display:grid;place-items:center}.adu-ph i{font:800 13px/1 Inter,sans-serif;font-style:normal;color:var(--tx,#ECEFEA);opacity:.8}',
@@ -178,6 +179,9 @@ var ADU = (function() {
   // lista de anúncios. o = {L: leads normalizados, ms: meses do período (null = tudo), tit, sub, per (texto do período), meta: [[nome, gasto, imp, cliques, leads Meta]]
   //   (só Meta: MCP e Workshop, onde a compra/inscrição não traz o anúncio), abre(lead) (abre a ficha), aoAbrir(nome) (painel Anúncios), link (ver todos em Anúncios), chips,
 //   semGasto (Pré-venda: períodos curtos como "hoje", onde o gasto do mês dividido pelos leads do dia daria um custo errado)}
+  var NAEV = /funil-eventos\//.test(location.pathname);
+  function ehEv(n) { var e = ax(n), f = e && e[5]; if (f) return f === 'ws' || f === 'pres'; return /\b(wld|ild)\b|wld_|ild_|_wld|_ild|workshop|imers/i.test(String(n || '')); }
+  function famOk(n) { return NAEV ? ehEv(n) : !ehEv(n); }
   function lista(el, o) {
     if (typeof el === 'string') el = document.getElementById(el); if (!el) return; css(); o = o || {};
     var cx = { aoAbrir: o.aoAbrir || PAG.aoAbrir || null, L: o.L || [], ms: o.ms || null, abre: o.abre || PAG.abre || null, per: o.per || '', meta: o.meta || null };
@@ -189,6 +193,9 @@ var ADU = (function() {
     } else {
       R = o.cri ? agrupa(o.L || [], kfCri) : agrupa(o.L || []);
       if (o.cri) R.forEach(function(x) { x.t = x.n.charAt(0); if (x.t === 'a') x.a = x.n.slice(2); else x.c = x.n.slice(2); });
+      // 🎟️ 12/12/2026 (gestor: "os anúncios do workshop devem estar somente no workshop e os do diagnóstico somente em diagnóstico"): fora do painel do
+      // Workshop, anúncio de campanha do evento (família ws/pres da Meta, ou nome WLD/ILD/workshop/imersão) não entra nas listas; no Workshop, só eles.
+      R = R.filter(function(x) { var n = x.t === 'a' ? x.a : x.t === 'p' ? '' : x.n; return !n || famOk(n); });
       if (o.ord === 'leads') R.sort(function(a, b) { return (b.ini - a.ini) || (b.vend - a.vend) || (b.mql - a.mql) || (b.marc - a.marc); });
       else R.sort(function(a, b) { return (b.vend - a.vend) || (b.fat - a.fat) || (b.mql - a.mql) || (b.ini - a.ini); });
     }
@@ -233,8 +240,8 @@ var ADU = (function() {
     var Lp = L.slice().sort(function(x, y) { return ((y.e || [])[6] - (x.e || [])[6]) || ((y.e || [])[4] - (x.e || [])[4]) || ((y.e || [])[2] - (x.e || [])[2]) || ((y.fts || 0) - (x.fts || 0)); });
     var vistos = {}; Lp = Lp.filter(function(x) { var q = x.pk || x.u || x.n; if (vistos[q]) return false; vistos[q] = 1; return true; });
     m.innerHTML = '<div class="adu-w"><button type="button" class="adu-x" data-adux="1" aria-label="Fechar">✕</button><div class="adu-mh">' + capa(n, e) + '<div><h3>' + E(n) + '</h3>' + (cmp ? '<p>Campanha: ' + E(cmp) + '</p>' : '') + '<p>' + E(CTX.per || '') + '</p>'
-      + '<div class="adu-ac">' + (e && e[3] ? '<a href="' + E(e[3]) + '" target="_blank" rel="noopener">' + (e[2] ? '▶ Ver o vídeo' : 'Ver o criativo') + ' ↗</a>' : '') + (!naAds ? '<a href="' + E(urlAds(n)) + '" target="_top">Abrir no painel Anúncios ↗</a>' : '') + '</div></div></div>'
-      + '<div class="adu-k">' + kp + '</div><div class="adu-fn" id="adu-fn"></div>'
+      + '<div class="adu-ac">' + (e && e[6] ? '<button type="button" class="adu-play" data-aduplay="' + E(e[6]) + '">' + (e[2] ? '▶ Ver o vídeo aqui' : '🖼️ Ver o criativo aqui') + '</button>' : '') + (e && e[3] ? '<a href="' + E(e[3]) + '" target="_blank" rel="noopener">' + (e[6] ? 'abrir no Facebook' : e[2] ? '▶ Ver o vídeo' : 'Ver o criativo') + ' ↗</a>' : '') + (!naAds ? '<a href="' + E(urlAds(n)) + '" target="_top">Abrir no painel Anúncios ↗</a>' : '') + '</div></div></div>'
+      + '<div class="adu-vid" hidden></div><div class="adu-k">' + kp + '</div><div class="adu-fn" id="adu-fn"></div>'
       + '<div class="adu-lw" aria-live="polite"></div>'
       + (mr ? '<p class="adu-nt">A compra/inscrição não traz o anúncio: os resultados são os que a Meta contou. "No painel" = pessoas com este anúncio no formulário.</p>' : '') + '</div>';
     m._L = Lp; m._f = dono || document.activeElement; m._ov = document.body.style.overflow; m.hidden = false; try { document.body.style.overflow = 'hidden'; } catch (x) {}
@@ -293,7 +300,7 @@ var ADU = (function() {
   // 🎬 12/12/2026: com os posts (o = R.todos.topo: [[código, tipo, dd/mm, legenda, leads, MQL, reuniões, vendas, faturado]]) vira "Criativos que mais venderam":
   // pagos e orgânicos juntos, os que mais venderam primeiro, com o selo 💰 Pago / 🌱 Orgânico; o post abre a janela do post no Todos os leads (#post=<código>).
   function topCri(t, o) {
-    var L = ((t && t.L) || []).map(function(x) { return { t: 'a', x: x, ini: x[4], mql: x[5], marc: x[6], vend: x[7], fat: x[8] }; })
+    var L = ((t && t.L) || []).filter(function(x) { return !ehEv(x[0]); }).map(function(x) { return { t: 'a', x: x, ini: x[4], mql: x[5], marc: x[6], vend: x[7], fat: x[8] }; })
       .concat(((o && o.L) || []).map(function(x) { return { t: 'p', x: x, ini: x[4], mql: x[5], marc: x[6], vend: x[7], fat: x[8] }; }));
     if (!L.length) return ''; css();
     L.sort(function(a, b) { return (b.vend - a.vend) || (b.fat - a.fat) || (b.mql - a.mql) || (b.ini - a.ini); });
@@ -306,7 +313,7 @@ var ADU = (function() {
   }
   function topHub(t, mesTxt) {
     if (!t || !t.L || !t.L.length) return ''; css();
-    return '<div class="adu-g adu-hub">' + t.L.map(function(x, i) {
+    return '<div class="adu-g adu-hub">' + t.L.filter(function(x) { return !ehEv(x[0]); }).map(function(x, i) {
       var e = [x[1], x[2], x[3]];
       return '<a class="adu-c" href="' + E(urlAds(x[0])) + '">' + capa(x[0], e).replace('</span>', '</span><span class="adu-rk">#' + (i + 1) + '</span>') + '<div class="adu-b"><h4>' + E(x[0]) + '</h4>' + (x[1] ? '<small>' + E(x[1]) + '</small>' : '')
         + grade([[N(x[4]), 'leads'], [N(x[5]), 'MQL'], [N(x[6]), 'reuniões'], [N(x[7]), 'vendas', 'v']]) + rodape(x[9], x[4], 'por lead', x[8], 0) + '</div></a>';
@@ -319,6 +326,13 @@ var ADU = (function() {
     var m = document.getElementById('adu-m');
     if (m && !m.hidden) {
       if (t === m || t.closest('[data-adux]')) { ev.preventDefault(); ev.stopPropagation(); fecha(); return; }
+      // 🎬 12/12/2026 (gestor: "esse anúncio deve abrir o vídeo dentro do dash"): o criativo toca na própria janela (player do Facebook, como no dash)
+      var pl = t.closest('[data-aduplay]');
+      if (pl) { ev.preventDefault(); ev.stopPropagation(); var vb = m.querySelector('.adu-vid'), P = pl.getAttribute('data-aduplay').split('|'), w = Math.min(500, (vb && vb.parentNode.clientWidth) || 360);
+        if (vb && P[0]) { var src = P[1] ? 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent('https://www.facebook.com/' + P[0] + '/videos/' + P[1] + '/') + '&show_text=false&autoplay=true&width=' + w
+            : 'https://www.facebook.com/plugins/post.php?href=' + encodeURIComponent('https://www.facebook.com/' + P[0] + '/posts/' + P[2]) + '&show_text=false&width=' + w;
+          vb.innerHTML = '<iframe src="' + src + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen scrolling="no" title="Criativo"></iframe>'; vb.hidden = false; pl.hidden = true; try { vb.scrollIntoView({ block: 'nearest' }); } catch (x) {} }
+        return; }
       if (janClique(ev, t, m, fecha)) return;
       if (t.closest('#adu-m')) return;
     }

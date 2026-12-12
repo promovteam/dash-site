@@ -217,6 +217,40 @@ MESES_PT = {'janeiro': 'jan', 'fevereiro': 'fev', 'marco': 'mar', 'abril': 'abr'
             'setembro': 'set', 'outubro': 'out', 'novembro': 'nov', 'dezembro': 'dez'}
 
 
+def _ler_enc(nome, senha):
+    arq = os.path.join(os.path.dirname(os.path.abspath(__file__)), nome)
+    if not senha or not os.path.exists(arq): return {}
+    try:
+        import base64, gzip, json
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        b = base64.b64decode(open(arq).read())
+        return json.loads(gzip.decompress(AESGCM(central._chave(senha, b[:16])).decrypt(b[16:28], b[28:], None)))
+    except Exception as e:
+        print('aviso: %s não abriu (%s)' % (nome, e)); return {}
+
+
+def chave_slug(slug):
+    """slug da Central (dezembro-2026, sabado-dezembro-2026, ild-novembro-2026, mcp) → chave da edição no painel (o:dez/26, o:dez/26 sábado, p:nov/26, mcp)."""
+    if slug == 'mcp': return 'mcp'
+    m = re.match(r'(ild-|sabado-)?([a-zç]+)-(\d{4})$', slug)
+    if not m or m[2].replace('ç', 'c') not in MESES_PT: return None
+    return ('p:' if m[1] == 'ild-' else 'o:') + MESES_PT[m[2].replace('ç', 'c')] + '/' + m[3][2:] + (' sábado' if m[1] == 'sabado-' else '')
+
+
+ORG_ING = {'link_in_bio': '🔗 Link na bio', 'organic_bio': '🔗 Link na bio', 'organic_manychat': '💬 Comentário (ManyChat)', 'organic_stories': '📱 Stories',
+           'organic_disparo': '📤 Disparo', 'disp': '📤 Disparo', 'recuperacao_carrinho': '🛒 Recuperação de carrinho', 'site': '🌐 Site (sem anúncio)', 'oferta_site': '🌐 Página de oferta'}
+
+
+def ingressos_ad(senha):
+    """📣 12/12/2026 (pedido: "preciso que no workshop mostre de qual anúncio o cliente comprou"): o anúncio (utm_content) de cada ingresso PAGO na Central
+    (workshop_ticket_buyers), guardado em ingressos_ad.enc (AES-GCM, senha do painel; só telefone 8 últimos → anúncio). {chave da edição: {t8: anúncio}}."""
+    out = {}
+    for slug, d in _ler_enc('ingressos_ad.enc', senha).items():
+        k = chave_slug(slug)
+        if k: out.setdefault(k, {}).update(d)
+    return out
+
+
 def cortesias(senha):
     """🎁 12/12/2026 (pedido: "mostra os que vieram do MCP e quais foram cortesias"): as cortesias da Central do Workshop (Lovable: wld_courtesy_applications
     = 'cz', wld_mcp_courtesy_applications e convites do ILD com origem MCP = 'czm', wld_invite_applications = 'cv'), só as completas, guardadas em
@@ -247,6 +281,7 @@ def cortesias(senha):
 
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
+    IA = ingressos_ad(senha)   # 📣 12/12/2026: anúncio de cada ingresso pago (ver ingressos_ad)
     CZ = cortesias(senha)   # 🎁 12/12/2026: cortesias da Central (ver cortesias)
     CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
     hoje = datetime.now(B.BRT); h0 = datetime(hoje.year, hoje.month, hoje.day, tzinfo=B.BRT).timestamp()
@@ -340,6 +375,10 @@ def montar(F, senha):
         mcpd = data(r.get('MCP comprado em'))
         if mcpd and not fantasma and (not pago or mcpd <= pago): o['dm'] = 1
         if o.get('czt') == 'czm': o['dm'] = 1
+        ia = IA.get(E['k'], {}).get(t8) if t8 and not fantasma else None
+        if ia:   # 📣 o anúncio do ingresso: pago (vai para o card/lista de anúncios) ou a origem orgânica (link na bio, disparo…)
+            if ia in ORG_ING: o['oi'] = ORG_ING[ia]
+            else: o['ad'] = ia; o['ado'] = 'Anúncio pago'
         if cx:
             o['cx'] = cx
             if cx.get('pr') and not o['pr']: o['pr'] = '1'
@@ -430,6 +469,8 @@ def montar(F, senha):
     mt8 = {}
     for m in mcp:
         if m.get('t8'): mt8.setdefault(m['t8'], m)
+        ia = (IA.get('mcp') or {}).get(m.get('t8') or '')
+        if ia and not m.get('ad') and ia not in ORG_ING: m['ad'] = ia   # 📣 anúncio da compra do MCP (Central)
     for p in out:   # 🛒 12/12/2026: inscrito que comprou o MCP (lista do MCP, pelo telefone) mesmo sem a coluna na linha da edição
         m = mt8.get(p.get('t8'))
         if m and not p.get('mcp'): p['mcp'] = (m.get('em') or '')[:5]
