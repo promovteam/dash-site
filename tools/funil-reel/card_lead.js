@@ -15,7 +15,7 @@ function reuInfo(v){if(!v)return null;const s=(v.s||'').toLowerCase();
   const sit=v.v?['✅ Compareceu e comprou','ok']:/no.?show/.test(s)?['❌ Agendou e não compareceu','no']:/remarc/.test(s)?['🔁 Agendou e remarcou','ht']:/agendad/.test(s)?['📅 Reunião ainda vai acontecer','ht']:v.a?['🤝 Compareceu · '+(/n[aã]o vend/.test(s)?'não comprou':(v.s||'em negociação')),'ok']:['📅 Agendou'+(v.s?' · '+v.s:''),'ht'];
   return {sit:sit[0],cls:sit[1],d:v.d,c:v.c,vl:v.vl,p:v.p,g:(Array.isArray((v.g||[])[0])?v.g.slice(-1)[0]:v.g)}}
 // 🎨 05/12/2026 (pedido: "dependendo da origem a cor do card deve ser diferente"): faixa na lateral do card com a cor do funil (as mesmas do dash)
-function corOrigem(t){t=String(t||'').toLowerCase();return /mcp/.test(t)?'#22d3ee':/an[uú]nc|pago|tr[aá]fego|meta/.test(t)?'#6ea8ff':/coment|manychat/.test(t)?'#3ddc97':/bio/.test(t)?'#ffd166':/evento|workshop|imers/.test(t)?'#f6a350':/social/.test(t)?'#b98aff':/indica/.test(t)?'#ff8fc0':/lead ?center/.test(t)?'#8f6bff':/org[aâ]nic/.test(t)?'#9aa4b2':''}
+function corOrigem(t){t=String(t||'').toLowerCase();return /mcp/.test(t)?'#5BC4D6':/an[uú]nc|pago|tr[aá]fego|meta/.test(t)?'#7FA7E8':/coment|manychat/.test(t)?'#6CC6B0':/bio/.test(t)?'#D9B95B':/evento|workshop|imers/.test(t)?'#E08F5C':/social/.test(t)?'#A992E0':/indica/.test(t)?'#E58FB5':/lead ?center/.test(t)?'#9A8FE0':/org[aâ]nic/.test(t)?'#8E9894':''}   // 🎨 12/12/2026 (parte 2): tons suaves; a cor da origem fica SÓ na faixa de 4px do card e na legenda
 // 🃏 12/12/2026 (pedido do gestor: "Quero que fique igual, mas tem alguns lugares diferentes"): peças padrão do card, iguais às da Pré-venda,
 // para os painéis montarem o card do mesmo jeito: nota só com a letra (os pontos ficam no title), "tel. final 1234" embaixo do nome,
 // e o que é só da página (anúncio, post, evento, compra do MCP) como etiqueta DENTRO do card (cdTag), nunca como outro desenho.
@@ -27,7 +27,7 @@ function cardHtml(o){
   try{const ps=((typeof D!=='undefined'&&D.pst)||{})[String(o.u||'').replace(/^@/,'').toLowerCase()];if(ps&&!(o.tags||[]).some(t=>/🎬/.test(t))){o.tags=(o.tags||[]).concat(`<a class="t pst" href="https://www.instagram.com/p/${encodeURIComponent(ps[0])}/" target="_blank" rel="noopener" title="${esc(ps[3]||'')}">🎬 veio do ${esc(ps[1]||'post')} de ${esc(ps[2]||'')}${ps[3]?': “'+esc(ps[3].slice(0,38))+'…”':''}</a>`)}}catch(e){}   // 🎬 08/12/2026: o post de onde o lead veio
   if(o.org&&!(o.tags||[]).some(t=>/📍/.test(t)))o.tags=(o.tags||[]).concat(`<span class="t or">📍 ${esc(o.org)}</span>`);   // 12/12/2026: a origem vira a etiqueta 📍 (como na Pré-venda) quando a página só passa o.org
   const ig=encodeURIComponent(o.u||''),ct=o.ct||{},r=o.reu,orgT=o.org||(((o.tags||[]).join('').match(/📍 ([^<]+)/)||[])[1]||''),oc=corOrigem(orgT);
-  if(oc)o.tags=(o.tags||[]).map(t=>/📍/.test(t)?t.replace(/class="t( or)?"/,`class="t or" style="color:${oc};background:color-mix(in srgb,${oc} 14%,transparent);border-color:color-mix(in srgb,${oc} 35%,transparent)"`):t);
+  // 🎨 12/12/2026 (revisão de design, parte 2): a etiqueta 📍 da origem fica neutra (ícone + texto); a cor da origem é só a faixa lateral (oc)
   const nome=o.btn?`<button type="button" class="nm" ${o.btn}>${esc(o.nome||'@'+o.u)}</button>`:`<b class="cd-nm">${esc(o.nome||'@'+o.u)}</b>`;
   return `<article class="cd${o.ch?' feito':''}${oc?' cd-or':''}"${oc?` style="--oc:${oc}"`:''}${o.fx?` data-fx="${o.fx}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}" style="cursor:pointer"`:''}${o.i!=null?` data-i="${o.i}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(o.nome||(o.u?'@'+o.u:'lead sem nome'))}"`:''}>
   <div class="cd-h"><div style="display:flex;gap:10px;align-items:center;min-width:0">${(D.fotos||{})[o.u]?`<img class="cd-ft" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[o.u])}=w96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="cd-n">${nome}<small>${o.u?'@'+esc(o.u):''}${o.sub?(o.u?' · ':'')+o.sub:''}</small></div></div><div class="cd-b" style="display:flex;gap:8px;align-items:center">${o.dono?avTime(o.dono,28,'Com '+o.dono):''}${(o.badges||[]).join('')}</div></div>
@@ -41,12 +41,12 @@ function cardHtml(o){
 // com as mesmas informações da ficha do dash, em blocos. Um só para a ficha de Leads e prazos e para a ficha do Time.
 // l: {no faixa A–D, sc nota, pc diagnóstico completo, inv, rd renda, at momento, mod modelo, seg seguidores, org funil, ad anúncio, cmp campanha, src fonte, fd data, pf 1º formulário, nf nº formulários, jr já comprou}
 // ex: {atend:[[rótulo,valor],...], reu:html} — o que cada painel sabe a mais (com quem está, Lead Center, reuniões)
-const PF_COR={A:'#ffd166',B:'#3ddc97',C:'#6ea8ff',D:'#ff6b6b'};
+const PF_COR={A:'#ECEFEA',B:'#C9D0CC',C:'#A7B1AC',D:'#8A9691'};   // 🎨 12/12/2026 (parte 2): nota A–D em escala neutra (a nota é uma ordem, não um semáforo)
 function pfCss(){if(document.getElementById('pf-css'))return;const s=document.createElement('style');s.id='pf-css';s.textContent=`
 .pf{display:flex;flex-direction:column;gap:12px;margin:14px 0;container:pf/inline-size}.pf-hero{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--pfc) 16%,transparent),rgba(255,255,255,.02));border:1px solid color-mix(in srgb,var(--pfc) 35%,transparent)}
 .pf-fx{width:58px;height:58px;flex:none;border-radius:16px;display:grid;place-items:center;font:800 30px Inter,sans-serif;background:var(--pfc);color:#0b1220}.pf-hx{flex:1;min-width:0}.pf-hx b{font-size:15px;display:block}.pf-hx small{color:var(--text2,#9aa4b2);font-size:12.5px}
 .pf-bar{height:7px;border-radius:9px;background:rgba(255,255,255,.08);margin:7px 0 5px;overflow:hidden}.pf-bar i{display:block;height:100%;border-radius:9px;background:var(--pfc)}
-.pf-bl{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:4px 14px 6px;background:rgba(255,255,255,.02)}.pf-bl h5{margin:10px 0 4px;font:700 12.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--text2,#9aa4b2)}
+.pf-bl{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:4px 14px 6px;background:rgba(255,255,255,.02)}.pf-bl h5{margin:10px 0 4px;font:700 12.5px Inter,sans-serif;color:var(--text2,#9aa4b2)}
 .pf-l{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.05);font-size:14px}.pf-l:first-of-type{border-top:0}.pf-l>span{color:var(--text2,#9aa4b2);white-space:nowrap;flex:none}.pf-l>b{font-weight:600;text-align:right;min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
 .pf-ch{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
 .pf-g{display:grid;gap:12px}.cm{padding:4px 0 8px}.cm-dt{margin-top:4px}.cm-dt summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--c);list-style:none}.cm-dt summary::before{content:'▸ '}.cm-dt[open] summary::before{content:'▾ '}.cm-dt>div{display:grid;gap:3px;margin-top:5px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}.cm-dt span{font-size:12.5px;display:flex;justify-content:space-between;gap:10px}.cm-dt em{font-style:normal;color:var(--text2,#9aa4b2)}.cm-r{margin:0 0 6px;font-size:12.5px;color:var(--text2,#9aa4b2)}.cm-e{display:flex;gap:12px;position:relative;padding:0 0 14px}.cm-e:last-child{padding-bottom:2px}.cm-e:before{content:'';position:absolute;left:13px;top:28px;bottom:0;width:2px;background:linear-gradient(var(--c),rgba(255,255,255,.06))}.cm-e:last-child:before{display:none}.cm-e>i{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;background:color-mix(in srgb,var(--c) 18%,transparent);border:1.5px solid var(--c)}.cm-e b{display:block;font-size:14px;font-weight:600;line-height:1.3;padding-top:4px}.cm-e small{color:var(--text2,#9aa4b2);font-size:12px}.cm-e.fut{opacity:.75}.cm-e.fut>i{border-style:dashed}@container pf (min-width:620px){.pf-g.dois{grid-template-columns:1fr 1fr}}`;document.head.appendChild(s)}
@@ -54,12 +54,12 @@ function perfilLead(l,ex){l=l||{};ex=ex||{};pfCss();
   const lin=(e,k,v)=>v||v===0?`<div class="pf-l"><span>${e} ${k}</span><b>${typeof v==='string'&&/^<(a|span) /.test(v)?v:esc(v)}</b></div>`:'';
   const bl=(t,h)=>h?`<div class="pf-bl"><h5>${t}</h5>${h}</div>`:'';
   const fx=String(l.no||'').toUpperCase(),c=PF_COR[fx]||'#8a94a6',sc=l.sc!=null&&l.sc!==''?Math.round(+l.sc):null;
-  const pc=l.pc==null?'':l.pc?'<span class="pf-ch" style="--c:#3ddc97">✓ Diagnóstico completo</span>':'<span class="pf-ch" style="--c:#f6a350">⏸ Parou no meio do diagnóstico</span>';
+  const pc=l.pc==null?'':l.pc?'<span class="pf-ch" style="--c:var(--ok,#3FBF7F)">✓ Diagnóstico completo</span>':'<span class="pf-ch" style="--c:var(--accent,#E08F5C)">⏸ Parou no meio do diagnóstico</span>';
   const hero=fx||sc!=null||pc?`<div class="pf-hero" style="--pfc:${c}"><div class="pf-fx">${fx||'–'}</div><div class="pf-hx"><b>${fx?'Lead nota '+fx:'Sem nota'}${sc!=null?` · ${sc} pontos`:''}</b>${fx?`<div class="pf-bar"><i style="width:${{A:100,B:75,C:50,D:25}[fx]||10}%"></i></div>`:''}<small>${{A:'Prioridade máxima: pode investir e já tem negócio',B:'Bom lead: vale chamar rápido',C:'Morno: qualifique antes de marcar',D:'Frio: pouca chance agora'}[fx]||'O formulário não trouxe a nota'}</small>${pc?`<div style="margin-top:6px">${pc}</div>`:''}</div></div>`:'';
   const seg=l.seg!=null&&l.seg!==''?Number(l.seg).toLocaleString('pt-BR'):'';
-  const objs=(l.obj||[]).filter(Boolean),perfil=lin('💰','Pode investir',l.inv)+lin('💵','Renda',l.rd)+lin('🚀','Momento',l.at)+lin('🧩','Negócio',l.mod)+lin('👥','Seguidores',seg||l.sgf)+(objs.length?`<div class="pf-l" style="flex-direction:column;gap:6px"><span>🎯 Objetivos</span><div style="display:flex;flex-wrap:wrap;gap:6px">${objs.map(x=>`<span class="pf-ch" style="--c:#6ea8ff;font-weight:600">${esc(x)}</span>`).join('')}</div></div>`:'');
+  const objs=(l.obj||[]).filter(Boolean),perfil=lin('💰','Pode investir',l.inv)+lin('💵','Renda',l.rd)+lin('🚀','Momento',l.at)+lin('🧩','Negócio',l.mod)+lin('👥','Seguidores',seg||l.sgf)+(objs.length?`<div class="pf-l" style="flex-direction:column;gap:6px"><span>🎯 Objetivos</span><div style="display:flex;flex-wrap:wrap;gap:6px">${objs.map(x=>`<span class="pf-ch" style="--c:var(--blue,#8FB0E0);font-weight:600">${esc(x)}</span>`).join('')}</div></div>`:'');
   const fd=l.fd?(/^\d{4}-/.test(l.fd)?l.fd.slice(8,10)+'/'+l.fd.slice(5,7)+'/'+l.fd.slice(0,4):l.fd):'',pf=l.pf&&/^\d{4}-/.test(l.pf)?l.pf.slice(8,10)+'/'+l.pf.slice(5,7)+'/'+l.pf.slice(0,4):'';
-  const veio=lin('🧭','Funil',l.org)+lin('📣','Anúncio',l.ad)+lin('🎯','Campanha',l.cmp)+lin('🔗','Fonte',l.src)+lin('📝','Formulário',fd?fd+(l.nf>1?` · preencheu ${l.nf} vezes`:''):'')+(pf&&pf!==fd?lin('🆕','1º formulário',pf):'')+(l.jr?lin('⭐','Já comprou antes','<span class="pf-ch" style="--c:#3ddc97">Sim, já é cliente</span>'):'');
+  const veio=lin('🧭','Funil',l.org)+lin('📣','Anúncio',l.ad)+lin('🎯','Campanha',l.cmp)+lin('🔗','Fonte',l.src)+lin('📝','Formulário',fd?fd+(l.nf>1?` · preencheu ${l.nf} vezes`:''):'')+(pf&&pf!==fd?lin('🆕','1º formulário',pf):'')+(l.jr?lin('⭐','Já comprou antes','<span class="pf-ch" style="--c:var(--ok,#3FBF7F)">Sim, já é cliente</span>'):'');
   const at=(ex.atend||[]).map(([k,v])=>lin('',k,v).replace('<span> ','<span>')).join('');
   const semP=`<p style="margin:6px 0 10px;color:var(--text2,#9aa4b2);font-size:13.5px">${l.pc===0?'⏸ O lead parou no meio do diagnóstico: ainda não respondeu quanto pode investir, renda e negócio. Vale perguntar na conversa.':'Este lead não respondeu o diagnóstico (só deixou o contato). Vale perguntar na conversa quanto pode investir, renda e negócio.'}</p>`;
   return `<div class="pf">${hero}${ex.topo||''}<div class="pf-g dois">${bl('🏅 Perfil e qualificação',perfil||semP)}${bl('🧲 De onde veio',veio)}</div>${ex.caminho?bl('🧭 Caminho do lead',ex.caminho):''}${bl('🤝 Atendimento',at)}${ex.fim||''}${ex.reu?bl('🎥 Reuniões',ex.reu):''}</div>`}
@@ -68,7 +68,7 @@ function perfilLead(l,ex){l=l||{};ex=ex||{};pfCss();
 function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return isNaN(t)?0:t};
   const fdt=ts=>{const d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')+(d.getHours()===12&&d.getMinutes()===0?'':' '+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0'))};
   const f1=o.fts?o.fts*1000:o.fd&&/^\d{4}-/.test(o.fd)?d0(o.fd+'T12:00:00-03:00'):0,pf=o.pf&&/^\d{4}-/.test(o.pf)?d0(o.pf+'T12:00:00-03:00'):0;
-  if(pf&&f1&&f1-pf>2*864e5)ev.push({ts:pf,ic:'🆕',cor:'#6ea8ff',tx:'Primeiro formulário'});
+  if(pf&&f1&&f1-pf>2*864e5)ev.push({ts:pf,ic:'🆕',cor:'#8FB0E0',tx:'Primeiro formulário'});
   // 🛒 11/12/2026 (pedido: "no caminho do lead deve ter o MCP"): a compra do MCP é um passo próprio; quando a origem é a compra (fts = hora da compra), não é "preencheu o formulário"
   const mcpO=/mcp/i.test(o.org||''),mm=String(o.mcp||'').match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/),mT=mm?d0(`${mm[3]}-${mm[2]}-${mm[1]}T${mm[4]||'09'}:${mm[5]||'00'}:00-03:00`):(mcpO?f1:0);
   if(mT)ev.push({ts:mT,ic:'🛒',cor:'#22d3ee',tx:'Comprou o MCP',sub:'origem: compra do MCP'});
@@ -77,20 +77,20 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
    if(Array.isArray(E)){const ed=E[0]||'evento',ti=dB(E[1]),td=dB(E[5])||ti,ta=dB(E[3]);
     // 👆 11/12/2026 (pedido: "ao clicar tenha como foi a participação do lead no workshop"): "ver como foi" abre o resumo da participação
     const det=[['Evento',ed],['1º dia',E[5]||''],['Ingresso pago em',E[1]||'não pagou'],['Presença',E[2]?String(E[2]).split('').map(d=>'dia '+d).join(', '):(td&&td<Date.now()-864e5?'sem registro de presença na planilha':'ainda não aconteceu')],['Aplicou para a mentoria',E[3]?E[3]+(E[4]?' · '+E[4]:''):'não aplicou']].filter(x=>x[1]);
-    if(ti)ev.push({ts:ti,ic:'🎟️',cor:'#f6a350',tx:'Comprou o ingresso · '+ed,det});
-    if(E[2])ev.push({ts:td||ti,ic:'✅',cor:'#3ddc97',tx:'Participou do '+ed,sub:String(E[2]).length>1?'dias '+String(E[2]).split('').join(' e '):'dia '+E[2],det});
+    if(ti)ev.push({ts:ti,ic:'🎟️',cor:'#E08F5C',tx:'Comprou o ingresso · '+ed,det});
+    if(E[2])ev.push({ts:td||ti,ic:'✅',cor:'#3FBF7F',tx:'Participou do '+ed,sub:String(E[2]).length>1?'dias '+String(E[2]).split('').join(' e '):'dia '+E[2],det});
     else if(td&&td<Date.now()-864e5)ev.push({ts:td,ic:'🎟️',cor:'#9aa4b2',tx:ed+' aconteceu',sub:'sem registro de presença',det});   // a planilha não tem a presença de todas as edições: não afirma que faltou
     if(ta)ev.push({ts:ta,ic:'📝',cor:'#b98aff',tx:'Aplicou para a mentoria',sub:E[4]||'',det});}}
   // 📝 11/12/2026 (pedido: "que seja clicável e mostre como ele preencheu cada vez"): o.fl = [[ts, anúncio/origem, nota, investimento, renda, momento, completo]]
   const FL=Array.isArray(o.fl)?o.fl:[],flDet=FL.length>1?FL.map((f,i)=>[(i+1)+'º · '+fdt(f[0]*1000),[f[2]?'nota '+f[2]:'',f[3],f[4],f[5],f[6]?'completo':'parou no meio',f[1]].filter(Boolean).join(' · ')]):null;
-  if(f1&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#6ea8ff',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'});
+  if(f1&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#8FB0E0',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'});
   (o.abord||[]).forEach(a=>{const t=d0(a.em);if(t)ev.push({ts:t,ic:/lead ?center/i.test(a.o||'')?'💜':'🙋',cor:'#b98aff',tx:(/lead ?center/i.test(a.o||'')?'Conversa no Lead Center':'Assumiu pelo painel')+(a.q?' · '+a.q:'')})});
-  const r=o.resp||[];if(r[1])ev.push({ts:r[1],ic:'💬',cor:'#8f6bff',tx:'O time mandou mensagem'});if(r[0])ev.push({ts:r[0],ic:'🟢',cor:'#3ddc97',tx:'O lead respondeu'});
+  const r=o.resp||[];if(r[1])ev.push({ts:r[1],ic:'💬',cor:'#8f6bff',tx:'O time mandou mensagem'});if(r[0])ev.push({ts:r[0],ic:'🟢',cor:'#3FBF7F',tx:'O lead respondeu'});
   const vist=new Set();(o.reus||[]).slice().sort((a,b)=>(a.em||'').localeCompare(b.em||'')).forEach(x=>{const k=(x.dt||'')+'|'+(x.c||'')+'|'+(x.s||'');if(vist.has(k))return;vist.add(k);
     const s=String(x.s||'').toLowerCase(),quando=x.dt?d0(x.dt+'T'+((!x.mc&&x.em)?new Date(x.em).toTimeString().slice(0,5):'12:00')+':00-03:00'):0,dd=x.dt?x.dt.slice(8,10)+'/'+x.dt.slice(5,7):'';
-    if(x.mc&&x.em)ev.push({ts:d0(x.em),ic:'📅',cor:'#ffd166',tx:'Reunião marcada'+(x.q?' por '+x.q:''),sub:(dd?'para '+dd:'')+(x.c?' com '+x.c:'')});
+    if(x.mc&&x.em)ev.push({ts:d0(x.em),ic:'📅',cor:'#E0C068',tx:'Reunião marcada'+(x.q?' por '+x.q:''),sub:(dd?'para '+dd:'')+(x.c?' com '+x.c:'')});
     if(!quando)return;const fut=quando>Date.now()&&!x.a&&!x.v;
-    const res=x.v?['✅','#3ddc97','Comprou'+(x.vl?' · '+brl(x.vl):'')]:x.a?['🤝','#6edcb4','Compareceu'+(/n[aã]o vend/.test(s)?' e não comprou':x.s?' · '+x.s:'')]:/no.?show/.test(s)?['❌','#ff6b6b','Não compareceu']:/remarc/.test(s)?['🔁','#ff9a5a','Remarcou']:fut?['⏳','#ffd166','Reunião vai acontecer']:['📅','#9aa4b2',x.s||'Reunião'];
+    const res=x.v?['✅','#3FBF7F','Comprou'+(x.vl?' · '+brl(x.vl):'')]:x.a?['🤝','#6edcb4','Compareceu'+(/n[aã]o vend/.test(s)?' e não comprou':x.s?' · '+x.s:'')]:/no.?show/.test(s)?['❌','#EF5B5B','Não compareceu']:/remarc/.test(s)?['🔁','#ff9a5a','Remarcou']:fut?['⏳','#E0C068','Reunião vai acontecer']:['📅','#9aa4b2',x.s||'Reunião'];
     ev.push({ts:quando,ic:res[0],cor:res[1],tx:res[2],sub:x.c?'closer '+x.c:'',fut})});
   if(!ev.length)return '';ev.sort((a,b)=>a.ts-b.ts||(a.ic==='📝'?-1:b.ic==='📝'?1:0));
   const dias=Math.floor((Date.now()-ev[0].ts)/864e5);
@@ -122,7 +122,7 @@ function dashMiniPrep(){if(DM.f)return;const f=document.createElement('iframe');
         w.document.addEventListener('keydown',e=>{if(e.key==='Escape')try{w.fecharTipo()}catch(x){}})}catch(x){}
       DM.ok=true;DM.fila.splice(0).forEach(g=>g());return}
     if(n<200)setTimeout(espera,400);else{DM.erro=true;DM.fila.splice(0).forEach(g=>g())}})()}}
-function dmAviso(t){let e=document.getElementById('dmst');if(!t){if(e)e.remove();return}if(!e){e=document.createElement('div');e.id='dmst';e.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 32px);text-align:center;top:18px;z-index:10000;padding:10px 18px;border-radius:999px;background:#0f1a16;border:1px solid rgba(61,220,151,.45);color:#d9f7ea;font:600 14px Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';document.body.appendChild(e)}e.textContent=t}
+function dmAviso(t){let e=document.getElementById('dmst');if(!t){if(e)e.remove();return}if(!e){e=document.createElement('div');e.id='dmst';e.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 32px);text-align:center;top:18px;z-index:10000;padding:10px 18px;border-radius:999px;background:#0f1a16;border:1px solid rgba(63,191,127,.45);color:#d9f7ea;font:600 14px Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';document.body.appendChild(e)}e.textContent=t}
 // ⚡ 11/12/2026 (pedido: "às vezes trava"): o dash principal escondido fica rodando (lê planilhas, redesenha) e trava o painel de tempos em tempos.
 // Agora ele só carrega ao tocar em "Marcar reunião"/"Ficha completa do dash" e é desligado depois de 3 min sem uso (enquanto estiver escondido).
 function dashDesliga(){try{if(!DM.f)return;if(DM.f.style.visibility!=='hidden')return;if(Date.now()-(DM.uso||0)<18e4)return;DM.f.remove();DM.f=null;DM.ok=false;DM.erro=false;DM.fila=[]}catch(e){}}
@@ -185,11 +185,11 @@ function reEditar(r,depois){document.getElementById('reed')?.remove();const m=do
       vl:val('valor')!==undefined?reNum(val('valor')):(r.vl||0),fp:val('forma_de_pagamento')??r.fp,og:val('origem')??r.og,ob:val('observacao')??r.ob};
     fecha();VV.mexeu=Date.now();try{if(window.aoMudarReuniao)window.aoMudarReuniao(nv,{t:r.t,dt:r.dt});else{dmAviso('✅ Gravado na planilha');setTimeout(()=>dmAviso(''),3000)}}catch(e){}if(depois)try{depois(nv)}catch(e){}};
   if(!document.getElementById('reed-css')){const c=document.createElement('style');c.id='reed-css';c.textContent=`#reed{position:fixed;inset:0;z-index:9990;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px}
-.ree{width:min(760px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#0e1513;border:1px solid rgba(150,255,215,.18);border-radius:22px;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6);font:14px Inter,sans-serif;color:#eef4f2}
+.ree{width:min(760px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#0e1513;border:1px solid rgba(236,239,234,.18);border-radius:22px;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6);font:14px Inter,sans-serif;color:#eef4f2}
 .ree-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}.ree-h>div{flex:1}.ree-h b{display:block;font-size:18px}.ree-h small{color:#93a39e}
 .ree-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}.ree-g label{display:flex;flex-direction:column;gap:5px;padding:10px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}.ree-g label.w{grid-column:1/-1}
-.ree-g span{font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#93a39e}.ree-g input,.ree-g select,.ree-g textarea{background:#0a100e;border:1px solid rgba(255,255,255,.14);color:#eef4f2;border-radius:10px;padding:9px 10px;font:inherit;color-scheme:dark;width:100%;box-sizing:border-box}
-.ree-g input:focus,.ree-g select:focus,.ree-g textarea:focus{outline:2px solid rgba(61,220,151,.5);border-color:transparent}
+.ree-g span{font:700 11px Inter,sans-serif;color:#93a39e}.ree-g input,.ree-g select,.ree-g textarea{background:#0a100e;border:1px solid rgba(255,255,255,.14);color:#eef4f2;border-radius:10px;padding:9px 10px;font:inherit;color-scheme:dark;width:100%;box-sizing:border-box}
+.ree-g input:focus,.ree-g select:focus,.ree-g textarea:focus{outline:2px solid rgba(63,191,127,.5);border-color:transparent}
 .ree-f{display:flex;align-items:center;gap:8px;margin-top:14px;position:sticky;bottom:-18px;background:#0e1513;padding:10px 0}.ree-st{flex:1;color:#93a39e}
 @media(pointer:coarse){.ree-g input,.ree-g select{min-height:44px}.ree .ab{min-height:44px}}   /* 09/12/2026: toque e tela baixa */
 @media(max-height:500px){#reed{padding:6px}.ree{max-height:calc(100vh - 12px);padding:10px 14px}.ree-h{margin-bottom:6px}.ree-h b{font-size:16px}.ree-g{gap:6px}.ree-g label{padding:6px 8px}.ree-f{bottom:-10px;margin-top:8px;padding:6px 0}}`;document.head.appendChild(c)}
@@ -205,7 +205,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dedit]')
     if(x.ev&&x.ev.id)dmAcha(w,x.ev,i=>busca(w._v2evs[i]),{set textContent(t){busca(x.ev)}});else busca(x.ev||{title:x.n,tel8:x.t,date:x.dt})},
    w=>dmMudou(w,reg,old))},true);
 // 🎯 08/12/2026 (pedido: "o closer score também na ficha do lead"): a página diz a nota de cada reunião (window.scoreReu)
-const lscN=v=>v==null||v===''?'—':(+v).toFixed(1).replace('.',','),lscCor=v=>v>=8?'#3ddc97':v>=6?'#ffd166':'#ff6b6b';
+const lscN=v=>v==null||v===''?'—':(+v).toFixed(1).replace('.',','),lscCor=v=>v>=8?'#3FBF7F':v>=6?'#E0C068':'#EF5B5B';
 function lscDe(reu){try{return window.scoreReu?window.scoreReu(reu):null}catch(e){return null}}
 function lscHtml(reu){const x=lscDe(reu);if(!x||!x.r){const st=window.scoreEstado?window.scoreEstado():'sem';
     return `<div class="lsc lsc-vz">🎯 <b>Closer Score</b><span>${st==='ok'?'Esta reunião ainda não tem nota.':st==='carregando'?'Carregando a nota…':'Para ver a nota, entre no Score do dash neste aparelho.'}</span></div>`}
@@ -218,8 +218,8 @@ function lscHtml(reu){const x=lscDe(reu);if(!x||!x.r){const st=window.scoreEstad
     ${er.length?`<div class="lsc-er"><small>O QUE MELHORAR</small>${er.map(e=>`<div>${e.f?`<q>${esc(e.f)}</q>`:''}${e.s?`<p>💡 ${esc(e.s)}</p>`:''}</div>`).join('')}</div>`:''}</div>`}
 function dashOv(url,pronto,fechou){let ov=document.getElementById('dashov');
   if(!document.getElementById('dashov-css')){const s=document.createElement('style');s.id='dashov-css';s.textContent=`#dashov{position:fixed;inset:0;z-index:9999;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;animation:dz-fade .2s ease both}
-#dashov .dov{width:min(1200px,100%);height:min(92vh,980px);background:#0b0f14;border:1px solid rgba(150,255,215,.16);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:dz-sobe .3s cubic-bezier(.2,.8,.2,1) both}
-#dashov .dovh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(150,255,215,.12);font:600 14px Inter,sans-serif;color:#eef4f2}#dashov .dovh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dashov .dovh small{color:#93a39e;font-weight:400}
+#dashov .dov{width:min(1200px,100%);height:min(92vh,980px);background:#0b0f14;border:1px solid rgba(236,239,234,.16);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:dz-sobe .3s cubic-bezier(.2,.8,.2,1) both}
+#dashov .dovh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(236,239,234,.12);font:600 14px Inter,sans-serif;color:#eef4f2}#dashov .dovh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dashov .dovh small{color:#93a39e;font-weight:400}
 #dashov .dovh button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#eef4f2;border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
 #dashov iframe{flex:1;width:100%;border:0;background:#0b0f14}#dashov .dovw{position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;color:#93a39e;font:13px Inter,sans-serif}
 @media(max-width:700px){#dashov{padding:0}#dashov .dov{height:100%;border-radius:0;border:0}}`;document.head.appendChild(s)}
@@ -238,7 +238,7 @@ function dashEvento(w,st,e,acao){let n=0;try{w.AG.weekStart=w.agSegunda(new Date
       else{w.abrirMenuEvento({stopPropagation(){},clientX:Math.max(20,w.innerWidth/2-130),clientY:80},i);st.textContent='· escolha o resultado da reunião'}}catch(x){st.textContent='· abra a reunião na grade do dash'}return}
     if(n<40)setTimeout(acha,500);else st.textContent='· não achei a reunião: abra pela grade do dash'})()}
 // 📸 04/12/2026: o rosto de quem é dono do lead (cards) e no ranking. Foto: FOTO_TIME no build.py (D.meta.ft); sem foto, iniciais na cor da pessoa
-const AV_COR=['#22c983','#6ea8ff','#b48cff','#ffd166','#ff8fc0','#f6a350','#3ddc97','#ff6b6b'];
+const AV_COR=['#3FBF7F','#8FB0E0','#b48cff','#E0C068','#ff8fc0','#E08F5C','#3FBF7F','#EF5B5B'];
 function avTime(n,tam,tit){n=String(n||'').trim();if(!n)return '';tam=tam||26;const ft=((D.meta||{}).ft||{})[n],h=[...n].reduce((a,c)=>a+c.charCodeAt(0),0),cor=AV_COR[h%AV_COR.length],ini=n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
   const st=`width:${tam}px;height:${tam}px;border-radius:50%;flex:none;display:inline-grid;place-items:center;font:800 ${Math.round(tam*.4)}px Inter,sans-serif;color:#0b1220;background:${cor};box-shadow:0 0 0 2px var(--panel,#0d1412),0 0 0 3.5px ${cor};vertical-align:middle;overflow:hidden`;
   return `<span class="avt" style="${st}" title="${esc(tit||n)}" aria-label="${esc(tit||n)}">${ft?`<img src="${esc(ft)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:''}<span style="position:${ft?'absolute':'static'}">${ft?'':esc(ini)}</span></span>`}
@@ -272,7 +272,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 function msgPrazo(a){if(!a||!a.em||a.o==='lead center'||/closer|reuni/.test(a.o||''))return null;const t0=new Date(a.em).getTime();if(!t0)return null;const r=a.c&&typeof PV!=='undefined'?PV.respC(a.c):null;
   if(r&&r[1]&&r[1]>=t0-60e3)return null;const m=(Date.now()-t0)/6e4;if(m>24*60)return null;return {m,st:m<5?'ok':m<10?'5':'10'}}
 function msgTag(a){const p=msgPrazo(a);if(!p)return '';const mm=Math.floor(p.m);
-  return p.st==='ok'?`<span class="t nv5">⚡ mande a 1ª mensagem: faltam ${Math.max(1,Math.ceil(5-p.m))} min</span>`:p.st==='5'?`<span class="t" style="background:rgba(246,163,80,.18);color:#f6a350;font-weight:700">⏳ ${mm} min sem mensagem: mande até 10 min</span>`:`<span class="t nvx">🔴 ${mm<60?mm+' min':Math.floor(mm/60)+' h'} sem mensagem depois de assumir</span>`}
+  return p.st==='ok'?`<span class="t nv5">⚡ mande a 1ª mensagem: faltam ${Math.max(1,Math.ceil(5-p.m))} min</span>`:p.st==='5'?`<span class="t" style="background:rgba(224,143,92,.18);color:var(--accent,#E08F5C);font-weight:700">⏳ ${mm} min sem mensagem: mande até 10 min</span>`:`<span class="t nvx">🔴 ${mm<60?mm+' min':Math.floor(mm/60)+' h'} sem mensagem depois de assumir</span>`}
 // aviso para quem assumiu: aos 5 e aos 10 minutos sem mensagem (aviso do aparelho + faixa na tela), uma vez cada
 function avisoMsg(){if(typeof PV==='undefined')return;const eu=PV.eu();if(!eu||eu==='Admin')return;let vis={};try{vis=JSON.parse(localStorage.getItem('avisoMsg')||'{}')}catch(x){}const ag=Date.now();
   Object.keys(vis).forEach(k=>{if(ag-vis[k]>864e5)delete vis[k]});
@@ -280,7 +280,7 @@ function avisoMsg(){if(typeof PV==='undefined')return;const eu=PV.eu();if(!eu||e
     const nm=a.nm||(a.k?String(a.k):'')||('final '+String(a.t||'').slice(-4)),tx=p.st==='5'?`⏳ ${nm}: 5 min sem mensagem. Mande agora (máximo 10 min).`:`🔴 ${nm}: passou de 10 min sem mensagem!`;
     try{if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(p.st==='5'?'⏳ Mande a 1ª mensagem':'🔴 Lead sem mensagem há 10 min',{body:tx,tag:'msg-'+k})}catch(x){}
     let b=document.getElementById('av-msg');if(!b){b=document.createElement('button');b.type='button';b.id='av-msg';b.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9000;max-width:min(560px,calc(100% - 32px));border-radius:999px;padding:11px 18px;font:700 14px Inter,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.5);cursor:pointer;animation:dz-sobe .3s ease both';b.onclick=()=>b.remove();document.body.appendChild(b)}
-    b.style.background=p.st==='5'?'linear-gradient(135deg,#3a2a08,#2a1a05)':'linear-gradient(135deg,#3a0d0d,#2a0606)';b.style.border='1px solid '+(p.st==='5'?'#f6a350':'#ff6b6b');b.style.color=p.st==='5'?'#ffd6a6':'#ffc2c2';b.textContent=tx;clearTimeout(avisoMsg.t);avisoMsg.t=setTimeout(()=>{try{b.remove()}catch(x){}},30000)});
+    b.style.background=p.st==='5'?'linear-gradient(135deg,#3a2a08,#2a1a05)':'linear-gradient(135deg,#3a0d0d,#2a0606)';b.style.border='1px solid '+(p.st==='5'?'#E08F5C':'#EF5B5B');b.style.color=p.st==='5'?'#ffd6a6':'#ffc2c2';b.textContent=tx;clearTimeout(avisoMsg.t);avisoMsg.t=setTimeout(()=>{try{b.remove()}catch(x){}},30000)});
   try{localStorage.setItem('avisoMsg',JSON.stringify(vis))}catch(x){}}
 if(!window.__avMsg){window.__avMsg=setInterval(()=>{try{avisoMsg()}catch(x){}},30000);setTimeout(()=>{try{avisoMsg()}catch(x){}},6000)}
 // 📇 05/12/2026 (pedido: "essa ficha completa do dash, refaça aqui com a estrutura"): a ficha do lead com a mesma estrutura da ficha do dash:
@@ -297,31 +297,31 @@ function fichaLead(o){o=o||{};let k='';try{const l=o.l||{},LA={u:o.u||l.u||'',ct
 function fichaLead0(o){o=o||{};const l=o.l||{},R=(o.reus||[]).slice().sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')),fx=String(l.no||'').toUpperCase(),sc=l.sc!=null&&l.sc!==''?Math.round(+l.sc):null;pfCss();   // 11/12/2026 (bug): sc (pontos do lead, usado na janela da gravação) não existia aqui: a ficha de lead com gravação dava erro
   const lin=(k,v)=>v||v===0?`<div class="pf-l"><span>${k}</span><b>${typeof v==='string'&&/^<(a|span|button) /.test(v)?v:esc(v)}</b></div>`:'',bl=(t,h)=>h?`<div class="pf-bl"><h5>${t}</h5>${h}</div>`:'';
   const ch=(t,c)=>`<span class="pf-ch" style="--c:${c}">${t}</span>`,hoje=dmIso(new Date());   // 09/12/2026: era a data UTC (depois das 21h já era amanhã: a reunião de hoje sumia de "agendada")
-  const pri=/disponib/i.test(l.inv||'')?ch('⛔ Sem disponibilidade','#ff6b6b'):{A:ch('🔥 Prioridade alta','#ffd166'),B:ch('🟢 Bom potencial','#3ddc97'),C:ch('🔵 Menor maturidade','#6ea8ff'),D:ch('⚪ Baixa prioridade: nutrir','#9aa4b2')}[fx]||'';
-  const sit=R.some(r=>r.v)?ch('💰 Comprou','#3ddc97'):R.some(r=>r.a)?ch('✅ Fez a reunião','#6edcb4'):R.some(r=>/agendad|remarc/i.test(r.s||'')&&(r.dt||'')>=hoje)?ch('📅 Reunião agendada','#ffd166'):R.some(r=>/no.?show/i.test(r.s||''))?ch('❌ Faltou na reunião','#ff6b6b'):ch('⏳ Ainda não agendou','#9aa4b2');
+  const pri=/disponib/i.test(l.inv||'')?ch('⛔ Sem disponibilidade','#EF5B5B'):{A:ch('🔥 Prioridade alta','#E0C068'),B:ch('🟢 Bom potencial','#3FBF7F'),C:ch('🔵 Menor maturidade','#8FB0E0'),D:ch('⚪ Baixa prioridade: nutrir','#9aa4b2')}[fx]||'';
+  const sit=R.some(r=>r.v)?ch('💰 Comprou','#3FBF7F'):R.some(r=>r.a)?ch('✅ Fez a reunião','#6edcb4'):R.some(r=>/agendad|remarc/i.test(r.s||'')&&(r.dt||'')>=hoje)?ch('📅 Reunião agendada','#E0C068'):R.some(r=>/no.?show/i.test(r.s||''))?ch('❌ Faltou na reunião','#EF5B5B'):ch('⏳ Ainda não agendou','#9aa4b2');
   const t1=Math.min(...[l.fts?l.fts*1000:l.fd&&/^\d{4}-/.test(l.fd)?Date.parse(l.fd+'T12:00:00-03:00'):Infinity,...(o.abord||[]).map(a=>Date.parse(a.em)||Infinity),...R.map(r=>Date.parse(r.em)||Infinity)]),dd=isFinite(t1)?Math.floor((Date.now()-t1)/864e5):null;
   const fdt=ts=>{const d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')},quando=ms=>{const m=Math.round((Date.now()-ms)/6e4);return m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
   const w=String(o.w||'').replace(/\D/g,''),tel=w?w.replace(/^55/,'').replace(/^(\d{2})(\d+)(\d{4})$/,'($1) $2-$3'):'';
-  const contato=lin('💬 WhatsApp',w?`<a href="https://wa.me/${esc(w)}" target="_blank" rel="noopener" style="color:#4ee38a">${esc(tel)} ↗</a>`:'')+lin('📸 Instagram',o.u?(igOk(o.u)?`<a class="pf-ig" href="https://instagram.com/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener" style="color:var(--blue,#6ea8ff)">@${esc(o.u)} ↗</a>`:'@'+o.u):'');
+  const contato=lin('💬 WhatsApp',w?`<a href="https://wa.me/${esc(w)}" target="_blank" rel="noopener" style="color:var(--info,#8FB0E0)">${esc(tel)} ↗</a>`:'')+lin('📸 Instagram',o.u?(igOk(o.u)?`<a class="pf-ig" href="https://instagram.com/${encodeURIComponent(igOk(o.u))}" target="_blank" rel="noopener" style="color:var(--blue,var(--blue,#8FB0E0))">@${esc(o.u)} ↗</a>`:'@'+o.u):'');
   const rp=o.resp||[],conv=rp[0]&&(!rp[1]||rp[0]>=rp[1])?'🟢 O lead falou por último '+quando(rp[0]):rp[1]?'💬 O time mandou por último '+quando(rp[1])+(rp[0]?'':' · o lead ainda não respondeu'):'';
   const atend=lin('📥 Chegou em',l.fts?fdt(l.fts*1000):l.fd&&/^\d{4}-/.test(l.fd)?l.fd.slice(8,10)+'/'+l.fd.slice(5,7)+'/'+l.fd.slice(0,4):(l.fd||''))+lin('🙋 Com quem está',o.dono?o.dono+(o.resta!=null?' · faltam '+Math.max(0,o.resta)+(o.resta===1?' dia':' dias'):''):'ninguém no momento')+lin('💜 Lead Center',[o.lcDono,o.lcEtapa].filter(Boolean).join(' · '))+lin('💬 Conversa',conv||'sem conversa registrada no Lead Center');
   const extra=(o.extra||[]).map(([t,ls])=>bl(esc(t),ls.map(([k,v])=>lin(esc(k),v)).join(''))).join('');
-  const ev=l.ev,evH=ev?bl('🎟️ Evento',lin('Edição',ev[0])+lin('Ingresso pago em',ev[1])+lin('Presença',ev[2]?(ev[2].length===1&&ev[2]==='1'?'esteve presente':'dias '+ev[2].split('').join(', ')):'sem presença registrada')+lin('Aplicou em',ev[3])+lin('Aplicação',ev[4]?(ev[4]==='paga'?ch('✅ paga','#3ddc97'):ch('⏳ '+ev[4],'#f6a350')):'')):'';   // 06/12/2026: a participação nos eventos (aba Workshop (Lovable))
+  const ev=l.ev,evH=ev?bl('🎟️ Evento',lin('Edição',ev[0])+lin('Ingresso pago em',ev[1])+lin('Presença',ev[2]?(ev[2].length===1&&ev[2]==='1'?'esteve presente':'dias '+ev[2].split('').join(', ')):'sem presença registrada')+lin('Aplicou em',ev[3])+lin('Aplicação',ev[4]?(ev[4]==='paga'?ch('✅ paga','#3FBF7F'):ch('⏳ '+ev[4],'#E08F5C')):'')):'';   // 06/12/2026: a participação nos eventos (aba Workshop (Lovable))
   const resumo=extra+evH+perfilLead(l,{topo:bl('📇 Contato',contato),atend:[],fim:bl('⏱ Atendimento',atend)});
   const cam=caminhoLead({fts:l.fts,fd:l.fd&&/^\d{4}-/.test(l.fd)?l.fd:'',pf:l.pf,nf:l.nf,org:l.org,mcp:l.mcp,ev:l.ev,fl:l.fl,ad:l.ad,reus:o.reus,abord:o.abord,resp:o.resp});
-  const ult=R[0],st=r=>r.v?['💰 Comprou','#3ddc97']:r.pm?['🔒 '+(r.s||'Entrada/bloqueio'),'#b48cff']:r.a?['🤝 Compareceu'+(/n[aã]o vend/i.test(r.s||'')?' · não comprou':''),'#6edcb4']:/no.?show/i.test(r.s||'')?['❌ No-show','#ff6b6b']:/remarc/i.test(r.s||'')?['🔁 Remarcada','#ff9a5a']:(r.dt||'')>=hoje?['📅 Vai acontecer','#ffd166']:['📅 '+(r.s||'Reunião'),'#9aa4b2'];
+  const ult=R[0],st=r=>r.v?['💰 Comprou','#3FBF7F']:r.pm?['🔒 '+(r.s||'Entrada/bloqueio'),'#b48cff']:r.a?['🤝 Compareceu'+(/n[aã]o vend/i.test(r.s||'')?' · não comprou':''),'#6edcb4']:/no.?show/i.test(r.s||'')?['❌ No-show','#EF5B5B']:/remarc/i.test(r.s||'')?['🔁 Remarcada','#ff9a5a']:(r.dt||'')>=hoje?['📅 Vai acontecer','#E0C068']:['📅 '+(r.s||'Reunião'),'#9aa4b2'];
   const dmy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
   const gl=r=>{const g=r.g;if(!g||!g[1])return null;const doc=(g.length>3?g[3]:g[2])||'';return {d:g[0]||dmy(r.dt).slice(0,5),u:g[1],doc:/^[\w-]{10,}$/.test(doc)?doc:((String(doc).match(/\/d\/([^/?#]+)/)||[])[1]||'')}};
   const reu=ult?(()=>{const [tx,c]=st(ult),ns=R.filter(r=>/no.?show/i.test(r.s||'')).length,nv=R.filter(r=>r.a&&!r.v&&!r.pm).length,vd=R.filter(r=>r.v).length;
     const ki=(window._dEd=window._dEd||[]).push({reu:ult,t:String(w||'').replace(/\D/g,'').slice(-8),n:o.nome||l.n||'',dt:ult.dt||''})-1;
-    return `<div class="pf-bl" style="border-color:color-mix(in srgb,${c} 45%,transparent);background:color-mix(in srgb,${c} 7%,transparent)"><h5 style="display:flex;align-items:center;gap:8px">📅 A reunião<button type="button" class="ab" data-dedit="${ki}" style="margin-left:auto;padding:5px 10px;font-size:12px">✏️ Editar dados</button></h5>${lin('Situação',ch(tx,c))}${lin('Quando',dmy(ult.dt))}${lin('Closer',ult.c)}${lin('SDR (marcou)',ult.q)}${ult.v?lin('Valor',brl(ult.vl)):''}${lin('Produto',ult.p)}${lin('Forma de pagamento',ult.fp)}${lin('Origem da reunião',ult.og)}${ult.ob?`<div class="pf-l" style="flex-direction:column;gap:4px"><span>📝 Observação</span><b style="text-align:left;font-weight:500">${esc(ult.ob)}</b></div>`:''}${ult.g?lin('Gravação',`<a class="cd-g" href="${esc(ult.g[1])}" data-doc="${esc((gl(ult)||{}).doc||'')}" data-gvk="${(window._gvR=window._gvR||[]).push([ult,fx,sc])-1}" target="_blank" rel="noopener" style="color:var(--g,#22c983)">🎬 Assistir aqui</a>`):''}</div>
-      ${lscDe(ult)||ult.a||ult.v||ult.pm||/vend|compar|n[aã]o vend/i.test(ult.s||'')||(ult.dt||'')<hoje?lscHtml(ult):''}${R.length>1?`<div class="pf-bl"><h5>📜 Histórico de reuniões</h5><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px">${ch(ns+' no-show','#ff6b6b')}${ch(nv+' não vendidas','#f6a350')}${ch(vd+' vendidas','#3ddc97')}</div>${R.map(r=>{const [tx,c]=st(r);return lin(dmy(r.dt)+(r.c?' · '+esc(r.c.split(' ')[0]):''),ch(tx+(r.v&&r.vl?' · '+brl(r.vl):''),c))}).join('')}</div>`:''}`})():'<p class="pf-vz">Este lead ainda não teve reunião.</p>';
+    return `<div class="pf-bl" style="border-color:color-mix(in srgb,${c} 45%,transparent);background:color-mix(in srgb,${c} 7%,transparent)"><h5 style="display:flex;align-items:center;gap:8px">📅 A reunião<button type="button" class="ab" data-dedit="${ki}" style="margin-left:auto;padding:5px 10px;font-size:12px">✏️ Editar dados</button></h5>${lin('Situação',ch(tx,c))}${lin('Quando',dmy(ult.dt))}${lin('Closer',ult.c)}${lin('SDR (marcou)',ult.q)}${ult.v?lin('Valor',brl(ult.vl)):''}${lin('Produto',ult.p)}${lin('Forma de pagamento',ult.fp)}${lin('Origem da reunião',ult.og)}${ult.ob?`<div class="pf-l" style="flex-direction:column;gap:4px"><span>📝 Observação</span><b style="text-align:left;font-weight:500">${esc(ult.ob)}</b></div>`:''}${ult.g?lin('Gravação',`<a class="cd-g" href="${esc(ult.g[1])}" data-doc="${esc((gl(ult)||{}).doc||'')}" data-gvk="${(window._gvR=window._gvR||[]).push([ult,fx,sc])-1}" target="_blank" rel="noopener" style="color:var(--g,var(--ok,#3FBF7F))">🎬 Assistir aqui</a>`):''}</div>
+      ${lscDe(ult)||ult.a||ult.v||ult.pm||/vend|compar|n[aã]o vend/i.test(ult.s||'')||(ult.dt||'')<hoje?lscHtml(ult):''}${R.length>1?`<div class="pf-bl"><h5>📜 Histórico de reuniões</h5><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px">${ch(ns+' no-show','#EF5B5B')}${ch(nv+' não vendidas','#E08F5C')}${ch(vd+' vendidas','#3FBF7F')}</div>${R.map(r=>{const [tx,c]=st(r);return lin(dmy(r.dt)+(r.c?' · '+esc(r.c.split(' ')[0]):''),ch(tx+(r.v&&r.vl?' · '+brl(r.vl):''),c))}).join('')}</div>`:''}`})():'<p class="pf-vz">Este lead ainda não teve reunião.</p>';
   // 🎬 08/12/2026 (pedido: "coloque as gravações por dentro na ficha do lead também"): cada reunião com gravação abre no player do painel (vídeo + anotações)
   const GR=R.map(r=>[r,gl(r)]).filter(x=>x[1]);
   // 🎯 11/12/2026 (pedido: "cadê a nota"): a janela do vídeo mostra a nota do lead e o Closer Score daquela reunião
   const gvk=r=>` data-gvk="${(window._gvR=window._gvR||[]).push([r,fx,sc])-1}"`;
-  const gravB=GR.length?`<div class="pf-bl" style="border-color:rgba(61,220,151,.35)"><h5>🎬 Gravações (${GR.length})</h5><div class="pf-grv">${GR.map(([r,g])=>{const [tx,c]=st(r);return `<a class="cd-g pf-gv" href="${esc(g.u)}" data-doc="${esc(g.doc)}"${gvk(r)} target="_blank" rel="noopener"><span class="pf-gp">▶</span><span><b>Reunião ${esc(g.d)}${(()=>{const x=lscDe(r);return x&&x.r&&x.r.fin!=null?` <em class="lsc-b" style="--k:${lscCor(+x.r.fin)}">🎯 ${lscN(x.r.fin)}</em>`:''})()}</b><small>${esc([r.c?r.c.split(' ')[0]:'',tx.replace(/^\S+\s/,'')].filter(Boolean).join(' · '))}${g.doc?' · com anotações':''}</small></span></a>`}).join('')}</div></div>`:'';
-  const vds=R.filter(r=>r.v),pag=vds.length?vds.map(r=>`<div class="pf-bl" style="border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.07)"><h5>💵 O pagamento</h5><div style="font:800 30px Inter,sans-serif;color:#3ddc97;margin:4px 0 6px">${brl(r.vl)}</div>${lin('💳 Forma de pagamento',r.fp)}${lin('Produto',r.p)}${lin('Data da venda',dmy(r.dt))}${lin('Closer',r.c)}${lin('SDR',r.q)}</div>`).join('')+'<p class="pf-vz">Entrada e contrato ficam na ficha completa do dash.</p>':'<p class="pf-vz">Este lead ainda não comprou.</p>';
+  const gravB=GR.length?`<div class="pf-bl" style="border-color:rgba(63,191,127,.35)"><h5>🎬 Gravações (${GR.length})</h5><div class="pf-grv">${GR.map(([r,g])=>{const [tx,c]=st(r);return `<a class="cd-g pf-gv" href="${esc(g.u)}" data-doc="${esc(g.doc)}"${gvk(r)} target="_blank" rel="noopener"><span class="pf-gp">▶</span><span><b>Reunião ${esc(g.d)}${(()=>{const x=lscDe(r);return x&&x.r&&x.r.fin!=null?` <em class="lsc-b" style="--k:${lscCor(+x.r.fin)}">🎯 ${lscN(x.r.fin)}</em>`:''})()}</b><small>${esc([r.c?r.c.split(' ')[0]:'',tx.replace(/^\S+\s/,'')].filter(Boolean).join(' · '))}${g.doc?' · com anotações':''}</small></span></a>`}).join('')}</div></div>`:'';
+  const vds=R.filter(r=>r.v),pag=vds.length?vds.map(r=>`<div class="pf-bl" style="border-color:rgba(63,191,127,.45);background:rgba(63,191,127,.07)"><h5>💵 O pagamento</h5><div style="font:800 30px Inter,sans-serif;color:var(--ok,#3FBF7F);margin:4px 0 6px">${brl(r.vl)}</div>${lin('💳 Forma de pagamento',r.fp)}${lin('Produto',r.p)}${lin('Data da venda',dmy(r.dt))}${lin('Closer',r.c)}${lin('SDR',r.q)}</div>`).join('')+'<p class="pf-vz">Entrada e contrato ficam na ficha completa do dash.</p>':'<p class="pf-vz">Este lead ainda não comprou.</p>';
   const reuG=reu+gravB,ultG=GR.length?GR[GR.length-1]:null;
   // 📝 09/12/2026 (pedido do gestor: CRM): aba "Atividades" (registrar o que fez, agendar o próximo contato, enviar mensagem, histórico)
   const LA={u:o.u||l.u||'',ct:o.ct&&(o.ct.w||o.ct.lk)?o.ct:{w},n:o.nome||l.n||''},fk=atvKey(LA),nA=typeof PV!=='undefined'&&PV.ativDe?PV.ativDe(LA).length:0;
@@ -339,13 +339,13 @@ if(!window.__fl2){window.__fl2=1;document.addEventListener('click',e=>{const b=e
   if(f.dataset.fk)(window.__fltMem=window.__fltMem||{})[f.dataset.fk]=b.dataset.flt;if(!b.closest('.fl2-tabs'))try{const t=f.querySelector('.fl2-tabs'),sc=f.closest('.fcx,.dp,.db');if(t&&sc){const d=t.getBoundingClientRect().top-sc.getBoundingClientRect().top;if(d>0)sc.scrollBy({top:d,behavior:'smooth'})}}catch(x){}
   else try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(x){}});   // 📱 11/12/2026: rola só a caixa da ficha (scrollIntoView rolava também o Time de fora, que descia 44 px)   // 09/12/2026: a aba escolhida fica ao redesenhar (o robô atualiza a ficha a cada 20 s)
   const s=document.createElement('style');s.textContent=`.fl2{margin:12px 0}.fl2-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.fl2-d{font-size:12.5px;color:var(--text2,#9aa4b2);margin-left:4px}
-.fl2-cam{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 2px;font-size:12.5px}.fl2-cam span{padding:3px 10px;border-radius:999px;background:rgba(110,168,255,.12);border:1px solid rgba(110,168,255,.3);color:#a9c8ff}.fl2-cam i{font-style:normal;color:var(--text2,#9aa4b2)}
+.fl2-cam{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 2px;font-size:12.5px}.fl2-cam span{padding:3px 10px;border-radius:999px;background:rgba(143,176,224,.12);border:1px solid rgba(143,176,224,.3);color:#a9c8ff}.fl2-cam i{font-style:normal;color:var(--text2,#9aa4b2)}
 .fl2-tabs{display:flex;gap:4px;margin:14px 0 4px;padding:4px;border-radius:14px;background:linear-gradient(rgba(255,255,255,.04),rgba(255,255,255,.04)),var(--panel,#0d1412);border:1px solid var(--border,rgba(255,255,255,.1));position:sticky;top:-20px;z-index:3}   /* ⚡ 11/12/2026: fundo opaco no lugar do desfoque (refeito a cada quadro ao rolar a ficha) */
-.fl2-tabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;overscroll-behavior-x:contain}.fl2-tabs::-webkit-scrollbar{display:none}.fl2-tabs button{flex:1 0 auto;border:0;background:none;color:var(--text2,#9aa4b2);font:600 13px Inter,sans-serif;padding:8px 6px;border-radius:10px;cursor:pointer;white-space:nowrap}.fl2-tabs button[aria-selected="true"]{background:var(--g,#22c983);color:#06120c}
+.fl2-tabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;overscroll-behavior-x:contain}.fl2-tabs::-webkit-scrollbar{display:none}.fl2-tabs button{flex:1 0 auto;border:0;background:none;color:var(--text2,#9aa4b2);font:600 13px Inter,sans-serif;padding:8px 6px;border-radius:10px;cursor:pointer;white-space:nowrap}.fl2-tabs button[aria-selected="true"]{background:#ECEFEA;color:#111513}
 .pf-vz{color:var(--text2,#9aa4b2);font-size:13.5px;margin:12px 2px}[data-flp]{animation:dz-fade .15s ease-out both}
 @media(pointer:coarse){.fl2-tabs button{min-height:40px}}   /* 09/12/2026: abas no tamanho do dedo */`;document.head.appendChild(s)}
 // 🎨 05/12/2026: a legenda das cores da origem (a mesma em todo lugar que tem card)
-const LEG_OR=[['Anúncio pago','#6ea8ff'],['Comentário (ManyChat)','#3ddc97'],['Link na bio','#ffd166'],['Eventos','#f6a350'],['Compra do MCP','#22d3ee'],['Social selling','#b98aff'],['Indicação','#ff8fc0'],['Lead Center','#8f6bff'],['Orgânico','#9aa4b2']];
+const LEG_OR=[['Anúncio pago','#7FA7E8'],['Comentário (ManyChat)','#6CC6B0'],['Link na bio','#D9B95B'],['Eventos','#E08F5C'],['Compra do MCP','#5BC4D6'],['Social selling','#A992E0'],['Indicação','#E58FB5'],['Lead Center','#9A8FE0'],['Orgânico','#8E9894']];   // 12/12/2026 (parte 2): os mesmos tons do corOrigem
 function legOrigem(){return `<div class="legor" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--text2,#93a39e)" aria-label="Legenda: cor da origem do lead"><b style="font-weight:600;color:var(--text,#eef4f2)">Cor do card = origem do lead</b>${LEG_OR.map(([t,c])=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:12px;height:12px;border-radius:4px;display:inline-block;background:${c}"></i>${t}</span>`).join('')}</div>`}
 setTimeout(()=>{try{document.querySelectorAll('[data-legor]').forEach(e=>e.innerHTML=legOrigem())}catch(x){}},0);
 // 💬 05/12/2026: a data da última mensagem no Lead Center (do lead ou do time), quando o robô tem (leads assumidos ou com conversa do time)
@@ -399,7 +399,7 @@ function vvLigar(arr,mk,depois,hist){const g=x=>(x&&x.a&&typeof x.a==='object'?x
 // que agende para entrar em contato; tudo que um CRM deve conter" + "quero poder enviar o link ou enviar pelo whatsapp"):
 // o bloco de atividades da ficha (registrar, agendar o próximo contato, enviar mensagem pronta, histórico) e o selo do card.
 // Grava pelo PV.registrar (abordagem.js): robô (aba Atividades) ou, com o robô antigo, guardado no aparelho até o robô novo ser instalado.
-const ATV_TP=[['Ligou','📞','#6ea8ff'],['Mandou mensagem','💬','#3ddc97'],['Mandou áudio','🎙️','#b98aff'],['Enviou material/case','📎','#ffd166'],['Marcou reunião','📅','#f6a350'],['Reunião feita','🤝','#6edcb4'],['Anotação','📝','#9aa4b2']];
+const ATV_TP=[['Ligou','📞','#8FB0E0'],['Mandou mensagem','💬','#3FBF7F'],['Mandou áudio','🎙️','#b98aff'],['Enviou material/case','📎','#E0C068'],['Marcou reunião','📅','#E08F5C'],['Reunião feita','🤝','#6edcb4'],['Anotação','📝','#9aa4b2']];
 const ATV_VB={'Ligou':'ligou','Mandou mensagem':'mandou mensagem','Mandou áudio':'mandou áudio','Enviou material/case':'enviou material','Marcou reunião':'marcou reunião','Reunião feita':'fez a reunião','Anotação':'anotou'};
 const atvRes=tp=>tp==='Ligou'?['Atendeu','Não atendeu','Pediu para falar depois','Sem interesse']:/^(Mandou|Enviou)/.test(tp||'')?['Respondeu','Sem resposta','Pediu para falar depois','Sem interesse']:[];
 const atvIc=tp=>ATV_TP.find(x=>x[0]===tp)||[tp,'📝','#9aa4b2'];
@@ -446,17 +446,17 @@ function atvHist(L){const A=PV.ativDe(L),eu=PV.eu();if(!A.length)return '<h5>�
       :`<span class="atv-px${pm<Date.now()?' late':''}">📅 próximo contato: ${esc(atvDt(pm))}${pm<Date.now()?' · atrasado':''}</span>${pode?`<button type="button" class="atl" data-afe="${esc(x.i)}">✓ Feito</button>`:''}`):'';
     return `<div class="cm-e" style="--c:${cor}"><i>${ic}</i><div><b>${esc(x.tp)}${x.rs?' · '+esc(x.rs):''}</b><small>${esc(x.q)} · ${esc(atvDt(ms))} (${atvHa(ms)})</small>${x.tx?`<p class="atv-tx">${esc(x.tx)}</p>`:''}${ag?`<div class="atv-pl">${ag}</div>`:''}${x.loc?`<small class="atv-loc">${esc(PV.FILA_TX)}</small>`:''}</div></div>`}).join('')}</div>`}
 function atvCss(){if(document.getElementById('atv-css'))return;const s=document.createElement('style');s.id='atv-css';s.textContent=`.atv{display:flex;flex-direction:column;gap:12px;margin:12px 0}.atv-bx{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:10px 14px 12px;background:rgba(255,255,255,.02)}
-.atv h5{margin:4px 0 8px;font:700 12.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--text2,#9aa4b2)}.atv-c{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.atv-rs{padding-top:2px}
-.atc{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:7px 11px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}.atc.on{background:var(--g,#22c983);border-color:transparent;color:#06120c}
+.atv h5{margin:4px 0 8px;font:700 12.5px Inter,sans-serif;color:var(--text2,#9aa4b2)}.atv-c{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.atv-rs{padding-top:2px}
+.atc{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:7px 11px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}.atc.on{background:#ECEFEA;border-color:transparent;color:#111513}
 .atv textarea,.atv input[type=datetime-local]{width:100%;box-sizing:border-box;background:#0a100e;border:1px solid rgba(255,255,255,.14);color:inherit;border-radius:10px;padding:9px 10px;font:14px/1.4 Inter,sans-serif;color-scheme:dark;resize:vertical}.atv input[type=datetime-local]{width:auto;flex:1 1 190px;min-height:36px;padding:6px 10px}
-.atv-ag{margin-top:8px}.atv-ag>span,.atv-fc{display:block;font:600 13px Inter,sans-serif;margin:0 0 6px}.atv-fc{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--text2,#9aa4b2)}.atv-fc input{width:18px;height:18px;accent-color:var(--g,#22c983);appearance:auto;-webkit-appearance:checkbox;margin:0}.atv-s{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.atv-s small{color:var(--text2,#9aa4b2)}
+.atv-ag{margin-top:8px}.atv-ag>span,.atv-fc{display:block;font:600 13px Inter,sans-serif;margin:0 0 6px}.atv-fc{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--text2,#9aa4b2)}.atv-fc input{width:18px;height:18px;accent-color:var(--g,var(--ok,#3FBF7F));appearance:auto;-webkit-appearance:checkbox;margin:0}.atv-s{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.atv-s small{color:var(--text2,#9aa4b2)}
 .atv-env summary{cursor:pointer;font:700 14px Inter,sans-serif;padding:4px 0;list-style:none}.atv-env summary::-webkit-details-marker{display:none}.atv-env summary small{font-weight:400;color:var(--text2,#9aa4b2)}.atv-env[open] summary{margin-bottom:8px}.atv-env textarea{margin-bottom:8px}.atv-nt{display:block;color:var(--text2,#9aa4b2);font-size:12px;white-space:normal}
-.atv-tx{margin:4px 0 0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}.atv-pl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.atv-px{font-size:12.5px;color:#ffd166}.atv-px.late{color:#ff6b6b;font-weight:700}.atv-px.ok{color:#3ddc97}
-.atl{appearance:none;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;border-radius:8px;padding:3px 9px;font:600 12px Inter,sans-serif;cursor:pointer}.atv-loc{display:block;color:#f6a350!important;margin-top:3px}
-.atv-rz{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 0;padding:10px 12px;border-radius:14px;border:1px solid rgba(61,220,151,.3);background:rgba(61,220,151,.06);font-size:13.5px}.atv-rz .late{color:#ff8a8a}
-.atb{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;font-size:12px}.atb span{padding:2px 8px;border-radius:999px;background:rgba(110,168,255,.1);border:1px solid rgba(110,168,255,.25);color:#a9c8ff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atb .ag{background:rgba(255,209,102,.1);border-color:rgba(255,209,102,.3);color:#ffd166}.atb .late{background:rgba(255,107,107,.14);border-color:rgba(255,107,107,.4);color:#ff8a8a;font-weight:700}
-.agc-l{display:flex;flex-direction:column;gap:6px}.agc-g{font:700 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin:10px 0 2px}.agc-g.late{color:#ff6b6b}.agc-g.hoje{color:#ffd166}.agc-g.fut{color:var(--text2,#9aa4b2)}
-.agc-i{display:flex;gap:10px;align-items:center;width:100%;text-align:left;appearance:none;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:inherit;border-radius:12px;padding:9px 12px;font:14px Inter,sans-serif;cursor:pointer}.agc-i.late{border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.07)}.agc-i b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agc-i small{color:var(--text2,#9aa4b2);white-space:nowrap}.agc-i.late small{color:#ff8a8a}
+.atv-tx{margin:4px 0 0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}.atv-pl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.atv-px{font-size:12.5px;color:var(--yellow,#E0C068)}.atv-px.late{color:var(--late,#EF5B5B);font-weight:700}.atv-px.ok{color:var(--ok,#3FBF7F)}
+.atl{appearance:none;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;border-radius:8px;padding:3px 9px;font:600 12px Inter,sans-serif;cursor:pointer}.atv-loc{display:block;color:var(--accent,#E08F5C)!important;margin-top:3px}
+.atv-rz{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 0;padding:10px 12px;border-radius:14px;border:1px solid rgba(63,191,127,.3);background:rgba(63,191,127,.06);font-size:13.5px}.atv-rz .late{color:#ff8a8a}
+.atb{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;font-size:12px}.atb span{padding:2px 8px;border-radius:999px;background:rgba(143,176,224,.1);border:1px solid rgba(143,176,224,.25);color:#a9c8ff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atb .ag{background:rgba(224,192,104,.1);border-color:rgba(224,192,104,.3);color:var(--yellow,#E0C068)}.atb .late{background:rgba(239,91,91,.14);border-color:rgba(239,91,91,.4);color:#ff8a8a;font-weight:700}
+.agc-l{display:flex;flex-direction:column;gap:6px}.agc-g{font:700 12px Inter,sans-serif;margin:10px 0 2px}.agc-g.late{color:var(--late,#EF5B5B)}.agc-g.hoje{color:var(--yellow,#E0C068)}.agc-g.fut{color:var(--text2,#9aa4b2)}
+.agc-i{display:flex;gap:10px;align-items:center;width:100%;text-align:left;appearance:none;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:inherit;border-radius:12px;padding:9px 12px;font:14px Inter,sans-serif;cursor:pointer}.agc-i.late{border-color:rgba(239,91,91,.45);background:rgba(239,91,91,.07)}.agc-i b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agc-i small{color:var(--text2,#9aa4b2);white-space:nowrap}.agc-i.late small{color:#ff8a8a}
 @media(max-width:480px){.atv-bx{padding:10px 10px 12px}.atc{padding:7px 10px;font-size:12.5px}.agc-i{flex-wrap:wrap}.agc-i small{flex-basis:100%;white-space:normal}}
 /* 09/12/2026 ("adaptável para cada tamanho de tela"): no toque, chips, data, "✉️ Enviar ao lead" e contatos agendados com 44px; a data ocupa a linha no celular */
 @media(pointer:coarse){.atv textarea,.atv input,.atv select,.ree-g input,.ree-g select,.ree-g textarea,#ficha input,#ficha textarea,#ficha select{font-size:16px}.atc,.agc-i,.atv input[type=datetime-local]{min-height:44px}.atl{min-height:36px;padding:6px 12px}.atv-env summary{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.atv-fc{min-height:40px}}
@@ -513,21 +513,29 @@ const FUN_DESC={com:'pessoas que comentaram qualquer coisa nos posts',pal:'comen
 // Estreito (< 700px no elemento): compacto, com a % numa pílula ao lado do número e as notas embaixo. SVG puro, sem filtros.
 // Animação leve (uma vez): anéis descem em cascata, números contam, barras crescem; pontinhos caindo e brilho só com o funil na tela; nada com prefers-reduced-motion.
 // O SVG leva data-f3d (o m3d.js não anima de novo).
-const F3P=['#3b82f6','#14b8a6','#f97316','#a855f7','#eab308','#ec4899','#06b6d4','#ef4444','#84cc16'],F3C=(i,n)=>i===n-1&&n>2?'#22c55e':F3P[i%F3P.length];   // 🎨 contraste: azul, verde-água, laranja, roxo, amarelo, rosa, ciano…; a última (venda) sempre verde
+// 🎨 12/12/2026 (revisão de design, parte 2): uma família só (Giz/cinza-azulado), do claro para o escuro, ALTERNANDO claro/escuro para os anéis vizinhos
+// continuarem bem diferentes (pedido do gestor: contraste entre as etapas); o último degrau (venda) é Fechou (verde). Texto escuro nos anéis claros, branco nos escuros.
+const F3P=['#C3CDD6','#46525E','#B0BCC7','#404B56','#9DAAB6','#3A444F','#8C99A6','#343E48'],F3C=(i,n)=>i===n-1&&n>2?'#3FBF7F':F3P[i%F3P.length];
+// passos da Meta e custo: x.mt = passo do Facebook (Impressões, Cliques: sem lista, sem clique); x.cst = investido ÷ pessoas no passo ("R$ X cada")
+const F3K=v=>{v=+v||0;return v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':v>=1e4?Math.round(v/1e3)+' mil':v>=1e3?(v/1e3).toFixed(1).replace('.',',')+' mil':String(Math.round(v))},
+  F3N=x=>(x.mt||(+x.n||0)>=1e5)?F3K(x.n):Number(x.n||0).toLocaleString('pt-BR'),
+  F3PC=v=>v>=10?String(Math.round(v)):v>=1?(Math.round(v*10)/10).toFixed(1).replace('.',','):v>0?v.toFixed(2).replace('.',','):'0',
+  F3RC=v=>v>=10?'R$ '+Math.round(v).toLocaleString('pt-BR'):'R$ '+(+v).toFixed(2).replace('.',','),
+  F3AT=(o,x,esc)=>x.mt?'data-mt="1" role="img" tabindex="-1"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
 // 🔻 12/12/2026 (pedido do gestor no iPhone: "Tem opções de melhora? — Visualmente", escolheu M2-A "Vidro"): modo compacto (celular, < 700px) do funilRico.
 // Funil 3D estreito à esquerda (anéis de vidro com o nº da etapa, lábio visível em todos) e, à direita de cada anel, uma etiqueta de vidro fosco
 // (nome, número grande, "↓ X%" do passo anterior; a 1ª diz "início"). Anel e etiqueta são <g class="seg"> com o mesmo attr (o toque abre a lista).
 // Nota da última etapa vira pílula dourada "💰 …" embaixo da etiqueta; as outras notas, pílulas embaixo do funil. Só SVG (gradientes), sem filtros nem backdrop-filter.
 function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),F=v=>Number(v||0).toLocaleString('pt-BR');
-  const rgb=h=>{h=String(h||'#3ddc97').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const v=parseInt(h,16)||0;return [v>>16&255,v>>8&255,v&255]};
+  const rgb=h=>{h=String(h||'#3FBF7F').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const v=parseInt(h,16)||0;return [v>>16&255,v>>8&255,v&255]};
   const mix=(a,b,t)=>{const A=rgb(a),B=rgb(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
   const suave=h=>{const [r,g,b]=rgb(h),y=.3*r+.59*g+.11*b,c=v=>Math.round(v+(y-v)*.05).toString(16).padStart(2,'0');return '#'+c(r)+c(g)+c(b)};
   const f2=v=>+(+v).toFixed(2),ST=s=>s.map(([a,c,op])=>`<stop offset="${a}" stop-color="${c}"${op!=null?` stop-opacity="${op}"`:''}/>`).join('');
   const MC=f3dVidro._c||(f3dVidro._c=document.createElement('canvas').getContext('2d')),FT='Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const larg=(t,fs,w)=>{try{MC.font=`${w} ${fs}px ${FT}`;return MC.measureText(t).width*1.04}catch(e){return t.length*fs*.58}};
   const corta=(t,fs,w,mx)=>{t=String(t||'');if(larg(t,fs,w)<=mx)return t;while(t.length>1&&larg(t+'…',fs,w)>mx)t=t.slice(0,-1);return t.trimEnd()+'…'};
-  const rnd=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)},AC='#22c983';
-  const W=360,K=.08,T0=196,TL=92,cx=T0/2+2,hh=44,st=hh+9,cX=214,cW=W-cX,ch=50,t=4.2,lh=3,ov=1.2,tot=n?Number(cam[0].n)||0:0;
+  const rnd=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)},AC='#3FBF7F';
+  const temC=cam.some(x=>x.cst!=null),W=360,K=.08,T0=196,TL=92,cx=T0/2+2,hh=temC?54:44,st=hh+9,cX=214,cW=W-cX,ch=temC?60:50,t=4.2,lh=3,ov=1.2;
   const Ts=i=>n>1?T0-(T0-TL)*i/(n-1):T0,Bs=i=>i<n-1?Ts(i+1)*.86:TL*.82,y0=8+T0*K;
   let defs=`<linearGradient id="${id}V" x1="0" y1="0" x2="0" y2="1">${ST([[0,'#fff',.14],[.3,'#fff',.03],[.6,'#000',0],[1,'#000',.3]])}</linearGradient>
     <linearGradient id="${id}H" x1="0" x2="1">${ST([[0,'#fff',0],[.5,'#fff',.32],[1,'#fff',0]])}</linearGradient>
@@ -536,16 +544,16 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
     <radialGradient id="${id}A">${ST([[0,'#000',.85],[.7,'#000',.55],[1,'#000',0]])}</radialGradient>
     <radialGradient id="${id}D" cy=".55">${ST([[0,'#000',.95],[.7,'#000',.7],[1,'#000',0]])}</radialGradient>
     <radialGradient id="${id}G">${ST([[0,'#eafff6'],[.2,AC,.9],[.6,AC,.25],[1,AC,0]])}</radialGradient>
-    <linearGradient id="${id}M" x1="0" x2="1">${ST([[0,'#051a15'],[.35,'#1d5d50'],[.6,'#143f37'],[1,'#031210']])}</linearGradient>
+    <linearGradient id="${id}M" x1="0" x2="1">${ST([[0,'#101315'],[.35,'#3A4249'],[.6,'#2A3036'],[1,'#0C0F10']])}</linearGradient>
     <linearGradient id="${id}B" x1="0" y1="1" x2="0" y2="0">${ST([[0,AC,.2],[1,AC,0]])}</linearGradient>
     <linearGradient id="${id}K" x1="0" y1="0" x2="0" y2="1">${ST([[0,'#fff',.12],[.45,'#fff',.06],[1,'#fff',.03]])}</linearGradient>`;
   const arco=(yy,rx,ry,f)=>`M${f2(cx-rx)} ${f2(yy)}A${f2(rx)} ${f2(ry)} 0 0 ${f?1:0} ${f2(cx+rx)} ${f2(yy)}`;
   const pil=(x,yc,tx,cor,fundo,borda,fs,al)=>{const w=larg(tx,fs,800)+fs*1.4,x0=al==='end'?x-w:al==='mid'?x-w/2:x;
     return `<rect x="${f2(x0)}" y="${f2(yc-fs*.9)}" width="${f2(w)}" height="${f2(fs*1.8)}" rx="${f2(fs*.9)}" fill="${fundo}"${borda?` stroke="${borda}"`:''}/><text x="${f2(x0+w/2)}" y="${f2(yc+fs*.36)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${cor}">${esc(tx)}</text>`};
-  const ouro=(x,yc,tx,al)=>pil(x,yc,tx,'#ffd166','rgba(255,209,102,.1)','rgba(255,209,102,.5)',11.5,al);
+  const ouro=(x,yc,tx,al)=>pil(x,yc,tx,'#ECEFEA','rgba(236,239,234,.08)','rgba(236,239,234,.3)',11.5,al);
   const G=[],C=[];let glow='',notas=[];
   cam.forEach((x,i)=>{const co=F3C(i,n),w1=Ts(i),w2=Bs(i),y=y0+i*st,R=w1/2,r1=w1*K,r2=w2*K,base=suave(co),d=c=>mix(base,'#04080a',c),l=c=>mix(base,'#ffffff',c);
-    const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?Math.round(x.n/prev*100):null);
+    const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?F3PC(x.n/prev*100):null);
     const desc=x.desc!=null?x.desc:((typeof FUN_DESC!=='undefined'&&FUN_DESC[x.k])||'');
     const yb=y+lh,Rb=R-ov,rb=Rb*K,ri=R-t,rr=Math.max(1,r1*(ri/R)-t*.4),yi=y-t*.05;
     const corpo=`M${f2(cx-Rb)} ${f2(yb)}L${f2(cx-w2/2)} ${f2(y+hh)}A${f2(w2/2)} ${f2(r2)} 0 0 0 ${f2(cx+w2/2)} ${f2(y+hh)}L${f2(cx+Rb)} ${f2(yb)}A${f2(Rb)} ${f2(rb)} 0 0 1 ${f2(cx-Rb)} ${f2(yb)}Z`;
@@ -581,20 +589,21 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
     // ligação e etiqueta de vidro fosco
     glow+=`<path d="M${f2(eR)} ${f2(ym)}H${cX-2}" stroke="${co}" stroke-opacity=".15" stroke-width="5" stroke-linecap="round"/><path d="M${f2(eR)} ${f2(ym)}H${cX-2}" stroke="${co}" stroke-opacity=".7" stroke-width="1.4"/><circle cx="${f2(eR)}" cy="${f2(ym)}" r="5.5" fill="${co}" opacity=".22"/><circle cx="${f2(eR)}" cy="${f2(ym)}" r="2.6" fill="${co}"/>
       <ellipse cx="${f2(cX+cW*.42)}" cy="${f2(ym)}" rx="64" ry="24" fill="url(#${id}g${i})"/>`;
-    const num=F(x.n),nfs=num.length>6?19:23,nmA=cW-22;let nfs2=11.5;if(larg(x.rot,11.5,600)>nmA)nfs2=10.5;const nome=corta(x.rot,nfs2,600,nmA);
+    const num=F3N(x),nfs=num.length>6?19:23,nmA=cW-22;let nfs2=11.5;if(larg(x.rot,11.5,600)>nmA)nfs2=10.5;const nome=corta(x.rot,nfs2,600,nmA);
     let c=`<rect x="${cX}" y="${f2(cy+3)}" width="${cW}" height="${ch}" rx="12" fill="#000" opacity=".22"/><rect x="${cX-1}" y="${f2(cy+6)}" width="${cW+2}" height="${ch}" rx="13" fill="#000" opacity=".12"/>
-      <rect class="lado" x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="#0d1513" fill-opacity=".72" stroke="rgba(255,255,255,.14)"/>
+      <rect class="lado" x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="#1A211E" fill-opacity=".86" stroke="rgba(255,255,255,.14)"/>
       <rect x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="url(#${id}K)"/><rect x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="url(#${id}t${i})"/>
       <path d="M${cX+11} ${f2(cy+.8)}H${cX+cW-11}" stroke="#fff" stroke-opacity=".16"/>
       <path d="M${cX+11.5} ${f2(cy+1.5)}A10 10 0 0 0 ${cX+1.5} ${f2(cy+11.5)}V${f2(cy+ch-11.5)}A10 10 0 0 0 ${cX+11.5} ${f2(cy+ch-1.5)}" fill="none" stroke="${co}" stroke-width="3" stroke-linecap="round"/>
-      <text x="${cX+12}" y="${f2(cy+17)}" font-size="${nfs2}" font-weight="600" fill="#c9d6d2">${esc(nome)}</text>
-      <text x="${cX+12}" y="${f2(cy+42.5)}" font-family="'Barlow Condensed',Inter,sans-serif" font-size="${nfs}" font-weight="700" fill="#fff" data-frn="${Number(x.n)||0}">${num}</text>`;
-    if(i===0)c+=`<text x="${cX+cW-10}" y="${f2(cy+41)}" text-anchor="end" font-size="11" font-weight="600" fill="#7d8f89">início</text>`;
-    else if(pc!=null)c+=pil(cX+cW-7,cy+36.5,'↓ '+pc+'%','#fff',mix(co,'#0b1110',.6),mix(co,'#0b1110',.25),10.5,'end');
+      <text x="${cX+12}" y="${f2(cy+(temC?16:17))}" font-family="Inter,system-ui,sans-serif" font-size="${nfs2}" font-weight="600" fill="#C9D0CC">${esc(nome)}</text>
+      <text x="${cX+12}" y="${f2(cy+(temC?38.5:42.5))}" font-family="'Barlow Condensed',Inter,sans-serif" font-size="${nfs}" font-weight="700" fill="#fff" data-frn="${Number(x.n)||0}">${num}</text>`;
+    if(x.cst!=null)c+=`<text x="${cX+12}" y="${f2(cy+53.5)}" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="600" fill="#A7B1AC">${esc(F3RC(x.cst))} cada</text>`;
+    if(i===0)c+=`<text x="${cX+cW-10}" y="${f2(cy+(temC?36:41))}" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="600" fill="#A7B1AC">início</text>`;
+    else if(pc!=null)c+=pil(cX+cW-7,cy+(temC?33:36.5),'↓ '+pc+'%','#fff','#2A3330','rgba(236,239,234,.22)',10.5,'end');
     if(x.nota){const tx='💰 '+x.nota;if(i===n-1&&larg(tx,11.5,800)+16<=cW)c+=ouro(cX,cy+ch+15,tx);else notas.push([i,x])}
-    const tit=esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% ${x.pcTxt||'do passo anterior'}`:''}${x.nota?' · '+x.nota:''}${desc?' · '+desc:''}`),at=o.attr?o.attr(x):`data-e="${esc(x.k)}"`;
-    G[i]=`<g class="seg" ${at} role="button" tabindex="0" style="--i:${i}"><title>${tit}</title>${s}</g>`;
-    C[i]=`<g class="seg" ${at} role="button" tabindex="-1" style="--i:${i}"><title>${tit}</title>${c}`});
+    const tit=esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% ${x.pcTxt||'do passo anterior'}`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${desc?' · '+desc:''}`),at=F3AT(o,x,esc);
+    G[i]=`<g class="seg${x.mt?' nc':''}" ${at} style="--i:${i}"><title>${tit}</title>${s}</g>`;
+    C[i]=`<g class="seg${x.mt?' nc':''}" ${at.replace('tabindex="0"','tabindex="-1"')} style="--i:${i}"><title>${tit}</title>${c}`});
   // bico e base iluminada
   const yL=n?y0+(n-1)*st+hh+Bs(n-1)*K:40,sw=20,sh=12,sr=sw*.2,Rb=56,rb=Rb*.19,yb=yL+sh+22;
   const tubo=(yy,w,r,h)=>`M${cx-w/2} ${yy}L${cx-w/2} ${yy+h}A${w/2} ${r} 0 0 0 ${cx+w/2} ${yy+h}L${cx+w/2} ${yy}A${w/2} ${r} 0 0 1 ${cx-w/2} ${yy}Z`;
@@ -602,7 +611,7 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
   let deco=n?`<ellipse cx="${cx}" cy="${yb+4}" rx="${Rb*1.5}" ry="${rb*2.8}" fill="url(#${id}G)" opacity=".22"/>
     <path d="M${cx-sw/2+2} ${yL+sh}L${cx-Rb*.45} ${yb}L${cx+Rb*.45} ${yb}L${cx+sw/2-2} ${yL+sh}Z" fill="url(#${id}B)"/>
     <path d="M${cx-Rb} ${yb}L${cx-Rb} ${yb+9}A${Rb} ${rb} 0 0 0 ${cx+Rb} ${yb+9}L${cx+Rb} ${yb}Z" fill="url(#${id}M)"/>
-    <ellipse cx="${cx}" cy="${yb}" rx="${Rb}" ry="${rb}" fill="#0d3530" stroke="#3fb393" stroke-opacity=".5"/>
+    <ellipse cx="${cx}" cy="${yb}" rx="${Rb}" ry="${rb}" fill="#1E2428" stroke="#3FBF7F" stroke-opacity=".5"/>
     <ellipse class="f3d-bri" cx="${cx}" cy="${yb}" rx="${Rb*.6}" ry="${rb*.6}" fill="url(#${id}G)"/><ellipse cx="${cx}" cy="${yb}" rx="${Rb*.16}" ry="${rb*.16}" fill="#eafff6" opacity=".9"/>
     <path d="${tubo(yL-4,sw,sr,sh+4)}" fill="url(#${id}M)"/><ellipse cx="${cx}" cy="${yL+sh}" rx="${sw/2}" ry="${sr}" fill="#020605" stroke="${AC}" stroke-opacity=".8"/>${gotas}`:'';
   let H=n?Math.max(yb+rb+12,y0+(n-1)*st+hh/2+ch/2+(cam[n-1].nota?36:12)):40;
@@ -610,15 +619,15 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
   return `<svg class="f3d" data-f3d="1" viewBox="0 0 ${W} ${f2(H+(notas.length?6:0))}" role="img" aria-label="${esc(o.titulo||'Funil')}" style="max-width:520px"><defs>${defs}</defs><g class="f3d-deco" aria-hidden="true">${glow}${deco}</g>${G.slice().reverse().join('')}${C.map(c=>c+'</g>').join('')}</svg>`}
 function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.getElementById(alvo):alvo;if(!el)return;
   const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),F=n=>Number(n||0).toLocaleString('pt-BR');
-  const rgb=h=>{h=String(h||'#3ddc97').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255]};
+  const rgb=h=>{h=String(h||'#3FBF7F').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255]};
   const mix=(a,b,t)=>{const A=rgb(a),B=rgb(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
   const lum=h=>{const [r,g,b]=rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
   const quebra=(t,m,mx)=>{const ws=String(t||'').split(' '),L=[''];ws.forEach(w=>{if((L[L.length-1]+' '+w).trim().length>m)L.push(w);else L[L.length-1]=(L[L.length-1]+' '+w).trim()});return L.filter(Boolean).slice(0,mx||2)};
   const pct=v=>{v*=100;return (v>=10||v===0?String(Math.round(v)):v>=.1?String(Math.round(v*10)/10):'<0,1').replace('.',',')+'%'};
-  const rnd=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)},AC='#22c983';
+  const rnd=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)},AC='#3FBF7F';
   if(!document.getElementById('f3d-css')){const s=document.createElement('style');s.id='f3d-css';s.textContent=`
 .f3d{width:100%;height:auto;overflow:visible;display:block;margin:0 auto;-webkit-tap-highlight-color:transparent}
-.f3d .seg{cursor:pointer;animation:f3dIn .42s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.f3d .seg.nc{cursor:default}.f3d .seg{cursor:pointer;animation:f3dIn .42s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--i,0)*45ms)}
 .f3d .seg .lado{transition:filter .15s}.f3d .seg:hover .lado{filter:brightness(1.12)}.f3d .seg:focus{outline:none}.f3d .seg:focus-visible .lado{stroke:#fff;stroke-width:2.5}
 .f3d .f3d-bar{transform-box:fill-box;transform-origin:0 50%;animation:f3dBar .6s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--i,0)*45ms + .15s)}
 .f3d .f3d-deco{animation:f3dFade .5s ease .25s both}
@@ -633,7 +642,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
 @keyframes f3dBri{from{opacity:.3}to{opacity:.9}}
 @keyframes f3dFl{to{transform:translateY(-5px)}}
 @media (prefers-reduced-motion:reduce){.f3d .seg,.f3d .f3d-bar,.f3d .f3d-deco,.f3d .f3d-bri,.f3d .f3d-fl{animation:none}.f3d .f3d-gota{display:none}}`;document.head.appendChild(s)}
-  const id=(el.id||'f')+'g',cmp=(el.clientWidth||innerWidth)<700,n=cam.length,tot=n?Number(cam[0].n)||0:0;
+  const id=(el.id||'f')+'g',cmp=(el.clientWidth||innerWidth)<700,n=cam.length,x0b=cam.find(x=>!x.mt),tot=x0b?Number(x0b.n)||0:0;   // a barrinha conta a partir do 1º passo que não é da Meta
   if(cmp)el.innerHTML=f3dVidro(cam,o,id);else{   // 12/12/2026: celular = M2-A "Vidro" (f3dVidro); largo continua igual
   const W=cmp?400:1000,cx=W/2,K=.085,T0=cmp?372:500,TL=cmp?200:250,hh=cmp?82:78,st=hh+4;
   const Ts=i=>n>1?T0-(T0-TL)*i/(n-1):T0,Bs=i=>i<n-1?Ts(i+1)*.94:TL*.6,ry=w=>w*K;
@@ -646,18 +655,18 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
     <linearGradient id="${id}h" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <radialGradient id="${id}s"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".6" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <radialGradient id="${id}g"><stop offset="0" stop-color="#eafff6"/><stop offset=".18" stop-color="${AC}" stop-opacity=".95"/><stop offset=".55" stop-color="${AC}" stop-opacity=".28"/><stop offset="1" stop-color="${AC}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#051a15"/><stop offset=".35" stop-color="#1d5d50"/><stop offset=".6" stop-color="#143f37"/><stop offset="1" stop-color="#031210"/></linearGradient>
+    <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="#101315"/><stop offset=".35" stop-color="#3A4249"/><stop offset=".6" stop-color="#2A3036"/><stop offset="1" stop-color="#0C0F10"/></linearGradient>
     <linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${AC}" stop-opacity=".22"/><stop offset="1" stop-color="${AC}" stop-opacity="0"/></linearGradient>`;
   const corpo=(y,w1,r1,w2,r2,h)=>`M${cx-w1/2} ${y}L${cx-w2/2} ${y+h}A${w2/2} ${r2} 0 0 0 ${cx+w2/2} ${y+h}L${cx+w1/2} ${y}A${w1/2} ${r1} 0 0 1 ${cx-w1/2} ${y}Z`;
   const arco=(y,w,r,f)=>`M${cx-w/2} ${y}A${w/2} ${r} 0 0 ${f?1:0} ${cx+w/2} ${y}`;
   const G=[];let notasCmp=[];
-  cam.forEach((x,i)=>{const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?Math.round(x.n/prev*100):null);
+  cam.forEach((x,i)=>{const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?F3PC(x.n/prev*100):null);
     const co=F3C(i,n),pt=tot?Math.max(0,Math.min(1,(Number(x.n)||0)/tot)):0,desc=x.desc!=null?x.desc:((typeof FUN_DESC!=='undefined'&&FUN_DESC[x.k])||'');
-    const w1=Ts(i),w2=Bs(i),y=Y(i),r1=ry(w1),r2=ry(w2),base=mix(co,'#071a17',i%2?.16:.02),tc='#fff',d=c=>mix(base,'#000',c),l=c=>mix(base,'#fff',c);
+    const w1=Ts(i),w2=Bs(i),y=Y(i),r1=ry(w1),r2=ry(w2),base=co,tc=lum(co)>.3?'#111513':'#fff',d=c=>mix(base,'#000',c),l=c=>mix(base,'#fff',c);
     defs+=`<linearGradient id="${id}f${i}" x1="0" x2="1">${[[0,d(.58)],[.2,d(.14)],[.42,l(.2)],[.6,base],[.86,d(.32)],[1,d(.62)]].map(([a,c])=>`<stop offset="${a}" stop-color="${c}"/>`).join('')}</linearGradient>
       <linearGradient id="${id}r${i}" x1="0" x2="1"><stop offset="0" stop-color="${d(.15)}"/><stop offset=".45" stop-color="${l(.5)}"/><stop offset="1" stop-color="${d(.2)}"/></linearGradient>
       <radialGradient id="${id}i${i}" cx=".5" cy=".72" r=".62"><stop offset="0" stop-color="#010302"/><stop offset=".7" stop-color="${d(.82)}"/><stop offset="1" stop-color="${d(.45)}"/></radialGradient>`;
-    const fy=y+r1,ym=fy+(hh+r2-r1)/2,wm=(w1+w2)/2,num=F(x.n),fs=cmp?28:31,on=tc==='#fff';
+    const fy=y+r1,ym=fy+(hh+r2-r1)/2,wm=(w1+w2)/2,num=F3N(x),fs=cmp?28:31,on=tc==='#fff',sk=on?'#04100d':'#ffffff';
     let g=i<n-1?`<ellipse cx="${cx}" cy="${y+hh+r2+4}" rx="${w2/2+16}" ry="${r2+11}" fill="url(#${id}s)"/>`:'';
     g+=`<path class="lado" d="${corpo(y,w1,r1,w2,r2,hh)}" fill="url(#${id}f${i})"/><path d="${corpo(y,w1,r1,w2,r2,hh)}" fill="url(#${id}v)"/>
       <path d="M${cx-w1*.34} ${y+r1*.72}L${cx-w1*.2} ${y+r1*.93}L${cx-w2*.2} ${y+hh+r2*.93}L${cx-w2*.34} ${y+hh+r2*.72}Z" fill="url(#${id}h)"/>
@@ -667,36 +676,37 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
       <path d="${arco(y,w1,r1,1)}" fill="none" stroke="#fff" stroke-opacity=".28"/><path d="${arco(y,w1,r1)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/>`;
     if(i===0)g+=`<ellipse class="f3d-bri" cx="${cx}" cy="${y+r1*.42}" rx="${w1*.26}" ry="${r1*.32}" fill="url(#${id}g)" opacity=".5"/><path class="f3d-bri" d="${arco(y,w1*.72,r1*.72)}" transform="translate(0 ${r1*.28})" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>`;
     const bw=Math.min(cmp?118:150,w2*.42),bx=cx-(bw+44)/2,by=fy+(cmp?57:57),bc=on?mix(co,'#fff',.3):'#0b1110',fw=pt>0?Math.max(6,bw*pt):0;
-    g+=`<text x="${cx}" y="${fy+17}" text-anchor="middle" font-size="${cmp?11.5:11.5}" font-weight="800" letter-spacing="1.6" fill="${tc}" fill-opacity=".95" stroke="#04100d" stroke-opacity=".5" stroke-width="2.6" paint-order="stroke">${esc(String(x.rot).toUpperCase())}</text>
-      <text x="${cx}" y="${fy+(cmp?46:47)}" text-anchor="middle" font-size="${fs}" font-weight="800" letter-spacing="-.4" fill="${tc}" stroke="#04100d" stroke-opacity=".55" stroke-width="3.2" paint-order="stroke" data-frn="${Number(x.n)||0}">${num}</text>
-      <rect x="${bx}" y="${by}" width="${bw}" height="6" rx="3" fill="${on?'rgba(255,255,255,.16)':'rgba(0,0,0,.18)'}"/>
-      ${on&&fw?`<rect class="f3d-bar" x="${bx-2}" y="${by-2}" width="${fw+4}" height="10" rx="5" fill="${bc}" opacity=".28"/>`:''}<rect class="f3d-bar" x="${bx}" y="${by}" width="${fw}" height="6" rx="3" fill="${bc}" fill-opacity="${on?1:.75}"/>
-      <text x="${bx+bw+8}" y="${by+6}" font-size="11.5" font-weight="800" fill="${tc}" fill-opacity=".8">${pct(pt)}</text>`;
+    g+=`<text x="${cx}" y="${fy+17}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="${tc}" stroke="${sk}" stroke-opacity=".35" stroke-width="2.4" paint-order="stroke">${esc(String(x.rot))}</text>
+      <text x="${cx}" y="${fy+(cmp?46:47)}" text-anchor="middle" font-size="${fs}" font-weight="800" letter-spacing="-.4" fill="${tc}" stroke="${sk}" stroke-opacity=".4" stroke-width="3.2" paint-order="stroke" data-frn="${Number(x.n)||0}">${num}</text>`;
+    if(!x.mt)g+=`<rect x="${bx}" y="${by}" width="${bw}" height="6" rx="3" fill="${on?'rgba(255,255,255,.16)':'rgba(0,0,0,.18)'}"/>
+      <rect class="f3d-bar" x="${bx}" y="${by}" width="${fw}" height="6" rx="3" fill="${on?'#ECEFEA':'#111513'}" fill-opacity="${on?.9:.75}"/>
+      <text x="${bx+bw+8}" y="${by+6}" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="${tc}" fill-opacity=".85">${pct(pt)}</text>`;
     if(cmp){if(pc!=null)g+=pilula(cx+num.length*fs*.3+8,fy+37,'↓'+pc+'%',tc,on?'rgba(255,255,255,.16)':'rgba(0,0,0,.16)','',11.5);
       if(x.nota)notasCmp.push([i,x])}
-    else{const dl=quebra(desc,31),eL=cx-wm/2-6,eR=cx+wm/2+6,cc=mix(co,'#fff',.28),temD=pc!=null||x.nota;
+    else{const dl=quebra(desc,31),eL=cx-wm/2-6,eR=cx+wm/2+6,cc='#ECEFEA',temD=pc!=null||x.nota||x.cst!=null;
       g+=`<path d="M${xl+10} ${ym}H${eL}" stroke="${co}" stroke-opacity=".4" stroke-dasharray="2 4"/><circle cx="${xl+10}" cy="${ym}" r="4" fill="${co}"/><circle cx="${xl+10}" cy="${ym}" r="8" fill="${co}" opacity=".15"/><circle cx="${eL}" cy="${ym}" r="2" fill="${co}"/>
-        <text x="${xl-6}" y="${ym-(dl.length?7:-5)}" text-anchor="end" font-size="16" font-weight="800" fill="#eef4f2">${esc(x.rot)}</text>${dl.map((t,j)=>`<text x="${xl-6}" y="${ym+11+j*15}" text-anchor="end" font-size="12.5" fill="#93a39e">${esc(t)}</text>`).join('')}`;
-      if(temD){const yP=pc!=null?(x.nota?ym-14:ym-6):ym;
+        <text x="${xl-6}" y="${ym-(dl.length?7:-5)}" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="700" fill="#ECEFEA">${esc(x.rot)}</text>${dl.map((t,j)=>`<text x="${xl-6}" y="${ym+11+j*15}" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#A7B1AC">${esc(t)}</text>`).join('')}`;
+      if(temD){const yP=pc!=null?(x.nota||x.cst!=null?ym-14:ym-6):ym;
         g+=`<path d="M${eR} ${ym}H${xr-10}" stroke="${co}" stroke-opacity=".4" stroke-dasharray="2 4"/><circle cx="${xr-10}" cy="${ym}" r="4" fill="${co}"/><circle cx="${xr-10}" cy="${ym}" r="8" fill="${co}" opacity=".15"/><circle cx="${eR}" cy="${ym}" r="2" fill="${co}"/>`;
-        if(pc!=null)g+=pilula(xr+4,yP,'↓ '+pc+'%',cc,mix(co,'#06100d',.78),mix(co,'#06100d',.35),15)+`<text x="${xr+8}" y="${yP+26}" font-size="12" fill="#93a39e">${esc(x.pcTxt||'do passo anterior')}</text>`;
-        if(x.nota){const L=quebra(x.nota,34,1)[0]||'',yN=pc!=null?yP+48:ym;g+=pilula(xr+4,yN,L,'#ffd166','rgba(255,209,102,.1)','rgba(255,209,102,.5)',12.5)}}}
-    G[i]=`<g class="seg" ${o.attr?o.attr(x):`data-e="${esc(x.k)}"`} role="button" tabindex="0" style="--i:${i}"><title>${esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% ${x.pcTxt||'do passo anterior'}`:''}${x.nota?' · '+x.nota:''}`)}</title>${g}`});
+        if(pc!=null)g+=pilula(xr+4,yP,'↓ '+pc+'%',cc,'#232B28','rgba(236,239,234,.22)',15)+`<text x="${xr+8}" y="${yP+26}" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#A7B1AC">${esc(x.pcTxt||'do passo anterior')}</text>`;
+        if(x.cst!=null)g+=`<text x="${xr+8}" y="${pc!=null?yP+44:ym+5}" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#ECEFEA">${esc(F3RC(x.cst))} <tspan font-weight="500" font-size="12" fill="#A7B1AC">cada</tspan></text>`;
+        if(x.nota){const L=quebra(x.nota,34,1)[0]||'',yN=pc!=null?yP+(x.cst!=null?64:48):ym;g+=pilula(xr+4,yN,L,'#ECEFEA','rgba(236,239,234,.08)','rgba(236,239,234,.3)',12.5)}}}
+    G[i]=`<g class="seg${x.mt?' nc':''}" ${F3AT(o,x,esc)} style="--i:${i}"><title>${esc(`${x.rot}: ${F(x.n)}${pc!=null?` · ${pc}% ${x.pcTxt||'do passo anterior'}`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}`)}</title>${g}`});
   // bico, facho de luz com pontinhos e base iluminada
   const yL=Y(Math.max(0,n-1))+hh,sw=cmp?30:36,sh=cmp?22:26,sr=sw*.2,yb=yL+sh+(cmp?50:60),Rb=cmp?112:150,rb=Rb*.19;
   let deco=n?`<ellipse cx="${cx}" cy="${yb+6}" rx="${Rb*1.7}" ry="${rb*3.2}" fill="url(#${id}g)" opacity=".3"/>
     <path d="M${cx-sw/2+3} ${yL+sh}L${cx-Rb*.5} ${yb}L${cx+Rb*.5} ${yb}L${cx+sw/2-3} ${yL+sh}Z" fill="url(#${id}b)"/>
     <path d="M${cx-Rb} ${yb}L${cx-Rb} ${yb+16}A${Rb} ${rb} 0 0 0 ${cx+Rb} ${yb+16}L${cx+Rb} ${yb}Z" fill="url(#${id}m)"/><path d="${arco(yb+16,Rb*2,rb)}" fill="none" stroke="${AC}" stroke-opacity=".35"/>
-    <ellipse cx="${cx}" cy="${yb}" rx="${Rb}" ry="${rb}" fill="#0d3530" stroke="#3fb393" stroke-opacity=".55"/>
+    <ellipse cx="${cx}" cy="${yb}" rx="${Rb}" ry="${rb}" fill="#1E2428" stroke="#3FBF7F" stroke-opacity=".55"/>
     <ellipse cx="${cx}" cy="${yb}" rx="${Rb*.8}" ry="${rb*.8}" fill="none" stroke="${AC}" stroke-opacity=".22"/>
     <ellipse class="f3d-bri" cx="${cx}" cy="${yb}" rx="${Rb*.6}" ry="${rb*.6}" fill="url(#${id}g)"/><ellipse cx="${cx}" cy="${yb}" rx="${Rb*.18}" ry="${rb*.18}" fill="#eafff6" opacity=".9"/>
     <path d="${corpo(yL-6,sw,sr,sw,sr,sh+6)}" fill="url(#${id}m)"/><ellipse cx="${cx}" cy="${yL+sh}" rx="${sw/2}" ry="${sr}" fill="#020605" stroke="${AC}" stroke-opacity=".8"/>
-    ${gotas(cx,yL+sh+4,10,5,yb-yL-sh-8,[AC,'#9ff5d0',AC])}${gotas(cx,y0-ry(T0)-(cmp?26:62),T0*.5,cmp?5:7,cmp?40:80,[AC,'#f6a350','#9ff5d0'])}`:'';
-  if(!cmp&&n){const card=(x,y,ic)=>`<g class="f3d-fl"><rect x="${x}" y="${y}" width="56" height="46" rx="11" fill="rgba(255,255,255,.03)" stroke="rgba(160,255,215,.12)"/>${ic(x,y)}</g>`;
-    deco+=card(48,8,(x,y)=>`<rect x="${x+14}" y="${y+25}" width="6" height="10" rx="1.5" fill="#2f8f7c"/><rect x="${x+24}" y="${y+17}" width="6" height="18" rx="1.5" fill="${AC}"/><rect x="${x+34}" y="${y+11}" width="6" height="24" rx="1.5" fill="#f6a350"/>`)
-      +card(W-104,16,(x,y)=>`<polyline points="${x+12},${y+32} ${x+22},${y+23} ${x+31},${y+28} ${x+44},${y+14}" fill="none" stroke="${AC}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x+44}" cy="${y+14}" r="2.6" fill="#f6a350"/>`)}
+    ${gotas(cx,yL+sh+4,10,5,yb-yL-sh-8,[AC,'#9ff5d0',AC])}${gotas(cx,y0-ry(T0)-(cmp?26:62),T0*.5,cmp?5:7,cmp?40:80,[AC,'#E08F5C','#9ff5d0'])}`:'';
+  if(!cmp&&n){const card=(x,y,ic)=>`<g class="f3d-fl"><rect x="${x}" y="${y}" width="56" height="46" rx="11" fill="rgba(255,255,255,.03)" stroke="rgba(236,239,234,.12)"/>${ic(x,y)}</g>`;
+    deco+=card(48,8,(x,y)=>`<rect x="${x+14}" y="${y+25}" width="6" height="10" rx="1.5" fill="#5E6B78"/><rect x="${x+24}" y="${y+17}" width="6" height="18" rx="1.5" fill="${AC}"/><rect x="${x+34}" y="${y+11}" width="6" height="24" rx="1.5" fill="#A7B1AC"/>`)
+      +card(W-104,16,(x,y)=>`<polyline points="${x+12},${y+32} ${x+22},${y+23} ${x+31},${y+28} ${x+44},${y+14}" fill="none" stroke="${AC}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x+44}" cy="${y+14}" r="2.6" fill="#A7B1AC"/>`)}
   let H=n?yb+rb+16+(cmp?16:24):40;
-  notasCmp.forEach(([i,x])=>{let t=`${x.rot}: ${x.nota}`;if(t.length>50)t=t.slice(0,49)+'…';G[i]+=pilula(cx,H+12,t,'#ffd166','rgba(255,209,102,.1)','rgba(255,209,102,.5)',12.5,'mid');H+=32});
+  notasCmp.forEach(([i,x])=>{let t=`${x.rot}: ${x.nota}`;if(t.length>50)t=t.slice(0,49)+'…';G[i]+=pilula(cx,H+12,t,'#ECEFEA','rgba(236,239,234,.08)','rgba(236,239,234,.3)',12.5,'mid');H+=32});
   el.innerHTML=`<svg class="f3d" data-f3d="1" viewBox="0 0 ${W} ${H+(notasCmp.length?6:0)}" role="img" aria-label="${esc(o.titulo||'Funil')}" style="max-width:${cmp?520:1000}px"><defs>${defs}</defs><g class="f3d-deco" aria-hidden="true">${deco}</g>${G.map(g=>g+'</g>').reverse().join('')}</svg>`}
   const red=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sv=el.firstChild;

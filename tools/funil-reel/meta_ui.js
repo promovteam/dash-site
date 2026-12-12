@@ -31,20 +31,21 @@ var MTA = (function() {
       + kpi('Custo por venda', v.vend && z.g ? RS(z.g / v.vend) : '—', 'investido ÷ vendas', '');
   }
   // a linha da Meta: impressões, cliques, CTR, CPM, CPC e o custo de cada etapa pedida (cs = [[rótulo, divisor, explicação]])
-  function kpisMeta(z, cs) {
-    return kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c))
+  // noFunil: impressões e cliques já estão no funil (12/12/2026, pedido do gestor: "As impressões devem estar no funil, não separado"): saem daqui
+  function kpisMeta(z, cs, noFunil) {
+    return (noFunil ? '' : kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c)))
       + kpi('CTR', z.i ? PC(z.c, z.i, 2) : '—', 'cliques ÷ impressões', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')
       + kpi('CPC', z.c ? RC(z.g / z.c) : '—', 'investido ÷ cliques', 'l')
       + (cs || []).map(function(c) { return kpi(c[0], z.g && c[1] ? RC(z.g / c[1]) : '—', c[2], 'l'); }).join('');
   }
   // os passos do funil com o custo de cada um, como o _trfFnBlocos: nome e explicação · número · "↓ X% do passo anterior" · "R$ X cada"
-  var COR = { imp: '#6ea8ff', cli: '#6ea8ff', ini: '#b98aff', comp: '#b98aff', mql: '#f6a350', marc: '#ffd166', real: '#ffd166', apar: '#ffd166', pag: '#3ddc97', insc: '#6ea8ff', prs: '#6ea8ff', apl: '#b98aff' };
+  var COR = { pag: 'var(--ok,#3FBF7F)' };   // 12/12/2026 (parte 2): passos neutros, só o último (venda) verde
   function passos(PS, gasto) {
     var ant = null, h = '';
     PS.forEach(function(p) {
       var k = p[0], v = +p[3] || 0, conv = ant != null && ant > 0 ? v / ant * 100 : null, cst = gasto && v ? gasto / v : null;
       if (p[4]) conv = p[4][0];
-      h += '<div class="fb-fn" style="--c:' + (COR[k] || '#6ea8ff') + '"><span class="fb-fn-r"><b>' + p[1] + '</b><small>' + p[2] + '</small></span><b class="fb-fn-n">' + N(v) + '</b>'
+      h += '<div class="fb-fn" style="--c:' + (COR[k] || '#A7B1AC') + '"><span class="fb-fn-r"><b>' + p[1] + '</b><small>' + p[2] + '</small></span><b class="fb-fn-n">' + N(v) + '</b>'
         + '<span class="fb-fn-p">' + (conv == null ? '&nbsp;' : conv > 100 ? '<em>↑ maior que o de cima</em>' : '↓ ' + (conv >= 10 ? Math.round(conv) : conv.toFixed(conv < 1 ? 2 : 1).replace('.', ',')) + '%<small>' + (p[4] ? E(p[4][1]) : 'do passo anterior') + '</small>') + '</span>'
         + '<span class="fb-fn-c">' + (cst == null ? '&nbsp;' : RC(cst) + '<small>cada</small>') + '</span></div>';
       ant = v;
@@ -52,8 +53,8 @@ var MTA = (function() {
     return '<details class="fb-fns"' + (matchMedia('(max-width:700px)').matches ? '' : ' open') + '><summary>Custo de cada passo <small>investido ÷ pessoas em cada passo</small></summary><div>' + h + '</div></details>';
   }
   // as famílias de campanha (META_TIPOS + META_ORIG_DIAG do dash), para o "Todos"
-  var FAM = [['quente', '🔥 Lead quente', '#6ea8ff', 'campanhas DIAGNOSTICO (formulário)'], ['mcp', '🎬 SCP · MCP', '#5eead4', 'campanhas MCP/SCP (VSL do Mapa de Conteúdo Pedagógico)'], ['distri', '📣 Distribuição', '#c9a8ff', 'distribuição / engajamento'], ['outra', '• Outras', '#9aa3b2', 'outras campanhas que caem no diagnóstico'],
-    ['ws', '🎓 Workshop', '#b084ff', 'campanhas WLD / workshop'], ['pres', '🏟️ Imersão (ILD)', '#f6a350', 'campanhas ILD / imersão / Goiânia / DF']];
+  var FAM = [['quente', '🔥 Lead quente', '#8FB0E0', 'campanhas DIAGNOSTICO (formulário)'], ['mcp', '🎬 SCP · MCP', '#5eead4', 'campanhas MCP/SCP (VSL do Mapa de Conteúdo Pedagógico)'], ['distri', '📣 Distribuição', '#c9a8ff', 'distribuição / engajamento'], ['outra', '• Outras', '#9aa3b2', 'outras campanhas que caem no diagnóstico'],
+    ['ws', '🎓 Workshop', '#b084ff', 'campanhas WLD / workshop'], ['pres', '🏟️ Imersão (ILD)', '#E08F5C', 'campanhas ILD / imersão / Goiânia / DF']];
   function tipos(z) {
     var tot = 0; FAM.forEach(function(f) { tot += z.porF[f[0]] || 0; }); if (!tot) return '';
     return '<div class="fb-tipos"><span class="fb-sub">Por tipo de campanha</span>' + FAM.filter(function(f) { return (z.porF[f[0]] || 0) > 0.5; }).map(function(f) {
