@@ -999,7 +999,7 @@ setInterval(()=>{if(!document.hidden)buscarVivo()},60000);setTimeout(buscarVivo,
 let EVV=[];const ORG_MCPv='🛒 Compra do MCP',ORG_APLv='📝 Aplicação do Workshop';
 const evData=v=>{const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);if(!m)return 0;const t=Date.parse(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}T${(m[4]||'09').padStart(2,'0')}:${m[5]||'00'}:00-03:00`);return isNaN(t)?0:t};
 async function buscarEvVivo(){if(typeof vvCSV!=='function'||typeof VV==='undefined')return;try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent('Workshop (Lovable)')+'&_='+Date.now());if(!r.ok)return;
-  const L=vvCSV(await r.text());if(!L.length||String(Object.keys(L[0])[0]).trim()!=='Tel8')return;const lim=Date.now()-30*3600e3,ev=[];
+  const L=vvCSV(await r.text()).concat(EVC);if(!L.length||String(Object.keys(L[0])[0]).trim()!=='Tel8')return;const lim=Date.now()-30*3600e3,ev=[];
   L.forEach(x=>{const pg=String(x.Programa||'').trim(),ta=(pg==='WLD'||pg==='ILD')?evData(x['Aplicou em']):0,tm=evData(x['MCP comprado em'])||(pg==='MCP'?evData(x['Ingresso pago em']):0);
     if(ta>=lim)ev.push({x,ts:ta,org:ORG_APLv,k:'apl'});if(tm>=lim)ev.push({x,ts:tm,org:ORG_MCPv,k:'mcp'})});
   const sg=JSON.stringify(ev.map(e=>[e.k,e.ts,e.x.Tel8]));if(sg===buscarEvVivo.sg)return;buscarEvVivo.sg=sg;
@@ -1012,6 +1012,15 @@ async function buscarEvVivo(){if(typeof vvCSV!=='function'||typeof VV==='undefin
   EVV=novos;VIVO=VIVO.slice();novos_();}catch(e){}}
 function novos_(){try{novos()}catch(e){}if(!escondida('hoje'))try{hoje()}catch(e){}}
 setInterval(()=>{if(!document.hidden)buscarEvVivo()},60000);setTimeout(buscarEvVivo,2500);
+// ⚡ 12/12/2026: além da aba (que o robô copia de hora em hora), a cada 30 s o painel pergunta ao robô as aplicações e compras do MCP direto da Central
+// (PV.central → [{tipo:'apl'|'mcp', em: ISO, tel, nome, insta, prog}]) e junta como as linhas da aba: a aplicação aparece na hora
+let EVC=[];
+function buscarCentral(){if(!PV.central)return;PV.central(itens=>{if(!itens)return;const sg=JSON.stringify(itens.map(i=>[i.tipo,i.em,i.tel]));if(sg===buscarCentral.sg)return;buscarCentral.sg=sg;
+  EVC=itens.map(i=>({'Tel8':String(i.tel||'').replace(/\D/g,'').slice(-8),'Telefone':i.tel||'','Nome':i.nome||'','Instagram':i.insta||'','Programa':i.tipo==='mcp'?'MCP':(i.prog||'WLD'),
+    'Aplicou em':i.tipo==='apl'?new Date(i.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''):'',
+    'MCP comprado em':i.tipo==='mcp'?new Date(i.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''):''}));
+  buscarEvVivo.sg='';buscarEvVivo()})}
+setInterval(()=>{if(!document.hidden)buscarCentral()},30000);setTimeout(buscarCentral,4000);
 setInterval(()=>{if(!document.hidden&&EVV.concat(P).some(p=>p.mcp&&p.fts&&Date.now()-p.fts*1000<12*6e4)){VIVO=VIVO.slice();novos_()}},60000);   // o MCP aparece sozinho quando completa 10 min
 // 04/12/2026: a etapa e o dono no Lead Center NÃO provam que alguém chamou: a automação do Lead Center põe a Selina como dona e muda a
 // etapa para Conexão/Qualificação sozinha (dos leads de 14 dias, quase todos estão assim). O que prova é mensagem de alguém do time:
