@@ -213,8 +213,41 @@ def meta_edicoes(todas, h0):
         print('aviso: Eventos sem os dados do Facebook (%s)' % ex)
 
 
+MESES_PT = {'janeiro': 'jan', 'fevereiro': 'fev', 'marco': 'mar', 'abril': 'abr', 'maio': 'mai', 'junho': 'jun', 'julho': 'jul', 'agosto': 'ago',
+            'setembro': 'set', 'outubro': 'out', 'novembro': 'nov', 'dezembro': 'dez'}
+
+
+def cortesias(senha):
+    """🎁 12/12/2026 (pedido: "mostra os que vieram do MCP e quais foram cortesias"): as cortesias da Central do Workshop (Lovable: wld_courtesy_applications
+    = 'cz', wld_mcp_courtesy_applications e convites do ILD com origem MCP = 'czm', wld_invite_applications = 'cv'), só as completas, guardadas em
+    cortesias.enc (AES-GCM, chave pela senha do painel; telefone (8 últimos) e @, sem nome). Devolve {chave da edição: {t8 ou @: tipo}}.
+    Para atualizar: consulta no banco do Lovable (ver LEIAME, 12/12/2026) e gravar de novo o arquivo."""
+    arq = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cortesias.enc')
+    if not senha or not os.path.exists(arq): return {}
+    try:
+        import base64, gzip, json
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        b = base64.b64decode(open(arq).read())
+        D = json.loads(gzip.decompress(AESGCM(central._chave(senha, b[:16])).decrypt(b[16:28], b[28:], None)))
+    except Exception as e:
+        print('aviso: cortesias.enc não abriu (%s)' % e); return {}
+    out = {}
+    for slug, tipos in D.items():
+        m = re.match(r'(ild-|sabado-)?([a-zç]+)-(\d{4})$', slug)
+        if not m or m[2].replace('ç', 'c') not in MESES_PT: continue
+        k = ('p:' if m[1] == 'ild-' else 'o:') + MESES_PT[m[2].replace('ç', 'c')] + '/' + m[3][2:] + (' sábado' if m[1] == 'sabado-' else '')
+        d = out.setdefault(k, {})
+        for t in ('cv', 'cz', 'czm'):   # o mais forte por último (cortesia do MCP vale mais que cortesia comum)
+            for t8, h in tipos.get(t, []):
+                if t8: d[t8] = t
+                if h: d['@' + h.lower()] = t
+                if t8 and h: d.setdefault('_h', {})[t8] = h.lower()   # o @ de cada telefone (para quem não está na aba Workshop)
+    return out
+
+
 def montar(F, senha):
     linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
+    CZ = cortesias(senha)   # 🎁 12/12/2026: cortesias da Central (ver cortesias)
     CX = central.ler(senha)   # 08/12/2026: o que cada pessoa preencheu na Central (ingresso, presença, pesquisa, aplicação, diagnóstico)
     hoje = datetime.now(B.BRT); h0 = datetime(hoje.year, hoje.month, hoje.day, tzinfo=B.BRT).timestamp()
     dia0 = lambda d: datetime(d.year, d.month, d.day, tzinfo=B.BRT).timestamp()
@@ -271,7 +304,7 @@ def montar(F, senha):
         if not e: e = ed_na_data(tipo, dia0(dt))
         if not e: continue
         reus.setdefault((e['k'], t8 or 'n:' + B.norm(v.get('Nome ') or v.get('Nome'))), []).append(v)
-    out, usados = [], set()
+    out, usados, usadosCZ = [], set(), set()
     def pessoa(E, r, t8, aplica, fantasma=False):
         tel = re.sub(r'\D', '', r.get('Telefone') or '')
         pago, pesq, apl = data(r.get('Ingresso pago em')), data(r.get('Pesquisa em')), data(r.get('Aplicou em'))
@@ -296,6 +329,17 @@ def montar(F, senha):
              'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '',
              'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
         cx = CX.get(E['k'], {}).get(t8) if t8 else None
+        # 🎁 / 🛒 12/12/2026: como entrou. Cortesia = inscrito sem ingresso pago e sem compra nenhuma na Central (st 'Aberta' = ingresso em aberto,
+        # não é cortesia); Veio do MCP = comprou o MCP antes do ingresso (ou entrou sem ingresso e tem o MCP: a cortesia do MCP)
+        tk = (cx or {}).get('tk') or {}
+        cz = CZ.get(E['k'], {}); tz = (cz.get(t8) if t8 else None) or cz.get('@' + (o['u'] or '').lower()) if not fantasma else None
+        if tz: o['cz'] = 1; o['czt'] = tz; usadosCZ.add((E['k'], t8 or '@' + (o['u'] or '').lower()))   # a lista oficial de cortesias da Central
+        elif not fantasma and not pago and tk.get('st') != 'Paga':
+            if tk.get('st') == 'Aberta': o['iab'] = 1
+            elif not tk: o['cz'] = 1
+        mcpd = data(r.get('MCP comprado em'))
+        if mcpd and not fantasma and (not pago or mcpd <= pago): o['dm'] = 1
+        if o.get('czt') == 'czm': o['dm'] = 1
         if cx:
             o['cx'] = cx
             if cx.get('pr') and not o['pr']: o['pr'] = '1'
@@ -303,7 +347,9 @@ def montar(F, senha):
     for r in linhas:
         if r.get('Programa') not in ('ILD', 'WLD'): continue
         pago, apl = data(r.get('Ingresso pago em')), data(r.get('Aplicou em'))
-        if not (pago or apl): continue
+        # 🎁 12/12/2026 (pedido: "nos inscritos do Workshop mostra os que vieram do MCP e quais foram cortesias"): quem está inscrito na edição sem
+        # ingresso pago e sem aplicação também entra na lista (cortesia/convite ou ingresso em aberto; ver pessoa: 'cz'/'iab'); não muda os pagos
+        if not (pago or apl) and not (r.get('Workshop') or '').strip(): continue
         d2 = data(r.get('2º dia')) or data(r.get('1º dia'))
         E = ed.get(('p:' if r.get('Programa') == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), d2))
         if not E: continue
@@ -314,6 +360,19 @@ def montar(F, senha):
             e0 = ed_na_data(E['tipo'], dia0(apl))
             if e0 and e0 is not E: pessoa(e0, r, t8, True, fantasma=True)
         pessoa(E, r, t8, aplica)
+    # 🎁 12/12/2026: cortesia da Central que não está na aba Workshop (ex.: dezembro de 3 dias): entra na lista como inscrita (sem ingresso pago)
+    vistosCZ = {(p['ed'], p.get('t8') or '') for p in out} | {(p['ed'], '@' + (p.get('u') or '').lower()) for p in out}
+    for k, cz in CZ.items():
+        E = ed.get(k)
+        if not E: continue
+        hs = cz.get('_h', {})
+        for t8, tz in [(a, b) for a, b in cz.items() if not a.startswith('@') and a != '_h']:
+            if (k, t8) in vistosCZ or (k, '@' + hs.get(t8, '-')) in vistosCZ: continue
+            u = hs.get(t8, '')
+            vistosCZ.add((k, t8))
+            E['c']['ins'] += 1
+            out.append({'n': ('@' + u) if u else 'Cortesia' + (' do MCP' if tz == 'czm' else ' (convite)' if tz == 'cv' else ''), 'u': u, 'ed': k, 'e': [1] + [0] * (len(ET) - 1), 'cz': 1, 'czt': tz,
+                        'dm': 1 if tz == 'czm' else 0, 'ct': B.contato(F, {'t8': t8, 'tel': ''}), 't8': t8 if B.tel_ok(t8) else '', 'mv': 'cortesia na Central, fora da aba Workshop'})
     for (k, t8), rs in reus.items():   # reunião de quem não está na lista do evento (o dash conta também)
         if (k, t8) in usados: continue
         E = ed[k]; v0 = rs[-1]; sns = [B.norm(v.get('Status')) for v in rs]; rv = None
@@ -368,6 +427,13 @@ def montar(F, senha):
             rr['d'] = dt.strftime('%d/%m') if dt else ''; rr['s'] = (v.get('Status') or '').strip()[:30]
             if sn == 'vendido': rr['vl'] = round(rr['vl'] + B.valor_br(v.get('Valor')), 2)
         if rr: o['rr'] = {k: x for k, x in rr.items() if x not in ('', 0)} | {'m': rr['m']}
+    mt8 = {}
+    for m in mcp:
+        if m.get('t8'): mt8.setdefault(m['t8'], m)
+    for p in out:   # 🛒 12/12/2026: inscrito que comprou o MCP (lista do MCP, pelo telefone) mesmo sem a coluna na linha da edição
+        m = mt8.get(p.get('t8'))
+        if m and not p.get('mcp'): p['mcp'] = (m.get('em') or '')[:5]
+        if m and p.get('cz'): p['dm'] = 1   # entrou sem ingresso e comprou o MCP: cortesia do MCP
     nE = mcp_enriquecer(F, mcp, linhas, CX)   # 11/12/2026: @, nota, investimento, renda, origem, Lead Center, reuniões (ver a função)
     ix = {x[0]: i for i, x in enumerate(edt)}
     pt = {t8: ('p:' if x.get('Programa') == 'ILD' else 'o:') + mes_ed(x.get('Workshop'), data(x.get('2º dia')) or data(x.get('1º dia'))) for t8, x in porT.items()}
