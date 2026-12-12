@@ -271,7 +271,7 @@ def extra_pagina(D, template, F):
             num, _ = ig_numeros(F); x = num.get((D.get('meta') or {}).get('cod'))
             if x and x[0]: D['meta'] = dict(D['meta'], vw=x[0])
     except Exception as e: print('aviso: números do Instagram fora (%s)' % e)
-    so_form = template == 'template_mes.html'   # Comentários e Social selling: todos ali comentaram; o Caminho com os posts só para quem tem formulário (nf)
+    so_form = template == 'template_mes.html' and (D.get('meta') or {}).get('modo') != 'ss'   # Comentários: o Caminho com os posts só para quem tem formulário (nf); 12/12/2026 ("nos social selling deve ter caminho também"): no Social selling todos (é justamente quem não preencheu)
     pilha = [D]
     while pilha:
         x = pilha.pop()

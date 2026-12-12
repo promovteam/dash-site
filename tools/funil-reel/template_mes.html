@@ -414,7 +414,7 @@ const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso p
   ss_eng:{t:'🔥 Mais engajados',d:'comentaram em 2 ou mais posts do período, sem formulário completo, sem reunião e sem compra: quem mais interage primeiro',f:g=>g.ps.length>=2&&!g.e[3]&&!g.e[6]&&!g.e[8]&&!g.jr&&!g.tst},
   ss_puxar:{t:'Para puxar agora',d:'comentaram a palavra, não preencheram e ninguém abordou ainda',f:g=>g.e[1]&&FILA.ss.f(g)&&!PV.de(g)},
   ss_int:{t:'Interagiram sem a palavra',d:'comentaram nos posts (sem pedir a análise) e não têm formulário: puxar conversa no direct',f:g=>!g.e[1]&&FILA.ss.f(g)&&!PV.de(g)},
-  ss_ab:{t:'Abordados',d:'comentaram a palavra e foram abordados no direct (assumidos sem formulário ou pelo social selling)',f:g=>{if(!g.e[1]||g.e[3]||g.old||g.fo)return false;const c=PV.de(g);return !!c&&!c.r&&(!g.e[2]||/social selling/.test(c.o||''))}},
+  ss_ab:{t:'Abordados',d:'comentaram a palavra e foram abordados no direct (assumidos sem formulário ou pelo social selling)',f:g=>{if(!g.e[1]||(g.e[3]&&!ssAssumiu(g))||g.old||g.fo)return false;const c=PV.de(g);return !!c&&!c.r&&(!g.e[2]||/social selling/.test(c.o||''))}},
   ss_resp:{t:'Responderam',d:'abordados que escreveram de volta (pelo Lead Center)',f:g=>FILA.ss_ab.f(g)&&ssResp(g)},
   ss_fini:{t:'Comentaram a palavra e iniciaram o formulário',d:'pediram a análise e deixaram nome e WhatsApp',f:g=>g.e[1]&&g.e[2]},
   ss_fmql:{t:'Comentaram a palavra e são MQL',d:'pediram a análise e marcaram investimento',f:g=>g.e[1]&&g.e[4]},
@@ -473,7 +473,10 @@ function render(){
   document.getElementById('h-tit').innerHTML='Comentários · <em>'+esc(nomeP())+'</em>';
   document.getElementById('h-sub').textContent=P.filter((p,i)=>vis(i)).length+' posts · atualizado '+String(M.at||'');
   document.getElementById('fmes').innerHTML=[['',MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
-  GV=pessoas();const c=conta(GV);funil(c);topo(c);grade();setTimeout(()=>{try{evoMes()}catch(e){console.error('evolução',e)}},0);
+  // 🤝 12/12/2026 (gestor: "no social selling não deve ter quem preencheu formulário, nem pela metade; só quem comentou e não preencheu… a não ser que o
+  // social selling assuma"): no Social selling a lista inteira (funil, filas, grade) é só de quem comentou e NÃO iniciou o formulário; quem o social
+  // selling assumiu continua, mesmo que depois preencha.
+  GV=SSM?pessoas().filter(ssOk):pessoas();const c=conta(GV);funil(c);topo(c);grade();setTimeout(()=>{try{evoMes()}catch(e){console.error('evolução',e)}},0);
   if(!SSM){   // ⚡ 10/12/2026: no Social selling essas filas não aparecem (eram contadas e jogadas fora)
   const nS=GV.filter(FILA.sdr.f).filter(g=>!PV.de(g)).length,nSS=GV.filter(FILA.ss.f).filter(g=>!PV.de(g)).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!PV.de(g)).length;
   const nQ=GV.filter(ehQuente).filter(g=>!PV.de(g)).length;
@@ -483,6 +486,8 @@ function render(){
 }
 // 💬 10/12/2026 (pedido: "uma aba só de social selling: comentários da palavra que não preencheram o formulário, interações com o perfil, com um funil"):
 // funil-ss/ é esta página com meta.modo='ss'. Funil: comentaram → pediram (a palavra) → sem formulário → abordados → responderam → reunião → compareceram → compraram.
+function ssAssumiu(g){const c=PV.de(g);return !!c&&!c.r&&/social selling/i.test(c.o||'')}
+function ssOk(g){return (!g.e[2]&&!g.old&&!g.fo&&!g.nf)||ssAssumiu(g)}
 function ssRender(c){const _m={},n=k=>_m[k]!=null?_m[k]:(_m[k]=GV.filter(FILA[k].f).length),   /* ⚡ 10/12/2026: cada contagem uma vez só */q=GV.filter(g=>g.e[1]);
   document.getElementById('h-tit').innerHTML='Social <em>selling</em>';document.querySelector('.cab .kick').textContent='Pré-venda · social selling · direct do Instagram';
   // 10/12/2026 (pedido: "adapte o funil, não está legal e nem mostrando todos os dados"): o funil mostra o caminho completo de quem comentou a palavra
@@ -491,13 +496,16 @@ function ssRender(c){const _m={},n=k=>_m[k]!=null?_m[k]:(_m[k]=GV.filter(FILA[k]
   const qn=k=>GV.filter(g=>g.e[1]&&g.e[k]).length;
   const nNf=n('ss_nf'),nDr=n('ss_nreu'),nDa=n('ss_napar'),nDv=n('ss_nvend'),fatD=GV.filter(FILA.ss_nvend.f).reduce((t,g)=>t+(g.rv&&g.rv.vl||0),0),pA=(v,b)=>b?Math.round(v/b*100):null;
   // 11/12/2026: o funil do social selling é só o caminho do direct (sem quem completou o formulário)
-  const cam=[{k:'pal',rot:'Comentaram a palavra',n:pal,desc:'pediram a análise do perfil',pc:c.com?Math.round(pal/c.com*100):null,pcTxt:'de quem comentou'},
-    {k:'ss_nf',rot:'Sem formulário completo',n:nNf,co:'#4dd4e6',desc:'não completaram o formulário: público do direct',pc:pA(nNf,pal),pcTxt:'de quem pediu'},
-    {k:'ss_ab',rot:'Abordados no direct',n:nAb,co:'#8FB0E0',desc:'alguém do time assumiu e chamou',pc:pA(nAb,nNf),pcTxt:'do público do direct'},
+  // 12/12/2026: o fluxo do social selling, só com quem não preencheu (ou foi assumido pelo social selling): comentou no post → comentou a palavra →
+  // abordado no direct → respondeu → reunião → compareceu → comprou
+  const nCom=c.com||GV.length,nR=n('ss_reu'),nAp=n('ss_apar'),nV=n('ss_vend'),fatV=GV.filter(FILA.ss_vend.f).reduce((t,g)=>t+(g.rv&&g.rv.vl||0),0);
+  const cam=[{k:'com',rot:'Comentaram no post',n:nCom,desc:'comentaram nos posts e não preencheram o formulário'},
+    {k:'pal',rot:'Comentaram a palavra',n:pal,co:'#4dd4e6',desc:'pediram a análise do perfil (e não preencheram)',pc:pA(pal,nCom),pcTxt:'de quem comentou'},
+    {k:'ss_ab',rot:'Abordados no direct',n:nAb,co:'#8FB0E0',desc:'alguém do time assumiu e chamou',pc:pA(nAb,pal),pcTxt:'de quem pediu'},
     {k:'ss_resp',rot:'Responderam',n:nRe,co:'#5eead4',desc:'escreveram de volta (Lead Center)',pc:pA(nRe,nAb),pcTxt:'dos abordados'},
-    {k:'ss_nreu',rot:'Marcaram reunião',n:nDr,co:'#E0C068',desc:'sem formulário completo, com reunião',pc:pA(nDr,nNf),pcTxt:'do público do direct',prev:nNf,nota:n('ss_dreu')?fmt(n('ss_dreu'))+' vieram de abordagem no direct':''},
-    {k:'ss_napar',rot:'Compareceram',n:nDa,co:'#b98aff',desc:'foram à reunião',pc:pA(nDa,nDr),pcTxt:'das reuniões'},
-    {k:'ss_nvend',rot:'Compraram',n:nDv,co:'#3FBF7F',desc:'status Vendido',pc:pA(nDv,nDa),pcTxt:'de quem compareceu',nota:fatD?brl(fatD)+' faturado':''}];
+    {k:'ss_reu',rot:'Marcaram reunião',n:nR,co:'#E0C068',desc:'têm reunião na planilha',pc:pA(nR,pal),pcTxt:'de quem pediu',nota:n('ss_dreu')?fmt(n('ss_dreu'))+' vieram de abordagem no direct':''},
+    {k:'ss_apar',rot:'Compareceram',n:nAp,co:'#b98aff',desc:'foram à reunião',pc:pA(nAp,nR),pcTxt:'das reuniões'},
+    {k:'ss_vend',rot:'Compraram',n:nV,co:'#3FBF7F',desc:'status Vendido',pc:pA(nV,nAp),pcTxt:'de quem compareceu',nota:fatV?brl(fatV)+' faturado':''}];
   funil(c,cam);
   // 10/12/2026: o funil completo do conteúdo saiu daqui (fica em Comentários nos posts); aqui só o caminho do direct
   const nP=n('ss_puxar'),nI=n('ss_int'),nA=n('ss_ab'),fat=q.reduce((t,g)=>t+(g.e[8]&&g.rv&&g.rv.vl||0),0);
