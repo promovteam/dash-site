@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-2230';
+var VERSAO_DASH = '2026-12-13-2330';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20866,6 +20866,8 @@ function _ctrBotoes(p, i) {
           // 13/12/2026 (Juliane): reenvia o MESMO contrato cancelado, sem baixar do Drive nem enviar à mão
           if (/cancelado/.test(stN) && podeC && envM) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:#3ddc97;font-weight:800;" onclick="reenviarCanceladoPag(' + i + ')" title="Pega o mesmo contrato que foi cancelado, cria um novo na Clicksign e já envia para o cliente assinar.">📨 Reenviar</button>';
           if (/cancelado/.test(stN) && podeC) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;color:var(--text-2);" onclick="gerarContratoPag(' + i + ')" title="Monta o contrato de novo a partir do modelo e dos dados da venda (em rascunho, para conferir e enviar). Use se algo precisa mudar.">📄 Gerar do zero</button>';
+          if (podeC && /nao realizado|desist/.test(stN)) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;" onclick="desfazerTirarPag(' + i + ')" title="Volta a venda para os contratos">↩️ Desfazer</button>';
+          else if (podeC && !/conclu|dispensado|aguardando pv|aguardando pagamento/.test(stN)) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;color:var(--text-2);" onclick="tirarContratoPag(' + i + ')" title="Desistência ou venda que não fechou: tira dos contratos (dá para desfazer)">🗑️ Tirar</button>';
           if (aguarda) b += _ctrPrazoTag(_ctrPrazo(p));
           return b;
 }
@@ -20875,7 +20877,8 @@ function _ctrSitu(p) {
   if (s.indexOf('conclu') !== -1) return { k: 'ok', t: 'Assinado', c: 'ASSINADO' };
   if (s.indexOf('aguardando assinatura') !== -1) return { k: 'ag', t: 'Aguardando assinatura', c: 'AGUARDANDO ASSINATURA' };
   if (s.indexOf('em produ') !== -1) return { k: 'prod', t: 'Em produção', c: 'RASCUNHO' };
-  if (/cancelado|nao realizado/.test(s)) return { k: 'cancel', t: String(p.stC || '').trim(), c: 'CANCELADO' };
+  if (/nao realizado|desist/.test(s)) return { k: 'desist', t: 'Não realizado', c: 'NÃO REALIZADO' };   // 13/12/2026: tirado dos contratos (desistência / não fechou)
+  if (/cancelado/.test(s)) return { k: 'cancel', t: String(p.stC || '').trim(), c: 'CANCELADO' };
   return { k: 'outro', t: String(p.stC || '').trim() || '—', c: String(p.stC || '').trim().toUpperCase() || '—' };
 }
 // 📝 RÉGUA DE ASSINATURA NO DASH (13/12/2026, Bruno: "para que a pessoa responsável acompanhe"). O robô (ContratoLembrete.js)
@@ -21025,6 +21028,60 @@ function _ctrVer(v) { _ctrVista = v; try { localStorage.setItem('ctrVista2', v);
 function _ctrDiasVenda(p) { return p.date ? Math.round((_ctrDia0(Date.now()) - _ctrDia0(p.date)) / 86400000) : 0; }
 function _ctrWa(p) { var t = String(p.celular || '').replace(/\D/g, ''); return t.length >= 10 ? 'https://wa.me/' + t.replace(/^(?!55)/, '55') : ''; }
 function _ctrAssEm(p) { var a = String((p.extras && p.extras['Assinado em (Clicksign)']) || ''), m = a.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
+// 🗑️ TIRAR DOS CONTRATOS (13/12/2026, Bruno: "colocar a opção de excluir — tem alguns que já cancelaram ou foi desistência
+// de 7 dias"). Não apaga nada: marca a venda como "Não realizado" na planilha (estado manual que o robô não mexe), anota o
+// motivo na Observação e cancela o envelope na Clicksign (robô v469, contratoDesistencia) — o cliente não assina mais e a
+// régua para. Some da Fila e do Quadro; continua em Folhas, com "↩️ Desfazer".
+function _ctrBtTirar(i) { return ehContratos() ? '<button class="kq-bt kq-bt2 kq-tirar" onclick="tirarContratoPag(' + i + ')" title="Tirar dos contratos (desistência ou venda que não fechou)" aria-label="Tirar dos contratos">🗑️</button>' : ''; }
+function tirarContratoPag(i) {
+  var p = (PAG.rows || [])[i];
+  if (!p) return;
+  if (!ehContratos()) { alert('Só o Executivo, o Bruno e o Adm podem mexer nos contratos.'); return; }
+  var ov = document.createElement('div');
+  ov.className = 'modal-overlay open'; ov.style.zIndex = 400;
+  var env = String(p.contrato || '').match(/envelopes\/([0-9a-f\-]{36})/i);
+  var op = function(k, ic, t, sub) { return '<button class="kt-op" data-k="' + k + '"><span>' + ic + '</span><b>' + t + '</b><small>' + sub + '</small></button>'; };
+  ov.innerHTML = '<div class="modal kt-modal" role="dialog" aria-label="Tirar dos contratos"><h3>Tirar ' + _cxEsc(String(p.nome || 'este cliente').split(/\s+/).slice(0, 2).join(' ')) + ' dos contratos?</h3>'
+    + '<p>A venda sai da Fila do dia e do Quadro e fica marcada como <b>Não realizado</b> na planilha. Nada é apagado: dá para desfazer em Folhas.'
+    + (env ? ' O contrato que está na Clicksign é <b>cancelado</b>, e o robô para de mandar mensagem.' : '') + '</p>'
+    + '<div class="kt-ops">' + op('desist', '↩️', 'Desistiu nos 7 dias', 'pediu para cancelar dentro do prazo de arrependimento') + op('naofechou', '✖️', 'Venda cancelada ou não fechou', 'não pagou, mudou de ideia, venda lançada por engano') + '</div>'
+    + '<input class="kt-nota" placeholder="Detalhe (opcional), ex.: pediu reembolso no WhatsApp">'
+    + '<div class="kt-fim"><button class="btn" data-x="1">Voltar</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('[data-x]').onclick = function() { ov.remove(); };
+  ov.onclick = function(e) { if (e.target === ov) ov.remove(); };
+  ov.querySelectorAll('.kt-op').forEach(function(bt) {
+    bt.onclick = function() {
+      var k = bt.getAttribute('data-k'), nota = (ov.querySelector('.kt-nota').value || '').trim();
+      var motivo = (k === 'desist' ? 'Desistência (7 dias)' : 'Venda cancelada / não fechou') + (nota ? ': ' + nota : '') + ' — tirado dos contratos em ' + new Date().toLocaleDateString('pt-BR');
+      ov.querySelectorAll('button').forEach(function(b) { b.disabled = true; }); bt.querySelector('b').textContent = 'Gravando…';
+      var grava = function() {
+        var obs = String(p.obs || '').trim(), novaObs = (obs ? obs + ' | ' : '') + motivo;
+        sendToGAS({ action: 'updateMultiple', gid: V2_GID_PAG, cpf: p.cpf || '', nome: p.nome || '', changes: [{ campo: 'status_contrato', valor: 'Não realizado' }, { campo: 'observacao', valor: novaObs }] })
+          .then(function() {
+            p.stC = 'Não realizado'; p.obs = novaObs; ov.remove();
+            avisoRapido('🗑️ ' + String(p.nome || '').split(/\s+/)[0] + ' saiu dos contratos (' + (k === 'desist' ? 'desistência' : 'não fechou') + ')');
+            try { renderContratos(); atualizarAlertaContratos(); } catch (e) {}
+          });
+      };
+      if (!env) { grava(); return; }
+      fetch(APPS_SCRIPT_URL + '?payload=' + encodeURIComponent(JSON.stringify({ action: 'contratoDesistencia', envelope: env[1] })), { redirect: 'follow' })
+        .then(function(x) { return x.json(); })
+        .then(function(r) { if (r && r.success) grava(); else { ov.remove(); alert('Não tirei: ' + ((r && r.error) || 'o robô não respondeu')); } })
+        .catch(function(e) { ov.remove(); alert('O robô não respondeu agora. Tente de novo em 1 minuto. (' + e + ')'); });
+    };
+  });
+}
+function desfazerTirarPag(i) {
+  var p = (PAG.rows || [])[i];
+  if (!p || !ehContratos()) return;
+  var env = /envelopes\//i.test(String(p.contrato || ''));
+  confirmar('Voltar ' + (p.nome || 'esta venda') + ' para os contratos?\n\n' + (env ? 'Ela volta como Cancelado: é só clicar em 📨 Reenviar para mandar o contrato de novo.' : 'Ela volta como venda sem contrato.'), function() {
+    var st = env ? 'Cancelado' : '';
+    sendToGAS({ action: 'updateMultiple', gid: V2_GID_PAG, cpf: p.cpf || '', nome: p.nome || '', changes: [{ campo: 'status_contrato', valor: st }] })
+      .then(function() { p.stC = st; avisoRapido('↩️ ' + String(p.nome || '').split(/\s+/)[0] + ' voltou para os contratos'); try { renderContratos(); atualizarAlertaContratos(); } catch (e) {} });
+  }, '↩️');
+}
 // o que este contrato precisa de uma PESSOA hoje (null = nada; o robô cuida ou já acabou)
 function _ctrAcao(p, i) {
   var st = _ctrSitu(p), sN = v2norm(p.stC || ''), envM = String(p.contrato || '').match(/envelopes\/([0-9a-f\-]{36})/i), podeC = ehContratos(), d = _ctrDiasVenda(p);
@@ -21099,7 +21156,7 @@ function _ctrCartao(p, a) {
     + '<div class="kq-hd"><span class="kq-av" style="--c:' + _ctrCorSt(p.stC) + '">' + _cxEsc(ini) + '</span><div><b class="kq-nm" role="button" tabindex="0" onclick="abrirFichaPagDireto(' + i + ')" title="Abrir a ficha do cliente">' + nome + '</b>'
     + '<small>' + _cxEsc(prog) + (p.valor > 0 ? ' · ' + _cxEsc(v2moeda0(p.valor)) : '') + (cl ? ' · ' + _cxEsc(cl) : '') + '</small></div></div>'
     + info
-    + '<div class="kq-bts">' + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" title="Ver o contrato">👁</button>' : '') + (a && a.bt ? a.bt : '') + '</div>'
+    + '<div class="kq-bts">' + (st.k !== 'ok' && st.k !== 'outro' ? _ctrBtTirar(i) : '') + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" title="Ver o contrato">👁</button>' : '') + (a && a.bt ? a.bt : '') + '</div>'
     + '</div>';
 }
 function _ctrTopoNovo(rows, nFila) {
@@ -21165,7 +21222,7 @@ function _ctrLinha(p, a, destaque) {
     + '<span class="kf-ic" aria-hidden="true">' + a.ic + '</span>'
     + '<div class="kf-main"><span class="kf-mot">' + _cxEsc(a.mot) + '</span><b class="kf-nm" role="button" tabindex="0" onclick="abrirFichaPagDireto(' + i + ')" onkeydown="if(event.key===\'Enter\')this.click()" title="Abrir a ficha do cliente">' + _cxEsc(p.nome || '—') + '</b>' + _ctrMeta(p) + '</div>'
     + '<div class="kf-sit">' + sit + '</div>'
-    + '<div class="kf-act">' + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" title="Ver o contrato" aria-label="Ver o contrato">👁</button>' : '') + (a.bt || '') + '</div>'
+    + '<div class="kf-act">' + _ctrBtTirar(i) + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" title="Ver o contrato" aria-label="Ver o contrato">👁</button>' : '') + (a.bt || '') + '</div>'
     + '</div>';
 }
 function _ctrRenderFila(rows, acoes) {
@@ -21187,7 +21244,7 @@ function _ctrRenderFila(rows, acoes) {
   h += '<h3 class="kf-h">O robô está cuidando <span>' + robo.length + '</span><small>mensagens no WhatsApp no D0, D3, D5, D7 e D10; param quando o cliente assina</small></h3>';
   h += robo.length ? '<div class="kf-lista kf-robo-l">' + robo.slice(0, 60).map(function(p) {
       var i = (PAG.rows || []).indexOf(p), pz = _ctrPrazo(p);
-      return '<div class="kf-rr"><div class="kf-main"><b class="kf-nm" role="button" tabindex="0" onclick="abrirFichaPagDireto(' + i + ')">' + _cxEsc(p.nome || '—') + '</b>' + _ctrMeta(p) + '</div><div class="kf-sit">' + _ctrMiniRegua(p) + '</div><span class="kf-pz">' + (pz ? 'vence em ' + pz.dias + ' dias' : '') + '</span><div class="kf-act">' + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" aria-label="Ver o contrato">👁</button>' : '') + '</div></div>';
+      return '<div class="kf-rr"><div class="kf-main"><b class="kf-nm" role="button" tabindex="0" onclick="abrirFichaPagDireto(' + i + ')">' + _cxEsc(p.nome || '—') + '</b>' + _ctrMeta(p) + '</div><div class="kf-sit">' + _ctrMiniRegua(p) + '</div><span class="kf-pz">' + (pz ? 'vence em ' + pz.dias + ' dias' : '') + '</span><div class="kf-act">' + _ctrBtTirar(i) + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" aria-label="Ver o contrato">👁</button>' : '') + '</div></div>';
     }).join('') + '</div>' : '<div class="kf-vazio">Nenhum contrato aguardando assinatura.</div>';
   h += '<h3 class="kf-h">Assinados nos últimos 7 dias <span class="kf-ok">' + ass.length + '</span></h3>';
   h += ass.length ? '<div class="kq-oks">' + ass.map(function(p) { var a = _ctrAssEm(p); return '<span>✍️ <b>' + _cxEsc(p.nome || '—') + '</b> <small>' + a.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + '</small></span>'; }).join('') + '</div>' : '<div class="kf-vazio">Nenhum nesta semana ainda.</div>';
@@ -33355,7 +33412,7 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .kf-agora .kf-nm { font-size:1.25rem; } .kf-agora .kf-mot { font-size:.84rem; }
 .kf-agora .kq-bt { min-height:48px; font-size:.86rem; min-width:200px; background:var(--a); color:#14100a; border-color:transparent; }
 .kf-agora .kq-bt.kq-bt2 { background:rgba(255,255,255,.06); color:var(--text); min-width:48px; }
-.kf-rr { grid-template-columns:minmax(0,1fr) minmax(0,240px) 130px 52px; padding:11px 16px; }
+.kf-rr { grid-template-columns:minmax(0,1fr) minmax(0,240px) 130px 100px; padding:11px 16px; }
 .kf-rr .kf-nm { font-size:.9rem; }
 .kf-vazio { padding:18px 20px; border-radius:16px; background:var(--kq-s1); box-shadow:var(--kq-sh); font-size:.85rem; color:var(--text2); }
 .kf-vazio b { color:#3ddc97; }
@@ -33406,6 +33463,18 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .kq-mais { border:0; box-shadow:inset 0 0 0 1px var(--kq-lin); background:transparent; color:var(--text2); font:inherit; font-size:.74rem; font-weight:700; padding:10px; min-height:40px; border-radius:10px; cursor:pointer; }
 .kq-mais:hover { color:var(--text); }
 .kq-colsel { display:none; }
+.kq-tirar { --a:#8b8fa3; opacity:.75; } .kq-tirar:hover { opacity:1; --a:#ff6b6b; }
+.kt-modal { width:min(460px, 92vw); padding:22px; border-radius:20px; }
+.kt-modal h3 { margin:0 0 8px; font-size:1.1rem; font-weight:800; text-wrap:balance; }
+.kt-modal p { margin:0 0 16px; font-size:.84rem; color:var(--text2); line-height:1.55; text-wrap:pretty; }
+.kt-ops { display:flex; flex-direction:column; gap:8px; }
+.kt-op { display:grid; grid-template-columns:40px 1fr; grid-template-rows:auto auto; column-gap:12px; text-align:left; align-items:center; padding:12px 14px; border-radius:14px; border:0; cursor:pointer; font:inherit; color:var(--text);
+  background:rgba(255,255,255,.04); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); transition-property:background-color, box-shadow, scale; transition-duration:.16s; }
+.kt-op:hover { background:rgba(255,107,107,.1); box-shadow:inset 0 0 0 1px rgba(255,107,107,.45); } .kt-op:active { scale:.98; }
+.kt-op span { grid-row:1 / span 2; width:40px; height:40px; border-radius:11px; display:grid; place-content:center; font-size:1.1rem; background:rgba(255,255,255,.05); }
+.kt-op b { font-size:.9rem; } .kt-op small { font-size:.74rem; color:var(--text2); }
+.kt-nota { width:100%; margin-top:12px; padding:11px 13px; border-radius:12px; border:1px solid var(--border); background:rgba(0,0,0,.25); color:var(--text); font:inherit; font-size:16px; }
+.kt-fim { display:flex; justify-content:flex-end; margin-top:14px; }
 @media (prefers-reduced-motion: reduce) { .kq-vi, .kq-bt, .kq-hoje { transition:none; } }
 @media (max-width:1100px) { .kf-row, .kf-agora { grid-template-columns:44px minmax(0,1fr) auto; } .kf-row .kf-sit { grid-column:2; grid-row:2; } .kf-row .kf-act { grid-column:3; grid-row:1 / span 2; } .kf-agora { grid-template-columns:56px minmax(0,1fr) auto; } }
 @media (max-width:900px) { .kf-hero { grid-template-columns:1fr; gap:16px; } .kq-quadro { grid-template-columns:repeat(5, 250px); } }
