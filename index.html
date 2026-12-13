@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1640';
+var VERSAO_DASH = '2026-12-13-1730';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20863,7 +20863,9 @@ function _ctrBotoes(p, i) {
           if (envM && podeC && emProd) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:#3ddc97;" onclick="enviarContratoPag(' + i + ')">📨 Enviar</button>';
           if (envM && podeC && aguarda) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(255,154,90,.14);border-color:rgba(255,154,90,.5);color:#ff9a5a;" onclick="usarEditadoPag(' + i + ', true)" title="Cancela o contrato enviado, sobe o Word editado e reenvia para o cliente assinar.">🔁 Corrigir e reenviar</button>';
           // 13/12/2026: cancelado (ex.: venceu os 30 dias da Clicksign) — gera um contrato novo em rascunho para enviar de novo
-          if (/cancelado/.test(stN) && podeC) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(255,107,107,.14);border-color:rgba(255,107,107,.5);color:#ff6b6b;" onclick="gerarContratoPag(' + i + ')" title="O contrato foi cancelado (prazo da Clicksign venceu ou foi cancelado à mão). Gera um novo em rascunho; depois é só conferir e clicar em 📨 Enviar.">🔁 Gerar de novo</button>';
+          // 13/12/2026 (Juliane): reenvia o MESMO contrato cancelado, sem baixar do Drive nem enviar à mão
+          if (/cancelado/.test(stN) && podeC && envM) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:#3ddc97;font-weight:800;" onclick="reenviarCanceladoPag(' + i + ')" title="Pega o mesmo contrato que foi cancelado, cria um novo na Clicksign e já envia para o cliente assinar.">📨 Reenviar</button>';
+          if (/cancelado/.test(stN) && podeC) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;color:var(--text-2);" onclick="gerarContratoPag(' + i + ')" title="Monta o contrato de novo a partir do modelo e dos dados da venda (em rascunho, para conferir e enviar). Use se algo precisa mudar.">📄 Gerar do zero</button>';
           if (aguarda) b += _ctrPrazoTag(_ctrPrazo(p));
           return b;
 }
@@ -20934,7 +20936,7 @@ function renderContratos() {
     h += '<div class="dtl-card" style="margin:12px 0 4px;padding:10px 14px;display:flex;flex-direction:column;gap:6px;border-color:rgba(255,107,107,.45);">';
     if (venc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff9a5a;cursor:pointer;" onclick="_ctrFiltro=\'Aguardando assinatura\';renderContratos()">⏳ ' + venc.length + (venc.length === 1 ? ' contrato vence' : ' contratos vencem') + ' em até 7 dias</b> <span class="hint" style="margin:0;">— na data limite a Clicksign cancela sozinha: '
       + venc.map(function(p) { var pz = _ctrPrazo(p); return nm(p) + ' (' + (pz.dias <= 0 ? 'hoje' : pz.dias + 'd') + ')'; }).join(' · ') + '</span></div>';
-    if (canc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff6b6b;cursor:pointer;" onclick="_ctrFiltro=\'Cancelado\';renderContratos()">🔴 ' + canc.length + (canc.length === 1 ? ' contrato cancelado precisa' : ' contratos cancelados precisam') + ' ser enviado' + (canc.length === 1 ? '' : 's') + ' de novo</b> <span class="hint" style="margin:0;">— clique para ver; em cada um use 🔁 Gerar de novo e depois 📨 Enviar: '
+    if (canc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff6b6b;cursor:pointer;" onclick="_ctrFiltro=\'Cancelado\';renderContratos()">🔴 ' + canc.length + (canc.length === 1 ? ' contrato cancelado precisa' : ' contratos cancelados precisam') + ' ser enviado' + (canc.length === 1 ? '' : 's') + ' de novo</b> <span class="hint" style="margin:0;">— clique para ver; em cada um é só clicar em 📨 Reenviar: '
       + canc.slice(0, 12).map(nm).join(' · ') + (canc.length > 12 ? ' …' : '') + '</span></div>';
     h += '</div>';
   }
@@ -21308,6 +21310,31 @@ function usarEditadoPag(i, reenviar) {
       }, reenviar ? '🔁' : '⬆️');
     })
     .catch(function(e) { alert('Erro: ' + e); });
+}
+function reenviarCanceladoPag(i) {
+  if (soOlhar()) return;
+  if (!ehContratos()) { alert('Só o Executivo, o Bruno e o Adm podem enviar contratos.'); return; }
+  var p = (PAG.rows || [])[i];
+  var m = p && String(p.contrato || '').match(/envelopes\/([0-9a-f\-]{36})/i);
+  if (!m) { alert('Não achei o envelope desse contrato na Clicksign — use 📄 Gerar do zero.'); return; }
+  confirmar('Reenviar o contrato de ' + (p.nome || 'este cliente') + '?\n\nO robô pega o MESMO contrato que foi cancelado, cria um novo na Clicksign e o cliente recebe o e-mail para assinar AGORA.', function() {
+    avisoRapido('📨 Reenviando o contrato de ' + (p.nome || '') + '… (uns 20 segundos)');
+    var payload = encodeURIComponent(JSON.stringify({ action: 'contratoReenviarCancelado', envelope: m[1], nome: p.nome || '', telefone: p.celular || '' }));
+    fetch(APPS_SCRIPT_URL + '?payload=' + payload, { redirect: 'follow' })
+      .then(function(x) { return x.json(); })
+      .then(function(resp) {
+        if (resp && resp.success && resp.link) {
+          p.contrato = resp.link;
+          var foi = /reenviado/.test(resp.envio || '');
+          p.stC = foi ? 'Aguardando assinatura' : 'Em produção';
+          try { _csDocs.em = 0; } catch (e) {}
+          renderContratos(); try { atualizarAlertaContratos(); } catch (e) {}
+          if (foi) avisoRapido('📨 Contrato reenviado — ' + (p.nome || 'o cliente') + ' recebeu o e-mail para assinar');
+          else alert('O contrato novo foi criado, mas não saiu o envio: ' + (resp.envio || '?') + '\n\nEle está em rascunho — é só clicar em 📨 Enviar.');
+        } else alert('Não consegui reenviar: ' + ((resp && resp.error) || 'erro desconhecido'));
+      })
+      .catch(function(e) { alert('Erro: ' + e); });
+  }, '📨');
 }
 function gerarContratoPag(i, editavel) {
   if (soOlhar()) return;
