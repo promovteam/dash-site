@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1830';
+var VERSAO_DASH = '2026-12-13-1900';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20913,70 +20913,87 @@ function _ctrReguaLinha(p) {
   if (_ctrSitu(p).k !== 'ag') return '';
   var r = _ctrReguaDe(p);
   if (!r) return '';
-  var cx = function(cor, txt, tit) { return '<div class="ctr-rg" title="' + _cxEsc(tit || txt) + '"><span style="color:' + cor + ';">' + txt + '</span></div>'; };
-  if (r.k === 'fora') return cx('#8b8fa3', '📝 sem régua automática', r.t);
-  if (r.k === 'novo') return cx('#6ea8ff', '📝 entra na régua no próximo dia útil', r.t);
-  if (r.k === 'antigo') return cx('#ff9a5a', '📝 fora da régua — nenhuma mensagem automática', r.t + '. Cobre à mão ou peça para incluir na régua.');
   var dm = function(d) { return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
-  var h = '<div class="ctr-rg"><b>📝 Régua</b><span class="ctr-rg-pts">';
-  r.pts.forEach(function(x) {
-    var lb = x.st === 'ok' ? '✓' : x.st === 'perdido' ? '–' : x.st === 'prox' ? '•' : '';
-    var tt = 'D' + x.d + ' · ' + dm(x.quando) + ' · ' + (x.st === 'ok' ? 'mensagem enviada' + (x.d > 0 ? ' + e-mail da Clicksign reenviado' : '') : x.st === 'perdido' ? 'não saiu (fim de semana/feriado ou fora do horário)' : x.st === 'prox' ? 'próximo toque' : 'ainda vai sair');
-    h += '<i class="rg-' + x.st + '" title="' + tt + '"><em>' + lb + '</em><small>D' + x.d + '</small></i>';
+  var sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var aviso = function(cls, ic, tit, sub) { return '<div class="rg2 rg2-' + cls + '"><div class="rg2-av"><span>' + ic + '</span><div><b>' + tit + '</b><small>' + sub + '</small></div></div></div>'; };
+  if (r.k === 'fora') return aviso('cinza', '📝', 'Sem régua automática', 'contrato feito fora do robô');
+  if (r.k === 'novo') return aviso('azul', '⏳', 'Entra na régua no próximo dia útil', 'o robô passa de hora em hora, em horário comercial');
+  if (r.k === 'antigo') return aviso('laranja', '⚠️', 'Fora da régua', 'enviado antes de 07/12 — nenhuma mensagem automática; cobrar à mão');
+  var e = r.e, n = r.pts.length, feitos = r.pts.filter(function(x) { return x.st === 'ok'; }).length;
+  var ultOk = -1; r.pts.forEach(function(x, k) { if (x.st === 'ok' || x.st === 'perdido') ultOk = k; });
+  var pct = n > 1 ? Math.max(0, ultOk) / (n - 1) * 100 : 0;
+  var cls = r.k === 'parado' ? (/assinou/.test(e.parado) ? 'verde' : 'cinza') : r.k === 'semtel' ? 'vermelho' : !r.prox ? 'vermelho' : 'azul';
+  var h = '<div class="rg2-cab"><b>📝 Régua de cobrança</b><span>' + feitos + ' de ' + n + ' mensagens</span></div>'
+    + '<div class="rg2-trilha"><div class="rg2-fio"><i style="width:' + pct.toFixed(0) + '%"></i></div>';
+  r.pts.forEach(function(x, k) {
+    var tt = 'D' + x.d + ' · ' + sem[x.quando.getDay()] + ' ' + dm(x.quando) + ' — ' + (x.st === 'ok' ? 'WhatsApp enviado' + (x.d > 0 ? ' + e-mail da Clicksign reenviado' : '') : x.st === 'perdido' ? 'não saiu (fim de semana, feriado ou fora do horário)' : x.st === 'prox' ? 'próxima mensagem' : 'ainda vai sair');
+    h += '<div class="rg2-pt rg2-' + x.st + '" style="left:' + (n > 1 ? k / (n - 1) * 100 : 0).toFixed(1) + '%" title="' + _cxEsc(tt) + '">'
+      + '<em>' + (x.st === 'ok' ? '✓' : x.st === 'perdido' ? '×' : '') + '</em><b>D' + x.d + '</b><small>' + dm(x.quando) + '</small></div>';
   });
-  h += '</span>';
-  var e = r.e, extra = [];
-  if (r.k === 'parado') extra.push(/assinou/.test(e.parado) ? '✍️ parou: assinou' : '⏹ parou: ' + e.parado);
-  else if (r.k === 'semtel') extra.push('<span style="color:#ff6b6b;">⚠️ sem telefone — o robô não consegue mandar</span>');
-  else if (e.tentando) extra.push('confirmando na Clicksign (' + e.tentando.n + 'ª tentativa)');
-  else if (r.prox) extra.push('próximo: ' + (r.prox.quando.getTime() === _ctrDia0(Date.now()) ? 'hoje' : dm(r.prox.quando)) + ' (D' + r.prox.d + ')'
-    + (/^[06]$/.test(String(r.prox.quando.getDay())) ? ' <span style="color:#ff9a5a;">— cai no fim de semana: o robô não manda</span>' : ''));
-  else extra.push('<span style="color:#ff9a5a;">régua terminou — cobrar à mão</span>');
-  if (e.neutra) extra.push('mensagem neutra ' + e.neutra + '×');
-  h += '<span class="ctr-rg-x">' + extra.join(' · ') + '</span></div>';
-  return h;
+  h += '</div>';
+  var st;
+  if (r.k === 'parado') st = /assinou/.test(e.parado) ? '✍️ Assinou — a régua parou' : '⏹ Régua parou (' + _cxEsc(e.parado) + ')';
+  else if (r.k === 'semtel') st = '⚠️ Sem telefone — o robô não consegue mandar';
+  else if (e.tentando) st = '🔎 Confirmando na Clicksign antes de mandar';
+  else if (r.prox) {
+    var fds = /^[06]$/.test(String(r.prox.quando.getDay())), ehHoje = r.prox.quando.getTime() === _ctrDia0(Date.now());
+    st = (fds ? '⚠️ D' + r.prox.d + ' cai no fim de semana — o robô não manda' : '📨 Próxima: D' + r.prox.d + ' · ' + (ehHoje ? 'hoje' : sem[r.prox.quando.getDay()] + ' ' + dm(r.prox.quando)));
+    if (fds) cls = 'laranja';
+  } else st = '📞 Régua terminou sem assinatura — hora de ligar';
+  if (e.neutra) st += ' · mensagem neutra ' + e.neutra + '×';
+  return '<div class="rg2 rg2-' + cls + '">' + h + '<div class="rg2-st">' + st + '</div></div>';
 }
-// resumo da régua no alto da aba
+// resumo da régua no alto da aba: a jornada do contrato (venda → rascunho → enviado → assinado) + os números da régua
 function _ctrReguaResumo(rows) {
   _ctrReguaCarregar();
-  var ag = rows.filter(function(p) { return _ctrSitu(p).k === 'ag'; });
   var hoje = _ctrDia0(Date.now()), diasDe = function(p) { return p.date ? Math.round((hoje - _ctrDia0(p.date)) / 86400000) : 0; };
-  var semCtr = rows.filter(function(p) { return _ctrSitu(p).k === 'sem' && diasDe(p) >= 2 && diasDe(p) <= 60; });
-  var emProd = rows.filter(function(p) { return _ctrSitu(p).k === 'prod' && diasDe(p) >= 2 && diasDe(p) <= 60; });
+  var por = { sem: [], prod: [], ag: [], ok: [] };
+  rows.forEach(function(p) { var k = _ctrSitu(p).k; if (por[k]) por[k].push(p); });
+  var semAtras = por.sem.filter(function(p) { return diasDe(p) >= 2 && diasDe(p) <= 60; });
+  var prodAtras = por.prod.filter(function(p) { return diasDe(p) >= 2 && diasDe(p) <= 60; });
+  var mesOk = por.ok.filter(function(p) { var a = String((p.extras && p.extras['Assinado em (Clicksign)']) || ''), m = a.match(/(\d{2})\/(\d{2})\/(\d{4})/), d = new Date(); return m && +m[2] === d.getMonth() + 1 && +m[3] === d.getFullYear(); });
   var c = { regua: 0, antigo: 0, novo: 0, semtel: 0, fim: 0, fora: 0 }, toques7 = 0, assinou = [], hojeLista = [];
-  if (_ctrRg.d && !_ctrRg.d.semRobo) {
-    ag.forEach(function(p) {
+  var temRg = _ctrRg.d && !_ctrRg.d.semRobo;
+  if (temRg) {
+    por.ag.forEach(function(p) {
       var r = _ctrReguaDe(p); if (!r) return;
       if (r.k === 'regua') { if (r.prox) { c.regua++; if (r.prox.quando.getTime() === hoje && !/^[06]$/.test(String(new Date(hoje).getDay()))) hojeLista.push(p); } else c.fim++; }
       else if (c[r.k] !== undefined) c[r.k]++;
     });
     Object.keys(_ctrRg.d.envelopes).forEach(function(id) {
       var e = _ctrRg.d.envelopes[id];
-      if (e.ult && Date.now() - e.ult < 7 * 86400000) toques7 += (e.toques || []).filter(function(x) { return Date.now() - (e.desde + x * 86400000) < 7 * 86400000; }).length;
+      toques7 += (e.toques || []).filter(function(x) { var t = e.desde + x * 86400000; return Date.now() - t < 7 * 86400000 && t <= Date.now(); }).length;
       if (!e.antigo && /assinou/.test(e.parado || '') && e.paradoEm) assinou.push({ dias: (e.paradoEm - e.desde) / 86400000, toques: (e.toques || []).length });
     });
   }
-  var med = assinou.length ? (assinou.reduce(function(a, x) { return a + x.dias; }, 0) / assinou.length) : null;
-  var chip = function(n, txt, cor, tit, onc) {
-    return '<span class="ctr-rg-chip"' + (onc ? ' role="button" tabindex="0" onclick="' + onc + '" style="cursor:pointer;"' : '') + ' title="' + _cxEsc(tit) + '"><b style="color:' + cor + ';">' + n + '</b> ' + txt + '</span>';
+  var med = assinou.length ? assinou.reduce(function(a, x) { return a + x.dias; }, 0) / assinou.length : null;
+  var nomes = function(L, f) { return L.slice(0, 15).map(function(p) { return p.nome + (f ? ' (' + f(p) + ')' : ''); }).join(', ') + (L.length > 15 ? '…' : ''); };
+  var etapa = function(ic, n, rot, sub, filtro, alerta, tit, cor) {
+    return '<button class="rg3-et" style="--c:' + cor + '" onclick="_ctrFiltro=\'' + filtro + '\';renderContratos()" title="' + _cxEsc(tit) + '"><span class="rg3-ic">' + ic + '</span><b>' + n + '</b><span class="rg3-rot">' + rot + '</span>'
+      + (alerta ? '<span class="rg3-al">' + alerta + '</span>' : '<span class="rg3-sub">' + sub + '</span>') + '</button>';
   };
-  var h = '<div class="ctr-rg-res"><b class="ctr-rg-tit">📝 Régua de assinatura</b>';
-  if (!_ctrRg.d) h += '<span class="hint" style="margin:0;">carregando a régua do robô…</span>';
-  else if (_ctrRg.d.semRobo) h += '<span class="hint" style="margin:0;">o robô no ar ainda não mostra a régua</span>';
-  else {
-    if (_ctrRg.d.ligado === false) h += chip('⏸', 'régua DESLIGADA', '#ff6b6b', 'O gestor desligou os lembretes automáticos.');
-    h += chip(c.regua, 'na régua', '#3ddc97', 'Contratos aguardando assinatura que estão recebendo os lembretes D0/D3/D5/D7/D10 no WhatsApp.', "_ctrFiltro='Aguardando assinatura';renderContratos()");
-    if (hojeLista.length) h += chip(hojeLista.length, 'toque' + (hojeLista.length === 1 ? '' : 's') + ' hoje', '#6ea8ff', 'Mensagem prevista para hoje: ' + hojeLista.map(function(p) { return p.nome; }).join(', '));
-    h += chip(toques7, 'mensagens em 7 dias', '#b98aff', 'Lembretes que o robô mandou nos últimos 7 dias.');
-    if (c.novo) h += chip(c.novo, 'entram no próximo dia útil', '#6ea8ff', 'Enviados há pouco: o robô ainda não passou por eles (roda em dia útil, horário comercial).');
-    if (c.antigo) h += chip(c.antigo, 'fora da régua', '#ff9a5a', 'Enviados antes da régua começar (07/12): não recebem mensagem automática. Cobrar à mão.', "_ctrFiltro='Aguardando assinatura';renderContratos()");
-    if (c.fim) h += chip(c.fim, 'régua terminou sem assinar', '#ff6b6b', 'Já receberam todos os toques (até D10) e não assinaram. Hora de ligar.');
-    if (c.semtel) h += chip(c.semtel, 'sem telefone', '#ff6b6b', 'O robô não achou o telefone: o cliente não recebe nada.');
-    if (med !== null) h += chip(med.toFixed(1).replace('.', ',') + ' d', 'até assinar (média)', '#3ddc97', assinou.length + ' contrato(s) assinado(s) dentro da régua; média de ' + (assinou.reduce(function(a, x) { return a + x.toques; }, 0) / assinou.length).toFixed(1).replace('.', ',') + ' mensagem(ns) antes de assinar.');
+  var seta = '<span class="rg3-seta" aria-hidden="true">→</span>';
+  var h = '<div class="rg3"><div class="rg3-cab"><div><b>📝 Jornada do contrato</b><small>WhatsApp no D0 · D3 · D5 · D7 · D10 e e-mail da Clicksign reenviado a partir do D3 — a régua para sozinha quando o cliente assina</small></div>'
+    + '<span class="rg3-robo">' + (!_ctrRg.d ? 'carregando a régua…' : _ctrRg.d.semRobo ? 'robô sem a régua' : (_ctrRg.d.ligado === false ? '<i style="background:#ff6b6b"></i>régua desligada' : '<i></i>régua ligada') + (_ctrRg.d.ultimaRodada ? ' · robô passou ' + new Date(_ctrRg.d.ultimaRodada).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')) + '</span></div>'
+    + '<div class="rg3-flu">'
+    + etapa('🧾', por.sem.length, 'Venda sem contrato', 'tudo em dia', 'Sem contrato', semAtras.length ? semAtras.length + ' há +2 dias' : '', semAtras.length ? 'Vendas sem contrato há 2 dias ou mais: ' + nomes(semAtras, function(p) { return diasDe(p) + 'd'; }) : 'Vendas registradas que ainda não têm contrato.', '#8b8fa3') + seta
+    + etapa('✏️', por.prod.length, 'Rascunho', 'conferir e enviar', 'Em produção', prodAtras.length ? prodAtras.length + ' parado' + (prodAtras.length === 1 ? '' : 's') + ' +2 dias' : '', prodAtras.length ? 'Gerados e ainda não enviados: ' + nomes(prodAtras, function(p) { return 'venda há ' + diasDe(p) + 'd'; }) : 'Contratos gerados, esperando conferência e envio.', '#ffd166') + seta
+    + etapa('📨', por.ag.length, 'Aguardando assinatura', temRg ? c.regua + ' na régua' : 'na Clicksign', 'Aguardando assinatura', (c.antigo + c.fim + c.semtel) ? (c.antigo + c.fim + c.semtel) + ((c.antigo + c.fim + c.semtel) === 1 ? ' precisa' : ' precisam') + ' de você' : '', 'Enviados e esperando o cliente assinar. ' + (c.antigo ? c.antigo + ' fora da régua. ' : '') + (c.fim ? c.fim + ' com a régua terminada. ' : '') + (c.semtel ? c.semtel + ' sem telefone.' : ''), '#6ea8ff') + seta
+    + etapa('✍️', mesOk.length, 'Assinados no mês', por.ok.length + ' no total', 'Concluído', '', 'Contratos assinados neste mês.', '#3ddc97')
+    + '</div>';
+  if (temRg) {
+    var k = function(n, rot, cor, tit, aler) { return '<div class="rg3-k' + (aler ? ' rg3-k-al' : '') + '" style="--c:' + cor + '" title="' + _cxEsc(tit) + '"><b>' + n + '</b><span>' + rot + '</span></div>'; };
+    h += '<div class="rg3-ks">'
+      + k(c.regua, 'recebendo a régua', '#3ddc97', 'Contratos aguardando assinatura que estão recebendo as mensagens automáticas.')
+      + k(hojeLista.length, 'mensagens hoje', '#6ea8ff', hojeLista.length ? 'Previstas para hoje: ' + nomes(hojeLista) : 'Nenhuma mensagem prevista para hoje.')
+      + k(toques7, 'enviadas em 7 dias', '#b98aff', 'Mensagens que o robô mandou nos últimos 7 dias.')
+      + k(med !== null ? med.toFixed(1).replace('.', ',') + 'd' : '—', 'até assinar (média)', '#3ddc97', med !== null ? assinou.length + ' assinado(s) dentro da régua.' : 'Ainda sem assinaturas dentro da régua para calcular.')
+      + (c.novo ? k(c.novo, 'entram no próximo dia útil', '#6ea8ff', 'Enviados há pouco; o robô ainda não passou por eles.') : '')
+      + (c.antigo ? k(c.antigo, 'fora da régua', '#ff9a5a', 'Enviados antes de 07/12: não recebem mensagem automática. Cobrar à mão.', true) : '')
+      + (c.fim ? k(c.fim, 'régua terminou sem assinar', '#ff6b6b', 'Receberam todas as mensagens e não assinaram: hora de ligar.', true) : '')
+      + (c.semtel ? k(c.semtel, 'sem telefone', '#ff6b6b', 'O robô não achou o telefone: o cliente não recebe nada.', true) : '')
+      + '</div>';
   }
-  if (semCtr.length) h += chip(semCtr.length, 'vendas sem contrato há +2 dias', '#ff6b6b', semCtr.map(function(p) { return p.nome + ' (' + diasDe(p) + 'd)'; }).join(', '), "_ctrFiltro='Sem contrato';renderContratos()");
-  if (emProd.length) h += chip(emProd.length, 'em rascunho há +2 dias', '#ffd166', 'Gerados e ainda não enviados: ' + emProd.map(function(p) { return p.nome + ' (venda há ' + diasDe(p) + 'd)'; }).join(', '), "_ctrFiltro='Em produção';renderContratos()");
-  if (_ctrRg.d && _ctrRg.d.ultimaRodada) h += '<span class="hint" style="margin:0 0 0 auto;">robô passou ' + new Date(_ctrRg.d.ultimaRodada).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</span>';
   return h + '</div>';
 }
 function _ctrFolha(p, i, n) {
@@ -33075,20 +33092,43 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .ctr-sem .ctr-carimbo { color:#7b7f88; } .ctr-cancel .ctr-carimbo { color:#c0392b; } .ctr-outro .ctr-carimbo { color:#c2621d; font-size:6cqw; }
 .ctr-sem .ctr-papel { background:#f3f2ee; } .ctr-sem .ctr-linhas i { background:#ebe8e0; }
 .ctr-acoes { display:flex; gap:6px; flex-wrap:wrap; }
-.ctr-rg { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.66rem; color:var(--text2); padding:6px 8px; border-radius:10px; background:rgba(255,255,255,.035); border:1px solid var(--border); }
-.ctr-rg > b { font-weight:800; color:var(--text-2); }
-.ctr-rg-pts { display:flex; gap:4px; }
-.ctr-rg-pts i { font-style:normal; display:flex; flex-direction:column; align-items:center; gap:1px; }
-.ctr-rg-pts em { width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:.6rem; font-weight:900; border:1.5px solid rgba(255,255,255,.2); color:transparent; }
-.ctr-rg-pts small { font-size:.55rem; opacity:.75; }
-.ctr-rg-pts .rg-ok em { background:#3ddc97; border-color:#3ddc97; color:#0b0d12; }
-.ctr-rg-pts .rg-perdido em { border-style:dashed; color:#8b8fa3; }
-.ctr-rg-pts .rg-prox em { border-color:#6ea8ff; color:#6ea8ff; box-shadow:0 0 0 3px rgba(110,168,255,.18); }
-.ctr-rg-x { flex:1 1 100%; }
-.ctr-rg-res { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 2px; padding:10px 14px; border-radius:14px; border:1px solid var(--border); background:rgba(255,255,255,.03); font-size:.76rem; }
-.ctr-rg-tit { margin-right:4px; }
-.ctr-rg-chip { padding:4px 10px; border-radius:99px; background:rgba(255,255,255,.05); border:1px solid var(--border); white-space:nowrap; }
-.ctr-rg-chip b { font-weight:900; }
+/* régua de assinatura (13/12/2026) */
+.rg2 { --c:#6ea8ff; border-radius:14px; padding:10px 12px 9px; background:linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), rgba(255,255,255,.02)); border:1px solid color-mix(in srgb, var(--c) 35%, transparent); font-size:.68rem; color:var(--text2); }
+.rg2-verde { --c:#3ddc97; } .rg2-laranja { --c:#ff9a5a; } .rg2-vermelho { --c:#ff6b6b; } .rg2-cinza { --c:#8b8fa3; } .rg2-azul { --c:#6ea8ff; }
+.rg2-cab { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+.rg2-cab b { color:var(--text); font-size:.72rem; font-weight:800; } .rg2-cab span { font-weight:700; color:var(--c); }
+.rg2-trilha { position:relative; height:46px; margin:0 12px; }
+.rg2-fio { position:absolute; left:0; right:0; top:9px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+.rg2-fio i { display:block; height:100%; background:linear-gradient(90deg, #3ddc97, var(--c)); border-radius:3px; transition:width .6s cubic-bezier(.22,1,.36,1); }
+.rg2-pt { position:absolute; top:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:1px; }
+.rg2-pt em { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:.62rem; font-weight:900; background:var(--bg-card, #15171d); border:2px solid rgba(255,255,255,.22); color:transparent; }
+.rg2-pt b { font-size:.6rem; font-weight:800; color:var(--text-2); margin-top:2px; } .rg2-pt small { font-size:.54rem; opacity:.7; }
+.rg2-ok em { background:#3ddc97; border-color:#3ddc97; color:#08130e; }
+.rg2-perdido em { border-style:dashed; border-color:#8b8fa3; color:#8b8fa3; }
+.rg2-prox em { border-color:var(--c); background:color-mix(in srgb, var(--c) 25%, #15171d); box-shadow:0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); animation:rg2Pulsa 2s ease-in-out infinite; }
+.rg2-prox b { color:var(--c); }
+@keyframes rg2Pulsa { 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--c) 8%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .rg2-prox em { animation:none; } .rg2-fio i { transition:none; } }
+.rg2-st { margin-top:4px; padding-top:7px; border-top:1px dashed rgba(255,255,255,.1); font-weight:700; color:var(--c); }
+.rg2-av { display:flex; gap:10px; align-items:center; } .rg2-av > span { font-size:1.1rem; }
+.rg2-av b { display:block; color:var(--c); font-size:.72rem; } .rg2-av small { font-size:.62rem; }
+.rg3 { margin:14px 0 4px; padding:14px 16px; border-radius:18px; border:1px solid var(--border); background:radial-gradient(120% 140% at 0% 0%, rgba(110,168,255,.08), transparent 55%), rgba(255,255,255,.025); }
+.rg3-cab { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; }
+.rg3-cab b { font-size:.95rem; font-weight:900; } .rg3-cab small { display:block; font-size:.68rem; color:var(--text2); margin-top:2px; max-width:620px; }
+.rg3-robo { font-size:.66rem; color:var(--text2); display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.rg3-robo i { width:8px; height:8px; border-radius:50%; background:#3ddc97; box-shadow:0 0 0 3px rgba(61,220,151,.2); }
+.rg3-flu { display:flex; align-items:stretch; gap:6px; margin-top:12px; }
+.rg3-et { flex:1; min-width:0; text-align:left; display:flex; flex-direction:column; gap:1px; padding:10px 12px; border-radius:14px; cursor:pointer; color:var(--text); font:inherit;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, transparent), rgba(255,255,255,.02)); border:1px solid color-mix(in srgb, var(--c) 35%, transparent); transition:transform .15s, border-color .15s; }
+.rg3-et:hover { transform:translateY(-2px); border-color:var(--c); } .rg3-et:focus-visible { outline:2px solid var(--c); outline-offset:2px; }
+.rg3-ic { font-size:1rem; } .rg3-et > b { font-size:1.6rem; font-weight:900; line-height:1.05; color:var(--c); }
+.rg3-rot { font-size:.7rem; font-weight:800; } .rg3-sub { font-size:.62rem; color:var(--text2); }
+.rg3-al { align-self:flex-start; margin-top:3px; font-size:.6rem; font-weight:800; color:#ff6b6b; background:rgba(255,107,107,.14); border-radius:99px; padding:2px 8px; }
+.rg3-seta { align-self:center; color:var(--text2); opacity:.6; font-weight:900; }
+.rg3-ks { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.rg3-k { display:flex; align-items:baseline; gap:6px; padding:6px 11px; border-radius:11px; background:rgba(255,255,255,.04); border:1px solid var(--border); font-size:.68rem; color:var(--text2); }
+.rg3-k b { font-size:.95rem; font-weight:900; color:var(--c); } .rg3-k-al { border-color:color-mix(in srgb, var(--c) 50%, transparent); background:color-mix(in srgb, var(--c) 10%, transparent); color:var(--text); }
+@media (max-width:760px) { .rg3-flu { flex-wrap:wrap; } .rg3-et { flex:1 1 40%; } .rg3-seta { display:none; } }
 .ctr-acoes .btn { padding:6px 10px !important; font-size:.66rem !important; }
 @media (max-width:900px) { .ctr-tiles { grid-template-columns:repeat(4, minmax(0,1fr)); } }
 @media (max-width:560px) {
