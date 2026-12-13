@@ -414,18 +414,28 @@ function evoCanal(){const el=document.getElementById('evo');if(!el)return;
   // 🗓️ 12/12/2026 (gestor: "posso ver no mês semana a semana e dia a dia?"): Mês | Semana (12 últimas) | Dia (30 últimos). Em semana e dia, cada lead
   // conta pelo dia em que chegou (fts) e as etapas são as que ele já alcançou (coorte); o mês segue a conta de sempre.
   const GR=EVO.gran||'m';
-  if(GR!=='m'){const o=evoMemo('canal|'+S.ad+'|'+GR,60000,()=>{const h=new Date(),h0=new Date(h.getFullYear(),h.getMonth(),h.getDate()),B=[],dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-      if(GR==='d'){for(let i=29;i>=0;i--){const d=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-i);B.push({a:d.getTime(),b:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),rot:dm(d),sub:['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()],hoje:i===0})}}
-      else{const seg=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-((h0.getDay()+6)%7));for(let i=11;i>=0;i--){const d=new Date(seg.getFullYear(),seg.getMonth(),seg.getDate()-7*i),f=new Date(d.getFullYear(),d.getMonth(),d.getDate()+6);B.push({a:d.getTime(),b:new Date(d.getFullYear(),d.getMonth(),d.getDate()+7).getTime(),rot:dm(d),sub:'até '+dm(f),hoje:i===0})}}
+  if(GR!=='m'){const MR=EVO.mref&&MS.some(m=>m[0]===EVO.mref)?EVO.mref:'';const o=evoMemo('canal|'+S.ad+'|'+GR+'|'+MR,60000,()=>{const h=new Date(),h0=new Date(h.getFullYear(),h.getMonth(),h.getDate()),B=[],dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'),DS=['dom','seg','ter','qua','qui','sex','sáb'];
+      // 📅 12/12/2026 (gestor: "seletor para escolher o mês e ver semana por semana ou dia a dia"): com um mês escolhido, as semanas (cortadas no mês) ou os dias dele
+      if(MR){const y=+MR.slice(0,4),m=+MR.slice(5,7),i0=new Date(y,m-1,1),fimM=new Date(y,m,1),lim=fimM>h0?new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()+1):fimM;
+        if(GR==='d'){for(let d=new Date(i0);d<lim;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))B.push({a:d.getTime(),b:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),rot:dm(d),sub:DS[d.getDay()],hoje:d.getTime()===h0.getTime()})}
+        else{let d=new Date(i0);while(d<lim){const seg=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(7-((d.getDay()+6)%7))),f=seg<lim?seg:lim,ult=new Date(f.getFullYear(),f.getMonth(),f.getDate()-1);
+          B.push({a:d.getTime(),b:f.getTime(),rot:dm(d)+' a '+dm(ult),sub:(B.length+1)+'ª semana',hoje:h0>=d&&h0<f});d=f}}}
+      else if(GR==='d'){for(let i=29;i>=0;i--){const d=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-i);B.push({a:d.getTime(),b:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),rot:dm(d),sub:DS[d.getDay()],hoje:i===0})}}
+      else{const seg=new Date(h0.getFullYear(),h0.getMonth(),h0.getDate()-((h0.getDay()+6)%7));for(let i=11;i>=0;i--){const d=new Date(seg.getFullYear(),seg.getMonth(),seg.getDate()-7*i),f=new Date(d.getFullYear(),d.getMonth(),d.getDate()+6);B.push({a:d.getTime(),b:new Date(d.getFullYear(),d.getMonth(),d.getDate()+7).getTime(),rot:dm(d)+' a '+dm(f),sub:'seg a dom',hoje:i===0})}}
       const C2=B.map((b,j)=>({k:'b'+j,rot:b.rot,sub:b.hoje?'':b.sub,hoje:b.hoje}));
       const cs=B.map(b=>{const x=conta(G.filter(g=>{const t=(g.fts||0)*1000;return t>=b.a&&t<b.b&&(!S.ad||Gs[g.g].nome===S.ad)}));x.real=x.rr;return x});
+      // reuniões pelo dia certo (canal.py D.rdia): Marcada = dia em que foi marcada (Carimbo agendamento); Com resultado/Compareceu/Entrou/Faturado = dia da reunião
+      const RD=D.rdia,porDia=!!(RD&&!S.ad);if(porDia)cs.forEach((x,j)=>{const r=[0,0,0,0,0];for(let d=new Date(B[j].a);d.getTime()<B[j].b;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),z=RD[k];if(z)for(let i=0;i<5;i++)r[i]+=z[i]}
+        x.marc=r[0];x.real=r[1];x.rr=r[1];x.apar=r[2];x.vend=r[3];x.fat=r[4]});
       const ks=TOD?['tod','ini','comp','mql','marc','real','apar','vend']:['ini','comp','mql','marc','real','apar','vend'];
       const passos=ks.map(k=>({k,rot:NOME[k],v:cs.map(x=>x[k])}));
       if(TOD&&cs.some(x=>x.soc))passos.splice(1,0,{k:'soc',rot:'💬 Só comentaram (fora da conta)',aux:1,v:cs.map(x=>x.soc)});
+      if(porDia)passos.forEach(P=>{if(['marc','real','apar','vend'].includes(P.k))P.aux=1});   // datas diferentes (marcada × reunião): sem "% seguiram" entre elas
       passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Valor por reunião',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)});
       const U=GR==='d'?'dia':'semana';
-      return {id:'canal',cols:C2,un:U,gr:GR,tit:'Evolução de cada etapa por '+U,passos,sub:(S.ad?(TOD?'Origem aberta: ':'Anúncio aberto: ')+esc(S.ad)+'. ':'')+(GR==='d'?'Os últimos 30 dias':'As últimas 12 semanas (segunda a domingo)')+': cada lead conta '+(GR==='d'?'no dia':'na semana')+' em que chegou, com as etapas que já alcançou.',
-        nota:'Por '+U+': reuniões, vendas e faturado são dos leads que chegaram '+(GR==='d'?'naquele dia':'naquela semana')+' (o resultado pode vir depois).'}});
+      const mN=MR?(MS.find(m=>m[0]===MR)||['',MR])[1]:'';
+      return {id:'canal',cols:C2,un:U,gr:GR,mopts:MS.slice().reverse(),msel:MR,tit:'Evolução de cada etapa por '+U+(mN?' · '+mN:''),passos,sub:(S.ad?(TOD?'Origem aberta: ':'Anúncio aberto: ')+esc(S.ad)+'. ':'')+(MR?(GR==='d'?'Cada dia de '+mN:'Cada semana de '+mN+' (segunda a domingo, cortada no mês)'):GR==='d'?'Os últimos 30 dias':'As últimas 12 semanas (segunda a domingo)')+'.',
+        nota:porDia?'Por '+U+': leads pelo dia em que chegaram; Marcada pelo dia em que a reunião foi marcada (carimbo do agendamento); Com resultado, Compareceu, Entrou e Faturado pelo dia da reunião, como o dash.':'Por '+U+': reuniões, vendas e faturado são dos leads que chegaram '+(GR==='d'?'naquele dia':'naquela semana')+' (o resultado pode vir depois).'}});
     evoPinta(el,o);return}
   const o=evoMemo('canal|'+S.ad,60000,()=>{const ks=TOD?['tod','ini','comp','mql','marc','real','apar','vend']:['ini','comp','mql','marc','real','apar','vend'];
     const cs=C.map(c=>{const x=conta(G.filter(g=>Gs[g.g].mes===c.k&&(!S.ad||Gs[g.g].nome===S.ad)));x.real=x.rr;return x});

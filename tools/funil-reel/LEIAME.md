@@ -390,3 +390,7 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Evolução Mês | Semana | Dia (template_canal evoCanal + card_lead evoU)**: semana = 12 últimas (seg a dom), dia = 30 últimos; cada lead conta pelo dia em que chegou (fts) com as etapas que já alcançou. Escolha guardada no aparelho.
 - **Menu dos painéis (mesma ordem da entrada)**: ← Painéis · Todos os leads · Time · Comentários · Social selling · Link na bio · Anúncios · Workshop · MCP (Social selling entrou em todos).
 - **Quem só comentou sai do Todos os leads (canal.py, vistos sem pal)**: não é lead; não entra no painel (conta, lista, evolução). Continua no Social selling.
+- **Resultado do mês (organização)**: números (8, com valor por reunião) embaixo da meta na coluna da esquerda; origens em grupos (Eventos, Instagram orgânico, Pago, Indicação e outras) com total e %; ↑/↓ contra o mês passado (valor no toque); 'Outras origens' pelo nome real da ORIGEM.
+- **Evolução, seletor de mês**: em Semana ou Dia, escolher o mês mostra as semanas dele (seg a dom, cortadas no mês, 'dd/mm a dd/mm') ou cada dia; sem mês = últimas 12 semanas / 30 dias.
+- **Evolução por Dia/Semana com datas certas (canal.py D.rdia)**: Marcada pelo dia em que a reunião foi marcada (coluna Carimbo agendamento da aba Vendas); Com resultado, Compareceu, Entrou e Faturado pelo dia da reunião; leads pelo dia em que chegaram.
+- **Ajustes**: no resultado do mês, alta acima de 3× aparece como '↑ 85×'; em Dia/Semana, sem '% seguiram' entre Marcada/Com resultado/Compareceu/Entrou (datas diferentes).

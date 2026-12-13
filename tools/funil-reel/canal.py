@@ -512,7 +512,32 @@ def montar(F, canal, mes, n, senha):
         try: D['pst'] = pst_de(F, [p for p in out if p.get('u') and not p.get('so') and p.get('org') != NOME_FUNIL['pago']])
         except Exception as e: print('aviso: posts de origem no Todos (%s)' % e)
     if canal in FAM_CANAL: meta_dados(D, ms, canal)   # 💸 12/12/2026: gasto da Meta (Anúncios e Todos; o Link na bio não tem anúncio)
-    D['reus'], D['ev'] = reus_ev(F, D['pessoas'])   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
+    D['reus'], D['ev'] = reus_ev(F, D['pessoas'])
+    # 🗓️ 12/12/2026 (gestor: "teve um dia que marcamos 20"): na evolução por Dia/Semana, Marcada conta pelo dia em que a reunião foi MARCADA
+    # (coluna "Carimbo agendamento" da aba Vendas) e Com resultado/Compareceu/Entrou/Faturado pelo dia da reunião, como o dash. {dia: [marc, real, apar, vend, fat]}
+    try:
+        RR = RG.preparar(F); t8s = None
+        if canal != 'todos':
+            t8s = set()
+            for p_ in D['pessoas']:
+                w = re.sub(r'\D', '', str((p_.get('ct') or {}).get('w') or ''))
+                if len(w) >= 8: t8s.add(w[-8:])
+        dd = {}; lim = (datetime.now(B.BRT) - timedelta(days=200)).strftime('%Y-%m-%d')
+        for v in RR['V']:
+            if t8s is not None and v.get('t8') not in t8s: continue
+            cb = B.ld_data((F['vendas'][v['i']].get('Carimbo agendamento') or '').strip())
+            if cb:
+                k = cb.astimezone(B.BRT).strftime('%Y-%m-%d')
+                if k >= lim: dd.setdefault(k, [0, 0, 0, 0, 0])[0] += 1
+            if v.get('t'):
+                k = datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d')
+                if k < lim: continue
+                o = dd.setdefault(k, [0, 0, 0, 0, 0])
+                if v['sn'] in RG.REAL: o[1] += 1
+                if v['sn'] in RG.COMP: o[2] += 1
+                if v['sn'] == 'vendido': o[3] += 1; o[4] += round(v['vl'] or 0)
+        D['rdia'] = dd
+    except Exception as e: print('aviso: reuniões por dia (%s)' % e)   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))
     if canal == 'todos':
@@ -1042,7 +1067,9 @@ def resultado_mes(F):
     def conta(a, b):
         a, b = a.timestamp(), b.timestamp(); V = [v for v in R['V'] if v['t'] is not None and a <= v['t'] < b]
         vd = [v for v in V if v['sn'] == 'vendido']; ks = {}
-        for v in vd: o = ks.setdefault(v['ko'], [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
+        for v in vd:   # 12/12/2026: "Outras origens" pelo nome real da ORIGEM (Venda sem reunião, Recuperação, MEET…)
+            k = v['ko'] if v['ko'] != 'out' else 'out:' + (B.norm((F['vendas'][v['i']].get('ORIGEM') or '').strip()) or 'sem origem')
+            o = ks.setdefault(k, [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
         L = [r for r in R['L'] if a <= float(r.get('ts') or 0) < b and r['_k'] not in R['teste']]
         return {'l': len({r['_k'] for r in L}), 'mql': len({r['_k'] for r in L if RG.mql(r.get('investimento'))}),
                 'marc': len(V), 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL), 'ns': sum(1 for v in V if v['sn'] == 'no show'),
