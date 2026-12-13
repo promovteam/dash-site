@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-14-0100';
+var VERSAO_DASH = '2026-12-14-0115';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -47552,7 +47552,9 @@ var VI = (function () {
     var D = S.D, h = D.hoje, p = S.per, a, b;
     if (p === 'hoje') a = b = h; else if (p === 'ontem') a = b = mais(h, -1); else if (p === '48') { a = mais(h, -1); b = h; } else if (p === '3') { a = mais(h, -2); b = h; } else if (p === '7') { a = mais(h, -6); b = h; } else if (p === '30') { a = mais(h, -29); b = h; }
     else if (p === 'mes') { a = h.slice(0, 8) + '01'; b = h; } else if (p === 'pers' && S.de && S.ate) { a = S.de; b = S.ate; } else { a = D.eduzz.de; b = D.eduzz.ate; }   // "tudo" = onde há venda e anúncio juntos
-    var n = dias(a, b).length; return { a: a, b: b, n: n, a0: mais(a, -n), b0: mais(a, -1) };
+    var n = dias(a, b).length, a0 = mais(a, -n), b0 = mais(a, -1);
+    if (p === 'mes') { var pm = new Date(a + 'T12:00:00'); pm.setMonth(pm.getMonth() - 1); a0 = pm.toISOString().slice(0, 8) + '01'; var ul = new Date(+a.slice(0, 4), +a.slice(5, 7) - 1, 0).getDate(); b0 = a0.slice(0, 8) + ('0' + Math.min(+b.slice(8, 10), ul)).slice(-2); }   // mês atual × os mesmos dias do mês passado
+    return { a: a, b: b, n: n, a0: a0, b0: b0 };
   }
   // ---------- contas de um intervalo
   function conta(a, b) {
@@ -47581,7 +47583,7 @@ var VI = (function () {
   function chip(v, v0, menorMelhor) {
     if (v == null || v0 == null || !isFinite(v0) || v0 === 0) return '<span class="vi-chip nd" title="Sem período anterior com dado para comparar">sem comparação</span>';
     var d = (v - v0) / Math.abs(v0), bom = menorMelhor ? d < 0 : d > 0;
-    return '<span class="vi-chip ' + (Math.abs(d) < 0.005 ? 'nd' : bom ? 'ok' : 'no') + '" title="Comparado com o período anterior do mesmo tamanho">' + (d >= 0 ? '▲ +' : '▼ ') + (d * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%</span>';
+    return '<span class="vi-chip ' + (Math.abs(d) < 0.005 ? 'nd' : bom ? 'ok' : 'no') + '" title="' + E(S.cmp || 'Comparado com o período anterior do mesmo tamanho') + '">' + (d >= 0 ? '▲ +' : '▼ ') + (d * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%</span>';
   }
   function kpi(ic, cor, rot, val, ch, fonte, dica, grande) {
     return '<div class="vi-kpi' + (grande ? ' g' : '') + '" title="' + E(dica || '') + '"><i style="--c:' + cor + '">' + ic + '</i><div><small>' + E(rot) + '</small><b>' + val + '</b><p>' + (ch || '') + (fonte ? '<em>' + E(fonte) + '</em>' : '') + '</p></div></div>';
@@ -47673,14 +47675,14 @@ var VI = (function () {
     var h = '';
 
     // 1 · resultado
-    h += sec('1', 'Resultado', 'quanto sobra, quanto custa cada venda e quanto volta por real investido');
+    h += sec('1', 'Resultado', dia(P.a) + (P.a !== P.b ? ' a ' + dia(P.b) : '') + ' · os % comparam com ' + dia(P.a0) + (P.a0 !== P.b0 ? ' a ' + dia(P.b0) : '') + (S.per === 'mes' ? ' (os mesmos dias do mês passado)' : (P.n > 1 ? ' (os ' + P.n + ' dias anteriores)' : ' (o dia anterior)')));
     var subL = Fz ? 'Margem ' + (Fz.margem != null ? PC(Fz.margem) : '—') + ' · receita líquida ' + R$(Fz.liq) + ' − investimento ' + R$(C.gasto) + (Fz.vari ? ' − custos ' + R$(Fz.vari) : '') : 'Precisa de venda e de investimento no mesmo período.';
     h += '<div class="vi-bigs">'
       + big('Lucratividade', Fz ? sR(Fz.lucro) : ind(SEM.custos), Fz ? chip(Fz.lucro, Fz0 ? Fz0.lucro : null) : '', subL, Fz ? (Fz.lucro >= 0 ? 'ok' : 'no') : '', 'Receita líquida das vendas − investimento na Meta' + (Fz && Fz.basico ? '. A receita líquida da Guru já vem sem a taxa do Mercado Pago e da Guru. Imposto e comissão entram quando forem preenchidos na aba "Config painel".' : ' − impostos e custos da aba "Config painel".'))
       + (function () { var A = typeof window.viAscensao === 'function' ? window.viAscensao(P.a, P.b) : null;
           if (!A) { if ((S.esperaAsc = (S.esperaAsc || 0) + 1) < 25) setTimeout(function () { try { VI.redesenha(); } catch (e) {} }, 3000); }
-          var tot = Fz && A ? Fz.lucro + A.valor : null;
-          return big('Lucratividade do funil total', tot == null ? (Fz ? '<span class="vi-ind">lendo as mentorias…</span>' : ind(SEM.custos)) : sR(tot), '', tot == null ? 'SCP + ascensões (mentorias e upgrades vendidos a quem comprou o SCP)' : 'SCP ' + sR(Fz.lucro) + ' + ascensões ' + R$(A.valor) + ' · ' + A.n + ' venda' + (A.n === 1 ? '' : 's') + ' de upgrade para ' + A.pessoas + ' cliente' + (A.pessoas === 1 ? '' : 's') + ' do SCP', tot == null ? '' : (tot >= 0 ? 'ok' : 'no') + ' tot', 'Lucro do SCP + tudo o que foi vendido no período (mentorias e outros produtos, status Vendido na planilha de vendas) a quem comprou o SCP antes, por qualquer origem. As ascensões entram pelo valor vendido, sem descontar custo de entrega nem imposto.'); })()
+          var tot = Fz && A ? Fz.lucro + A.valor : null, A0 = A ? window.viAscensao(P.a0, P.b0) : null, tot0 = Fz0 && A0 ? Fz0.lucro + A0.valor : null;
+          return big('Lucratividade do funil total', tot == null ? (Fz ? '<span class="vi-ind">lendo as mentorias…</span>' : ind(SEM.custos)) : sR(tot), tot == null ? '' : chip(tot, tot0), tot == null ? 'SCP + ascensões (mentorias e upgrades vendidos a quem comprou o SCP)' : 'SCP ' + sR(Fz.lucro) + ' + ascensões ' + R$(A.valor) + ' · ' + A.n + ' venda' + (A.n === 1 ? '' : 's') + ' de upgrade para ' + A.pessoas + ' cliente' + (A.pessoas === 1 ? '' : 's') + ' do SCP', tot == null ? '' : (tot >= 0 ? 'ok' : 'no') + ' tot', 'Lucro do SCP + tudo o que foi vendido no período (mentorias e outros produtos, status Vendido na planilha de vendas) a quem comprou o SCP antes, por qualquer origem. As ascensões entram pelo valor vendido, sem descontar custo de entrega nem imposto.'); })()
       + big('CPA', cpa == null ? ind('Precisa de venda e de investimento no mesmo período.') : R$(cpa), chip(cpa, cpa0, true), Fz && Fz.cpaEq != null ? 'Equilíbrio: ' + R$(Fz.cpaEq) + ' por venda' + (S.D.cfg && Fz.cpaMax != null ? ' · máximo ' + R$(Fz.cpaMax) : '') + (cpa != null ? (cpa <= Fz.cpaEq ? ' · abaixo do equilíbrio' : ' · acima do equilíbrio') : '') : 'Investimento ÷ vendas', cpa == null || !Fz ? '' : cpa <= Fz.cpaEq ? 'ok' : 'no', 'Investimento na Meta ÷ vendas aprovadas (todas, inclusive as sem anúncio). Equilíbrio = quanto sobra de cada venda depois das taxas.')
       + big('ROAS', roas == null ? ind('Precisa de venda e de investimento no mesmo período.') : X2(roas), chip(roas, roas0), Fz && Fz.roasEq != null ? 'Equilíbrio: ' + X2(Fz.roasEq) + (roas != null ? (roas >= Fz.roasEq ? ' · acima do equilíbrio' : ' · abaixo do equilíbrio') : '') + ' · cada R$ 1 investido voltou ' + (roas != null ? R$(roas) : '—') : 'Faturamento ÷ investimento', roas == null || !Fz || Fz.roasEq == null ? '' : roas >= Fz.roasEq ? 'ok' : 'no', 'Faturamento bruto ÷ investimento na Meta.')
       + '</div>';
@@ -47839,7 +47841,7 @@ var VI = (function () {
       + '<p class="vi-nota">Tudo o que é ajuste fica na planilha do funil, para os sócios e os estrategistas mudarem sem depender de ninguém. Anúncios e vendas também vêm de lá.</p>';
   }
   function desenha() {
-    var P = periodo(), C = conta(P.a, P.b), C0 = conta(P.a0, P.b0), corpo = S.aba === 'geral' ? geral(P, C, C0) : S.aba === 'vsl' ? vsl(P, C) : S.aba === 'trafego' ? trafego(P, C, C0) : S.aba === 'checkout' ? checkout(P, C, C0) : S.aba === 'renta' ? renta(P, C) : config();
+    var P = periodo(); S.cmp = 'Comparado com ' + dia(P.a0) + (P.a0 !== P.b0 ? ' a ' + dia(P.b0) : '') + (S.per === 'mes' ? ', os mesmos dias do mês passado' : (P.n > 1 ? ', os ' + P.n + ' dias logo antes' : ', o dia anterior')); var C = conta(P.a, P.b), C0 = conta(P.a0, P.b0), corpo = S.aba === 'geral' ? geral(P, C, C0) : S.aba === 'vsl' ? vsl(P, C) : S.aba === 'trafego' ? trafego(P, C, C0) : S.aba === 'checkout' ? checkout(P, C, C0) : S.aba === 'renta' ? renta(P, C) : config();
     S.el.innerHTML = '<div class="vi">' + cabecalho(P) + (S.aba === 'config' || S.aba === 'vsl' ? '' : aviso(P, C)) + '<div class="vi-corpo">' + corpo + '</div></div>';
   }
   return {
