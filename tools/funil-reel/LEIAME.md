@@ -388,3 +388,5 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Resultado do mês, de onde veio**: Workshop on-line (WLD) e ILD presencial sempre aparecem (mesmo sem venda), e cada origem mostra o mesmo período do mês passado.
 - **Todos os leads (disposição)**: Leads do período numa fileira (5), embaixo Fora da conta + Para agir lado a lado; os 3 resumos (Formulário, Reunião, Instagram) em 3 colunas.
 - **Evolução Mês | Semana | Dia (template_canal evoCanal + card_lead evoU)**: semana = 12 últimas (seg a dom), dia = 30 últimos; cada lead conta pelo dia em que chegou (fts) com as etapas que já alcançou. Escolha guardada no aparelho.
+- **Menu dos painéis (mesma ordem da entrada)**: ← Painéis · Todos os leads · Time · Comentários · Social selling · Link na bio · Anúncios · Workshop · MCP (Social selling entrou em todos).
+- **Quem só comentou sai do Todos os leads (canal.py, vistos sem pal)**: não é lead; não entra no painel (conta, lista, evolução). Continua no Social selling.

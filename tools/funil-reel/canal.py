@@ -495,6 +495,7 @@ def montar(F, canal, mes, n, senha):
             o['n'] += 1; o['pal'] |= eh_pal
         nome_g = 'Só no Instagram (sem formulário)'
         for u, o in vistos.items():
+            if not o['pal']: continue   # 12/12/2026 (gestor: "tire quem só comentou, ele não deve ser considerado lead"): só quem pediu a análise; quem só comentou fica no Social selling
             gk = o['mes'] + '|' + nome_g
             if gk not in gidx:
                 gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': '', 'mes': o['mes'], 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': None})
