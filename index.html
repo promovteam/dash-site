@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1900';
+var VERSAO_DASH = '2026-12-13-2100';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -21017,6 +21017,153 @@ function _ctrFolha(p, i, n) {
     + _ctrReguaLinha(p)
     + '</div>';
 }
+// 🗂️ QUADRO (KANBAN) + ⚡ FILA DO DIA (13/12/2026, Bruno: "a tela inicial o kanban e colocar a fila do dia pra saber o que precisa
+// de ação no dia"). Três visões na aba: Quadro (padrão), Fila do dia e Folhas (a visão antiga, com filtros e busca completa).
+var _ctrVista = (function() { try { return localStorage.getItem('ctrVista') || 'quadro'; } catch (e) { return 'quadro'; } })();
+function _ctrVer(v) { _ctrVista = v; try { localStorage.setItem('ctrVista', v); } catch (e) {} renderContratos(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e2) {} }
+function _ctrDiasVenda(p) { return p.date ? Math.round((_ctrDia0(Date.now()) - _ctrDia0(p.date)) / 86400000) : 0; }
+function _ctrWa(p) { var t = String(p.celular || '').replace(/\D/g, ''); return t.length >= 10 ? 'https://wa.me/' + t.replace(/^(?!55)/, '55') : ''; }
+function _ctrAssEm(p) { var a = String((p.extras && p.extras['Assinado em (Clicksign)']) || ''), m = a.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
+// o que este contrato precisa de uma PESSOA hoje (null = nada; o robô cuida ou já acabou)
+function _ctrAcao(p, i) {
+  var st = _ctrSitu(p), sN = v2norm(p.stC || ''), envM = String(p.contrato || '').match(/envelopes\/([0-9a-f\-]{36})/i), podeC = ehContratos(), d = _ctrDiasVenda(p);
+  var wa = _ctrWa(p);
+  var bWa = function(rot) { return wa ? '<a class="kq-bt" href="' + wa + '" target="_blank" rel="noopener">' + rot + '</a>' : '<button class="kq-bt" onclick="abrirFichaPagDireto(' + i + ')">📋 Abrir ficha</button>'; };
+  if (st.k === 'cancel' && !/nao realizado/.test(sN)) return { k: 'reenviar', o: 0, cor: '#ff6b6b', ic: '🔁', rot: 'Reenviar', mot: 'O prazo da Clicksign acabou e o contrato foi cancelado',
+    bt: podeC && envM ? '<button class="kq-bt" onclick="reenviarCanceladoPag(' + i + ')">📨 Reenviar</button>' : podeC ? '<button class="kq-bt" onclick="gerarContratoPag(' + i + ')">📄 Gerar do zero</button>' : '' };
+  if (st.k === 'ag') {
+    var pz = _ctrPrazo(p), r = _ctrReguaDe(p);
+    if (pz && pz.dias <= 7) return { k: 'vence', o: 1, cor: '#ff6b6b', ic: '⏳', rot: 'Vence logo', mot: (pz.dias <= 0 ? 'Vence HOJE' : 'Vence em ' + pz.dias + (pz.dias === 1 ? ' dia' : ' dias')) + ' — depois a Clicksign cancela sozinha', bt: bWa('💬 Cobrar no WhatsApp') };
+    if (r && r.k === 'semtel') return { k: 'semtel', o: 2, cor: '#ff6b6b', ic: '📵', rot: 'Sem telefone', mot: 'O robô não achou o telefone: o cliente não recebe as mensagens', bt: '<button class="kq-bt" onclick="abrirFichaPagDireto(' + i + ')">📋 Corrigir na ficha</button>' };
+    if (r && r.k === 'regua' && !r.prox) return { k: 'ligar', o: 2, cor: '#ff6b6b', ic: '📞', rot: 'Ligar', mot: 'Recebeu as ' + r.pts.length + ' mensagens e ainda não assinou', bt: bWa('📞 Falar com o cliente') };
+    if (r && r.k === 'antigo') return { k: 'fora', o: 3, cor: '#ff9a5a', ic: '💬', rot: 'Cobrar à mão', mot: 'Fora da régua (enviado antes de 07/12): o robô não manda mensagem', bt: bWa('💬 Cobrar no WhatsApp') };
+    if (r && r.k === 'fora' && d >= 3) return { k: 'fora', o: 3, cor: '#ff9a5a', ic: '💬', rot: 'Cobrar à mão', mot: 'Contrato feito fora do robô: sem mensagens automáticas', bt: bWa('💬 Cobrar no WhatsApp') };
+    return null;
+  }
+  if (st.k === 'prod' && d >= 2 && d <= 60) return { k: 'enviar', o: 4, cor: '#ffd166', ic: '📨', rot: 'Enviar', mot: 'Rascunho parado — venda há ' + d + ' dias',
+    bt: podeC && envM ? '<button class="kq-bt" onclick="enviarContratoPag(' + i + ')">📨 Conferir e enviar</button>' : !envM ? '<button class="kq-bt" onclick="gerarContratoPag(' + i + ')">📄 Gerar contrato</button>' : '' };
+  if (st.k === 'sem' && d >= 2 && d <= 60) return { k: 'gerar', o: 5, cor: '#b3b8c6', ic: '📄', rot: 'Gerar contrato', mot: 'Venda sem contrato há ' + d + ' dias', bt: '<button class="kq-bt" onclick="gerarContratoPag(' + i + ')">📄 Gerar contrato</button>' };
+  return null;
+}
+// números da régua (os mesmos da Jornada do contrato)
+function _ctrStats(rows) {
+  var hoje = _ctrDia0(Date.now()), fds = /^[06]$/.test(String(new Date(hoje).getDay()));
+  var s = { regua: 0, hoje: [], toques7: 0, med: null, nAss: 0, mesOk: 0, temRg: !!(_ctrRg.d && !_ctrRg.d.semRobo) };
+  rows.forEach(function(p) {
+    var k = _ctrSitu(p).k;
+    if (k === 'ok') { var a = _ctrAssEm(p), n = new Date(); if (a && a.getMonth() === n.getMonth() && a.getFullYear() === n.getFullYear()) s.mesOk++; }
+    if (k !== 'ag' || !s.temRg) return;
+    var r = _ctrReguaDe(p);
+    if (r && r.k === 'regua' && r.prox) { s.regua++; if (r.prox.quando.getTime() === hoje && !fds) s.hoje.push(p); }
+  });
+  if (s.temRg) {
+    var ass = [];
+    Object.keys(_ctrRg.d.envelopes).forEach(function(id) {
+      var e = _ctrRg.d.envelopes[id];
+      s.toques7 += (e.toques || []).filter(function(x) { var t = e.desde + x * 86400000; return Date.now() - t < 7 * 86400000 && t <= Date.now(); }).length;
+      if (!e.antigo && /assinou/.test(e.parado || '') && e.paradoEm) ass.push((e.paradoEm - e.desde) / 86400000);
+    });
+    if (ass.length) { s.med = ass.reduce(function(a, x) { return a + x; }, 0) / ass.length; s.nAss = ass.length; }
+  }
+  return s;
+}
+// bolinhas da régua (D0…D10) + próxima mensagem, em miniatura
+function _ctrMiniRegua(p) {
+  var r = _ctrReguaDe(p);
+  if (!r) return '';
+  var dm = function(d) { return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }, sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  if (r.k === 'fora') return '<div class="kq-rg kq-rg-txt">📝 sem régua automática</div>';
+  if (r.k === 'novo') return '<div class="kq-rg kq-rg-txt" style="color:#6ea8ff">⏳ entra na régua no próximo dia útil</div>';
+  if (r.k === 'antigo') return '<div class="kq-rg kq-rg-txt" style="color:#ff9a5a">⚠️ fora da régua</div>';
+  var feitos = r.pts.filter(function(x) { return x.st === 'ok'; }).length;
+  var h = '<div class="kq-rg"><span class="kq-pts">' + r.pts.map(function(x) { return '<i class="kq-' + x.st + '" title="D' + x.d + ' · ' + dm(x.quando) + '"></i>'; }).join('') + '</span><small>' + feitos + '/' + r.pts.length;
+  if (r.k === 'parado') h += /assinou/.test(r.e.parado) ? ' · assinou' : ' · régua parou';
+  else if (r.k === 'semtel') h += ' · sem telefone';
+  else if (r.prox) { var ehHoje = r.prox.quando.getTime() === _ctrDia0(Date.now()); h += ' · próx. D' + r.prox.d + ' ' + (ehHoje ? 'hoje' : sem[r.prox.quando.getDay()] + ' ' + dm(r.prox.quando)); }
+  else h += ' · régua terminou';
+  return h + '</small></div>';
+}
+function _ctrCartao(p, a) {
+  var i = (PAG.rows || []).indexOf(p), st = _ctrSitu(p), d = _ctrDiasVenda(p);
+  var prog = String(p.programa || '—').replace(/^(programa|mentoria)\s+/i, ''), cl = String(p.vendedor || '').split(' ')[0];
+  var nome = _cxEsc(String(p.nome || '—')), ini = String(p.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function(x) { return x[0]; }).join('').toUpperCase();
+  var info = '';
+  if (st.k === 'ag') { info = _ctrMiniRegua(p); var pz = _ctrPrazo(p); if (pz) info += '<div class="kq-pz"><i style="width:' + Math.max(4, Math.min(100, 100 - pz.dias / 90 * 100)).toFixed(0) + '%;background:' + (pz.dias <= 3 ? '#ff6b6b' : pz.dias <= 7 ? '#ff9a5a' : '#6ea8ff') + '"></i></div><small class="kq-mt">⏳ ' + (pz.dias <= 0 ? 'vence hoje' : 'vence em ' + pz.dias + 'd') + '</small>'; }
+  else if (st.k === 'ok') { var as = _ctrAssEm(p); info = '<small class="kq-mt" style="color:#3ddc97">✍️ assinado' + (as ? ' em ' + as.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '') + '</small>'; }
+  else if (st.k === 'outro') info = '<small class="kq-mt">' + _cxEsc(st.t) + '</small>';
+  else if (st.k === 'cancel') info = '<small class="kq-mt" style="color:#ff6b6b">' + _cxEsc(st.t) + '</small>';
+  else info = '<small class="kq-mt">venda há ' + d + (d === 1 ? ' dia' : ' dias') + '</small>';
+  return '<div class="kq-c' + (a ? ' kq-al' : '') + '" style="' + (a ? '--a:' + a.cor : '') + '">'
+    + (a ? '<div class="kq-mot">' + a.ic + ' ' + _cxEsc(a.mot) + '</div>' : '')
+    + '<div class="kq-hd"><span class="kq-av" style="--c:' + _ctrCorSt(p.stC) + '">' + _cxEsc(ini) + '</span><div><b class="kq-nm" role="button" tabindex="0" onclick="abrirFichaPagDireto(' + i + ')" title="Abrir a ficha do cliente">' + nome + '</b>'
+    + '<small>' + _cxEsc(prog) + (p.valor > 0 ? ' · ' + _cxEsc(v2moeda0(p.valor)) : '') + (cl ? ' · ' + _cxEsc(cl) : '') + '</small></div></div>'
+    + info
+    + '<div class="kq-bts">' + (p.contrato ? '<button class="kq-bt kq-bt2" onclick="verContratoPag(' + i + ')" title="Ver o contrato">👁</button>' : '') + (a && a.bt ? a.bt : '') + '</div>'
+    + '</div>';
+}
+function _ctrTopoNovo(rows, nFila) {
+  var b = function(v, rot) { return '<button class="kq-vi' + (_ctrVista === v ? ' on' : '') + '" onclick="_ctrVer(\'' + v + '\')">' + rot + '</button>'; };
+  return '<div class="kq-topo"><div class="kq-vis">' + b('quadro', '🗂️ Quadro') + b('fila', '⚡ Fila do dia' + (nFila ? ' <em>' + nFila + '</em>' : '')) + b('folhas', '📄 Folhas') + '</div>'
+    + '<input class="search-input kq-busca" id="ctr-busca" placeholder="🔍  Procurar cliente, programa ou closer…" value="' + String(_ctrBusca).replace(/"/g, '&quot;') + '" oninput="clearTimeout(window._ctrBt);var v=this.value;window._ctrBt=setTimeout(function(){_ctrBusca=v;renderContratos();var b=document.getElementById(\'ctr-busca\');if(b){b.focus();b.setSelectionRange(v.length,v.length);}},300);">'
+    + '<button class="chart-chip" onclick="conferirAssinaturasAgora(this)" title="Pergunta à Clicksign AGORA em que pé está cada contrato pendente, sem esperar a rodada automática">🔄 Conferir assinaturas agora</button>'
+    + '<span class="hint" id="ctr-ultima" style="align-self:center;margin:0;"></span></div>';
+}
+function _ctrKpis(s, fila) {
+  var k = function(n, rot, cor, tit) { return '<div class="kq-k" style="--c:' + cor + '" title="' + _cxEsc(tit) + '"><b>' + n + '</b><span>' + rot + '</span></div>'; };
+  return '<div class="kq-ks">'
+    + k(fila, 'precisam de você', fila ? '#ff6b6b' : '#3ddc97', 'Contratos que precisam de uma ação de alguém hoje (veja a Fila do dia).')
+    + (s.temRg ? k(s.regua, 'o robô está cobrando', '#6ea8ff', 'Aguardando assinatura e recebendo as mensagens automáticas.') + k(s.hoje.length, 'mensagens hoje', '#6ea8ff', 'Mensagens que o robô manda hoje.') + k(s.toques7, 'enviadas em 7 dias', '#b98aff', 'Mensagens que o robô mandou nos últimos 7 dias.') + k(s.med !== null ? s.med.toFixed(1).replace('.', ',') + 'd' : '—', 'até assinar (média)', '#3ddc97', s.nAss ? s.nAss + ' assinado(s) dentro da régua.' : 'Ainda sem assinaturas dentro da régua.') : '')
+    + k(s.mesOk, 'assinados no mês', '#3ddc97', 'Contratos assinados neste mês.')
+    + '</div>';
+}
+function _ctrRenderQuadro(rows, acoes) {
+  var s = _ctrStats(rows), fila = rows.filter(function(p) { return acoes.get(p); });
+  var h = '';
+  // faixa da fila do dia no alto do quadro
+  if (fila.length) {
+    var por = {}; fila.forEach(function(p) { var a = acoes.get(p); (por[a.k] = por[a.k] || { a: a, n: 0 }).n++; });
+    h += '<div class="kq-hoje" role="button" tabindex="0" onclick="_ctrVer(\'fila\')"><div><b>⚡ Hoje, ' + fila.length + (fila.length === 1 ? ' contrato precisa' : ' contratos precisam') + ' de você</b><small>O resto o robô está cuidando.</small></div><div class="kq-chs">'
+      + Object.keys(por).sort(function(x, y) { return por[x].a.o - por[y].a.o; }).map(function(k) { return '<span style="--a:' + por[k].a.cor + '">' + por[k].a.ic + ' ' + por[k].n + ' ' + _cxEsc(por[k].a.rot.toLowerCase()) + '</span>'; }).join('')
+      + '</div><span class="kq-ir">Abrir a fila do dia →</span></div>';
+  } else h += '<div class="kq-hoje kq-hoje-ok"><div><b>✅ Nada precisa de você hoje</b><small>O robô está cuidando dos contratos que esperam assinatura.</small></div></div>';
+  h += _ctrKpis(s, fila.length);
+  var cols = [['sem', '🧾', 'Sem contrato', '#8b8fa3'], ['prod', '✏️', 'Rascunho', '#ffd166'], ['ag', '📨', 'Aguardando assinatura', '#6ea8ff'], ['ok', '✍️', 'Assinado', '#3ddc97'], ['cancel', '⛔', 'Cancelado', '#ff6b6b']];
+  var hoje = _ctrDia0(Date.now());
+  h += '<div class="kq-quadro">';
+  cols.forEach(function(c) {
+    var L = rows.filter(function(p) { var k = _ctrSitu(p).k; return c[0] === 'ok' ? (k === 'ok' || k === 'outro') : k === c[0]; });
+    var total = L.length, nota = '';
+    if (c[0] === 'ok') { L = L.filter(function(p) { var a = _ctrAssEm(p) || p.date; return a && hoje - _ctrDia0(a) <= 30 * 86400000; }); nota = 'últimos 30 dias'; }
+    if (c[0] === 'sem') { var L2 = L.filter(function(p) { return _ctrDiasVenda(p) <= 60; }); if (L2.length < L.length) nota = 'vendas dos últimos 60 dias'; L = L2; }
+    L.sort(function(a, b) { var x = acoes.get(a), y = acoes.get(b); if (!!x !== !!y) return x ? -1 : 1; if (x && y && x.o !== y.o) return x.o - y.o; return c[0] === 'ok' ? ((_ctrAssEm(b) || b.date || 0) - (_ctrAssEm(a) || a.date || 0)) : (b.date || 0) - (a.date || 0); });
+    var nAl = L.filter(function(p) { return acoes.get(p); }).length, MAX = 40;
+    h += '<div class="kq-col" style="--c:' + c[3] + '"><div class="kq-ch"><span>' + c[1] + ' ' + c[2] + '</span><b>' + total + '</b></div>'
+      + (nAl ? '<div class="kq-cn" style="color:#ff9a5a">⚠️ ' + nAl + (nAl === 1 ? ' precisa' : ' precisam') + ' de você</div>' : nota ? '<div class="kq-cn">' + nota + '</div>' : '')
+      + '<div class="kq-cs">' + (L.length ? L.slice(0, MAX).map(function(p) { return _ctrCartao(p, acoes.get(p)); }).join('') : '<div class="kq-vazio">nada aqui</div>')
+      + (L.length > MAX || total > L.length ? '<button class="kq-mais" onclick="_ctrFiltro=\'' + ({ sem: 'Sem contrato', prod: 'Em produção', ag: 'Aguardando assinatura', ok: 'Concluído', cancel: 'Cancelado' })[c[0]] + '\';_ctrVer(\'folhas\')">ver todos os ' + total + ' em Folhas →</button>' : '')
+      + '</div></div>';
+  });
+  return h + '</div>';
+}
+function _ctrRenderFila(rows, acoes) {
+  var s = _ctrStats(rows), fila = rows.filter(function(p) { return acoes.get(p); }).sort(function(a, b) { return acoes.get(a).o - acoes.get(b).o || (b.date || 0) - (a.date || 0); });
+  var hr = new Date().getHours(), sau = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite', quem = '';
+  try { quem = String(localStorage.getItem('v2Login') || '').split(/\s+/)[0]; } catch (e) {}
+  var robo = rows.filter(function(p) { if (_ctrSitu(p).k !== 'ag' || acoes.get(p)) return false; return true; });
+  var h = '<div class="kq-hero"><div class="kq-bv"><h2>' + sau + (quem ? ', ' + _cxEsc(quem) : '') + ' 👋</h2><p>' + (fila.length ? 'Hoje <b>' + fila.length + (fila.length === 1 ? ' contrato precisa' : ' contratos precisam') + ' de você</b>. ' : '<b>Nada precisa de você hoje.</b> ') + 'O robô cuida ' + (robo.length === 1 ? 'do outro que está' : 'dos outros ' + robo.length + ' que estão') + ' aguardando assinatura.</p>'
+    + '<p class="kq-dica">Resolva os cartões de cima para baixo. Quando algo for resolvido, ele sai da fila sozinho na próxima conferência.</p></div>'
+    + _ctrKpis(s, fila.length) + '</div>';
+  h += '<div class="kq-sec">⚠️ Precisa de você hoje <em' + (fila.length ? '' : ' style="background:#3ddc97"') + '>' + fila.length + '</em></div>';
+  if (fila.length) h += '<div class="kq-fila">' + fila.map(function(p) { var a = acoes.get(p); return '<div class="kq-fc" style="--a:' + a.cor + '"><span class="kq-q">' + a.ic + ' ' + _cxEsc(a.rot) + '</span>' + _ctrCartao(p, a) + '</div>'; }).join('') + '</div>';
+  else h += '<div class="kq-vazio" style="padding:22px">🎉 Tudo em dia. Nenhum contrato precisa de ação agora.</div>';
+  robo.sort(function(a, b) { var x = _ctrReguaDe(a), y = _ctrReguaDe(b); var tx = x && x.prox ? x.prox.quando.getTime() : 9e15, ty = y && y.prox ? y.prox.quando.getTime() : 9e15; return tx - ty; });
+  h += '<div class="kq-sec">🤖 O robô está cuidando <em style="background:#6ea8ff">' + robo.length + '</em>' + (s.hoje.length ? '<span class="kq-sub">' + s.hoje.length + (s.hoje.length === 1 ? ' mensagem sai hoje' : ' mensagens saem hoje') + '</span>' : '') + '</div>';
+  h += robo.length ? '<div class="kq-grade">' + robo.slice(0, 60).map(function(p) { return _ctrCartao(p, null); }).join('') + '</div>' : '<div class="kq-vazio">Nenhum contrato aguardando assinatura.</div>';
+  var hoje = _ctrDia0(Date.now()), ass = rows.filter(function(p) { var a = _ctrAssEm(p); return _ctrSitu(p).k === 'ok' && a && hoje - _ctrDia0(a) <= 7 * 86400000; });
+  h += '<div class="kq-sec">✍️ Assinados nos últimos 7 dias <em style="background:#3ddc97">' + ass.length + '</em></div>';
+  h += ass.length ? '<div class="kq-oks">' + ass.map(function(p) { var a = _ctrAssEm(p); return '<span><b>' + _cxEsc(p.nome || '—') + '</b> · ' + a.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + '</span>'; }).join('') + '</div>' : '<div class="kq-vazio">Nenhum nesta semana ainda.</div>';
+  return h;
+}
 function renderContratos() {
   var cx = document.getElementById('ctr-corpo');
   if (!cx) return;
@@ -21025,6 +21172,16 @@ function renderContratos() {
   var rows = (PAG.rows || []).filter(function(p) { return !/legado/i.test(String(p.programa || '')) && soMeuPag(p); })
     .sort(function(a, b) { return (b.date || 0) - (a.date || 0); });
   if (!rows.length) { cx.innerHTML = '<div class="hint" style="padding:30px;text-align:center;">Ainda carregando as vendas… (ou nenhuma registrada)</div>'; return; }
+  // 🗂️ Quadro / ⚡ Fila do dia (padrão) — a visão antiga em folhas continua em "📄 Folhas"
+  try { _ctrReguaCarregar(); } catch (eR) {}
+  var acoes = new Map(), nFila = 0;
+  rows.forEach(function(p) { var a = _ctrAcao(p, (PAG.rows || []).indexOf(p)); if (a) { acoes.set(p, a); nFila++; } });
+  if (_ctrVista !== 'folhas') {
+    var rowsQ = _ctrBusca ? rows.filter(function(p) { return _buscaBate([p.nome, p.programa, p.vendedor].join(' '), _ctrBusca, p.nome); }) : rows;
+    cx.innerHTML = '<div class="kq">' + _ctrTopoNovo(rows, nFila) + (_ctrVista === 'fila' ? _ctrRenderFila(rowsQ, acoes) : _ctrRenderQuadro(rowsQ, acoes)) + '</div>';
+    _ctrUltimaMostra();
+    return;
+  }
   var cont = { 'Em produção': 0, 'Aguardando assinatura': 0, 'Concluído': 0, 'Sem contrato': 0, 'Cancelado': 0, 'Outros': 0 };
   rows.forEach(function(p) {
     var s = String(p.stC || '').trim();
@@ -21034,7 +21191,7 @@ function renderContratos() {
     else cont['Outros']++;
   });
   var pct = rows.length ? Math.round(cont['Concluído'] / rows.length * 100) : 0;
-  var h = '<div class="ctr-topo">'
+  var h = '<div class="kq">' + _ctrTopoNovo(rows, nFila) + '</div><div class="ctr-topo">'
     + '<div class="ctr-resumo"><div class="ctr-anel" style="--p:' + pct + '"><b>' + pct + '%</b><small>assinados</small></div>'
     + '<div><b>' + cont['Concluído'] + ' de ' + rows.length + ' contratos assinados</b><span>fora o Legado · ' + (rows.length - cont['Concluído']) + ' ainda em andamento</span></div></div>'
     + '<div class="ctr-tiles">';
@@ -21042,10 +21199,7 @@ function renderContratos() {
     var n = c[0] ? cont[c[0]] : rows.length;
     h += '<button class="ctr-tile ctr-t-' + c[3] + (_ctrFiltro === c[0] ? ' on' : '') + '" onclick="_ctrFiltro=\'' + c[0] + '\';renderContratos()"><span>' + c[1] + '</span><b>' + n + '</b><small>' + c[2] + '</small></button>';
   });
-  h += '</div><div class="ctr-barra">'
-    + '<input class="search-input" id="ctr-busca" placeholder="🔍  Procurar cliente, programa ou closer…" value="' + String(_ctrBusca).replace(/"/g, '&quot;') + '" oninput="clearTimeout(window._ctrBt);var v=this.value;window._ctrBt=setTimeout(function(){_ctrBusca=v;renderContratos();var b=document.getElementById(\'ctr-busca\');if(b){b.focus();b.setSelectionRange(v.length,v.length);}},300);">'
-    + '<button class="chart-chip" onclick="conferirAssinaturasAgora(this)" title="Pergunta à Clicksign AGORA em que pé está cada contrato pendente, sem esperar a rodada automática">🔄 Conferir assinaturas agora</button>'
-    + '<span class="hint" id="ctr-ultima" style="align-self:center;"></span></div></div>';
+  h += '</div></div>';
   h += _ctrReguaResumo(rows);
   // ⏳ / 🔴 alerta (13/12/2026): o que vai vencer nos próximos 7 dias e o que já foi cancelado e precisa ir de novo
   var venc = rows.filter(function(p) { if (_ctrSitu(p).k !== 'ag') return false; var pz = _ctrPrazo(p); return pz && pz.dias <= 7; })
@@ -33112,6 +33266,64 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .rg2-st { margin-top:4px; padding-top:7px; border-top:1px dashed rgba(255,255,255,.1); font-weight:700; color:var(--c); }
 .rg2-av { display:flex; gap:10px; align-items:center; } .rg2-av > span { font-size:1.1rem; }
 .rg2-av b { display:block; color:var(--c); font-size:.72rem; } .rg2-av small { font-size:.62rem; }
+/* 🗂️ QUADRO + ⚡ FILA DO DIA (13/12/2026) */
+.kq-topo { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+.kq-vis { display:inline-flex; gap:4px; padding:4px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--border); }
+.kq-vi { border:0; background:transparent; color:var(--text2); font:inherit; font-weight:800; font-size:.8rem; padding:8px 14px; border-radius:10px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; transition:background .2s ease, color .2s ease; }
+.kq-vi:hover { color:var(--text); } .kq-vi.on { background:rgba(246,163,80,.16); color:var(--text); box-shadow:inset 0 0 0 1px rgba(246,163,80,.4); }
+.kq-vi em { font-style:normal; background:#ff6b6b; color:#fff; border-radius:99px; padding:1px 7px; font-size:.7rem; }
+.kq-busca { flex:1; min-width:200px; }
+.kq-hoje { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:13px 16px; border-radius:16px; cursor:pointer; margin-bottom:12px;
+  background:linear-gradient(135deg, rgba(246,163,80,.16), rgba(255,107,107,.07)); border:1px solid rgba(246,163,80,.38); transition:transform .2s ease, border-color .2s ease; }
+.kq-hoje:hover { transform:translateY(-1px); border-color:rgba(246,163,80,.7); }
+.kq-hoje b { display:block; font-size:.98rem; font-weight:900; } .kq-hoje small { color:var(--text2); font-size:.72rem; }
+.kq-hoje-ok { cursor:default; background:rgba(61,220,151,.07); border-color:rgba(61,220,151,.35); } .kq-hoje-ok:hover { transform:none; border-color:rgba(61,220,151,.35); }
+.kq-chs { display:flex; flex-wrap:wrap; gap:6px; flex:1; }
+.kq-chs span { font-size:.72rem; font-weight:800; padding:4px 10px; border-radius:99px; background:color-mix(in srgb, var(--a) 16%, transparent); color:var(--a); border:1px solid color-mix(in srgb, var(--a) 40%, transparent); }
+.kq-ir { font-weight:900; font-size:.78rem; color:#f6a350; margin-left:auto; }
+.kq-ks { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:14px; }
+.kq-k { padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.03); border:1px solid var(--border); }
+.kq-k b { display:block; font-size:1.3rem; font-weight:900; color:var(--c); line-height:1.1; } .kq-k span { font-size:.68rem; color:var(--text2); font-weight:700; }
+.kq-quadro { display:grid; grid-template-columns:repeat(5, minmax(200px, 1fr)); gap:10px; overflow-x:auto; padding-bottom:8px; align-items:start; }
+.kq-col { background:rgba(255,255,255,.025); border:1px solid var(--border); border-radius:16px; padding:10px; border-top:3px solid var(--c); min-width:0; }
+.kq-ch { display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:.8rem; padding:2px 4px 6px; }
+.kq-ch b { background:color-mix(in srgb, var(--c) 18%, transparent); color:var(--c); border-radius:99px; padding:1px 9px; font-size:.75rem; }
+.kq-cn { font-size:.68rem; color:var(--text2); font-weight:700; padding:0 4px 8px; }
+.kq-cs { display:flex; flex-direction:column; gap:8px; max-height:1100px; overflow-y:auto; }
+.kq-c { background:var(--card, #14171f); border:1px solid var(--border); border-radius:13px; padding:10px 11px; display:flex; flex-direction:column; gap:7px; position:relative; }
+.kq-c.kq-al { border-color:color-mix(in srgb, var(--a) 55%, transparent); box-shadow:inset 3px 0 0 var(--a); }
+.kq-mot { font-size:.68rem; font-weight:800; color:var(--a); line-height:1.35; }
+.kq-hd { display:flex; gap:9px; align-items:center; min-width:0; } .kq-hd > div { min-width:0; }
+.kq-av { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-content:center; font-size:.66rem; font-weight:900; color:#10131a; background:var(--c); }
+.kq-nm { display:block; font-size:.82rem; font-weight:800; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .kq-nm:hover { text-decoration:underline; }
+.kq-hd small { display:block; font-size:.66rem; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kq-rg { display:flex; align-items:center; gap:7px; } .kq-rg small { font-size:.66rem; color:var(--text2); font-weight:700; }
+.kq-rg-txt { font-size:.66rem; font-weight:700; color:var(--text2); }
+.kq-pts { display:inline-flex; gap:3px; } .kq-pts i { width:15px; height:5px; border-radius:3px; background:rgba(255,255,255,.12); }
+.kq-pts i.kq-ok { background:#3ddc97; } .kq-pts i.kq-perdido { background:#ff6b6b; opacity:.6; } .kq-pts i.kq-prox { background:#6ea8ff; box-shadow:0 0 0 2px rgba(110,168,255,.3); }
+.kq-pz { height:4px; border-radius:4px; background:rgba(255,255,255,.08); overflow:hidden; } .kq-pz i { display:block; height:100%; border-radius:4px; }
+.kq-mt { font-size:.66rem; color:var(--text2); font-weight:700; }
+.kq-bts { display:flex; gap:6px; } .kq-bts:empty { display:none; }
+.kq-bt { flex:1; border:1px solid color-mix(in srgb, var(--a, #f6a350) 55%, transparent); background:color-mix(in srgb, var(--a, #f6a350) 16%, transparent); color:var(--text); font:inherit; font-size:.72rem; font-weight:800; padding:7px 10px; border-radius:10px; cursor:pointer; text-align:center; text-decoration:none; transition:background .2s ease; }
+.kq-bt:hover { background:color-mix(in srgb, var(--a, #f6a350) 30%, transparent); }
+.kq-bt2 { flex:none; --a:#8b8fa3; }
+.kq-vazio { font-size:.74rem; color:var(--text2); text-align:center; padding:10px; }
+.kq-mais { border:1px dashed var(--border); background:transparent; color:var(--text2); font:inherit; font-size:.72rem; font-weight:800; padding:8px; border-radius:10px; cursor:pointer; }
+.kq-hero { display:grid; grid-template-columns:1.1fr 1fr; gap:12px; align-items:stretch; margin-bottom:6px; }
+.kq-hero .kq-ks { margin:0; align-content:start; }
+.kq-bv { padding:18px 20px; border-radius:18px; background:linear-gradient(135deg, rgba(246,163,80,.18), rgba(255,107,107,.07)); border:1px solid rgba(246,163,80,.35); }
+.kq-bv h2 { margin:0; font-size:1.5rem; letter-spacing:-.4px; } .kq-bv p { margin:6px 0 0; font-size:.85rem; }
+.kq-bv .kq-dica { font-size:.72rem; color:var(--text2); }
+.kq-sec { display:flex; align-items:center; gap:8px; font-size:.74rem; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--text2); margin:20px 0 10px; }
+.kq-sec em { font-style:normal; background:#ff6b6b; color:#fff; padding:1px 8px; border-radius:99px; letter-spacing:0; }
+.kq-sub { text-transform:none; letter-spacing:0; font-weight:700; color:#6ea8ff; }
+.kq-fila { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px; }
+.kq-fc { display:flex; flex-direction:column; gap:6px; } .kq-fc .kq-c { flex:1; padding:12px 13px; } .kq-fc .kq-bt { padding:10px; font-size:.78rem; }
+.kq-q { font-size:.68rem; font-weight:900; text-transform:uppercase; letter-spacing:.06em; color:var(--a); }
+.kq-grade { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
+.kq-oks { display:flex; flex-wrap:wrap; gap:8px; } .kq-oks span { font-size:.76rem; padding:7px 12px; border-radius:11px; background:rgba(61,220,151,.08); border:1px solid rgba(61,220,151,.3); }
+@media (max-width:900px) { .kq-hero { grid-template-columns:1fr; } .kq-quadro { grid-template-columns:repeat(5, 250px); } .kq-ir { margin-left:0; } }
+@media (max-width:560px) { .kq-vi { padding:7px 10px; font-size:.74rem; } .kq-quadro { grid-template-columns:repeat(5, 82vw); scroll-snap-type:x mandatory; } .kq-col { scroll-snap-align:start; } }
 .rg3 { margin:14px 0 4px; padding:14px 16px; border-radius:18px; border:1px solid var(--border); background:radial-gradient(120% 140% at 0% 0%, rgba(110,168,255,.08), transparent 55%), rgba(255,255,255,.025); }
 .rg3-cab { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; }
 .rg3-cab b { font-size:.95rem; font-weight:900; } .rg3-cab small { display:block; font-size:.68rem; color:var(--text2); margin-top:2px; max-width:620px; }
