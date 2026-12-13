@@ -398,3 +398,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Resultado do mês, seletor**: mês atual (até hoje) ou um dos 6 meses fechados (canal.resultado_mes(F, ult); comparado com o mês anterior inteiro; diz qual meta fechou batida).
 - **💵 em todas as evoluções (card_lead.js evoGrana)**: Faturado, Valor por reunião e Por dia útil também em Comentários, Social selling, Workshop (por edição) e Time.
 - **Social selling na entrada**: vendas = aba Vendas com ORIGEM Social selling no mês.
+- **Comentários e Social selling**: faturamento no topo (KPIs), como nos outros painéis.
