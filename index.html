@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-14-0135';
+var VERSAO_DASH = '2026-12-14-0200';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -48668,5 +48668,69 @@ function anuTabela(){
 }catch(e){}})();
 </script>
 <!-- m3d:fim -->
+<style>
+/* 14/12/2026 (Bruno): qualquer tabela do dash com cabeçalho ordena ao clicar no título da coluna (A→Z, de novo Z→A) */
+table thead th.ord-ok { cursor:pointer; user-select:none; -webkit-user-select:none; }
+table thead th.ord-ok:hover { color:#fff; }
+table thead th.ord-ok::after { content:'⇅'; opacity:.28; margin-left:5px; font-size:.85em; }
+table thead th.ord-ok[data-ord="asc"]::after { content:'▲'; opacity:1; color:#f6a350; }
+table thead th.ord-ok[data-ord="desc"]::after { content:'▼'; opacity:1; color:#f6a350; }
+</style>
+<script>
+(function () {
+  var MEM = {}, ocupado = false;
+  function cab(t) { var h = t.tHead; if (!h || !h.rows.length) return null; return h.rows[h.rows.length - 1]; }
+  function assin(t) { var r = cab(t); return r ? Array.prototype.map.call(r.cells, function (c) { return (c.textContent || '').replace(/[⇅▲▼]/g, '').trim(); }).join('|') : ''; }
+  function valor(txt) {
+    var t = String(txt || '').replace(/\s+/g, ' ').trim();
+    if (!t || /^(—|-|–|indispon[ií]vel|sem dado.*|vazio)$/i.test(t)) return { v: null };
+    var m;
+    if ((m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s+(\d{1,2}):(\d{2}))?/.exec(t))) { var a = m[3] ? +m[3] : 2000; if (a < 100) a += 2000; return { n: a * 1e6 + (+m[2]) * 1e4 + (+m[1]) * 100 + (m[4] ? (+m[4]) / 100 + (+m[5]) / 1e4 : 0) }; }
+    if ((m = /^(\d{1,3}):(\d{2})(?::(\d{2}))?$/.exec(t))) return { n: m[3] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]) };
+    var neg = /^[−\-–]\s*(R\$)?/.test(t), m2 = /^[−\-–+▲▼\s]*(R\$|US\$)?\s*[−\-–]?\s*(\d[\d.]*(?:,\d+)?)\s*(mil|k)?/i.exec(t);
+    if (m2) { var x = parseFloat(m2[2].replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); if (/mil|k/i.test(m2[3] || '')) x *= 1000; if (isFinite(x)) return { n: neg ? -x : x }; }
+    return { s: t.toLocaleLowerCase('pt-BR') };
+  }
+  function ordenar(t, col, dir) {
+    var tb = t.tBodies[0]; if (!tb) return;
+    var rows = Array.prototype.slice.call(tb.rows), fixas = [], mov = [];
+    rows.forEach(function (r) { if (r.cells.length === 1 && r.cells[0].colSpan > 1) fixas.push(r); else mov.push(r); });
+    if (mov.length < 2) return;
+    var vals = mov.map(function (r, i) { var c = r.cells[col]; return { r: r, i: i, x: valor(c ? (c.getAttribute('data-ord') || c.textContent) : '') }; });
+    var nNum = vals.filter(function (o) { return o.x.n != null; }).length, nTxt = vals.filter(function (o) { return o.x.s != null; }).length, num = nNum >= nTxt;
+    var sg = dir === 'desc' ? -1 : 1;
+    vals.sort(function (a, b) {
+      var A = num ? a.x.n : a.x.s, B = num ? b.x.n : b.x.s, va = A == null, vb = B == null;
+      if (va || vb) return va && vb ? a.i - b.i : va ? 1 : -1;   // vazios sempre no fim
+      var d = num ? A - B : String(A).localeCompare(String(B), 'pt-BR', { numeric: true, sensitivity: 'base' });
+      return d ? d * sg : a.i - b.i;
+    });
+    ocupado = true;
+    var fr = document.createDocumentFragment(); vals.forEach(function (o) { fr.appendChild(o.r); }); fixas.forEach(function (r) { fr.appendChild(r); }); tb.appendChild(fr);
+    var h = cab(t); Array.prototype.forEach.call(h.cells, function (c, j) { if (j === col) c.setAttribute('data-ord', dir); else c.removeAttribute('data-ord'); });
+    t._ordFeito = assin(t) + '#' + col + dir + '#' + tb.rows.length;
+    setTimeout(function () { ocupado = false; }, 0);
+  }
+  function marcar(raiz) {
+    (raiz || document).querySelectorAll('table').forEach(function (t) {
+      if (t.hasAttribute('data-nosort') || !t.tBodies[0] || t.tBodies[0].rows.length < 2) return;
+      var h = cab(t); if (!h) return;
+      Array.prototype.forEach.call(h.cells, function (c) { if (c.colSpan === 1 && !c.classList.contains('ord-ok')) { c.classList.add('ord-ok'); c.title = c.title || 'Clique para ordenar (de novo inverte)'; } });
+      var k = assin(t), m = MEM[k];
+      if (m && t._ordFeito !== k + '#' + m.col + m.dir + '#' + t.tBodies[0].rows.length) ordenar(t, m.col, m.dir);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var th = e.target.closest && e.target.closest('thead th.ord-ok'); if (!th || e.target.closest('button, a, input, select')) return;
+    var t = th.closest('table'), h = cab(t); if (!h || th.parentNode !== h) return;
+    var col = Array.prototype.indexOf.call(h.cells, th), dir = th.getAttribute('data-ord') === 'asc' ? 'desc' : 'asc';
+    MEM[assin(t)] = { col: col, dir: dir }; ordenar(t, col, dir);
+  });
+  var tm = null;
+  new MutationObserver(function (ms) { if (ocupado) return; var tem = false; for (var i = 0; i < ms.length && !tem; i++) { var n = ms[i].addedNodes; for (var j = 0; j < n.length; j++) { var x = n[j]; if (x.nodeType === 1 && (x.tagName === 'TABLE' || x.tagName === 'TR' || x.tagName === 'TBODY' || (x.querySelector && x.querySelector('table')))) { tem = true; break; } } } if (tem) { try { marcar(); } catch (e) {} } }).observe(document.body, { childList: true, subtree: true });
+  window.ordTabelas = marcar;
+  try { marcar(); } catch (e) {}
+})();
+</script>
 </body>
 </html>
