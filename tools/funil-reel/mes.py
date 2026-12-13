@@ -146,11 +146,11 @@ def montar(F, mes, senha, n=3, so_ss=False):
     # 🤝 12/12/2026 (gestor: "social selling ainda parece errado"): vendas com ORIGEM Social selling na aba Vendas, por mês (pela data da reunião, como o
     # Resultado do mês): o topo da aba Social selling usa estas, e não só quem comentou num post do mês escolhido. {mes: [vendas, faturado]}
     try:
-        ssv = {}
+        ssv, mcv = {}, {}   # 12/12/2026 (auditoria): também os Comentários (ORIGEM ManyChat = 'org'): vendas do canal = ORIGEM + data da reunião
         for v in C.RG.preparar(F)['V']:
-            if v['ko'] == 'ss' and v['sn'] == 'vendido' and v.get('t'):
-                o = ssv.setdefault(datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m'), [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
-        out['ssv'] = ssv
+            if v['ko'] in ('ss', 'org') and v['sn'] == 'vendido' and v.get('t'):
+                o = (ssv if v['ko'] == 'ss' else mcv).setdefault(datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m'), [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
+        out['ssv'] = ssv; out['mcv'] = mcv
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
