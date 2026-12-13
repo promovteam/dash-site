@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-09-1044';
+var VERSAO_DASH = '2026-12-13-1510';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20753,8 +20753,9 @@ function _ctrPendente(p) {
   if (/legado/i.test(String(p.programa || ''))) return false;
   var s = v2norm(p.stC || '');
   // assinado/pos-assinatura/encerrado nao alerta
-  if (/conclu|dispensado|nao realizado|cancelado|aguardando pv|aguardando pagamento/.test(s)) return false;
-  return true;   // sem contrato, em producao ou aguardando assinatura
+  if (/conclu|dispensado|nao realizado|aguardando pv|aguardando pagamento/.test(s)) return false;
+  // 13/12/2026: cancelado (venceu o prazo da Clicksign) continua no alerta — a venda segue sem contrato assinado
+  return true;   // sem contrato, em producao, aguardando assinatura ou cancelado
 }
 function atualizarAlertaContratos() {
   var el = document.getElementById('ctr-alerta');
@@ -20807,6 +20808,27 @@ function _csDocsCarregar() {
     })
     .catch(function() { _csDocs.pedindo = false; });
 }
+// ⏳ prazo da Clicksign (13/12/2026): o envelope enviado e cancelado sozinho 30 dias depois de criado.
+// Conta os dias que faltam pela data de criacao que a Clicksign informa (lista do robo).
+var CTR_PRAZO_DIAS = 30;
+function _ctrPrazo(p) {
+  if (!_csDocs.lista) return null;
+  var lk = String(p.contrato || ''), m = lk.match(/envelopes\/([0-9a-f\-]{36})/i) || lk.match(/documents?\/([0-9a-f\-]{36})/i);
+  if (!m) return null;
+  var id = m[1].toLowerCase(), d = null;
+  _csDocs.lista.some(function(x) { if (String(x.chave || '').toLowerCase() === id) { d = x; return true; } return false; });
+  if (!d || d.status !== 'running') return null;
+  var c = String(d.criadoEm || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!c) return null;
+  var cri = new Date(+c[3], +c[2] - 1, +c[1]), fim = new Date(cri.getTime() + CTR_PRAZO_DIAS * 86400000), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  return { criado: cri, vence: fim, dias: Math.round((fim - hoje) / 86400000) };
+}
+function _ctrPrazoTag(pz) {
+  if (!pz) return '';
+  var cor = pz.dias <= 3 ? '#ff6b6b' : pz.dias <= 7 ? '#ff9a5a' : '#8b8fa3';
+  var txt = pz.dias < 0 ? 'prazo vencido' : pz.dias === 0 ? 'vence HOJE' : 'vence em ' + pz.dias + (pz.dias === 1 ? ' dia' : ' dias');
+  return '<span class="ld-tag" style="background:' + cor + '22;color:' + cor + ';font-weight:800;" title="A Clicksign cancela sozinha o envelope ' + CTR_PRAZO_DIAS + ' dias depois de criado (' + pz.criado.toLocaleDateString('pt-BR') + '). Limite: ' + pz.vence.toLocaleDateString('pt-BR') + '.">⏳ ' + txt + '</span>';
+}
 function _csDocsForaDaPlanilha(rows) {
   if (!_csDocs.lista) return null;
   var nomes = {};
@@ -20837,6 +20859,9 @@ function _ctrBotoes(p, i) {
           if (envM && podeC && emProd) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;color:#b98aff;border-color:rgba(185,138,255,.4);" onclick="usarEditadoPag(' + i + ', false)" title="Troca o rascunho da Clicksign pelo Word que você editou no Drive.">⬆️ Usar editado</button>';
           if (envM && podeC && emProd) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.5);color:#3ddc97;" onclick="enviarContratoPag(' + i + ')">📨 Enviar</button>';
           if (envM && podeC && aguarda) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(255,154,90,.14);border-color:rgba(255,154,90,.5);color:#ff9a5a;" onclick="usarEditadoPag(' + i + ', true)" title="Cancela o contrato enviado, sobe o Word editado e reenvia para o cliente assinar.">🔁 Corrigir e reenviar</button>';
+          // 13/12/2026: cancelado (ex.: venceu os 30 dias da Clicksign) — gera um contrato novo em rascunho para enviar de novo
+          if (/cancelado/.test(stN) && podeC) b += '<button class="btn" style="padding:7px 12px;font-size:.7rem;background:rgba(255,107,107,.14);border-color:rgba(255,107,107,.5);color:#ff6b6b;" onclick="gerarContratoPag(' + i + ')" title="O contrato foi cancelado (prazo da Clicksign venceu ou foi cancelado à mão). Gera um novo em rascunho; depois é só conferir e clicar em 📨 Enviar.">🔁 Gerar de novo</button>';
+          if (aguarda) b += _ctrPrazoTag(_ctrPrazo(p));
           return b;
 }
 function _ctrSitu(p) {
@@ -20876,10 +20901,11 @@ function renderContratos() {
   var rows = (PAG.rows || []).filter(function(p) { return !/legado/i.test(String(p.programa || '')) && soMeuPag(p); })
     .sort(function(a, b) { return (b.date || 0) - (a.date || 0); });
   if (!rows.length) { cx.innerHTML = '<div class="hint" style="padding:30px;text-align:center;">Ainda carregando as vendas… (ou nenhuma registrada)</div>'; return; }
-  var cont = { 'Em produção': 0, 'Aguardando assinatura': 0, 'Concluído': 0, 'Sem contrato': 0, 'Outros': 0 };
+  var cont = { 'Em produção': 0, 'Aguardando assinatura': 0, 'Concluído': 0, 'Sem contrato': 0, 'Cancelado': 0, 'Outros': 0 };
   rows.forEach(function(p) {
     var s = String(p.stC || '').trim();
     if (!p.contrato && !s) cont['Sem contrato']++;
+    else if (_ctrSitu(p).k === 'cancel') cont['Cancelado']++;
     else if (cont[s] !== undefined) cont[s]++;
     else cont['Outros']++;
   });
@@ -20888,7 +20914,7 @@ function renderContratos() {
     + '<div class="ctr-resumo"><div class="ctr-anel" style="--p:' + pct + '"><b>' + pct + '%</b><small>assinados</small></div>'
     + '<div><b>' + cont['Concluído'] + ' de ' + rows.length + ' contratos assinados</b><span>fora o Legado · ' + (rows.length - cont['Concluído']) + ' ainda em andamento</span></div></div>'
     + '<div class="ctr-tiles">';
-  [['Sem contrato', '⚪', 'Sem contrato', 'sem'], ['Em produção', '🟡', 'Em produção', 'prod'], ['Aguardando assinatura', '🔵', 'Aguardando assinatura', 'ag'], ['Concluído', '🟢', 'Assinados', 'ok'], ['Outros', '🟠', 'Outros', 'outro'], ['', '📚', 'Todos', 'todos']].forEach(function(c) {
+  [['Sem contrato', '⚪', 'Sem contrato', 'sem'], ['Em produção', '🟡', 'Em produção', 'prod'], ['Aguardando assinatura', '🔵', 'Aguardando assinatura', 'ag'], ['Concluído', '🟢', 'Assinados', 'ok'], ['Cancelado', '🔴', 'Cancelados', 'cancel'], ['Outros', '🟠', 'Outros', 'outro'], ['', '📚', 'Todos', 'todos']].forEach(function(c) {
     var n = c[0] ? cont[c[0]] : rows.length;
     h += '<button class="ctr-tile ctr-t-' + c[3] + (_ctrFiltro === c[0] ? ' on' : '') + '" onclick="_ctrFiltro=\'' + c[0] + '\';renderContratos()"><span>' + c[1] + '</span><b>' + n + '</b><small>' + c[2] + '</small></button>';
   });
@@ -20896,13 +20922,27 @@ function renderContratos() {
     + '<input class="search-input" id="ctr-busca" placeholder="🔍  Procurar cliente, programa ou closer…" value="' + String(_ctrBusca).replace(/"/g, '&quot;') + '" oninput="clearTimeout(window._ctrBt);var v=this.value;window._ctrBt=setTimeout(function(){_ctrBusca=v;renderContratos();var b=document.getElementById(\'ctr-busca\');if(b){b.focus();b.setSelectionRange(v.length,v.length);}},300);">'
     + '<button class="chart-chip" onclick="conferirAssinaturasAgora(this)" title="Pergunta à Clicksign AGORA em que pé está cada contrato pendente, sem esperar a rodada automática">🔄 Conferir assinaturas agora</button>'
     + '<span class="hint" id="ctr-ultima" style="align-self:center;"></span></div></div>';
+  // ⏳ / 🔴 alerta (13/12/2026): o que vai vencer nos próximos 7 dias e o que já foi cancelado e precisa ir de novo
+  var venc = rows.filter(function(p) { if (_ctrSitu(p).k !== 'ag') return false; var pz = _ctrPrazo(p); return pz && pz.dias <= 7; })
+    .sort(function(a, b) { return _ctrPrazo(a).dias - _ctrPrazo(b).dias; });
+  var canc = rows.filter(function(p) { return _ctrSitu(p).k === 'cancel' && !/nao realizado/.test(v2norm(p.stC || '')); });
+  if (venc.length || canc.length) {
+    var nm = function(p) { return String(p.nome || '—').split(/\s+/).slice(0, 2).join(' ').replace(/</g, '&lt;'); };
+    h += '<div class="dtl-card" style="margin:12px 0 4px;padding:10px 14px;display:flex;flex-direction:column;gap:6px;border-color:rgba(255,107,107,.45);">';
+    if (venc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff9a5a;cursor:pointer;" onclick="_ctrFiltro=\'Aguardando assinatura\';renderContratos()">⏳ ' + venc.length + (venc.length === 1 ? ' contrato vence' : ' contratos vencem') + ' em até 7 dias</b> <span class="hint" style="margin:0;">— a Clicksign cancela sozinha depois de ' + CTR_PRAZO_DIAS + ' dias: '
+      + venc.map(function(p) { var pz = _ctrPrazo(p); return nm(p) + ' (' + (pz.dias <= 0 ? 'hoje' : pz.dias + 'd') + ')'; }).join(' · ') + '</span></div>';
+    if (canc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff6b6b;cursor:pointer;" onclick="_ctrFiltro=\'Cancelado\';renderContratos()">🔴 ' + canc.length + (canc.length === 1 ? ' contrato cancelado precisa' : ' contratos cancelados precisam') + ' ser enviado' + (canc.length === 1 ? '' : 's') + ' de novo</b> <span class="hint" style="margin:0;">— clique para ver; em cada um use 🔁 Gerar de novo e depois 📨 Enviar: '
+      + canc.slice(0, 12).map(nm).join(' · ') + (canc.length > 12 ? ' …' : '') + '</span></div>';
+    h += '</div>';
+  }
   var q = v2norm(_ctrBusca || '');
   var lista = rows.filter(function(p) {
     if (q && !_buscaBate([p.nome, p.programa, p.vendedor].join(' '), _ctrBusca, p.nome)) return false;
     if (!_ctrFiltro) return true;
     var s = String(p.stC || '').trim();
     if (_ctrFiltro === 'Sem contrato') return !p.contrato && !s;
-    if (_ctrFiltro === 'Outros') return (p.contrato || s) && ['Em produção', 'Aguardando assinatura', 'Concluído'].indexOf(s) === -1 && !(!p.contrato && !s);
+    if (_ctrFiltro === 'Cancelado') return _ctrSitu(p).k === 'cancel';
+    if (_ctrFiltro === 'Outros') return (p.contrato || s) && ['Em produção', 'Aguardando assinatura', 'Concluído'].indexOf(s) === -1 && !(!p.contrato && !s) && _ctrSitu(p).k !== 'cancel';
     return s === _ctrFiltro;
   });
   if (!lista.length) h += '<div class="hint" style="padding:24px;text-align:center;">Nenhum contrato neste filtro.</div>';
@@ -32820,7 +32860,7 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .ctr-anel { --p:0; flex:none; width:78px; height:78px; border-radius:50%; display:grid; place-content:center; text-align:center;
   background:radial-gradient(closest-side, var(--bg, #0c0e12) 78%, transparent 80% 100%), conic-gradient(#3ddc97 calc(var(--p) * 1%), rgba(255,255,255,.08) 0); }
 .ctr-anel b { font-size:1.15rem; font-weight:900; line-height:1; } .ctr-anel small { font-size:.52rem; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.6px; }
-.ctr-tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; }
+.ctr-tiles { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:10px; }
 .ctr-tile { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; border-radius:16px; border:1px solid var(--border); background:rgba(255,255,255,.03);
   color:var(--text); font:inherit; cursor:pointer; text-align:left; transition:transform .2s ease, border-color .2s ease, background .2s ease; }
 .ctr-tile:hover { transform:translateY(-2px); border-color:rgba(246,163,80,.45); }
@@ -32868,7 +32908,7 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .ctr-sem .ctr-papel { background:#f3f2ee; } .ctr-sem .ctr-linhas i { background:#ebe8e0; }
 .ctr-acoes { display:flex; gap:6px; flex-wrap:wrap; }
 .ctr-acoes .btn { padding:6px 10px !important; font-size:.66rem !important; }
-@media (max-width:900px) { .ctr-tiles { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+@media (max-width:900px) { .ctr-tiles { grid-template-columns:repeat(4, minmax(0,1fr)); } }
 @media (max-width:560px) {
   .ctr-mesa { grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px 14px; }
   .ctr-tiles { grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; } .ctr-tile { padding:9px 10px; } .ctr-tile b { font-size:1.25rem; }
