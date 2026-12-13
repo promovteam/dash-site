@@ -432,7 +432,9 @@ const ORIG_N={pago:['📣','Anúncios (pago)'],bio:['🔗','Link na bio'],manych
 const origK=g=>g.so?'ss':((Gs[g.g]||{}).fn||'out');   // 12/12/2026: quem pediu a análise no Instagram (sem formulário) é o público do Social selling: uma linha só
 function origPinta(){const el=document.getElementById('origs');if(!el)return;if(!TOD){el.hidden=true;return}
   const by={};GV.forEach(g=>{const k=origK(g);(by[k]=by[k]||[]).push(g)});const tot=conta(GV);
-  const L=Object.entries(by).map(([k,gs])=>[k,conta(gs)]).filter(([,c])=>c.tod||c.marc||c.vend).sort((a,b)=>b[1].tod-a[1].tod);if(!L.length){el.hidden=true;return}
+  // 12/12/2026 (auditoria): a pessoa conta como LEAD só na origem do formulário; na origem da reunião (aba Vendas) conta a reunião/venda, não o lead de novo
+  const comForm=new Set(GV.filter(g=>g.e[IX.ini]||g.so).map(g=>g.pk||g.u));
+  const L=Object.entries(by).map(([k,gs])=>{const c=conta(gs);c.tod=new Set(gs.filter(g=>g.e[IX.ini]||g.so||!comForm.has(g.pk||g.u)).map(g=>g.pk||g.u)).size;return [k,c]}).filter(([,c])=>c.tod||c.marc||c.vend).sort((a,b)=>b[1].tod-a[1].tod);if(!L.length){el.hidden=true;return}
   const pc=(a,b)=>b?Math.round(a/b*100)+'%':'—',R$=v=>v>=1e4?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e5?0:1})+' mil':'R$ '+Math.round(v||0).toLocaleString('pt-BR');
   el.hidden=false;el.innerHTML=`<div class="og-h"><h3>🧭 De onde vieram</h3><p>${esc(nomeP())} · cada lead conta na origem do formulário (ou da reunião, para quem veio de outras origens) · toque num número para ver os leads</p></div>
   <div class="og-tw"><table class="og-t"><thead><tr><th scope="col">Origem</th><th scope="col">Leads</th><th scope="col">MQL</th><th scope="col">Reuniões</th><th scope="col">Compareceram</th><th scope="col">Vendas</th><th scope="col">Faturado</th></tr></thead><tbody>
@@ -479,7 +481,7 @@ function evoCanal(){const el=document.getElementById('evo');if(!el)return;
     // 💵 12/12/2026 (gestor: "no último coloque o valor e o valor por reunião"): depois de Entrou, o faturado do mês e o valor por reunião
     // (faturado ÷ reuniões em que o lead compareceu, a mesma conta do dash), como linhas de apoio (sem "seguiram")
     passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Valor por reunião',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)},
-      {k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:C.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){const w=new Date(y,m-1,d).getDay();if(w&&w<6)du++}return du?(cs[j].fat||0)/du:null})});   // faturado ÷ dias úteis (seg a sex; mês atual até hoje)
+      {k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:C.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){if(evoDU(new Date(y,m-1,d)))du++}return du?(cs[j].fat||0)/du:null})});   // faturado ÷ dias úteis (seg a sex; mês atual até hoje)
     if(FBV&&(M.canal==='ads'||MCP)){const fb=C.map(c=>{if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&x.mes===c.k).map(x=>x.mt));return t?{i:t[1],c:t[2]}:null}const z=MTA.soma(FBV,[c.k],FBV.f);return z.com&&(z.i||z.c)?z:null});
       if(fb.some(Boolean))passos.unshift({k:'imp',rot:'Impressões',mt:1,v:fb.map(z=>z?z.i:null)},{k:'cli',rot:'Cliques',mt:1,v:fb.map(z=>z?z.c:null)})}
     if(M.canal==='bio'){const ig=C.map(c=>igZ([c.k]));if(ig.some(Boolean)){const add=[{k:'igv',rot:'Visualizações',mt:1,v:ig.map(z=>z?z.v:null)},{k:'igp',rot:'Visitas ao perfil',mt:1,v:ig.map(z=>z&&z.pf?z.pf:null)}];
@@ -503,7 +505,7 @@ function quente(g){const w=[];let qi=0,fi=0;
   if(/experi|clientes/i.test(g.at)){fi+=5;w.push(g.at.toLowerCase())}
   return {s:qi+fi,qi,fi,w}}
 const ehQuente=g=>{if(g.e[4]||g.e[6]||g.jr||g.tst)return false;if(/sem disp/i.test(g.inv||'')||g.no==='D'||/n[aã]o tenho renda/i.test(g.rd||''))return false;const q=quente(g);g._q=q;return q.qi>=20&&q.fi>=25&&q.s>=55};
-const fut=g=>!!(g.rv&&/agendad/i.test(g.rv.s||''));
+const fut=g=>!!(g.rv&&/agendad|remarc/i.test(g.rv.s||''));   // 12/12/2026 (auditoria): remarcada também não é "não apareceu"
 const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso perfil e nunca tiveram reunião',f:ehQuente},
   sdr:{t:'Fila do SDR',d:'ainda não marcaram reunião: chamar no WhatsApp',f:g=>!g.e[4]&&!g.e[6]&&!g.jr&&!g.tst&&!/sem disp/i.test(g.inv||'')},
   nap:{t:'Agendou e não apareceu',d:'remarcar',f:g=>g.e[4]&&!g.e[5]&&!fut(g)},   // 09/12/2026 (auditoria): fora a reunião que ainda vai acontecer (como no "Não apareceram" do Todos)

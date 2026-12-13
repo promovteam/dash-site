@@ -401,3 +401,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Comentários e Social selling**: faturamento no topo (KPIs), como nos outros painéis.
 - **De onde vieram clicável**: cada número (leads, MQL, reuniões, compareceram, vendas) é um botão que abre a lista daquela origem naquela etapa; o nome da origem (›) abre todos.
 - **Social selling (correção)**: no 'De onde vieram' quem pediu a análise no Instagram e a origem Social selling viram uma linha só; na aba Social selling, vendas e faturamento do topo = aba Vendas com ORIGEM Social selling nos meses escolhidos (mes.py out['ssv']).
+- **Auditoria (agentes) — correções**: 'De onde vieram' conta o lead só na origem do formulário (antes 9 pessoas apareciam em duas origens); remarcada sai de 'Não apareceram'/'Não compraram'; 'por dia útil' dos painéis desconta feriados (card_lead.js evoDU, mesma lista do dash).
