@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1545';
+var VERSAO_DASH = '2026-12-13-1640';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20821,13 +20821,16 @@ function _ctrPrazo(p) {
   var c = String(d.criadoEm || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
   if (!c) return null;
   var cri = new Date(+c[3], +c[2] - 1, +c[1]), fim = new Date(cri.getTime() + CTR_PRAZO_DIAS * 86400000), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  // robô v465+: manda a data limite de verdade (deadline_at) — contratos novos nascem com 90 dias e os antigos foram esticados
+  var mP = String(d.prazo || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (mP) fim = new Date(+mP[1], +mP[2] - 1, +mP[3]);
   return { criado: cri, vence: fim, dias: Math.round((fim - hoje) / 86400000) };
 }
 function _ctrPrazoTag(pz) {
   if (!pz) return '';
   var cor = pz.dias <= 3 ? '#ff6b6b' : pz.dias <= 7 ? '#ff9a5a' : '#8b8fa3';
   var txt = pz.dias < 0 ? 'prazo vencido' : pz.dias === 0 ? 'vence HOJE' : 'vence em ' + pz.dias + (pz.dias === 1 ? ' dia' : ' dias');
-  return '<span class="ld-tag" style="background:' + cor + '22;color:' + cor + ';font-weight:800;" title="A Clicksign cancela sozinha o envelope ' + CTR_PRAZO_DIAS + ' dias depois de criado (' + pz.criado.toLocaleDateString('pt-BR') + '). Limite: ' + pz.vence.toLocaleDateString('pt-BR') + '.">⏳ ' + txt + '</span>';
+  return '<span class="ld-tag" style="background:' + cor + '22;color:' + cor + ';font-weight:800;" title="Na data limite a Clicksign cancela o envelope sozinha. Criado em ' + pz.criado.toLocaleDateString('pt-BR') + ' · limite ' + pz.vence.toLocaleDateString('pt-BR') + '.">⏳ ' + txt + '</span>';
 }
 function _csDocsForaDaPlanilha(rows) {
   if (!_csDocs.lista) return null;
@@ -20929,7 +20932,7 @@ function renderContratos() {
   if (venc.length || canc.length) {
     var nm = function(p) { return String(p.nome || '—').split(/\s+/).slice(0, 2).join(' ').replace(/</g, '&lt;'); };
     h += '<div class="dtl-card" style="margin:12px 0 4px;padding:10px 14px;display:flex;flex-direction:column;gap:6px;border-color:rgba(255,107,107,.45);">';
-    if (venc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff9a5a;cursor:pointer;" onclick="_ctrFiltro=\'Aguardando assinatura\';renderContratos()">⏳ ' + venc.length + (venc.length === 1 ? ' contrato vence' : ' contratos vencem') + ' em até 7 dias</b> <span class="hint" style="margin:0;">— a Clicksign cancela sozinha depois de ' + CTR_PRAZO_DIAS + ' dias: '
+    if (venc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff9a5a;cursor:pointer;" onclick="_ctrFiltro=\'Aguardando assinatura\';renderContratos()">⏳ ' + venc.length + (venc.length === 1 ? ' contrato vence' : ' contratos vencem') + ' em até 7 dias</b> <span class="hint" style="margin:0;">— na data limite a Clicksign cancela sozinha: '
       + venc.map(function(p) { var pz = _ctrPrazo(p); return nm(p) + ' (' + (pz.dias <= 0 ? 'hoje' : pz.dias + 'd') + ')'; }).join(' · ') + '</span></div>';
     if (canc.length) h += '<div style="font-size:.8rem;"><b style="color:#ff6b6b;cursor:pointer;" onclick="_ctrFiltro=\'Cancelado\';renderContratos()">🔴 ' + canc.length + (canc.length === 1 ? ' contrato cancelado precisa' : ' contratos cancelados precisam') + ' ser enviado' + (canc.length === 1 ? '' : 's') + ' de novo</b> <span class="hint" style="margin:0;">— clique para ver; em cada um use 🔁 Gerar de novo e depois 📨 Enviar: '
       + canc.slice(0, 12).map(nm).join(' · ') + (canc.length > 12 ? ' …' : '') + '</span></div>';
