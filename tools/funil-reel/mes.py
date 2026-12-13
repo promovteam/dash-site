@@ -143,6 +143,15 @@ def montar(F, mes, senha, n=3, so_ss=False):
     out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     out['reus'], out['ev'] = C.reus_ev(F, out['pessoas'])
+    # 🤝 12/12/2026 (gestor: "social selling ainda parece errado"): vendas com ORIGEM Social selling na aba Vendas, por mês (pela data da reunião, como o
+    # Resultado do mês): o topo da aba Social selling usa estas, e não só quem comentou num post do mês escolhido. {mes: [vendas, faturado]}
+    try:
+        ssv = {}
+        for v in C.RG.preparar(F)['V']:
+            if v['ko'] == 'ss' and v['sn'] == 'vendido' and v.get('t'):
+                o = ssv.setdefault(datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m'), [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
+        out['ssv'] = ssv
+    except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
         print('social selling: %d meses, %d posts, %d pessoas' % (len(ms), len(posts), len(out['pessoas'])))
