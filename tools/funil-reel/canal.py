@@ -1091,8 +1091,10 @@ def resultado_mes(F, ult=None):
 def hub(F, mes, senha, resumo):
     try:
         resumo = dict(resumo, res=resultado_mes(F)); h = datetime.now(B.BRT).replace(day=1, hour=0, minute=0, second=0, microsecond=0); rm = {}
-        for _ in range(6):   # os 6 meses fechados anteriores, para o seletor do Resultado do mês
-            ult = h - timedelta(days=1); h = ult.replace(day=1); rm[ult.strftime('%Y-%m')] = resultado_mes(F, ult)
+        while True:   # todos os meses fechados desde maio/2025 (gestor: "cadê os outros meses?"), para o seletor do Resultado do mês
+            ult = h - timedelta(days=1); h = ult.replace(day=1)
+            if ult.strftime('%Y-%m') < '2025-05': break
+            rm[ult.strftime('%Y-%m')] = resultado_mes(F, ult)
         resumo['resm'] = rm
     except Exception as e: print('aviso: resultado do mês na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
