@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1510';
+var VERSAO_DASH = '2026-12-13-1545';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -21072,7 +21072,42 @@ function _ctrJanelaPreenche(ov, p, url, ehPrevia, resp) {
     ab.innerHTML = h2;
   }
   var corpo = ov.querySelector('#ctr-jan-corpo');
-  if (corpo) corpo.innerHTML = '<iframe src="' + url + '" style="width:100%;height:100%;border:none;border-radius:12px;background:#fff;"></iframe>';
+  if (corpo) _ctrPdfMostra(corpo, url);
+}
+// 13/12/2026 (Juliane/Bruno: "nunca dá pra abrir pra visualizar"): o leitor do Drive embutido mostrava só a 1ª página e
+// dava "Houve um problema ao carregar mais páginas". Agora o dash baixa o PDF (mesma chave do Google dos Treinamentos)
+// e desenha TODAS as páginas aqui com o pdf.js. Se não der (arquivo que não é PDF, sem chave, biblioteca fora), volta ao Drive.
+function _ctrPdfMostra(corpo, url) {
+  var ifr = function() { corpo.innerHTML = '<iframe src="' + url + '" style="width:100%;height:100%;border:none;border-radius:12px;background:#fff;"></iframe>'; };
+  var mId = String(url).match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (!mId || typeof GV_CHAVE === 'undefined' || !GV_CHAVE || typeof trnPdfLib !== 'function') { ifr(); return; }
+  corpo.style.alignItems = 'stretch';
+  corpo.innerHTML = '<div class="ctr-pdf-rolo" style="width:100%;height:100%;overflow:auto;padding:12px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:12px;">'
+    + '<div class="hint" style="margin:auto;">📄 Abrindo o contrato…</div></div>';
+  var rolo = corpo.firstChild, vivo = function() { return document.body.contains(rolo); };
+  trnPdfLib(function(lib) {
+    if (!vivo()) return; if (!lib) { ifr(); return; }
+    var src = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(mId[1]) + '?alt=media&key=' + encodeURIComponent(GV_CHAVE);
+    var t; try { t = lib.getDocument({ url: src, disableRange: true, disableStream: true }); } catch (e) { ifr(); return; }
+    t.promise.then(function(doc) {
+      if (!vivo()) { try { doc.destroy(); } catch (e) {} return; }
+      rolo.innerHTML = '';
+      var larg = Math.max(300, Math.min(rolo.clientWidth - 24, 860)), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var uma = function(n) {
+        if (n > doc.numPages || !vivo()) return;
+        doc.getPage(n).then(function(pg) {
+          var vp1 = pg.getViewport({ scale: 1 }), esc = larg / vp1.width, vp = pg.getViewport({ scale: esc * dpr });
+          var cv = document.createElement('canvas');
+          cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+          cv.style.cssText = 'width:' + Math.floor(vp1.width * esc) + 'px;max-width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.35);flex:none;';
+          cv.title = 'Página ' + n + ' de ' + doc.numPages;
+          rolo.appendChild(cv);
+          return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        }).then(function() { uma(n + 1); }, function() { uma(n + 1); });
+      };
+      uma(1);
+    }, function() { if (vivo()) ifr(); });
+  });
 }
 // 📑 EDITOR DE CLAUSULAS dentro da janela de visualizacao
 function editarClausulas(ov, iP) {
