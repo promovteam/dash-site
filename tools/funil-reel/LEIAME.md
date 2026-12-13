@@ -394,3 +394,7 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Evolução, seletor de mês**: em Semana ou Dia, escolher o mês mostra as semanas dele (seg a dom, cortadas no mês, 'dd/mm a dd/mm') ou cada dia; sem mês = últimas 12 semanas / 30 dias.
 - **Evolução por Dia/Semana com datas certas (canal.py D.rdia)**: Marcada pelo dia em que a reunião foi marcada (coluna Carimbo agendamento da aba Vendas); Com resultado, Compareceu, Entrou e Faturado pelo dia da reunião; leads pelo dia em que chegaram.
 - **Ajustes**: no resultado do mês, alta acima de 3× aparece como '↑ 85×'; em Dia/Semana, sem '% seguiram' entre Marcada/Com resultado/Compareceu/Entrou (datas diferentes).
+- **Todos os leads, 'De onde vieram' (template_canal origPinta)**: tabela por origem (anúncio, bio, ManyChat, orgânico sem marcação, pediram no Instagram, origens da aba Vendas) com leads, MQL, reuniões, compareceram, vendas e faturado no período; toque abre a lista.
+- **Resultado do mês, seletor**: mês atual (até hoje) ou um dos 6 meses fechados (canal.resultado_mes(F, ult); comparado com o mês anterior inteiro; diz qual meta fechou batida).
+- **💵 em todas as evoluções (card_lead.js evoGrana)**: Faturado, Valor por reunião e Por dia útil também em Comentários, Social selling, Workshop (por edição) e Time.
+- **Social selling na entrada**: vendas = aba Vendas com ORIGEM Social selling no mês.

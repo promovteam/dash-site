@@ -1055,15 +1055,16 @@ FERIADOS_BR = {'2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-05-
                '2027-01-01', '2027-03-26', '2027-04-21', '2027-05-01', '2027-05-24', '2027-09-07', '2027-10-12', '2027-10-24', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-25'}
 
 
-def resultado_mes(F):
+def resultado_mes(F, ult=None):
     """📊 12/12/2026 (gestor: "card do resultado do mês… isso você tem no dash principal"): o mês até hoje, com as regras do dash/painéis:
     reuniões da aba Vendas pela data (regras.preparar: resultado com data futura conta hoje), compareceu = COMP, vendas = Vendido, faturado = Valor
     das vendidas; leads = pessoas distintas com formulário no mês, MQL = pessoas distintas que marcaram investimento (regras.mql). Compara com o mês
     passado até o MESMO dia. Origem das vendas pela ORIGEM da linha (regras.orig_linha). Meta = a do dash (META_MES_DASH; sem ela, 800 mil)."""
-    R = RG.preparar(F); agora = datetime.now(B.BRT); hj = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    # 12/12/2026 (gestor: "seletor para mostrar outros meses"): ult = último dia de um mês passado -> o mês FECHADO contra o mês anterior inteiro
+    R = RG.preparar(F); agora = datetime.now(B.BRT); hj = ult or agora.replace(hour=0, minute=0, second=0, microsecond=0)
     i0 = hj.replace(day=1); fim = (hj + timedelta(days=1))
     pi = (i0 - timedelta(days=1)).replace(day=1); import calendar
-    pd_ = min(hj.day, calendar.monthrange(pi.year, pi.month)[1]); pf = pi.replace(day=pd_) + timedelta(days=1)
+    pd_ = calendar.monthrange(pi.year, pi.month)[1] if ult else min(hj.day, calendar.monthrange(pi.year, pi.month)[1]); pf = pi.replace(day=pd_) + timedelta(days=1)
     def conta(a, b):
         a, b = a.timestamp(), b.timestamp(); V = [v for v in R['V'] if v['t'] is not None and a <= v['t'] < b]
         vd = [v for v in V if v['sn'] == 'vendido']; ks = {}
@@ -1081,14 +1082,18 @@ def resultado_mes(F):
         x = hj.replace(day=dia)
         if x.weekday() < 5 and x.strftime('%Y-%m-%d') not in FERIADOS_BR:
             du += 1
-            if x >= hj: rest += 1
+            if x >= hj and not ult: rest += 1
     return {'m': m, 'ate': hj.strftime('%d/%m'), 'pm': pi.strftime('%Y-%m'), 'pate': (pf - timedelta(days=1)).strftime('%d/%m'),
             'a': conta(i0, fim), 'p': conta(pi, pf), 'meta': meta, 'du': du, 'rest': rest,
-            'mt': next(e for d0, e in METAS_ESCADA if m >= d0)}
+            'mt': next(e for d0, e in METAS_ESCADA if m >= d0), 'fech': 1 if ult else 0}
 
 
 def hub(F, mes, senha, resumo):
-    try: resumo = dict(resumo, res=resultado_mes(F))
+    try:
+        resumo = dict(resumo, res=resultado_mes(F)); h = datetime.now(B.BRT).replace(day=1, hour=0, minute=0, second=0, microsecond=0); rm = {}
+        for _ in range(6):   # os 6 meses fechados anteriores, para o seletor do Resultado do mês
+            ult = h - timedelta(days=1); h = ult.replace(day=1); rm[ult.strftime('%Y-%m')] = resultado_mes(F, ult)
+        resumo['resm'] = rm
     except Exception as e: print('aviso: resultado do mês na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')

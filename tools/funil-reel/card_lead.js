@@ -923,6 +923,11 @@ function evoU(o){const u=o.un||'mês',f=u==='edição'||u==='semana',P={'mês':'
 function evoPctO(o){return Object.assign({},o,{_pct:1,passos:o.passos.map((P,i)=>{if(P.aux)return P;let ant=null;for(let q=i-1;q>=0;q--)if(!o.passos[q].aux){ant=o.passos[q];break}
   if(!ant)return P;return Object.assign({},P,{pc:1,cn:P.v,ca:ant.v,v:P.v.map((v,j)=>v!=null&&ant.v[j]?v/ant.v[j]*100:null)})})})}
 const evoPP=(a,b)=>{if(a==null||b==null)return '';const d=a-b;if(Math.abs(d)<.05)return '<i class="evo-d eq">= igual</i>';return `<i class="evo-d ${d>0?'up':'dn'}">${d>0?'↑':'↓'} ${Math.abs(d)<10?Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(Math.abs(d))} p.p.</i>`};
+// 💵 12/12/2026 (gestor: "coloca em todos os funis, em todos os meses"): as linhas de dinheiro no fim de toda tabela de evolução —
+// Faturado, Valor por reunião (faturado ÷ quem compareceu, a conta do dash) e Por dia útil (só em coluna de mês: seg a sex, mês atual até hoje)
+function evoGrana(passos,cols,fat,apar){if(!fat||!fat.some(v=>v))return passos;passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:fat.map(v=>v||0)},{k:'fpr',rot:'💵 Valor por reunião',rs:1,aux:1,v:fat.map((f,j)=>apar&&apar[j]?(f||0)/apar[j]:null)});
+  if(cols.every(c=>/^\d{4}-\d{2}$/.test(c.k)))passos.push({k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:cols.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){const w=new Date(y,m-1,d).getDay();if(w&&w<6)du++}return du?(fat[j]||0)/du:null})});
+  return passos}
 function evoCorpo(o){const C=o.cols,sel=EVO.sel[o.id],es=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const head=`<tr><th scope="col" class="evo-e">Etapa</th>${C.map(c=>`<th scope="col"${c.hoje?' class="hj"':''}>${es(c.rot)}${c.hoje?'<small>até hoje</small>':c.sub?'<small>'+es(c.sub)+'</small>':''}</th>`).join('')}</tr>`;
   const U=o.un||'mês',UU=evoU(o).aa;   // 12/12/2026: o Workshop compara EDIÇÕES (o.un='edição'); P.aux = linha de apoio (sem "seguiram" e fora da conta da próxima)
