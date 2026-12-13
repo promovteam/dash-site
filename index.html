@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-1730';
+var VERSAO_DASH = '2026-12-13-1830';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -20878,6 +20878,107 @@ function _ctrSitu(p) {
   if (/cancelado|nao realizado/.test(s)) return { k: 'cancel', t: String(p.stC || '').trim(), c: 'CANCELADO' };
   return { k: 'outro', t: String(p.stC || '').trim() || '—', c: String(p.stC || '').trim().toUpperCase() || '—' };
 }
+// 📝 RÉGUA DE ASSINATURA NO DASH (13/12/2026, Bruno: "para que a pessoa responsável acompanhe"). O robô (ContratoLembrete.js)
+// manda WhatsApp no D0, D3, D5, D7 e D10 depois de ver o contrato enviado, e reenvia o e-mail da Clicksign do D3 em diante.
+// Aqui: em cada contrato aguardando assinatura, a linha do tempo dos toques; no alto da aba, o resumo da régua.
+var _ctrRg = { d: null, em: 0, pedindo: false };
+function _ctrReguaCarregar() {
+  if (_ctrRg.pedindo || (_ctrRg.d && Date.now() - _ctrRg.em < 300000)) return;
+  _ctrRg.pedindo = true;
+  fetch(APPS_SCRIPT_URL + '?payload=' + encodeURIComponent(JSON.stringify({ action: 'contratoRegua' })), { redirect: 'follow' })
+    .then(function(x) { return x.json(); })
+    .then(function(r) { _ctrRg.pedindo = false; _ctrRg.em = Date.now(); _ctrRg.d = (r && r.success && r.envelopes) ? r : { semRobo: true, envelopes: {}, dias: [0, 3, 5, 7, 10] }; try { renderContratos(); } catch (e) {} })
+    .catch(function() { _ctrRg.pedindo = false; });
+}
+function _ctrDia0(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+// situação da régua de um contrato: { k: 'regua'|'antigo'|'novo'|'parado'|'semtel', ... }
+function _ctrReguaDe(p) {
+  if (!_ctrRg.d || _ctrRg.d.semRobo) return null;
+  var m = String(p.contrato || '').match(/envelopes\/([0-9a-f\-]{36})/i);
+  if (!m) return { k: 'fora', t: 'contrato fora do robô — sem régua automática' };
+  var e = _ctrRg.d.envelopes[m[1]] || _ctrRg.d.envelopes[m[1].toLowerCase()];
+  if (!e) return { k: 'novo', t: 'entra na régua na próxima rodada do robô (dia útil, horário comercial)' };
+  if (e.antigo) return { k: 'antigo', t: 'fora da régua: foi enviado antes da régua começar (07/12) — o robô não manda mensagem', e: e };
+  var dias = _ctrRg.d.dias || [0, 3, 5, 7, 10], hoje = _ctrDia0(Date.now()), ini = _ctrDia0(e.desde), dd = Math.round((hoje - ini) / 86400000);
+  var pts = dias.map(function(x) {
+    var quando = new Date(ini + x * 86400000), feito = (e.toques || []).indexOf(x) !== -1;
+    var st = feito ? 'ok' : (x < dd - 1 || (x <= dd - 1 && e.parado)) ? 'perdido' : 'futuro';
+    return { d: x, st: st, quando: quando };
+  });
+  var prox = pts.filter(function(x) { return x.st === 'futuro'; })[0] || null;
+  if (prox) { prox.st = 'prox'; if (prox.quando.getTime() < hoje) prox.quando = new Date(hoje); }   // atrasado 1 dia: o robô ainda manda hoje
+  return { k: e.parado ? 'parado' : e.semTel ? 'semtel' : 'regua', e: e, pts: pts, prox: prox, dd: dd };
+}
+function _ctrReguaLinha(p) {
+  if (_ctrSitu(p).k !== 'ag') return '';
+  var r = _ctrReguaDe(p);
+  if (!r) return '';
+  var cx = function(cor, txt, tit) { return '<div class="ctr-rg" title="' + _cxEsc(tit || txt) + '"><span style="color:' + cor + ';">' + txt + '</span></div>'; };
+  if (r.k === 'fora') return cx('#8b8fa3', '📝 sem régua automática', r.t);
+  if (r.k === 'novo') return cx('#6ea8ff', '📝 entra na régua no próximo dia útil', r.t);
+  if (r.k === 'antigo') return cx('#ff9a5a', '📝 fora da régua — nenhuma mensagem automática', r.t + '. Cobre à mão ou peça para incluir na régua.');
+  var dm = function(d) { return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
+  var h = '<div class="ctr-rg"><b>📝 Régua</b><span class="ctr-rg-pts">';
+  r.pts.forEach(function(x) {
+    var lb = x.st === 'ok' ? '✓' : x.st === 'perdido' ? '–' : x.st === 'prox' ? '•' : '';
+    var tt = 'D' + x.d + ' · ' + dm(x.quando) + ' · ' + (x.st === 'ok' ? 'mensagem enviada' + (x.d > 0 ? ' + e-mail da Clicksign reenviado' : '') : x.st === 'perdido' ? 'não saiu (fim de semana/feriado ou fora do horário)' : x.st === 'prox' ? 'próximo toque' : 'ainda vai sair');
+    h += '<i class="rg-' + x.st + '" title="' + tt + '"><em>' + lb + '</em><small>D' + x.d + '</small></i>';
+  });
+  h += '</span>';
+  var e = r.e, extra = [];
+  if (r.k === 'parado') extra.push(/assinou/.test(e.parado) ? '✍️ parou: assinou' : '⏹ parou: ' + e.parado);
+  else if (r.k === 'semtel') extra.push('<span style="color:#ff6b6b;">⚠️ sem telefone — o robô não consegue mandar</span>');
+  else if (e.tentando) extra.push('confirmando na Clicksign (' + e.tentando.n + 'ª tentativa)');
+  else if (r.prox) extra.push('próximo: ' + (r.prox.quando.getTime() === _ctrDia0(Date.now()) ? 'hoje' : dm(r.prox.quando)) + ' (D' + r.prox.d + ')'
+    + (/^[06]$/.test(String(r.prox.quando.getDay())) ? ' <span style="color:#ff9a5a;">— cai no fim de semana: o robô não manda</span>' : ''));
+  else extra.push('<span style="color:#ff9a5a;">régua terminou — cobrar à mão</span>');
+  if (e.neutra) extra.push('mensagem neutra ' + e.neutra + '×');
+  h += '<span class="ctr-rg-x">' + extra.join(' · ') + '</span></div>';
+  return h;
+}
+// resumo da régua no alto da aba
+function _ctrReguaResumo(rows) {
+  _ctrReguaCarregar();
+  var ag = rows.filter(function(p) { return _ctrSitu(p).k === 'ag'; });
+  var hoje = _ctrDia0(Date.now()), diasDe = function(p) { return p.date ? Math.round((hoje - _ctrDia0(p.date)) / 86400000) : 0; };
+  var semCtr = rows.filter(function(p) { return _ctrSitu(p).k === 'sem' && diasDe(p) >= 2 && diasDe(p) <= 60; });
+  var emProd = rows.filter(function(p) { return _ctrSitu(p).k === 'prod' && diasDe(p) >= 2 && diasDe(p) <= 60; });
+  var c = { regua: 0, antigo: 0, novo: 0, semtel: 0, fim: 0, fora: 0 }, toques7 = 0, assinou = [], hojeLista = [];
+  if (_ctrRg.d && !_ctrRg.d.semRobo) {
+    ag.forEach(function(p) {
+      var r = _ctrReguaDe(p); if (!r) return;
+      if (r.k === 'regua') { if (r.prox) { c.regua++; if (r.prox.quando.getTime() === hoje && !/^[06]$/.test(String(new Date(hoje).getDay()))) hojeLista.push(p); } else c.fim++; }
+      else if (c[r.k] !== undefined) c[r.k]++;
+    });
+    Object.keys(_ctrRg.d.envelopes).forEach(function(id) {
+      var e = _ctrRg.d.envelopes[id];
+      if (e.ult && Date.now() - e.ult < 7 * 86400000) toques7 += (e.toques || []).filter(function(x) { return Date.now() - (e.desde + x * 86400000) < 7 * 86400000; }).length;
+      if (!e.antigo && /assinou/.test(e.parado || '') && e.paradoEm) assinou.push({ dias: (e.paradoEm - e.desde) / 86400000, toques: (e.toques || []).length });
+    });
+  }
+  var med = assinou.length ? (assinou.reduce(function(a, x) { return a + x.dias; }, 0) / assinou.length) : null;
+  var chip = function(n, txt, cor, tit, onc) {
+    return '<span class="ctr-rg-chip"' + (onc ? ' role="button" tabindex="0" onclick="' + onc + '" style="cursor:pointer;"' : '') + ' title="' + _cxEsc(tit) + '"><b style="color:' + cor + ';">' + n + '</b> ' + txt + '</span>';
+  };
+  var h = '<div class="ctr-rg-res"><b class="ctr-rg-tit">📝 Régua de assinatura</b>';
+  if (!_ctrRg.d) h += '<span class="hint" style="margin:0;">carregando a régua do robô…</span>';
+  else if (_ctrRg.d.semRobo) h += '<span class="hint" style="margin:0;">o robô no ar ainda não mostra a régua</span>';
+  else {
+    if (_ctrRg.d.ligado === false) h += chip('⏸', 'régua DESLIGADA', '#ff6b6b', 'O gestor desligou os lembretes automáticos.');
+    h += chip(c.regua, 'na régua', '#3ddc97', 'Contratos aguardando assinatura que estão recebendo os lembretes D0/D3/D5/D7/D10 no WhatsApp.', "_ctrFiltro='Aguardando assinatura';renderContratos()");
+    if (hojeLista.length) h += chip(hojeLista.length, 'toque' + (hojeLista.length === 1 ? '' : 's') + ' hoje', '#6ea8ff', 'Mensagem prevista para hoje: ' + hojeLista.map(function(p) { return p.nome; }).join(', '));
+    h += chip(toques7, 'mensagens em 7 dias', '#b98aff', 'Lembretes que o robô mandou nos últimos 7 dias.');
+    if (c.novo) h += chip(c.novo, 'entram no próximo dia útil', '#6ea8ff', 'Enviados há pouco: o robô ainda não passou por eles (roda em dia útil, horário comercial).');
+    if (c.antigo) h += chip(c.antigo, 'fora da régua', '#ff9a5a', 'Enviados antes da régua começar (07/12): não recebem mensagem automática. Cobrar à mão.', "_ctrFiltro='Aguardando assinatura';renderContratos()");
+    if (c.fim) h += chip(c.fim, 'régua terminou sem assinar', '#ff6b6b', 'Já receberam todos os toques (até D10) e não assinaram. Hora de ligar.');
+    if (c.semtel) h += chip(c.semtel, 'sem telefone', '#ff6b6b', 'O robô não achou o telefone: o cliente não recebe nada.');
+    if (med !== null) h += chip(med.toFixed(1).replace('.', ',') + ' d', 'até assinar (média)', '#3ddc97', assinou.length + ' contrato(s) assinado(s) dentro da régua; média de ' + (assinou.reduce(function(a, x) { return a + x.toques; }, 0) / assinou.length).toFixed(1).replace('.', ',') + ' mensagem(ns) antes de assinar.');
+  }
+  if (semCtr.length) h += chip(semCtr.length, 'vendas sem contrato há +2 dias', '#ff6b6b', semCtr.map(function(p) { return p.nome + ' (' + diasDe(p) + 'd)'; }).join(', '), "_ctrFiltro='Sem contrato';renderContratos()");
+  if (emProd.length) h += chip(emProd.length, 'em rascunho há +2 dias', '#ffd166', 'Gerados e ainda não enviados: ' + emProd.map(function(p) { return p.nome + ' (venda há ' + diasDe(p) + 'd)'; }).join(', '), "_ctrFiltro='Em produção';renderContratos()");
+  if (_ctrRg.d && _ctrRg.d.ultimaRodada) h += '<span class="hint" style="margin:0 0 0 auto;">robô passou ' + new Date(_ctrRg.d.ultimaRodada).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</span>';
+  return h + '</div>';
+}
 function _ctrFolha(p, i, n) {
   var e = function(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var st = _ctrSitu(p), assEm = (p.extras && (p.extras['Assinado em (Clicksign)'] || '')) || '';
@@ -20896,6 +20997,7 @@ function _ctrFolha(p, i, n) {
     +   '<span class="ctr-pg">1/1</span>'
     + '</div>'
     + '<div class="ctr-acoes">' + _ctrBotoes(p, i) + '</div>'
+    + _ctrReguaLinha(p)
     + '</div>';
 }
 function renderContratos() {
@@ -20927,6 +21029,7 @@ function renderContratos() {
     + '<input class="search-input" id="ctr-busca" placeholder="🔍  Procurar cliente, programa ou closer…" value="' + String(_ctrBusca).replace(/"/g, '&quot;') + '" oninput="clearTimeout(window._ctrBt);var v=this.value;window._ctrBt=setTimeout(function(){_ctrBusca=v;renderContratos();var b=document.getElementById(\'ctr-busca\');if(b){b.focus();b.setSelectionRange(v.length,v.length);}},300);">'
     + '<button class="chart-chip" onclick="conferirAssinaturasAgora(this)" title="Pergunta à Clicksign AGORA em que pé está cada contrato pendente, sem esperar a rodada automática">🔄 Conferir assinaturas agora</button>'
     + '<span class="hint" id="ctr-ultima" style="align-self:center;"></span></div></div>';
+  h += _ctrReguaResumo(rows);
   // ⏳ / 🔴 alerta (13/12/2026): o que vai vencer nos próximos 7 dias e o que já foi cancelado e precisa ir de novo
   var venc = rows.filter(function(p) { if (_ctrSitu(p).k !== 'ag') return false; var pz = _ctrPrazo(p); return pz && pz.dias <= 7; })
     .sort(function(a, b) { return _ctrPrazo(a).dias - _ctrPrazo(b).dias; });
@@ -32972,6 +33075,20 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .ctr-sem .ctr-carimbo { color:#7b7f88; } .ctr-cancel .ctr-carimbo { color:#c0392b; } .ctr-outro .ctr-carimbo { color:#c2621d; font-size:6cqw; }
 .ctr-sem .ctr-papel { background:#f3f2ee; } .ctr-sem .ctr-linhas i { background:#ebe8e0; }
 .ctr-acoes { display:flex; gap:6px; flex-wrap:wrap; }
+.ctr-rg { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.66rem; color:var(--text2); padding:6px 8px; border-radius:10px; background:rgba(255,255,255,.035); border:1px solid var(--border); }
+.ctr-rg > b { font-weight:800; color:var(--text-2); }
+.ctr-rg-pts { display:flex; gap:4px; }
+.ctr-rg-pts i { font-style:normal; display:flex; flex-direction:column; align-items:center; gap:1px; }
+.ctr-rg-pts em { width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:.6rem; font-weight:900; border:1.5px solid rgba(255,255,255,.2); color:transparent; }
+.ctr-rg-pts small { font-size:.55rem; opacity:.75; }
+.ctr-rg-pts .rg-ok em { background:#3ddc97; border-color:#3ddc97; color:#0b0d12; }
+.ctr-rg-pts .rg-perdido em { border-style:dashed; color:#8b8fa3; }
+.ctr-rg-pts .rg-prox em { border-color:#6ea8ff; color:#6ea8ff; box-shadow:0 0 0 3px rgba(110,168,255,.18); }
+.ctr-rg-x { flex:1 1 100%; }
+.ctr-rg-res { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 2px; padding:10px 14px; border-radius:14px; border:1px solid var(--border); background:rgba(255,255,255,.03); font-size:.76rem; }
+.ctr-rg-tit { margin-right:4px; }
+.ctr-rg-chip { padding:4px 10px; border-radius:99px; background:rgba(255,255,255,.05); border:1px solid var(--border); white-space:nowrap; }
+.ctr-rg-chip b { font-weight:900; }
 .ctr-acoes .btn { padding:6px 10px !important; font-size:.66rem !important; }
 @media (max-width:900px) { .ctr-tiles { grid-template-columns:repeat(4, minmax(0,1fr)); } }
 @media (max-width:560px) {
