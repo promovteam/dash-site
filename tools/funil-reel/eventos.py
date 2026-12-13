@@ -486,4 +486,7 @@ def montar(F, senha):
     print('  MCP com dados de outras fontes: %d com @ (%d com foto), %d com formulário, %d com nota, %d com investimento, %d no Lead Center, %d com reunião na aba Vendas' % (nE['u'], nE['foto'], nE['form'], nE['no'], nE['inv'], nE['lc'], nE['rv']))
     for x in eds[:6]: print('  %s: inscritos %d · presença %s · aplicaram %d (%d pagas) · marcada %d · com resultado %d · compareceu %d · entrou %d' % (x['r'], x['c']['pag'], x['pd'], x['c']['apl'], x['c']['apg'], x['c']['marc'], x['c']['real'], x['c']['apar'], x['c']['vend']))
     return {'pessoas': len(out), 'eds': len(eds), 'vend': sum(p['e'][6] for p in out), 'pres': sum(1 for x in eds if x['tipo'] == 'p'), 'onl': sum(1 for x in eds if x['tipo'] == 'o'), 'mcp': len(mcp),
-            'mcpr': sum(1 for m in mcp if m.get('rr')), 'mcpa': sum(1 for m in mcp if (m.get('rr') or {}).get('a')), 'mcpv': sum(1 for m in mcp if (m.get('rr') or {}).get('v'))}   # 11/12/2026: cartão do MCP no hub
+            'mcpr': sum(1 for m in mcp if m.get('rr')), 'mcpa': sum(1 for m in mcp if (m.get('rr') or {}).get('a')), 'mcpv': sum(1 for m in mcp if (m.get('rr') or {}).get('v')),   # 11/12/2026: cartão do MCP no hub
+            # 📅 12/12/2026 (gestor: "coloque no mês também"): as edições do mês atual (Workshop e ILD de dezembro) no cartão da entrada
+            'hm': (lambda me: {'m': hoje.strftime('%Y-%m'), 'eds': len(me), 'ins': sum(x['c'].get('pag', 0) for x in me), 'apl': sum(x['c'].get('apl', 0) for x in me), 'vend': sum(x['c'].get('vend', 0) for x in me)})(
+                [x for x in eds if x['k'].split(':', 1)[-1].startswith(MESES[hoje.month - 1] + '/' + str(hoje.year)[2:])])}
