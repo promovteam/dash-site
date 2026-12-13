@@ -382,3 +382,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Entrada**: Social selling e Comentários mostram o mês atual (resumo_p['hm'] em mes.py), como os outros cartões.
 - **Resultado do mês (disposição)**: em cima faturado + meta com checkpoints (esq.) e de onde veio (dir.); embaixo os 7 números numa fileira só (celular: 4 colunas, metas 2×2).
 - **Todos os leads (filas)**: dois grupos (Leads do período / Para agir), número grande com ícone, nome com % do total e explicação curta; cores por tipo. Gráfico da evolução na largura visível da tabela.
+- **Evolução**: botão Números | % (card_lead.js evoPctO): em %, quantos seguiram da etapa anterior, 'x de y' e ↑/↓ em p.p.; gráfico em %; a escolha fica guardada no aparelho.
