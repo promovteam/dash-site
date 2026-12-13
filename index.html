@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-13-2100';
+var VERSAO_DASH = '2026-12-13-2130';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -21129,6 +21129,11 @@ function _ctrRenderQuadro(rows, acoes) {
   h += _ctrKpis(s, fila.length);
   var cols = [['sem', '🧾', 'Sem contrato', '#8b8fa3'], ['prod', '✏️', 'Rascunho', '#ffd166'], ['ag', '📨', 'Aguardando assinatura', '#6ea8ff'], ['ok', '✍️', 'Assinado', '#3ddc97'], ['cancel', '⛔', 'Cancelado', '#ff6b6b']];
   var hoje = _ctrDia0(Date.now());
+  // 📱 no celular: uma coluna por vez, escolhida nos botões de etapa (abre na primeira que tem pendência)
+  var alDe = function(k) { return rows.filter(function(p) { var x = _ctrSitu(p).k; return (k === 'ok' ? (x === 'ok' || x === 'outro') : x === k) && acoes.get(p); }).length; };
+  var totDe = function(k) { return rows.filter(function(p) { var x = _ctrSitu(p).k; return k === 'ok' ? (x === 'ok' || x === 'outro') : x === k; }).length; };
+  if (!window._ctrCol) { window._ctrCol = 'ag'; cols.some(function(c) { if (alDe(c[0])) { window._ctrCol = c[0]; return true; } return false; }); }
+  h += '<div class="kq-colsel">' + cols.map(function(c) { var a = alDe(c[0]); return '<button class="' + (window._ctrCol === c[0] ? 'on' : '') + '" style="--c:' + c[3] + '" onclick="window._ctrCol=\'' + c[0] + '\';renderContratos()"><span>' + c[1] + '</span><b>' + totDe(c[0]) + '</b><small>' + c[2].replace('Aguardando assinatura', 'Aguardando') + '</small>' + (a ? '<em>' + a + '</em>' : '') + '</button>'; }).join('') + '</div>';
   h += '<div class="kq-quadro">';
   cols.forEach(function(c) {
     var L = rows.filter(function(p) { var k = _ctrSitu(p).k; return c[0] === 'ok' ? (k === 'ok' || k === 'outro') : k === c[0]; });
@@ -21137,7 +21142,7 @@ function _ctrRenderQuadro(rows, acoes) {
     if (c[0] === 'sem') { var L2 = L.filter(function(p) { return _ctrDiasVenda(p) <= 60; }); if (L2.length < L.length) nota = 'vendas dos últimos 60 dias'; L = L2; }
     L.sort(function(a, b) { var x = acoes.get(a), y = acoes.get(b); if (!!x !== !!y) return x ? -1 : 1; if (x && y && x.o !== y.o) return x.o - y.o; return c[0] === 'ok' ? ((_ctrAssEm(b) || b.date || 0) - (_ctrAssEm(a) || a.date || 0)) : (b.date || 0) - (a.date || 0); });
     var nAl = L.filter(function(p) { return acoes.get(p); }).length, MAX = 40;
-    h += '<div class="kq-col" style="--c:' + c[3] + '"><div class="kq-ch"><span>' + c[1] + ' ' + c[2] + '</span><b>' + total + '</b></div>'
+    h += '<div class="kq-col' + (window._ctrCol === c[0] ? ' kq-col-on' : '') + '" style="--c:' + c[3] + '"><div class="kq-ch"><span>' + c[1] + ' ' + c[2] + '</span><b>' + total + '</b></div>'
       + (nAl ? '<div class="kq-cn" style="color:#ff9a5a">⚠️ ' + nAl + (nAl === 1 ? ' precisa' : ' precisam') + ' de você</div>' : nota ? '<div class="kq-cn">' + nota + '</div>' : '')
       + '<div class="kq-cs">' + (L.length ? L.slice(0, MAX).map(function(p) { return _ctrCartao(p, acoes.get(p)); }).join('') : '<div class="kq-vazio">nada aqui</div>')
       + (L.length > MAX || total > L.length ? '<button class="kq-mais" onclick="_ctrFiltro=\'' + ({ sem: 'Sem contrato', prod: 'Em produção', ag: 'Aguardando assinatura', ok: 'Concluído', cancel: 'Cancelado' })[c[0]] + '\';_ctrVer(\'folhas\')">ver todos os ' + total + ' em Folhas →</button>' : '')
@@ -33323,7 +33328,39 @@ function rlPlanoObjPessoa(MM, tipo, k, Q) {
 .kq-grade { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
 .kq-oks { display:flex; flex-wrap:wrap; gap:8px; } .kq-oks span { font-size:.76rem; padding:7px 12px; border-radius:11px; background:rgba(61,220,151,.08); border:1px solid rgba(61,220,151,.3); }
 @media (max-width:900px) { .kq-hero { grid-template-columns:1fr; } .kq-quadro { grid-template-columns:repeat(5, 250px); } .kq-ir { margin-left:0; } }
-@media (max-width:560px) { .kq-vi { padding:7px 10px; font-size:.74rem; } .kq-quadro { grid-template-columns:repeat(5, 82vw); scroll-snap-type:x mandatory; } .kq-col { scroll-snap-align:start; } }
+.kq-colsel { display:none; }
+.kq-busca.search-input { margin:0; }
+@media (max-width:560px) {
+  .kq { padding-bottom:96px; }
+  .kq-topo { gap:8px; }
+  .kq-vis { display:grid; grid-template-columns:repeat(3, 1fr); width:100%; }
+  .kq-vi { justify-content:center; padding:10px 4px; font-size:.78rem; min-height:42px; }
+  .kq-busca.search-input { flex:1 1 100%; width:100%; min-width:0; padding:12px 14px; font-size:16px; }
+  .kq-topo .chart-chip { flex:1; justify-content:center; min-height:40px; }
+  .kq-topo #ctr-ultima { flex:1 1 100%; font-size:.68rem; }
+  .kq-hoje { flex-direction:column; align-items:stretch; gap:10px; padding:14px; }
+  .kq-hoje, .kq-hoje > * { min-width:0; max-width:100%; } .kq-chs { flex:none; max-width:calc(100% + 28px); }
+  .kq-chs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -14px; padding:0 14px; } .kq-chs::-webkit-scrollbar { display:none; }
+  .kq-chs span { flex:none; white-space:nowrap; }
+  .kq-ir { margin:0; text-align:center; padding:10px; border-radius:12px; background:rgba(246,163,80,.18); border:1px solid rgba(246,163,80,.45); }
+  .kq-ks { display:flex; overflow-x:auto; scrollbar-width:none; gap:8px; margin:0 -14px 12px; padding:0 14px; } .kq-ks::-webkit-scrollbar { display:none; }
+  .kq-k { flex:none; min-width:112px; padding:9px 11px; } .kq-k b { font-size:1.1rem; }
+  .kq-colsel { display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; margin-bottom:10px; position:sticky; top:0; z-index:5; padding:6px 0; background:var(--bg, #0c0e12); }
+  .kq-colsel button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; padding:8px 2px 7px; border-radius:12px; border:1px solid var(--border); background:rgba(255,255,255,.03); color:var(--text2); font:inherit; cursor:pointer; }
+  .kq-colsel button span { font-size:1rem; line-height:1; } .kq-colsel button b { font-size:.95rem; font-weight:900; color:var(--text); }
+  .kq-colsel button small { font-size:.56rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .kq-colsel button.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); color:var(--text); box-shadow:inset 0 -3px 0 var(--c); }
+  .kq-colsel button em { position:absolute; top:-5px; right:-3px; font-style:normal; font-size:.6rem; font-weight:900; background:#ff6b6b; color:#fff; border-radius:99px; padding:1px 6px; }
+  .kq-quadro { display:block; overflow:visible; }
+  .kq-col { display:none; } .kq-col.kq-col-on { display:block; }
+  .kq-cs { max-height:none; overflow:visible; }
+  .kq-c { padding:12px; } .kq-nm { font-size:.9rem; } .kq-hd small { font-size:.7rem; }
+  .kq-bt { min-height:42px; font-size:.8rem; display:flex; align-items:center; justify-content:center; } .kq-bt2 { min-width:44px; }
+  .kq-hero .kq-ks { margin:0 -14px; }
+  .kq-bv { padding:16px; } .kq-bv h2 { font-size:1.3rem; }
+  .kq-fila, .kq-grade { grid-template-columns:1fr; }
+  .kq-sec { margin:18px 0 8px; }
+}
 .rg3 { margin:14px 0 4px; padding:14px 16px; border-radius:18px; border:1px solid var(--border); background:radial-gradient(120% 140% at 0% 0%, rgba(110,168,255,.08), transparent 55%), rgba(255,255,255,.025); }
 .rg3-cab { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; }
 .rg3-cab b { font-size:.95rem; font-weight:900; } .rg3-cab small { display:block; font-size:.68rem; color:var(--text2); margin-top:2px; max-width:620px; }
