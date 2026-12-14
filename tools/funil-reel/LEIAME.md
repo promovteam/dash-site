@@ -415,3 +415,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - 14/12/2026: presença do workshop no caminho do lead vem da Central (pr) quando a planilha não tem (canal.eventos_por_tel), igual ao painel Eventos.
 - 14/12/2026: caminho do lead detalha o workshop pela Central (ev[6]): ingresso (valor/status), pesquisa (nota, momento, renda, objetivo) no passo Participou, novo passo 🩺 diagnóstico, aplicação (horário, quanto pode investir, situação, motivo).
 - 14/12/2026: fotos da Sarah e da Wesllene trocadas (estavam invertidas). Player da gravação: carregando visível, Esc fecha, fundo não rola, tela cheia no celular, anotações ao lado do vídeo no computador. Caminho do lead: botão ▶ da gravação na reunião.
+- 14/12/2026: caminho do lead mostra a capa do post (cdPost) em cada comentário (até 6); tocar abre o post.
