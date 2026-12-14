@@ -638,7 +638,7 @@ const FBV=D.mt||null;
 function fbMeses(){return S.ms.length?S.ms.slice():MS.map(x=>x[0])}
 function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
   if(!FBV||M.canal==='bio'){el.innerHTML='';return}
-  const ms=fbMeses(),per=MTA.meses(ms)||'todo o período',z=MTA.soma(FBV,ms,FBV.f);
+  const ms=fbMeses(),per=MTA.meses(ms)||'todo o período';let z=MTA.soma(FBV,ms,FBV.f);
   if(!z.com){el.innerHTML=MTA.quieto('sem dados do Facebook'+(ms.length?' em '+MTA.E(per):'')+(FBV.bloq?' (os dados do Facebook não vieram nesta atualização; a próxima tenta de novo)':''));return}
   // um anúncio aberto: o gasto é o dele (somado nos meses escolhidos)
   if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&(!S.ms.length||S.ms.includes(x.mes))).map(x=>x.mt));
@@ -657,23 +657,35 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
     // lucro, CPA, ROAS, faturamento, investimento, vendas, ticket, pedidos da Guru e os criativos que mais vendem (a Guru traz o anúncio; a Eduzz não)
     const ks=(S.ms.length?S.ms:Object.keys(M.scp||{})).filter(m=>(M.scp||{})[m]),T={n:0,b:0,l:0,e:0,g:0,st:{},ad:{}};
     ks.forEach(m=>{const x=M.scp[m];T.n+=x[0];T.b+=x[1];T.e+=x[2];T.g+=x[3];T.l+=x[5]||x[1];Object.entries(x[6]||{}).forEach(([k,v])=>T.st[k]=(T.st[k]||0)+v);Object.entries(x[4]||{}).forEach(([k,v])=>{const a=T.ad[k]||(T.ad[k]=[0,0]);a[0]+=v[0];a[1]+=v[1]})});
+    // 🎬 14/12/2026: o investimento e o checkout vêm da aba "00 - FB" da planilha do funil (a mesma fonte do VSL Intelligence), o vídeo da VTurb (M.vsl)
+    const V=M.vsl||null,vm=[0,0,0,0,0,0],vt=[0,0,0,0,0];if(V){ks.forEach(m=>{(V.m[m]||[]).forEach((x,i)=>vm[i]+=+x||0);(V.vt[m]||[]).forEach((x,i)=>vt[i]+=+x||0)})}
+    if(V&&vm[0]){z=Object.assign({},z,{g:vm[0],i:vm[1],c:vm[2]})}
     const nC=T.n||c.ini,rec=T.n?T.b:nC*289,liq=T.n?T.l:rec,luc=liq-z.g,ret=z.g?(rec+c.fat)/z.g:0;
+    const G0v=V&&vm[0]?vm[0]:G0;
     if(!z.g&&!z.i&&!T.n){el.innerHTML=MTA.quieto('sem campanha do MCP encontrada no Facebook em '+MTA.E(per));return}
     const st=T.st,pd=(st.approved||0)+(st.waiting_payment||0)+(st.canceled||0)+(st.refunded||0);
-    const msG=ks.filter(m=>M.scp[m][3]),cri=Object.entries(T.ad).map(([n,v])=>{let g=0;try{const gg=ADU.gasto(n,msG);g=gg?gg[0]:0}catch(e){}return {n,v:v[0],r:v[1],g,roas:g?v[1]/g:0}}).filter(x=>x.v);
+    const msG=ks.filter(m=>M.scp[m][3]),adV=(n,campo)=>{if(!V)return 0;const A=V.ad[n]||V.ad[Object.keys(V.ad).find(k=>k.toLowerCase()===String(n).toLowerCase())]||{};return msG.reduce((t,m)=>t+((A[m]||[])[campo]||0),0)},
+      cri=Object.entries(T.ad).map(([n,v])=>{const g=adV(n,0),ck=adV(n,1);return {n,v:v[0],r:v[1],g,ck,roas:g?v[1]/g:0}}).filter(x=>x.v),
+      cck=V?Object.keys(V.ad).map(n=>({n,g:adV(n,0),ck:adV(n,1),v:(T.ad[n]||[0])[0],r:(T.ad[n]||[0,0])[1]})).filter(x=>x.ck>=3&&x.g>0).map(x=>Object.assign(x,{roas:x.g?x.r/x.g:0})).sort((a,b)=>a.g/a.ck-b.g/b.ck)[0]:null;
     const mv=[...cri].sort((a,b)=>b.v-a.v)[0],mr=[...cri].filter(x=>x.g>=1).sort((a,b)=>b.roas-a.roas)[0];
-    const cc=(t,x,big)=>x?`<div class="fb-kpi"><span>${t}</span><b>${MTA.E(x.n)}</b><small>${big}${x.g?' · investido '+MTA.RS(x.g)+' · CPA '+MTA.RS(x.g/x.v)+' · ROAS '+MTA.X(x.roas)+' · lucro '+MTA.RS(x.r-x.g):' · sem gasto no Facebook no período'}</small></div>`:'';
-    el.innerHTML=MTA.bloco({tit:'🎬 Resultado do SCP/MCP · '+MTA.E(per),sub:'vendas da Eduzz e da Guru (como o VSL Intelligence do dash) e o gasto das campanhas MCP/SCP na Meta',avisos:av,
-      kv:MTA.kpi('Lucratividade',G0?MTA.RS(luc):'—',G0&&liq?'margem '+Math.round(luc/liq*100)+'% · receita líquida '+MTA.RS(liq)+' − investido '+MTA.RS(z.g):'receita líquida − investido',G0&&luc>0?'bom':'')
-        +MTA.kpi('CPA',G0&&nC?MTA.RS(z.g/nC):'—','investido ÷ vendas','')+MTA.kpi('ROAS',G0&&z.g?MTA.X(rec/z.g):'—','faturamento ÷ investido · ref.: 2x ou mais',G0&&z.g&&rec/z.g>=2?'bom':'')
+    const cc=(t,x,big)=>x?`<div class="fb-kpi"><span>${t}</span><b>${MTA.E(x.n)}</b><small>${big}${x.g?' · investido '+MTA.RS(x.g)+(x.v?' · CPA '+MTA.RS(x.g/x.v)+' · ROAS '+MTA.X(x.roas):'')+' · lucro '+MTA.RS(x.r-x.g)+(x.ck?' · '+MTA.N(x.ck)+' checkouts ('+MTA.RS(x.g/x.ck)+' cada)':''):' · sem gasto no Facebook no período'}</small></div>`:'';
+    const sec=(t,h)=>h?`<h4 style="margin:14px 0 6px;font-size:14px;color:var(--text2)">${t}</h4><div class="fb-kpis" style="--n:4">${h}</div>`:'';
+    const ckH=vm[4]?MTA.kpi('Chegaram ao checkout',MTA.N(vm[4]),'inícios de checkout na Meta','')+MTA.kpi('Custo por checkout',MTA.RS(z.g/vm[4]),'investido ÷ checkouts · ref.: R$ 29,70 a R$ 59,40','')+MTA.kpi('Conversão do checkout',Math.round(nC/vm[4]*100)+'%','vendas ÷ checkouts · meta: 30%',nC/vm[4]>=.3?'bom':'')+MTA.kpi('Visitas à página',MTA.N(vm[3]),vm[3]?MTA.RS(z.g/vm[3])+' cada · '+Math.round(vm[4]/vm[3]*100)+'% foram ao checkout':'','') :'';
+    const vtH=vt[1]?MTA.kpi('Plays do vídeo',MTA.N(vt[1]),vt[0]?Math.round(vt[1]/vt[0]*100)+'% de quem carregou deu play':'','')+MTA.kpi('Chegaram ao pitch',MTA.N(vt[2]),Math.round(vt[2]/vt[1]*100)+'% de quem deu play','')+MTA.kpi('Cliques no botão',MTA.N(vt[3]),Math.round(vt[3]/vt[1]*100)+'% de quem deu play','')+MTA.kpi('Venda por play',(nC/vt[1]*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%','vendas ÷ plays',''):'';
+    const crH=(mv?cc('🏆 Mais vendas',mv,MTA.N(mv.v)+' venda'+(mv.v>1?'s':'')):'')+(mr&&mr!==mv?cc('💎 Melhor ROAS',mr,MTA.X(mr.roas)+' · '+MTA.N(mr.v)+' venda'+(mr.v>1?'s':'')):'')+(cck&&!(mv&&mv.n===cck.n)?cc('🛒 Checkout mais barato',cck,MTA.RS(cck.g/cck.ck)+' por checkout'):'');
+    const intH=V&&V.int&&V.int.length?`<h4 style="margin:14px 0 6px;font-size:14px;color:var(--text2)">🔌 Integrações · de onde vem cada número</h4><ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">${V.int.map(([n,e,t])=>`<li style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)"><span aria-hidden="true">${e==='ok'?'🟢':'🔴'}</span><span><b>${MTA.E(n)}</b> <small style="color:var(--text2)">${e==='ok'?'conectada':'sem resposta agora'} · ${MTA.E(t)}</small></span></li>`).join('')}</ul>`:'';
+    el.innerHTML=MTA.bloco({tit:'🎬 Resultado do SCP/MCP · '+MTA.E(per),sub:'as mesmas fontes do VSL Intelligence do dash: Meta (planilha do funil), Guru, Eduzz e VTurb',avisos:av,
+      kv:MTA.kpi('Lucratividade',G0v?MTA.RS(luc):'—',G0v&&liq?'margem '+Math.round(luc/liq*100)+'% · receita líquida '+MTA.RS(liq)+' − investido '+MTA.RS(z.g):'receita líquida − investido',G0v&&luc>0?'bom':'')
+        +MTA.kpi('CPA',G0v&&nC?MTA.RS(z.g/nC):'—','investido ÷ vendas','')+MTA.kpi('ROAS',G0v&&z.g?MTA.X(rec/z.g):'—','faturamento ÷ investido · ref.: 2x ou mais',G0v&&z.g&&rec/z.g>=2?'bom':'')
         +MTA.kpi('Faturamento bruto',MTA.RS(rec),T.n?'Eduzz '+MTA.N(T.e)+' + Guru '+MTA.N(T.g)+' vendas':'compras × R$ 289 (sem dados da Eduzz/Guru)','')
         +MTA.kpi('Investimento',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'campanhas MCP/SCP na Meta','inv')
         +MTA.kpi('Vendas',MTA.N(nC),T.n?'pagas a partir de R$ 100':'compradores no painel','vd')+MTA.kpi('Ticket médio',nC?MTA.RS(rec/nC):'—','faturamento ÷ vendas · ref.: acima de R$ 400 com upsells','')
         +(pd?MTA.kpi('Pedidos na Guru',MTA.N(pd),[st.approved?MTA.N(st.approved)+' aprovados':'',st.waiting_payment?MTA.N(st.waiting_payment)+' Pix esperando':'',st.canceled?MTA.N(st.canceled)+' cancelados':'',st.refunded?MTA.N(st.refunded)+' reembolsados':''].filter(Boolean).join(' · '),''):'')
         +MTA.kpi('Viraram clientes',MTA.N(c.vend)+(c.fat?' · '+MTA.RS(c.fat):''),'mentoria vendida a quem comprou o MCP (só quem tem contato no painel)','vd')
-        +MTA.kpi('Retorno total',G0?MTA.X(ret):'—','(SCP + mentoria) ÷ investido',G0&&ret>=1?'bom':'')
+        +MTA.kpi('Retorno total',G0v?MTA.X(ret):'—','(SCP + mentoria) ÷ investido',G0v&&ret>=1?'bom':'')
         ,
       km:MTA.kpisMeta(z,[['Custo por venda',nC,'investido ÷ vendas do SCP']],!!fbZ()),
+      extra:sec('🛒 Checkout',ckH)+sec('▶️ Vídeo (VTurb)',vtH)+(crH?sec('🎬 Criativos · vendas da Guru (desde 07/12) contra o gasto do anúncio nos mesmos meses',crH):'')+intH,
       passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Compraram o MCP','compra no período',nC],['marc','Tiveram reunião','reuniões da compra em diante, por qualquer funil',c.marc],['real','Com resultado','o dia chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Viraram cliente','mentoria vendida · status Vendido',c.vend]],G0),
       nota:'Vendas e faturamento: Eduzz (até 07/12, planilha do funil) + Guru (desde 07/12, pelo robô, sem dados do comprador). Lucro usa a receita líquida da Guru (já sem as taxas); a Eduzz entra pelo preço. “Viraram clientes” = só quem a Central registrou com telefone.'});return}
   // 📣 Anúncios (chave Tráfego pago)

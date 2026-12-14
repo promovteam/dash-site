@@ -682,6 +682,7 @@ def montar_mcp(F, mes, n, senha):
                   'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
          'grupos': grupos, 'pessoas': out}
     D['meta']['scp'] = scp_vendas()   # 🛒 14/12/2026: compras do SCP/MCP como no dash (Eduzz + Guru)
+    D['meta']['vsl'] = vsl_dados()   # 🎬 14/12/2026: Meta (aba 00 - FB), VTurb e o estado de cada integração
     D['_axn'] = sorted({n for v in D['meta']['scp'].values() for n in (v[4] or {})})   # os anúncios das vendas da Guru entram na tabela (capa e gasto de cada criativo)
     meta_dados(D, [m for m in ms if m], 'mcp')   # 💸 12/12/2026: gasto das campanhas do MCP/SCP na Meta
     D['_axf'] = [('mcp',), [m for m in ms if m]]   # 📣 12/12/2026: os anúncios do MCP/SCP na Meta entram na tabela (lista "Anúncios" do MCP)
@@ -712,7 +713,7 @@ def scp_vendas():
     Volta {mes: [compras, receita bruta, compras Eduzz, compras Guru, {anúncio da Guru: [compras, receita líquida]}, receita líquida, {status do pedido na Guru: n}]}."""
     if 'm' in _SCP: return _SCP['m']
     import json, urllib.parse, urllib.request
-    out = {}
+    out = {}; INT = []; _SCP['int'] = INT
     def soma(m, n, v, ori, ad='', liq=None, st=None):
         o = out.setdefault(m, [0, 0.0, 0, 0, {}, 0.0, {}]); o[0] += n; o[1] = round(o[1] + v, 2); o[2 if ori == 'e' else 3] += n
         o[5] = round(o[5] + (v if liq is None else liq), 2)
@@ -721,28 +722,82 @@ def scp_vendas():
     try:
         idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
         plan = re.search(r"VI_PLAN\s*=\s*'([^']+)'", idx)[1]; aba = re.search(r"VI_ABA_VENDAS\s*=\s*'?([0-9]+)", idx)[1]
-        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E'))
+        url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': '2026-10-01', 'atualizar': False}))
+        gj = json.loads(urllib.request.urlopen(q, timeout=120).read().decode('utf-8'))
+        if not gj.get('success'): gj = {}
+    except Exception as e: gj = {}; print('aviso: vendas do SCP na Guru (%s)' % e)
+    INT.append(['Guru · Mercado Pago', 'ok' if gj else 'no', 'pelo robô (leitura scpVendasGuru): data, anúncio, valor bruto e líquido, status e forma de pagamento; nenhum dado do comprador' if gj else 'o robô não respondeu nesta atualização'])
+    try:
+        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E,C'))
         t = urllib.request.urlopen(u, timeout=90).read().decode('utf-8')
-        j = json.loads(t[t.find('{'):t.rfind('}') + 1])
+        j = json.loads(t[t.find('{'):t.rfind('}') + 1]); ne = nc = 0; de = ate = ''
         for r in j['table']['rows']:
             c = [(x or {}) for x in r['c']]
             try: pr = float(c[0].get('v'))
             except Exception: continue
-            md = re.search(r'Date\((\d+),(\d+)', str(c[1].get('v')))
+            md = re.search(r'Date\((\d+),(\d+),(\d+)', str(c[1].get('v')))
             if not md or str(c[2].get('v') or '').lower() != 'paid': continue
-            soma('%s-%02d' % (md[1], int(md[2]) + 1), 1 if pr >= 100 else 0, pr, 'e')
-    except Exception as e: print('aviso: vendas do SCP na Eduzz (%s)' % e)
+            if gj and not re.search(r'mcp', str(c[3].get('v') or ''), re.I): nc += 1; continue   # 14/12/2026: a planilha também recebe cópias das vendas da Guru (sem "MCP" no nome): com a Guru ao vivo ficam fora, como no dash
+            dd = '%s-%02d-%02d' % (md[1], int(md[2]) + 1, int(md[3])); de = min(de or dd, dd); ate = max(ate, dd); ne += 1
+            soma(dd[:7], 1 if pr >= 100 else 0, pr, 'e')
+        INT.append(['Eduzz (base antiga)', 'ok', 'planilha do funil, aba "02 - Vendas perpetuo": %d vendas de %s a %s (só preço, data, produto e status)%s' % (ne, de[8:] + '/' + de[5:7] if de else '—', ate[8:] + '/' + ate[5:7] if ate else '—', ('; %d cópias das vendas da Guru ficam fora' % nc) if nc else '')])
+    except Exception as e: INT.append(['Eduzz (base antiga)', 'no', 'não deu para ler a planilha agora']); print('aviso: vendas do SCP na Eduzz (%s)' % e)
     try:
-        url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
-        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': '2026-10-01', 'atualizar': False}))
-        j = json.loads(urllib.request.urlopen(q, timeout=120).read().decode('utf-8'))
-        for x in (j.get('linhas') or []) if j.get('success') else []:
+        for x in gj.get('linhas') or []:
             if len(x) < 6: continue
             if x[5] != 'approved': out.setdefault(str(x[0])[:7], [0, 0.0, 0, 0, {}, 0.0, {}])[6][x[5]] = out[str(x[0])[:7]][6].get(x[5], 0) + 1; continue
             v = float(x[3] or 0); soma(str(x[0])[:7], 1 if v >= 100 else 0, v, 'g', str(x[2] or '').strip(), float(x[4] or 0), 'approved')
     except Exception as e: print('aviso: vendas do SCP na Guru (%s)' % e)
     _SCP['m'] = out
     return out
+
+
+def vsl_dados():
+    """🎬 14/12/2026 (gestor: "todas as integrações do VSL Intelligence para o painel"): as fontes do VSL Intelligence do dash, para o painel MCP.
+    Meta Ads = planilha do funil, aba "00 - FB" (dia a dia e por anúncio: gasto, cliques no link, visitas, impressões, compras e inícios de checkout);
+    VTurb = robô, leitura vslVturb (só números somados dos players do SCP/MCP; não diz quem assistiu). Volta
+    {'m': {mes: [gasto, impressões, cliques, visitas, checkouts, compras da Meta]}, 'ad': {anúncio: {mes: [gasto, checkouts, impressões, cliques]}},
+     'vt': {mes: [carregou, play, pitch, clique, fim]}, 'vp': [[player, carregou, play, pitch, clique]], 'int': [[fonte, ok|no, texto]]}"""
+    if 'v' in _SCP: return _SCP['v']
+    import json, urllib.parse, urllib.request
+    scp_vendas(); INT = list(_SCP.get('int') or []); M, AD, VT, VP = {}, {}, {}, {}
+    idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
+    try:
+        plan = re.search(r"VI_PLAN\s*=\s*'([^']+)'", idx)[1]; aba = re.search(r"VI_ABA_META\s*=\s*'?([0-9]+)", idx)[1]
+        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E,F,G,H,N,O'))
+        t = urllib.request.urlopen(u, timeout=90).read().decode('utf-8'); j = json.loads(t[t.find('{'):t.rfind('}') + 1]); ate = ''
+        n = lambda c: float(c.get('v') or 0) if isinstance(c.get('v'), (int, float)) else 0.0
+        for r in j['table']['rows']:
+            c = [(x or {}) for x in r['c']]
+            md = re.search(r'Date\((\d+),(\d+),(\d+)', str(c[0].get('v')))
+            if not md: continue
+            m = '%s-%02d' % (md[1], int(md[2]) + 1); ate = max(ate, '%s-%02d' % (m, int(md[3])))
+            g, cl, lp, im, cv, ck = n(c[2]), n(c[3]), n(c[4]), n(c[5]), n(c[6]), n(c[7])
+            o = M.setdefault(m, [0.0, 0, 0, 0, 0, 0])
+            for i, v in enumerate((g, im, cl, lp, ck, cv)): o[i] = round(o[i] + v, 2)
+            ad = str(c[1].get('v') or '').strip()
+            if ad: a = AD.setdefault(ad, {}).setdefault(m, [0.0, 0, 0, 0]); a[0] = round(a[0] + g, 2); a[1] += ck; a[2] += im; a[3] += cl
+        INT.insert(0, ['Meta Ads', 'ok', 'planilha do funil, aba "00 - FB", dia a dia e por anúncio: investimento, impressões, cliques no link, visitas à página, inícios de checkout e compras. Dados até %s' % (ate[8:] + '/' + ate[5:7] if ate else '—')])
+    except Exception as e: INT.insert(0, ['Meta Ads', 'no', 'não deu para ler a aba "00 - FB" agora']); print('aviso: Meta do VSL (%s)' % e)
+    try:
+        url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]; hj = datetime.now(B.BRT).date(); ok = 0
+        for m in sorted(set(M) | set(_SCP['m'])):
+            a0 = m + '-01'; y, mm = int(m[:4]), int(m[5:7]); fim = (datetime(y + (mm == 12), mm % 12 + 1, 1) - timedelta(days=1)).date()
+            if datetime(y, mm, 1).date() > hj: continue
+            q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'vslVturb', 'de': a0, 'ate': min(fim, hj).isoformat(), 're': 'mcp|scp|pedag|lead [1-4] \\+', 'ids': '', 'atualizar': False}))
+            j = json.loads(urllib.request.urlopen(q, timeout=150).read().decode('utf-8'))
+            if not j.get('success'): continue
+            ok += 1; o = VT.setdefault(m, [0, 0, 0, 0, 0])
+            for p in j.get('players') or []:
+                tt = p.get('t') or {}; vs = [int(tt.get(k) or 0) for k in ('carregou', 'play', 'pitch', 'clique', 'fim')]
+                for i in range(5): o[i] += vs[i]
+                v = VP.setdefault(str(p.get('nome') or '')[:60], [0, 0, 0, 0])
+                for i in range(4): v[i] += vs[i]
+        INT.append(['VTurb', 'ok' if ok else 'no', 'pelo robô (leitura vslVturb), players com MCP, SCP ou "LEAD 1 a 4 + CORPO" no nome: carregamentos, plays, pitch e cliques no botão; só números somados (não diz quem assistiu)' if ok else 'o robô não respondeu nesta atualização'])
+    except Exception as e: INT.append(['VTurb', 'no', 'o robô não respondeu nesta atualização']); print('aviso: VTurb (%s)' % e)
+    _SCP['v'] = {'m': M, 'ad': AD, 'vt': VT, 'vp': [[k] + v for k, v in sorted(VP.items(), key=lambda x: -x[1][1]) if v[1]][:12], 'int': INT}
+    return _SCP['v']
 
 
 def por_pessoa(F, out):
