@@ -5,12 +5,12 @@ acompanhar os seus clientes").
 Fonte: planilha "Clientes e produtos (base do dash comercial)" — abas Uso e pagamento (um cliente por linha), Reuniões (Agenda),
 Reuniões (Drive), Clientes e Ofertas: linha do tempo. Só leitura (gviz). A página fica cifrada e, por enquanto, só o Admin abre."""
 import json, os, re, urllib.parse, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 import build as B
 
 PLAN = '1bzoEC5S_SodCjF47-knsz9iCqbcXcnrBRmeNHQLmBd4'
 JORNADA = '1J84EGu0_Khw5TojP-6NnWaSM6n7GWQiqwAncQZFY0gQ'   # planilha Jornada de Sucesso (tem o @ do Instagram)
-ABA = {'entrada': 1583121302, 'zoom': 88897580, 'compras': 334932851, 'uso': 1172112316, 'agenda': 207630882, 'drive': 1082954505, 'clientes': 6386928, 'ofertas': 18941340}
+ABA = {'cadastro': 45554337, 'entrada': 1583121302, 'zoom': 88897580, 'compras': 334932851, 'uso': 1172112316, 'agenda': 207630882, 'drive': 1082954505, 'clientes': 6386928, 'ofertas': 18941340}
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
 
@@ -59,6 +59,12 @@ def num(v):
     except Exception: return None
 
 
+def fam_zoom(t):
+    t = (t or '').lower()
+    if 'workshop' in t: return ''
+    return 'Growth' if 'growth' in t else 'Spark' if 'spark' in t else 'Legado' if 'legado' in t else ''
+
+
 def modelo(prod, dc, MOD):
     """Índice do modelo de contrato pelo produto e pela data da compra (contratos_modelos.json, na ordem do agente)."""
     p = B.norm(prod); m = (dc or '')[:7]
@@ -93,6 +99,8 @@ def montar(senha, F=None):
     # 📄 14/12/2026 (gestor: "a entrega deve ser baseada no contrato do lead; os contratos devem estar no caminho"): os contratos de cada cliente no Drive
     # (pos_contratos.enc: chave → [[tipo, dia, id]], achados pelo nome no título por agente) e os modelos (contratos_modelos.json: o que cada modelo promete)
     CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
+    DOCS = _EV._ler_enc('pos_docs.enc', senha) or {}
+    MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
     for r in DR:
@@ -108,12 +116,14 @@ def montar(senha, F=None):
         x[2] = 1 if str(r.get('Tem gravação') or '').lower().startswith(('s', 'y', 't')) else x[2]
         x[3] = 1 if str(r.get('Tem anotações Gemini') or '').lower().startswith(('s', 'y', 't')) else x[3]
     # 👥 14/12/2026 (gestor: "puxe se ele participou das reuniões do Zoom"): presença nos encontros em grupo (aba Zoom (presença), já ligada ao cliente)
+    SZ = {}   # todos os encontros em grupo que aconteceram (dia, série · encontro) → início
     try:
         for r in tab(ABA['zoom']):
             k = r.get('Chave do cliente na base'); d = iso(r.get('Data'))
             if not k or not d or not str(r.get('Conta como encontro de cliente (Spark, Growth ou Legado)') or '').lower().startswith(('s', 'y', 't')): continue
             tp = 'Encontro em grupo (Zoom)'; nm = ' · '.join(x for x in (str(r.get('Série') or '').strip(), str(r.get('Encontro') or '').strip()) if x)[:80]
             R.setdefault(k, {}).setdefault((tp + nm, d[:10]), [tp, d[:16], 0, 0, 0, '', '', nm])
+            SZ.setdefault((d[:10], nm), d[:16])
     except Exception as e: print('aviso: Zoom no pós-venda (%s)' % e)
     # 📄 14/12/2026 (gestor: "puxe o Instagram e todos os documentos deste lead"): aba Entrada + Boas vindas (contrato, grupo, Drive, boas-vindas,
     # onboarding, estrategista, expiração) ligada pela chave; o @ do Instagram vem da mesma aba na planilha Jornada de Sucesso (pelo nome)
@@ -131,12 +141,21 @@ def montar(senha, F=None):
             if k and h: IG[k] = h
     except Exception as e: print('aviso: Instagram da Jornada (%s)' % e)
     # telefone de cada cliente (aba Compras) → contato (WhatsApp, Lead Center) e as reuniões de venda da aba Vendas (as mesmas da ficha dos outros painéis)
-    TEL = {}
+    TEL, CAN = {}, {}
     try:
         for r in tab(ABA['compras']):
             k = r.get('Chave do cliente'); tel = re.sub(r'\D', '', str(r.get('Telefone') or ''))
             if k and len(tel) >= 8: TEL[k] = tel
+            # 🚫 14/12/2026 (gestor: "se cancelou ou pediu cancelamento deve estar no caminho também"): a compra estornada entra no caminho com o dia
+            if k and str(r.get('Status') or '').lower().startswith('estorn') and iso(r.get('Data')):
+                CAN.setdefault(k, []).append(['Estorno da compra', iso(r.get('Data'))[:16], 0, 0, 0, '', '', ' · '.join(x for x in (str(r.get('Produto') or r.get('Produto (como está na base)') or '').strip()[:60], ('R$ %s' % format(int(num(r.get('Valor')) or 0), ',').replace(',', '.')) if num(r.get('Valor')) else '') if x)])
     except Exception as e: print('aviso: telefones do pós-venda (%s)' % e)
+    try:   # situação no cadastro financeiro (Desistiu, Cancelado, Reembolso…): sem dia na planilha, entra com o dia do 1º pagamento
+        for r in tab(ABA['cadastro']):
+            k = r.get('Chave do cliente na base (telefone primeiro)'); st = str(r.get('Situação') or '').strip()
+            if k and re.search(r'desist|cancel|reemb|bloq', st, re.I):
+                CAN.setdefault(k, []).append(['Cancelamento' if not re.search('bloq', st, re.I) else 'Bloqueado', iso(r.get('Início (1º pagamento)')) or '', 0, 0, 0, '', '', 'no financeiro: %s%s' % (st.capitalize(), ' · ' + str(r.get('Programa')).strip()[:40] if r.get('Programa') else '')])
+    except Exception as e: print('aviso: cadastro financeiro no pós-venda (%s)' % e)
     RU = {}
     if F:
         try:
@@ -172,6 +191,37 @@ def montar(senha, F=None):
         if IG.get(k): o['u'] = IG[k]
         for x in CT.get(k, []):   # os contratos entram no caminho (fase Pós-venda) com o link do arquivo
             o['pos'].append([x[0], x[1], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'contrato'])
+        for x in CAN.get(k, []):
+            y = list(x)
+            if not y[1]: y[1] = o.get('dc') or hj
+            if y[0] in ('Cancelamento', 'Bloqueado') and y[1] < (o.get('dc') or '')[:10]: y[1] = o['dc']; y[7] += ' (sem dia na planilha)'
+            o['pos'].append(y)
+        if en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO':
+            o['pos'].append(['Marcado como inativo', iso(en.get('Data de expiração')) or hj, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
+        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo'))
+        # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
+        # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
+        vi = {x[2] for x in CT.get(k, [])}
+        for x in DOCS.get(k, []):
+            if len(x) < 3 or not x[2] or x[2] in vi: continue
+            vi.add(x[2]); kd = x[3] if len(x) > 3 else 'file'
+            lk = 'https://drive.google.com/drive/folders/%s' % x[2] if kd == 'folder' else 'https://drive.google.com/file/d/%s/view' % x[2]
+            o['pos'].append([x[0] or 'Documento', (x[1] or o.get('dc') or '')[:10], 0, 0, 0, lk, '', 'doc:' + kd])
+        # 👥 14/12/2026 (gestor: "os encontros de implementação acontecem no Zoom, conseguimos mapear se ele participou ou não?"): cada encontro em grupo
+        # do programa dele, dentro do contrato (da compra até a vigência ou 12 meses), em que o nome dele não aparece na lista do Zoom entra como falta
+        fm = fam_zoom(o.get('p') or o.get('pr') or '')
+        if fm and o.get('dc') and o['st'] == 'ativo':
+            fim = o.get('vg') or ''
+            if not fim:
+                try: fim = (datetime.strptime(o['dc'][:10], '%Y-%m-%d') + timedelta(days=365)).strftime('%Y-%m-%d')
+                except Exception: fim = ''
+            foi = {(x[1][:10], x[7]) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}
+            for (d0, nm), ini in SZ.items():
+                if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or fam_zoom(nm) != fm: continue
+                o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
+        for x in o['pos']:
+            m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0]))
+            if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
         o['pos'].sort(key=lambda x: x[1])
         mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
         if mi is not None: o['mod'] = mi
@@ -197,7 +247,7 @@ def montar(senha, F=None):
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
                                      'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
-    D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao')} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
+    D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao'), 'q': m.get('cotas') or []} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-pos', 'index.html'), senha, template='template_pos.html', so=['Admin'] + B.GCS)
     na = sum(1 for c in C if c['st'] == 'ativo')
     print('Pós-venda: %d clientes (%d ativos), %d reuniões com link da gravação, %d com reunião, %d com GC, %d versões de oferta, %s' % (
