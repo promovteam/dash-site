@@ -599,6 +599,26 @@ def montar_mcp(F, mes, n, senha):
     try: linhas = B.aba('Workshop (Lovable)', 'Tel8') or []
     except Exception as e: linhas = []; print('aviso: aba Workshop (Lovable) indisponível (%s)' % e)
     L = E.compradores_mcp(F, linhas)
+    # 🛒 14/12/2026 (gestor: "cadê o restante do funil do MCP?"): quem comprou na Eduzz e ainda não está na Central entra pelo e-mail do comprador,
+    # que bate com o e-mail do formulário do site (telefone, nome e @ vêm do formulário); assim seguem para formulário, reunião e mentoria
+    try:
+        scp_vendas(); EM = {}
+        for t in ('diagnostico_v3', 'diagnostico'):
+            for r in B._sb('/%s?select=email,whatsapp,nome,instagram&created_at=gte.2026-01-01T00:00:00Z' % t, 20) or []:
+                e = str(r.get('email') or '').strip().lower(); w = re.sub(r'\D', '', str(r.get('whatsapp') or ''))
+                if e and len(w) >= 8: EM[e] = r
+        tem = {o.get('t8') for o in L}; nE = 0
+        for e, dd in _SCP.get('em', []):
+            r = EM.get(e)
+            if not r: continue
+            w = re.sub(r'\D', '', str(r.get('whatsapp') or '')); t8 = w[-8:]
+            if t8 in tem: continue
+            tem.add(t8); dm = datetime.strptime(dd + ' 12:00', '%Y-%m-%d %H:%M').replace(tzinfo=B.BRT)
+            o = {'n': str(r.get('nome') or '').strip()[:80], 'u': B.handle(r.get('instagram')), 't8': t8, 'ct': B.contato(F, {'t8': t8, 'tel': w}),
+                 'em': dm.strftime('%d/%m/%Y'), 'ts': int(dm.timestamp()), 'crm': 'Eduzz (pelo e-mail do formulário)'}
+            L.append({k: v for k, v in o.items() if v not in (None, '', 0)}); nE += 1
+        print('MCP: %d compradores da Eduzz achados pelo e-mail do formulário' % nE)
+    except Exception as e: print('aviso: compradores da Eduzz pelo e-mail (%s)' % e)
     try:
         import central
         E.mcp_enriquecer(F, L, linhas, central.ler(senha))   # @, nota, investimento, renda… de outras fontes (só completa o que faltar)
@@ -731,7 +751,7 @@ def scp_vendas():
     except Exception as e: gj = {}; print('aviso: vendas do SCP na Guru (%s)' % e)
     INT.append(['Guru · Mercado Pago', 'ok' if gj else 'no', 'pelo robô (leitura scpVendasGuru): data, anúncio, valor bruto e líquido, status e forma de pagamento; nenhum dado do comprador' if gj else 'o robô não respondeu nesta atualização'])
     try:
-        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E,C'))
+        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E,C,D'))
         t = urllib.request.urlopen(u, timeout=90).read().decode('utf-8')
         j = json.loads(t[t.find('{'):t.rfind('}') + 1]); ne = nc = 0; de = ate = ''
         for r in j['table']['rows']:
@@ -743,6 +763,7 @@ def scp_vendas():
             if gj and not re.search(r'mcp', str(c[3].get('v') or ''), re.I): nc += 1; continue   # 14/12/2026: a planilha também recebe cópias das vendas da Guru (sem "MCP" no nome): com a Guru ao vivo ficam fora, como no dash
             dd = '%s-%02d-%02d' % (md[1], int(md[2]) + 1, int(md[3])); de = min(de or dd, dd); ate = max(ate, dd); ne += 1
             soma(dd[:7], 1 if pr >= 100 else 0, pr, 'e')
+            if pr >= 100 and c[4].get('v'): _SCP.setdefault('em', []).append([str(c[4]['v']).strip().lower(), dd])   # 🛒 e-mail do comprador (só em memória): acha o lead pelo formulário
         INT.append(['Eduzz (base antiga)', 'ok', 'planilha do funil, aba "02 - Vendas perpetuo": %d vendas de %s a %s (só preço, data, produto e status)%s' % (ne, de[8:] + '/' + de[5:7] if de else '—', ate[8:] + '/' + ate[5:7] if ate else '—', ('; %d cópias das vendas da Guru ficam fora' % nc) if nc else '')])
     except Exception as e: INT.append(['Eduzz (base antiga)', 'no', 'não deu para ler a planilha agora']); print('aviso: vendas do SCP na Eduzz (%s)' % e)
     try:
