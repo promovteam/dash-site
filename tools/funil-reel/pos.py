@@ -141,7 +141,7 @@ def montar(senha, F=None):
     casa = casador(NOMES, _EV0._ler_enc('pos_nomes.enc', senha) or {})
     # ⚠️ 14/12/2026 (gestor: "conseguiu acesso aos cancelamentos?"): o formulário "Solicitação de Pausa" (respostas) é lido a cada atualização;
     # o cliente é achado pelo e-mail (aba Entrada) ou pelo nome; entra "Pediu cancelamento" ou "Pediu pausa" no dia da resposta (sem CPF, endereço ou motivo escrito)
-    FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}
+    FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}; CANC = _EV0._ler_enc('pos_canc.enc', senha) or {}
     try:
         EM = {}
         for r in tab(ABA['entrada']):
@@ -150,15 +150,28 @@ def montar(senha, F=None):
         FP = tab(0, FORM_PAUSA); KS = list(FP[0].keys()) if FP else []
         kc = lambda pre: next((c for c in KS if c.lower().startswith(pre)), '')   # as colunas pelo começo do nome (acentos do Forms variam)
         cN, cE, cM = kc('nome completo'), kc('email'), kc('descreva'); cO = [c for c in KS if c.lower().startswith('qual') and 'op' in c.lower()]
+        # o nome e o e-mail não vêm pela leitura (colunas protegidas): o cliente vem do agente (pos_canc.enc: chave, dia, tipo) e a resposta
+        # do formulário é achada pelo mesmo dia + mesma opção (pausa/cancelamento) + mesmo programa
+        fam = lambda t: 'Growth' if re.search('growth', t or '', re.I) else 'Spark' if re.search('spark', t or '', re.I) else 'Legado' if re.search('legado', t or '', re.I) else 'MCP' if re.search('mcp', t or '', re.I) else ''
+        RESP = []
         for r in FP:
-            k = EM.get(str(r.get(cE) or '').strip().lower()) or casa(r.get(cN))
             d = iso(r.get('Carimbo de data/hora'))
-            if not k or not d: continue
-            op = ' '.join(str(r.get(c) or '') for c in cO)
-            # 14/12/2026 (gestor: "tenha o que ela escreveu e não o restante"): só o motivo que o cliente escreveu (sem a planilha, CPF, endereço, Pix)
-            mot = re.sub(r'\s+', ' ', str(r.get(cM) or '')).strip()[:600]
-            PED.setdefault(k, []).append(['Pediu pausa' if 'pausa' in op.lower() and 'cancel' not in op.lower() else 'Pediu cancelamento', d[:16], 0, 0, 0, '', '',
-                                          ('pelo formulário · escreveu: “%s”' % mot) if mot else 'pelo formulário'])
+            if not d: continue
+            op = ' '.join(str(r.get(c) or '') for c in cO).lower()
+            RESP.append([d[:16], 'Pediu pausa' if 'pausa' in op and 'cancel' not in op else 'Pediu cancelamento', fam(r.get(kc('de qual programa'))),
+                         re.sub(r'\s+', ' ', str(r.get(cM) or '')).strip()[:600]])
+        PROG = {r.get('Chave do cliente'): (r.get('Produto da última compra') or r.get('Programa (Jornada)') or '') for r in U if r.get('Chave do cliente')}
+        usados = set()
+        for k, L in CANC.items():
+            for x in L:
+                if len(x) < 3 or x[2] != FORM_PAUSA or str(x[0]).split(' · ')[0] not in ('Pediu pausa', 'Pediu cancelamento'): continue
+                cand = [i2 for i2, rr in enumerate(RESP) if i2 not in usados and rr[0][:10] == str(x[1])[:10] and rr[1] == str(x[0]).split(' · ')[0]]
+                if len(cand) > 1: cand = [i2 for i2 in cand if RESP[i2][2] == fam(PROG.get(k))] or cand
+                if len(cand) == 1:
+                    rr = RESP[cand[0]]; usados.add(cand[0])
+                    PED.setdefault(k, []).append([rr[1], rr[0], 0, 0, 0, '', '', ('pelo formulário · escreveu: “%s”' % rr[3]) if rr[3] else 'pelo formulário'])
+                else:
+                    PED.setdefault(k, []).append([str(x[0]).split(' · ')[0], str(x[1])[:10], 0, 0, 0, '', '', 'pelo formulário' + (' · ' + x[3] if len(x) > 3 and x[3] else '')])
         print('Pós-venda: formulário de pausa/cancelamento: %d pedidos de %d clientes' % (sum(map(len, PED.values())), len(PED)))
     except Exception as e: print('aviso: formulário de pausa no pós-venda (%s)' % e)
     R = {}

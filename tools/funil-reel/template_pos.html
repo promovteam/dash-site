@@ -357,17 +357,15 @@ C.forEach(c=>{const P=(c.pos||[]).filter(ehR);const n={ind:0,grp:0,pl:0,ob:0,fal
 const F={gc:'',pr:'',k:'',q:'',me:''};try{const eu=PV.eu();if(eu==='Amanda'||eu==='Áurea')F.gc=eu}catch(e){}try{const h=decodeURIComponent((location.hash.match(/gc=([^&]+)/)||[])[1]||'');if(h)F.gc=h}catch(e){}   // a GC abre já na carteira dela (pode trocar no filtro); a Juliane e o Admin veem todas
 const FK={sem30:['⚠️ Sem reunião há 30+ dias',c=>c.st==='ativo'&&!c.enc&&(c._du==null?c._dc>30:c._du>30),'al'],sembv:['🎉 Sem boas-vindas',c=>c.st==='ativo'&&!c.enc&&!c._bv&&!c._ob&&!(c._fam==='Legado'&&c._n.ind)&&c._dc!=null&&c._dc>7,'al'],venc:['⏳ Vence em até 30 dias',c=>c.st==='ativo'&&!c.enc&&c._venc!=null&&c._venc>=0&&c._venc<=30,''],can:['🚫 Cancelou, pediu ou estornou',c=>!!c.can,'al'],abx:['🎟️ Usou menos da metade dos individuais',c=>c.st==='ativo'&&!c.enc&&c._abx,'al'],ativo:['✅ Clientes ativos',c=>c.st==='ativo','']};
 function lista(){return C.filter(c=>(!F.me||String(c.dc||'').slice(0,7)===F.me)&&(!F.gc||(F.gc==='—'?!c.gc:c.gc===F.gc))&&(!F.pr||c._fam===F.pr)&&(!F.k?c.st==='ativo':FK[F.k][1](c))&&(!F.q||[c.n,c.p,c.pr,c.mt,c.gc].join(' ').toLowerCase().includes(F.q)))}
-function card(c,i){const tags=[`<span class="t">🎓 ${esc(c.p||c.pr||'programa')}</span>`];
-  if(c.gc)tags.push(`<span class="t">🤝 GC ${typeof avNome==='function'?avNome(c.gc,16):esc(c.gc)}</span>`);if(c.mt)tags.push(`<span class="t">🧑‍🏫 ${esc(c.mt)}</span>`);
-  tags.push(c._du==null?'<span class="t no">📭 nenhuma reunião de pós-venda</span>':`<span class="t${c._du>30?' no':''}">🗓 última reunião há ${c._du} dia${c._du===1?'':'s'}</span>`);
-  if(c._prox)tags.push(`<span class="t ok">⏭ ${esc(c._prox[0])} ${esc(String(c._prox[1]).slice(8,10)+'/'+String(c._prox[1]).slice(5,7))}</span>`);
-  tags.push(`<span class="t">🤝 ${c._n.tot} contato${c._n.tot===1?'':'s'}${c._n.tot?' · 👤 '+c._n.ind+' · 👥 '+c._n.grp+' · 🙋 '+c._n.pl:''}</span>`);if(c._n.fal)tags.push(`<span class="t no">❌ faltou a ${c._n.fal} encontro${c._n.fal===1?'':'s'} em grupo</span>`);
-  if(c.enc)tags.push(`<span class="t no">✂️ contrato encerrado em ${c.enc.split('-').reverse().join('/')}</span>`);
-  if(c.can)tags.push(`<span class="t no">🚫 cancelou ou estornou</span>`);
-  {const qi=c._q.find(q=>/^Encontros? individua/.test(q.r));if(qi&&qi.q)tags.push(`<span class="t${qi.u<qi.esp/2?' no':''}">🎟️ usou ${qi.u} de ${qi.q} individuais</span>`)}
-  if(c.pp!=null)tags.push(`<span class="t">📊 presença ${Math.round(c.pp*(c.pp<=1?100:1))}%</span>`);if(c._venc!=null&&c._venc<=60)tags.push(`<span class="t${c._venc<0?' no':''}">⏳ ${c._venc<0?'venceu há '+(-c._venc)+' dias':'vence em '+c._venc+' dias'}</span>`);
-  // 14/12/2026 (gestor: "não sei se deveria passar por aqui"): o "Assumir" é da pré-venda (carteira do SDR); no pós-venda não aparece
-  return cardHtml({fx:'pv:'+i,u:c.u||'',nome:c.n,sub:[c.dc?'cliente desde '+c.dc.slice(8,10)+'/'+c.dc.slice(5,7)+'/'+c.dc.slice(0,4):'',c.vt?brl(c.vt):''].filter(Boolean).join(' · '),badges:[],tags,ct:c.ct||null,ch:null,org:'Pós-venda',dono:c.gc||''}).replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,'')}
+function card(c,i){   // 14/12/2026 (gestor: "esse tanto de informações"): o card mostra só o essencial; o resto fica na ficha
+  const prog=String(c.p||c.pr||'programa').replace(/^(Programa|Mentoria)\s+/i,'');
+  const tags=[`<span class="t">🎓 ${esc(prog)}</span>`];
+  if(c.gc)tags.push(`<span class="t">🤝 ${typeof avNome==='function'?avNome(c.gc,16):esc(c.gc)}</span>`);
+  tags.push(c._du==null?'<span class="t no">📭 nenhuma reunião ainda</span>':`<span class="t${c._du>30&&!c.enc?' no':''}">🗓 última reunião há ${c._du} dia${c._du===1?'':'s'}${c._prox?' · próxima '+esc(String(c._prox[1]).slice(8,10)+'/'+String(c._prox[1]).slice(5,7)):''}</span>`);
+  const qi=c._q.find(q=>/^Encontros? individua/.test(q.r));
+  const al=c.enc?`✂️ contrato encerrado em ${c.enc.split('-').reverse().join('/')}`:c.can?'🚫 pediu cancelamento ou estornou':c._n.fal>=3?`❌ faltou a ${c._n.fal} encontros em grupo`:c._abx&&qi?`🎟️ usou ${qi.u} de ${qi.q} individuais`:c._venc!=null&&c._venc<=30?(c._venc<0?`⏳ venceu há ${-c._venc} dias`:`⏳ vence em ${c._venc} dias`):'';
+  if(al)tags.push(`<span class="t no">${al}</span>`);
+  return cardHtml({fx:'pv:'+i,u:c.u||'',nome:c.n,sub:[c.dc?'cliente desde '+c.dc.slice(8,10)+'/'+c.dc.slice(5,7)+'/'+c.dc.slice(0,4):'',c.vt?brl(c.vt):''].filter(Boolean).join(' · '),badges:[],tags,ct:c.ct||null,ch:null,dono:c.gc||''}).replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,'')}
 function pinta(){const L=lista(),A=C.filter(c=>c.st==='ativo');
   document.getElementById('pv-k').innerHTML=Object.entries(FK).reverse().map(([k,[t,f,cl]])=>`<button type="button" data-k="${k}" class="${cl}${F.k===k?' on':''}"><b>${fmt(C.filter(c=>(!F.me||String(c.dc||'').slice(0,7)===F.me)&&(!F.gc||(F.gc==='—'?!c.gc:c.gc===F.gc))&&f(c)).length)}</b><span>${t}</span></button>`).join('');
   const gcs=[...new Set(A.map(c=>c.gc).filter(Boolean))].sort();document.getElementById('pv-gc').innerHTML=['',...gcs,'—'].map(g=>`<button type="button" class="chip${F.gc===g?' on':''}" data-gc="${esc(g)}">${g===''?'Todas as GCs':g==='—'?'Sem GC':(typeof avNome==='function'?avNome(g,18):esc(g))} <small>${fmt(A.filter(c=>g===''||(g==='—'?!c.gc:c.gc===g)).length)}</small></button>`).join('');
