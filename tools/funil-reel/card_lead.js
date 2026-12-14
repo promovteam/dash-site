@@ -125,7 +125,10 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
     else if(td&&td<Date.now()-864e5)ev.push({ts:td,ic:'🎟️',cor:'#9aa4b2',tx:ed+' aconteceu',sub:'sem registro de presença',det});   // a planilha não tem a presença de todas as edições: não afirma que faltou
     if(ta)ev.push({ts:ta,ic:'📝',cor:'#b98aff',tx:'Aplicou para a mentoria',sub:[E[4]||'',ap.i?'pode investir '+cod(ap.i):''].filter(Boolean).join(' · '),det:dAp.length?dAp:det});}}
   // 📝 11/12/2026 (pedido: "que seja clicável e mostre como ele preencheu cada vez"): o.fl = [[ts, anúncio/origem, nota, investimento, renda, momento, completo]]
+  // 📝 14/12/2026 (gestor: "que dê para ver como ele preencheu o formulário clicando"): as respostas do formulário (as mais recentes) no passo do formulário
+  const LD=o.lead||{},fUlt=Array.isArray(o.fl)&&o.fl.length?o.fl[o.fl.length-1]:null,fAns=[['Nota',LD.no?String(LD.no).toUpperCase()+(LD.sc!=null&&LD.sc!==''?' · '+Math.round(+LD.sc)+' pontos':''):(fUlt&&fUlt[2]?'nota '+fUlt[2]:'')],['Pode investir por mês',LD.inv||(fUlt&&fUlt[3])||''],['Renda',LD.rd||(fUlt&&fUlt[4])||''],['Momento',LD.at||(fUlt&&fUlt[5])||''],['Modelo de negócio',LD.mod||''],['Seguidores',LD.sgf||''],['Objetivos',(LD.obj||[]).filter(Boolean).join(' · ')],['Situação',fUlt?(fUlt[6]?'completou o formulário':'parou no meio'):'']].filter(x=>x[1]);
   const FL=Array.isArray(o.fl)?o.fl:[],flDet=FL.length>1?FL.map((f,i)=>[(i+1)+'º · '+fdt(f[0]*1000),[f[2]?'nota '+f[2]:'',f[3],f[4],f[5],f[6]?'completo':'parou no meio',f[1]].filter(Boolean).join(' · ')]):null;
+  const fDet=fAns.concat(flDet?[['Cada vez que preencheu','']].concat(flDet):[]);
   // 📣 12/12/2026 (gestor: "ela deve ter o impacto do anúncio depois o formulário"): o lead do anúncio pago ganha o passo do anúncio logo antes do formulário,
   // com o criativo (capa, nome e campanha; tocar abre o anúncio). O lead orgânico ganha o post de onde veio (D.pst) quando não comentou nele. Sem hora: a Meta não diz quando clicou.
   if(f1&&!mcpO&&!/aplica[cç][aã]o do workshop/i.test(o.org||''))try{if(cdEhAd(o.ad,o.ado||o.org)){if(typeof ADU!=='undefined'&&ADU.linhaCard)ev.push({ts:f1-1,ic:'📣',cor:'#E0C068',tx:'Viu o anúncio e clicou',sub:'antes de preencher o formulário'+(o.cmp?' · '+o.cmp:''),semH:1,bl:ADU.linhaCard({ad:String(o.ad).trim(),cmp:o.cmp,org:o.org})})}
@@ -133,8 +136,8 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   // 📝 12/12/2026: quando o lead "chegou" pela aplicação do Workshop (org), a hora de chegada é a da aplicação (passo próprio, vindo do evento):
   // o formulário aparece pela hora do último formulário (o.fl), ou não aparece se ele não tem formulário
   const aplO=/aplica[cç][aã]o do workshop/i.test(o.org||'');
-  if(aplO&&FL.length){const fu=FL[FL.length-1][0]*1000;if(fu)ev.push({ts:fu,ic:'📝',cor:'#8FB0E0',tx:'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'})}
-  if(f1&&!aplO&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#8FB0E0',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:flDet,detT:'ver cada formulário'});
+  if(aplO&&FL.length){const fu=FL[FL.length-1][0]*1000;if(fu)ev.push({ts:fu,ic:'📝',cor:'#8FB0E0',tx:'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[o.ad].filter(Boolean).join(' · '),det:fDet.length?fDet:undefined,detT:'ver as respostas'+(flDet?' e cada vez que preencheu':'')})}
+  if(f1&&!aplO&&!(mcpO&&Math.abs(f1-mT)<36e5))ev.push({ts:f1,ic:'📝',cor:'#8FB0E0',tx:pf&&f1-pf>2*864e5?'Voltou e preencheu de novo':'Preencheu o formulário'+(o.nf>1?` (${o.nf} vezes no total)`:''),sub:[mcpO?'':o.org,o.ad].filter(Boolean).join(' · '),det:fDet.length?fDet:undefined,detT:'ver as respostas'+(flDet?' e cada vez que preencheu':'')});
   // 💬 12/12/2026 (pedido do gestor: "coloque os contatos nos posts no caminho do lead"): cada comentário num post do Instagram (D.cp/D.ci, ADU.ciDe),
   // com o texto/palavra e os links para o post e para a página do post (funil-mes/<código>/). No 1º, "comentou em N posts" e "ver cada post".
   {const CI=o.ci||(typeof ADU!=='undefined'?ADU.ciDe(o.u):[]),nP=new Set(CI.map(x=>x.c)).size;
