@@ -245,10 +245,10 @@ var ADU = (function() {
     var naAds = /funil-anuncios\//.test(location.pathname);
     var k = function(r, v, s, c) { return '<div><span>' + r + '</span><b class="' + (c || '') + '">' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
     var kp = mr ? k('Investido', RS(inv), CTX.per || '') + k('Impressões', N(mr[2])) + k('Cliques', N(mr[3])) + k('Resultados na Meta', N(mr[4]), 'inscrições/compras que a Meta contou') + k('Custo por resultado', mr[4] && inv ? RC(inv / mr[4]) : '—') + (a.pes ? k('No painel', N(a.pes), 'pessoas com este anúncio no formulário') : '')
-      : k('Investido', inv ? RS(inv) : '—', inv ? (CTX.per || '') : 'sem dados do Facebook') + k('Leads', N(a.ini)) + k('MQL', N(a.mql)) + k('Reuniões', N(a.marc)) + k('Compareceram', N(a.apar)) + k('Vendas', N(a.vend), '', 'bom') + k('Faturado', a.fat ? RS(a.fat) : '—')
-        + k('Custo por lead', inv && a.ini ? RC(inv / a.ini) : '—') + k('Retorno', inv && a.fat ? X(a.fat / inv) : '—', 'faturado ÷ investido', inv && a.fat >= inv ? 'bom' : '');
+      : k('Investido', inv ? RS(inv) : '—', inv ? (CTX.per || '') : 'sem dados do Facebook') + k((CTX.rot && CTX.rot.ini) || 'Leads', N(a.ini)) + k((CTX.rot && CTX.rot.mql) || 'MQL', N(a.mql)) + k('Reuniões', N(a.marc)) + k('Compareceram', N(a.apar)) + k('Vendas', N(a.vend), '', 'bom') + k('Faturado', a.fat ? RS(a.fat) : '—')
+        + k((CTX.rot && CTX.rot.cpl) || 'Custo por lead', inv && a.ini ? RC(inv / a.ini) : '—') + k('Retorno', inv && a.fat ? X(a.fat / inv) : '—', 'faturado ÷ investido', inv && a.fat >= inv ? 'bom' : '');
     var cam = mr ? [['imp', 'Impressões', mr[2]], ['cli', 'Cliques', mr[3]], ['res', 'Resultados na Meta', mr[4]]].concat(a.pes ? [['pes', 'No painel', a.pes]] : [])
-      : [['ini', 'Leads', a.ini], ['comp', 'Formulário completo', a.comp], ['mql', 'MQL', a.mql], ['marc', 'Reunião marcada', a.marc], ['apar', 'Compareceu', a.apar], ['vend', 'Comprou', a.vend]];
+      : [['ini', (CTX.rot && CTX.rot.ini) || 'Leads', a.ini], ['comp', (CTX.rot && CTX.rot.comp) || 'Formulário completo', a.comp], ['mql', (CTX.rot && CTX.rot.mql) || 'MQL', a.mql], ['marc', 'Reunião marcada', a.marc], ['apar', 'Compareceu', a.apar], ['vend', 'Comprou', a.vend]];
     var m = document.getElementById('adu-m'); if (!m) { m = document.createElement('div'); m.id = 'adu-m'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); }
     m.setAttribute('aria-label', 'Anúncio ' + n);
     var cmp = (e && e[0]) || (L[0] && L[0].cmp) || '';

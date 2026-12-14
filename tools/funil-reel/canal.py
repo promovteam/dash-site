@@ -994,7 +994,10 @@ def reunioes(F):
         o = {'w': w, 't': t8 if B.tel_ok(t8) else '', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60], 'q': B.sdr_nome(v.get('SDR')),
              'c': (v.get('Closer') or '').strip(), 's': (v.get('Status') or '').strip(), 'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0,
              'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else '', 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:2000], 'og': (v.get('ORIGEM') or '').strip()[:40]}
-        if sn == 'vendido': o['p'] = (v.get('Produtos') or '').strip()[:60]
+        if sn == 'vendido':
+            o['p'] = (v.get('Produtos') or '').strip()[:60]
+            mv = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get('Carimbo venda') or '').strip())   # 14/12/2026: a hora da venda (separada da reunião no caminho)
+            if mv: o['cv'] = datetime(int(mv[3]), int(mv[2]), int(mv[1]), int(mv[4] or 12), int(mv[5] or 0), tzinfo=B.BRT).isoformat()
         if o['t'] and dia:
             alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None
             for g in F['grav'].get(o['t'], []):
