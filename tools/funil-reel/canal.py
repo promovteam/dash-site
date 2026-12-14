@@ -505,7 +505,7 @@ def montar(F, canal, mes, n, senha):
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else ''), '_tu': o['tu']} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
-    D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
+    D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
     if canal == 'todos':   # 🎬 12/12/2026 ("de qual criativo … pago ou orgânico"): o post de onde veio cada lead orgânico (lista de criativos e linha "🎬 Post" do card)

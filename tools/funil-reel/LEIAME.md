@@ -407,3 +407,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Listas das etapas (card_lead.js cdEstado/cdEstHtml/cdRec)**: em todos os funis, quem escreveu no Lead Center e ninguém respondeu vem primeiro com o selo 🔴 piscando (alerta pedido pelo gestor); depois os mais recentes; selos 📵 Ainda não chamado e 💬 Sem resposta do lead há X.
 - **Gravações (abordagem.js gravacao)**: o vídeo abre sozinho; a transcrição/anotações do Gemini só abrem no botão "📝 Ver a transcrição e as anotações".
 - **Closer, evolução (template_acompanhamento evoPessoa)**: linha "⭐ Closer Score (média)" por mês (notas do dash principal; evoV P.dec = 1 casa decimal).
+- **Fotos do time (fotos_time.enc, cifrado com a senha do painel)**: Bruno Pardim, Sarah, Wesllene, João Victor e Selina (192 px); build.fotos_time() lê o .enc e vai em D.meta.ft de todos os painéis (avTime). Tony Londe sem foto (iniciais).

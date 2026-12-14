@@ -140,7 +140,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
         for k, v in x.items():
             if v not in (None, '', []) and not g.get(k): g[k] = v
         if not g.get('fts'): g['fts'] = int(float(best.get('ts') or 0))
-    out = {'meta': {'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
+    out = {'meta': {'ft': B.fotos_time(), 'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     out['reus'], out['ev'] = C.reus_ev(F, out['pessoas'])
     # 🤝 12/12/2026 (gestor: "social selling ainda parece errado"): vendas com ORIGEM Social selling na aba Vendas, por mês (pela data da reunião, como o

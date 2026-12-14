@@ -747,9 +747,16 @@ def gas_url():
 
 
 def fotos_time():
+    # 14/12/2026 (gestor mandou as fotos): fotos do time em fotos_time.enc (cifrado com a senha do painel; nunca soltas no repositório)
     out = {}
+    try:
+        import eventos as _ev
+        for n, v in (_ev._ler_enc('fotos_time.enc', os.environ.get('FUNIL_SENHA', '')) or {}).items():
+            if str(v).startswith('data:image/'): out[n] = v
+    except Exception as e: print('aviso: fotos do time (%s)' % e)
     for n, v in FOTO_TIME.items():
         v = (v or '').strip()
+        if n in out: continue
         if v.startswith('http'): out[n] = v
         elif v:
             fid = FOTOS.get(v.lstrip('@').lower())
