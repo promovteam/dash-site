@@ -1591,6 +1591,7 @@ function qcDesenha(){const eu=PV.eu(),sec=document.getElementById('nv-sec'),agor
   setH(document.getElementById('nv'),X.map((z,ix)=>{const x=z.x,p=x.p;
     if(z.q==='resp')return cardMeu(x,'qc',ix,eu,ctx,[qf(z),`<span class="t fz-m ${z.z.cor}">${esc(z.z.mot)}${z.z.sub?' · '+esc(z.z.sub):''}</span>`]);
     const t=[qf(z)],min=(agora-x.ts)/6e4,r=PV.respC(PV.cid(p));
+    if(z.q==='nv'&&p._rf)t.push(`<span class="t nvx">🔁 preencheu de novo · o 1º foi em ${new Date(p._rf*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${p._com?' · já está com '+esc(String(p._com).split(' ')[0]):''}</span>`);
     if(z.q==='nv')t.push(min<5?`<span class="t nv5">⚡ chegou ${qd(x.ts)} · responda em ${Math.max(1,Math.ceil(5-min))} min</span>`:min<60*24?`<span class="t nvx">⏱️ chegou ${qd(x.ts)} · passou dos 5 min</span>`:`<span class="t st-sem">🆕 chegou ${qd(x.ts)}</span>`);
     else if(z.q==='lu')t.push(`<span class="t st-sem">👋 era da Luana${p.fd?' · chegou '+esc(p.fd):''}</span>`);
     else{const dd=p.fts?(agora-p.fts*1000)/864e5:null;t.push(`<span class="t st-sem">🆓 livre${dd!=null?' · chegou '+(dd<1?'hoje':Math.floor(dd)===1?'ontem':'há '+Math.floor(dd)+' dias'):''}</span>`)}
@@ -1611,7 +1612,15 @@ const NVC={};function novosDe(f){const k=[f,SN.de,SN.ate,PV.ver?PV.ver():0,Math.
 const nmP=p=>{const n=String(p.n||p.nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();return n.split(' ').length>=2?n:''};
 const ALI={v:null,m:null};window._pvAlias=o=>{const n=nmP(o||{});if(!n)return null;if(ALI.v!==VIVO||ALI.e!==EVV||!ALI.m){const m=new Map();P.concat(VIVO,EVV).forEach(p=>{const k=nmP(p);if(!k)return;const l=m.get(k);if(l)l.push(p);else m.set(k,[p])});ALI.m=m;ALI.v=VIVO;ALI.e=EVV}const l=ALI.m.get(n);return l&&l.length>1?l:null};
 function nomesAssumidos(){const lim=Date.now()/1000-30*86400,S=new Set();P.concat(VIVO,EVV).forEach(p=>{if(!p.fts||p.fts<lim)return;const n=nmP(p);if(n&&(PV.de(p)||PV.dq(p)))S.add(n)});return S}
-function novosDe0(f){const [a,b]=nvJanela(f),ag=Date.now(),NA=nomesAssumidos();return P.concat(VIVO,EVV).filter(p=>!NA.has(nmP(p))&&!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!(/compra do mcp/i.test(p.org||'')&&ag-p.fts*1000<6e5)&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!chamouAgora(p)).sort((x,y)=>y.fts-x.fts)}
+// 🔁 14/12/2026 (gestor: "nos que preencheram novamente, mostre"): quem mandou o formulário de novo (o último é 2+ dias depois do 1º) aparece no dia
+// do último, com "🔁 preencheu de novo"; se já está com alguém (assumiu antes desse formulário), aparece mesmo assim, avisando com quem está
+const ultF=p=>Math.max(+p.fts||0,...((p.fl||[]).map(f=>+f[0]||0)));
+const priF=p=>Math.min(...[+p.fts||0,+p.f0||0,...((p.fl||[]).map(f=>+f[0]||0))].filter(Boolean));
+function repreencheu(f){const [a,b]=nvJanela(f),out=[];P.concat(VIVO,EVV).forEach(p=>{if(p.so||!(p.nf>1||(p.fl||[]).length>1))return;const u=ultF(p),pr=priF(p);
+  if(!u||u*1000<a||u*1000>=b||u-pr<2*86400||u===+p.fts&&!(p.fl||[]).length)return;const c=PV.de(p);if(c&&new Date(c.em).getTime()>u*1000)return;if(PV.dq(p))return;
+  out.push(Object.assign({},p,{fts:u,_rf:pr,_com:c?c.q:''}))});return out}
+function novosDe0(f){const [a,b]=nvJanela(f),ag=Date.now(),NA=nomesAssumidos(),RF=repreencheu(f),rk=new Set(RF.map(p=>PV.t8(p)||p.u||p.n));
+  return P.concat(VIVO,EVV).filter(p=>!rk.has(PV.t8(p)||p.u||p.n)).filter(p=>!NA.has(nmP(p))&&!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!(/compra do mcp/i.test(p.org||'')&&ag-p.fts*1000<6e5)&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=PV.respC(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!chamouAgora(p)).concat(RF).sort((x,y)=>y.fts-x.fts)}
 setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hidden)novos()}catch(e){}},30000);
 // 📣 12/12/2026 (pedido do gestor: "coloque os anúncios nos dashs"): "De qual anúncio vieram os leads", logo abaixo de "Chegaram e ninguém chamou",
 // para a SDR ver de relance o anúncio de onde vieram os leads de hoje (Hoje / 7 dias / 30 dias). Leads de anúncio pago da Pré-venda (P) e os que
