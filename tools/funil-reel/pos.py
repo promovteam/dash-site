@@ -294,10 +294,12 @@ def montar(senha, F=None):
         # (anotações do Gemini, distratos): pos_canc.enc = {chave: [[tipo, dia, doc, motivo]]}; abre o documento no painel
         for x in CANC.get(k, []):
             if len(x) >= 3 and x[1] and x[2]:
-                o['pos'].append([x[0], x[1][:10], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'doc:doc'])
+                kd = x[4] if len(x) > 4 else 'doc'
+                lk = 'https://docs.google.com/spreadsheets/d/%s/edit' % x[2] if kd == 'sheet' else 'https://drive.google.com/file/d/%s/view' % x[2]
+                o['pos'].append([x[0] + (' · ' + x[3] if len(x) > 3 and x[3] else ''), x[1][:10], 0, 0, 0, lk, '', 'doc:' + kd])
         if en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO':
             o['pos'].append(['Marcado como inativo', iso(en.get('Data de expiração')) or hj, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
-        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Cancelou', 'Pediu cancelamento'))
+        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Cancelou', 'Pediu cancelamento') or str(x[0]).startswith(('Cancelou ·', 'Pediu cancelamento ·')))
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
         vi = {x[2] for x in CT.get(k, [])}
