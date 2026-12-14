@@ -93,7 +93,7 @@ def casador(U, extras):
     return casa
 
 
-CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo')
+CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Pediu cancelamento', 'Pediu pausa', 'Cancelou', 'Desistiu de cancelar')
 
 
 def _brt(s):
@@ -147,13 +147,18 @@ def montar(senha, F=None):
         for r in tab(ABA['entrada']):
             e = str(r.get('Email') or '').strip().lower()
             if e and r.get('Cliente cruzado (chave)'): EM[e] = r['Cliente cruzado (chave)']
-        for r in tab(0, FORM_PAUSA):
-            k = EM.get(str(r.get('Email:') or '').strip().lower()) or casa(r.get('Nome completo e sem abreviações:'))
+        FP = tab(0, FORM_PAUSA); KS = list(FP[0].keys()) if FP else []
+        kc = lambda pre: next((c for c in KS if c.lower().startswith(pre)), '')   # as colunas pelo começo do nome (acentos do Forms variam)
+        cN, cE, cM = kc('nome completo'), kc('email'), kc('descreva'); cO = [c for c in KS if c.lower().startswith('qual') and 'op' in c.lower()]
+        for r in FP:
+            k = EM.get(str(r.get(cE) or '').strip().lower()) or casa(r.get(cN))
             d = iso(r.get('Carimbo de data/hora'))
             if not k or not d: continue
-            op = str(r.get('Qual sua opção?') or r.get('Qual a sua opção?') or '')
-            PED.setdefault(k, []).append(['Pediu pausa' if op.lower().startswith('pausa') else 'Pediu cancelamento', d[:16], 0, 0, 0,
-                                          'https://docs.google.com/spreadsheets/d/%s/edit' % FORM_PAUSA, '', 'doc:sheet'])
+            op = ' '.join(str(r.get(c) or '') for c in cO)
+            # 14/12/2026 (gestor: "tenha o que ela escreveu e não o restante"): só o motivo que o cliente escreveu (sem a planilha, CPF, endereço, Pix)
+            mot = re.sub(r'\s+', ' ', str(r.get(cM) or '')).strip()[:600]
+            PED.setdefault(k, []).append(['Pediu pausa' if 'pausa' in op.lower() and 'cancel' not in op.lower() else 'Pediu cancelamento', d[:16], 0, 0, 0, '', '',
+                                          ('pelo formulário · escreveu: “%s”' % mot) if mot else 'pelo formulário'])
         print('Pós-venda: formulário de pausa/cancelamento: %d pedidos de %d clientes' % (sum(map(len, PED.values())), len(PED)))
     except Exception as e: print('aviso: formulário de pausa no pós-venda (%s)' % e)
     R = {}
