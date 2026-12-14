@@ -59,6 +59,40 @@ def num(v):
     except Exception: return None
 
 
+_SW = {'de', 'da', 'do', 'dos', 'das', 'e', 'pr', 'pra', 'dra', 'dr', 'pastor', 'pastora', 'prof', 'apostolo', 'ap', 'bispo', 'missionaria', 'junior', 'jr', 'filho', 'neto', 'i', 'ii'}
+
+
+def _tk(s):
+    import unicodedata
+    return [w for w in re.findall(r'[a-z]{2,}', unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode().lower()) if w not in _SW]
+
+
+def casador(U, extras):
+    """14/12/2026 (gestor: "Clara Souza, cadê os encontros?"): a agenda escreve o nome do cliente de outro jeito (nome do meio, outro sobrenome, apelido)
+    e a planilha deixava a reunião sem cliente. Liga pelo 1º nome + qualquer outro nome (5 primeiras letras) entre todas as formas do nome dele
+    (aba Uso, Compras, Apelidos, Entrada); só quando sobra um cliente só. extras: {nome na agenda: chave} conferido por agentes (pos_nomes.enc)."""
+    AL = {}
+    for k, nome in U:
+        AL.setdefault(k, set()).add(nome)
+    IDX = {}
+    for k, S in AL.items():
+        for a in S:
+            t = _tk(a)
+            if t: IDX.setdefault(t[0], []).append((k, t))
+    pf = lambda a, b: a[:5] == b[:5] if min(len(a), len(b)) >= 5 else a == b
+    def casa(nome):
+        if not nome: return None
+        if nome.strip() in extras: return extras[nome.strip()] or None
+        ach = set()
+        for p in [re.sub(r'\([^)]*\)', '', nome)] + re.findall(r'\(([^)]*)\)', nome):
+            t = _tk(p)
+            if len(t) < 2: continue
+            for k, a in IDX.get(t[0], ()):
+                if any(pf(x, y) for x in t[1:] for y in a[1:]): ach.add(k)
+        return ach.pop() if len(ach) == 1 else None
+    return casa
+
+
 def fam_zoom(t):
     t = (t or '').lower()
     if 'workshop' in t: return ''
@@ -86,9 +120,20 @@ def montar(senha, F=None):
     except Exception: CL = {}
     hj = datetime.now(B.BRT).strftime('%Y-%m-%d')
     # reuniões por cliente: agenda (inclui boas-vindas e as futuras) + Drive (gravação e anotações do Gemini), uma por tipo+dia
+    NOMES = []
+    for r in U:
+        if r.get('Chave do cliente'): NOMES.append((r['Chave do cliente'], r.get('Nome') or ''))
+    for gid, ck, cn in ((ABA['compras'], 'Chave do cliente', 'Nome'), (871701684, 'Chave do cliente', 'Nome (todas as formas que aparecem)'), (ABA['entrada'], 'Cliente cruzado (chave)', 'Nome:')):
+        try:
+            for r in tab(gid):
+                if r.get(ck):
+                    for v in re.split(r'[;|/\n]', str(r.get(cn) or '')): NOMES.append((r[ck], v))
+        except Exception as e: print('aviso: nomes do pós-venda (%s)' % e)
+    import eventos as _EV0
+    casa = casador(NOMES, _EV0._ler_enc('pos_nomes.enc', senha) or {})
     R = {}
     for r in AG:
-        k = r.get('Cliente cruzado (chave)')
+        k = r.get('Cliente cruzado (chave)') or casa(r.get('Nome do cliente'))
         if not k: continue
         d = iso(r.get('Início'))
         if not d: continue
@@ -104,7 +149,7 @@ def montar(senha, F=None):
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
     for r in DR:
-        k = r.get('Cliente cruzado (chave)')
+        k = r.get('Cliente cruzado (chave)') or casa(r.get('Nome do cliente'))
         if not k: continue
         d = iso(r.get('Data'))
         if not d: continue
@@ -115,6 +160,14 @@ def montar(senha, F=None):
             if g[1]: x[6] = g[1]; x[3] = 1
         x[2] = 1 if str(r.get('Tem gravação') or '').lower().startswith(('s', 'y', 't')) else x[2]
         x[3] = 1 if str(r.get('Tem anotações Gemini') or '').lower().startswith(('s', 'y', 't')) else x[3]
+    # 🎬 14/12/2026 (gestor: "cadê as gravações do onboarding?"): a gravação também vale para a reunião que só está na agenda (boas-vindas, plantões…),
+    # não só para as da aba do Drive (pos_grav.enc ganhou as achadas pelos agentes: vídeo com a hora e o nome do cliente, ou gravação do cliente no mesmo dia)
+    for k, rr in R.items():
+        for (tp, d0), x in rr.items():
+            if x[5]: continue
+            g = GV.get('%s|%s|%s' % (k, d0, tp))
+            if g and g[0]: x[5] = 'https://drive.google.com/file/d/%s/view' % g[0]; x[2] = 1
+            if g and len(g) > 1 and g[1] and not x[6]: x[6] = g[1]; x[3] = 1
     # 👥 14/12/2026 (gestor: "puxe se ele participou das reuniões do Zoom"): presença nos encontros em grupo (aba Zoom (presença), já ligada ao cliente)
     SZ = {}   # todos os encontros em grupo que aconteceram (dia, série · encontro) → início
     try:
@@ -163,6 +216,11 @@ def montar(senha, F=None):
             for h in canal.reunioes(F):
                 if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't')})
         except Exception as e: print('aviso: reuniões de venda no pós-venda (%s)' % e)
+    UM_T, UM_U = {}, {}
+    for p in (F or {}).get('_um') or []:
+        w = re.sub(r'\D', '', str((p.get('ct') or {}).get('w') or ''))
+        if len(w) >= 8: UM_T.setdefault(w[-8:], p)
+        if p.get('u'): UM_U.setdefault(str(p['u']).lower(), p)
     C = []; NG = [0]
     for r in U:
         k = r.get('Chave do cliente')
@@ -219,14 +277,7 @@ def montar(senha, F=None):
             for (d0, nm), ini in SZ.items():
                 if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or fam_zoom(nm) != fm: continue
                 o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
-        # faltas seguidas viram um passo só ("não participou de 4 encontros em grupo · de 06/04 a 27/04"); x[2] = quantos
-        o['pos'].sort(key=lambda x: x[1]); jun = []
-        for x in o['pos']:
-            if x[0] == 'Faltou ao encontro em grupo (Zoom)' and jun and jun[-1][0] == x[0]:
-                y = jun[-1]; y[2] = (y[2] or 1) + 1; y[7] = 'de %s a %s' % (y[9], x[1][8:10] + '/' + x[1][5:7]); continue
-            if x[0] == 'Faltou ao encontro em grupo (Zoom)': x = list(x[:8]) + [''] + [x[1][8:10] + '/' + x[1][5:7]]; x[2] = 1
-            jun.append(x)
-        o['pos'] = [x[:9] if x[0] == 'Faltou ao encontro em grupo (Zoom)' else x for x in jun]
+        # 14/12/2026 (gestor: "coloque no caminho"): cada encontro em grupo que ele faltou fica no dia dele (sem juntar as faltas seguidas)
         for x in o['pos']:
             m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0]))
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
@@ -250,6 +301,10 @@ def montar(senha, F=None):
                     try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d')
                     except Exception: continue
                     if abs((gd - dd).days) <= 1 and not x[5]: x[5], x[6] = g[1], (g[3] if len(g) > 3 else ''); break
+        # 🧭 14/12/2026 (gestor: "cadê o caminho dele pré-reunião?"): o lead da pré-venda (formulário, anúncio, origem, posts) pelo telefone ou @,
+        # para o caminho mostrar tudo desde o primeiro contato, igual aos outros painéis
+        ld = (t8 and UM_T.get(t8)) or (o.get('u') and UM_U.get(str(o['u']).lower())) or None
+        if ld: o['ld'] = {kk: v for kk, v in ld.items() if kk not in ('n', 'ct') and not kk.startswith('_')}
         if t8: o['t8'] = t8
         NG[0] += sum(1 for x in o['pos'] if x[5])
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})

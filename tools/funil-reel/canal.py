@@ -545,6 +545,7 @@ def montar(F, canal, mes, n, senha):
         #   no funil Todos; o Time recebe o mesmo de antes (só Instagram com registro no último mês)
         ini_u = datetime(int(ms[-1][:4]), int(ms[-1][5:7]), 1, tzinfo=B.BRT).timestamp()
         um = por_pessoa(F, [p for p in out if not p.get('_xo') and not (p.get('so') and p.get('_tu', 0) < ini_u)])
+        F['_um'] = um   # 🤝 14/12/2026: o Pós-venda usa o mesmo lead (formulário, anúncio, origem) para o caminho antes da reunião
         abordagem(F, um, senha, D['meta']['at'])
         try: acompanhamento(F, um, senha, D['meta']['at'])
         except Exception as e: print('aviso: painel de acompanhamento não gerado (%s)' % e)
