@@ -189,7 +189,8 @@ def montar(senha, F=None):
     CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
     DOCS = _EV._ler_enc('pos_docs.enc', senha) or {}
     PASTAS = _EV._ler_enc('pos_pastas.enc', senha) or {}
-    CANC = _EV._ler_enc('pos_canc.enc', senha) or {}   # pasta → vídeos e anotações de dentro (agentes)
+    CANC = _EV._ler_enc('pos_canc.enc', senha) or {}
+    ANA = _EV._ler_enc('pos_analise.enc', senha) or {}   # 🧠 análise de cada reunião e do cliente (agentes leram as anotações do Gemini)   # pasta → vídeos e anotações de dentro (agentes)
     MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}; GEM_M = {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
@@ -404,6 +405,9 @@ def montar(senha, F=None):
                 y = v.pop(0); x[5] = y[5]; x[2] = 1; y[0] = '_usado'
         o['pos'] = [x for x in o['pos'] if x[0] != '_usado']
         o['pos'].sort(key=lambda x: x[1])
+        an = ANA.get(k) or {}
+        if an.get('g'): o['an'] = an['g']
+        if an.get('m'): o['anm'] = {kk: v for kk, v in an['m'].items() if isinstance(v, dict)}
         mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
         if mi is not None: o['mod'] = mi
         tel = TEL.get(k, ''); t8 = tel[-8:]
