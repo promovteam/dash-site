@@ -39,7 +39,11 @@ const PV=(()=>{
   const KC=new WeakMap(),chs=o=>{let v=KC.get(o);if(!v){v=[chave(o),t8(o),cid(o)];KC.set(o,v)}return v};
   function dq(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&DM.k[k])return DM.k[k];if(t&&DM.t[t])return DM.t[t];return(c&&DM.c[c])||null}
   function pedido(o){if(!o)return null;const [k,t,c]=chs(o);return PD.find(x=>(k&&x.k===k)||(t&&x.t===t)||(c&&x.c===c))||null}
-  function de(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&M.k[k])return M.k[k];if(t&&M.t[t])return M.t[t];return(c&&M.c[c])||reu(o)}
+  // 14/12/2026 (gestor: "que não dê para duas pessoas assumir"): a mesma pessoa em 2 entradas sem chave em comum (uma com o @, outra com o telefone) conta como UMA:
+  // a página que conhece todos os leads (Pré-venda) diz quem são as outras entradas com o mesmo nome completo (window._pvAlias); o robô continua barrando a mesma entrada
+  function de(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&M.k[k])return M.k[k];if(t&&M.t[t])return M.t[t];if(c&&M.c[c])return M.c[c];
+    if(typeof window._pvAlias==='function'){try{for(const x of window._pvAlias(o)||[]){if(!x||x===o)continue;const [k2,t2,c2]=chs(x);const m=(k2&&M.k[k2])||(t2&&M.t[t2])||(c2&&M.c[c2]);if(m)return m}}catch(e){}}
+    return reu(o)}
   let VER=0;const avisa=()=>{VER++;window.dispatchEvent(new Event('pv'))};   // ⚡ 11/12/2026: VER = versão dos dados do robô (as páginas guardam contas enquanto ela não muda)
   // recado rápido embaixo da tela depois de salvar (some sozinho)
   function aviso(t){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(min(64px,8vh) + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(560px,calc(100% - 32px));background:var(--ok,#3FBF7F);color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false;
