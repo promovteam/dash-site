@@ -299,12 +299,15 @@ def montar(senha, F=None):
             if not fim:
                 try: fim = (datetime.strptime(o['dc'][:10], '%Y-%m-%d') + timedelta(days=365)).strftime('%Y-%m-%d')
                 except Exception: fim = ''
-            foi = {(x[1][:10], x[7]) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}
+            foi = {(x[1][:10], x[7]) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}; foiD = {(x[1][:10], fam_zoom(x[7])) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}
             jr = dict(JP.get(k, {}))   # presenças marcadas na Jornada que o Zoom não mostra (lista apagada)
             for x in o['pos']:
                 if x[0] == 'Encontro em grupo (Zoom)' and jr.get(x[1][:7]): jr[x[1][:7]] -= 1
             for (d0, nm), ini in sorted(SZ.items(), key=lambda z: z[1]):
-                if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or fam_zoom(nm) != fm: continue
+                # 14/12/2026 (gestor: "o Legado é feito no Zoom, mas não é o mesmo da Spark"): só o encontro em grupo do programa dele conta como falta;
+                # plantão de dúvidas e Implementation Day são opcionais (aparecem quando ele vai, nunca como falta)
+                if not nm.startswith(('Encontro ao Vivo Spark', 'Encontro ao Vivo Legado', 'Oficina/Encontro Growth')): continue
+                if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or (d0, fm) in foiD or fam_zoom(nm) != fm: continue
                 if jr.get(d0[:7], 0) > 0:
                     jr[d0[:7]] -= 1; o['pos'].append(['Encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm + ' · presença marcada na Jornada'])
                 else: o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
