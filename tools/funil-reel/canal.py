@@ -681,6 +681,7 @@ def montar_mcp(F, mes, n, senha):
     D = {'meta': {'canal': 'mcp', 'gas': B.gas_url(), 'lc': F.get('lc_base') or '', 'titulo': 'MCP', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas']),
                   'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
          'grupos': grupos, 'pessoas': out}
+    D['meta']['scp'] = scp_vendas()   # 🛒 14/12/2026: compras do SCP/MCP como no dash (Eduzz + Guru)
     meta_dados(D, [m for m in ms if m], 'mcp')   # 💸 12/12/2026: gasto das campanhas do MCP/SCP na Meta
     D['_axf'] = [('mcp',), [m for m in ms if m]]   # 📣 12/12/2026: os anúncios do MCP/SCP na Meta entram na tabela (lista "Anúncios" do MCP)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-mcp', 'index.html'), senha, template='template_canal.html')
@@ -689,11 +690,55 @@ def montar_mcp(F, mes, n, senha):
         sum(1 for p in out if p['e'][5]), sum(1 for p in out if p['e'][6]), 'R$ %.0f' % sum(p.get('fv') or 0 for p in out), 'atualizado' if novo else 'sem mudança'))
     r = {'pessoas': len(out), 'leads': len(out), 'mql': sum(p['e'][2] for p in out), 'marc': sum(1 for p in out if p['e'][4]),
          'vend': sum(p['e'][6] for p in out), 'fat': round(sum(p.get('fv') or 0 for p in out), 2)}
+    try:
+        sc = D['meta']['scp'].get(datetime.now(B.BRT).strftime('%Y-%m'))
+        if sc: r['scp'] = [datetime.now(B.BRT).strftime('%Y-%m'), sc[0], sc[1]]
+    except Exception: pass
     mh = meta_hub(D, out, 'mcp')
     if mh: r['mt'] = mh
     hm = mes_hub(D, out)
     if hm: r['hm'] = hm   # 🗓️ 12/12/2026: os números do cartão, do mesmo mês do gasto
     return r
+
+
+_SCP = {}
+
+
+def scp_vendas():
+    """🛒 14/12/2026 (gestor: "MCP e SCP é o mesmo, está contando?"): as compras do SCP/MCP como no dash principal (VSL Intelligence):
+    Eduzz (planilha do funil, aba "02 - Vendas perpetuo": só preço, data, produto e status; compra = paga a partir de R$ 100, cobranças menores só somam
+    na receita) + Guru (robô, ação de LEITURA scpVendasGuru, desde 07/12: só data, anúncio, valores, status e forma). Nenhum dado do comprador.
+    Volta {mes: [compras, receita, compras Eduzz, compras Guru, {anúncio: compras}]}."""
+    if 'm' in _SCP: return _SCP['m']
+    import json, urllib.parse, urllib.request
+    out = {}
+    def soma(m, n, v, ori, ad=''):
+        o = out.setdefault(m, [0, 0.0, 0, 0, {}]); o[0] += n; o[1] = round(o[1] + v, 2); o[2 if ori == 'e' else 3] += n
+        if ad and n: o[4][ad] = o[4].get(ad, 0) + n
+    try:
+        idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
+        plan = re.search(r"VI_PLAN\s*=\s*'([^']+)'", idx)[1]; aba = re.search(r"VI_ABA_VENDAS\s*=\s*'?([0-9]+)", idx)[1]
+        u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, aba, urllib.parse.quote('select A,B,E'))
+        t = urllib.request.urlopen(u, timeout=90).read().decode('utf-8')
+        j = json.loads(t[t.find('{'):t.rfind('}') + 1])
+        for r in j['table']['rows']:
+            c = [(x or {}) for x in r['c']]
+            try: pr = float(c[0].get('v'))
+            except Exception: continue
+            md = re.search(r'Date\((\d+),(\d+)', str(c[1].get('v')))
+            if not md or str(c[2].get('v') or '').lower() != 'paid': continue
+            soma('%s-%02d' % (md[1], int(md[2]) + 1), 1 if pr >= 100 else 0, pr, 'e')
+    except Exception as e: print('aviso: vendas do SCP na Eduzz (%s)' % e)
+    try:
+        url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': '2026-10-01', 'atualizar': False}))
+        j = json.loads(urllib.request.urlopen(q, timeout=120).read().decode('utf-8'))
+        for x in (j.get('linhas') or []) if j.get('success') else []:
+            if len(x) < 6 or x[5] != 'approved': continue
+            v = float(x[3] or 0); soma(str(x[0])[:7], 1 if v >= 100 else 0, v, 'g', str(x[2] or '').strip())
+    except Exception as e: print('aviso: vendas do SCP na Guru (%s)' % e)
+    _SCP['m'] = out
+    return out
 
 
 def por_pessoa(F, out):
