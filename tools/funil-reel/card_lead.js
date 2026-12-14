@@ -180,7 +180,9 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   // 📤 12/12/2026 (gestor: "mostre quando mandamos o primeiro contato no Lead Center e o horário"): a 1ª mensagem do time na conversa do Lead Center
   // (e a 1ª resposta do lead depois dela), com dia e hora. As mensagens vêm do robô (ação de leitura pvMensagens, PV.msgs) quando a ficha abre;
   // enquanto chegam, o passo aparece como "conferindo…" e o caminho se redesenha sozinho (data-camc). Só lê: nada é gravado.
-  const lcC=o.c||((o.abord||[]).find(a=>a&&a.c)||{}).c||'';
+  // 14/12/2026 (gestor: "cadê o primeiro contato do SDR ou a reativação?"): a conversa também é achada pelo link do Lead Center do contato (ct.lk), não só por quem assumiu no painel
+  const lcC=o.c||((o.abord||[]).find(a=>a&&a.c)||{}).c||((String((o.ct||{}).lk||'').match(/contacts\/([^/?#]+)/)||[])[1])||(()=>{try{return typeof PV!=='undefined'&&PV.cid?PV.cid({u:o.u||'',ct:o.ct||{}})||'':''}catch(e){return ''}})();
+  if(!lcC&&(f1||FL.length))ev.push({ts:(f1||FL[FL.length-1][0]*1000)+1,ic:'📵',cor:'#9aa4b2',tx:'Conversa do Lead Center não encontrada',sub:'o painel não achou a conversa deste contato no Lead Center (telefone diferente ou contato sem link): o 1º contato e as reativações não aparecem'});
   if(lcC){const LCM=window.__LCM=window.__LCM||{},M=LCM[lcC];
     if(Array.isArray(M)){const tm=x=>d0(x.em),ord=M.filter(x=>tm(x)&&!+x.nota&&!/^(true|1)$/i.test(String(x.nota))).sort((a,b)=>tm(a)-tm(b));
       // 12/12/2026 (gestor: "no Lead Center coloque escondido para ver melhor no clique"): a conversa vira UM passo (o primeiro contato do time, com a hora),
@@ -192,7 +194,10 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
         return cab+`<span class="cm-msg${+x.lead?' ld':''}"><em>${hm(t)} · ${esc(quem)}</em>${corpo}</span>`}).join('');
       const nT=ord.filter(x=>!+x.lead).length,nL=ord.length-nT;
       if(!tim)ev.push({ts:ord.length?tm(ord[0]):Date.now(),ic:'📤',cor:'#9aa4b2',tx:'Ainda sem mensagem do time no Lead Center',sub:nL?'o lead escreveu '+nL+(nL>1?' mensagens':' mensagem'):'',fut:!ord.length,detH:ord.length?linhas:'',detT:'ver a conversa'});
-      else ev.push({pq:[['',tim.q]],ts:tm(tim),ic:'📤',cor:'#9A8FE0',tx:'Primeiro contato no Lead Center',sub:[tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
+      // 🔁 14/12/2026: reativação = o time volta a escrever depois de 5 dias ou mais sem conversa (de nenhum dos lados)
+      if(tim){let ant=0;ord.forEach(x=>{const t=tm(x);if(ant&&!+x.lead&&tm(x)>tm(tim)&&t-ant>=5*864e5){const dd=Math.round((t-ant)/864e5),rr=ord.find(y=>+y.lead&&tm(y)>t);
+        ev.push({pq:[['',x.q]],ts:t,ic:'🔁',cor:'#E0C068',tx:'Reativação',sub:[x.q?'por '+x.q:'pelo time',dd+' dias sem conversa',rr?'lead respondeu '+dm(tm(rr))+' '+hm(tm(rr)):'lead não respondeu depois'].join(' · ')})}ant=t})}
+      if(tim)ev.push({pq:[['',tim.q]],ts:tm(tim),ic:'📤',cor:'#9A8FE0',tx:'Primeiro contato no Lead Center',sub:[tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
     else if(M!=='…'&&typeof PV!=='undefined'&&PV.msgs){LCM[lcC]='…';window.__LCO=window.__LCO||{};window.__LCO[lcC]=o;
       PV.msgs(lcC,ms=>{LCM[lcC]=Array.isArray(ms)?ms:'x';try{document.querySelectorAll('[data-camc="'+lcC+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcC]);if(h)el.outerHTML=h})}catch(e){}});}
   }
@@ -202,7 +207,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   // (Conheceu → Pediu o diagnóstico → Atendimento → Workshop → Reunião → Compra), na ordem em que o lead viveu cada uma; em cima, a trilha
   // com as fases que ele já passou e onde parou; em cada fase, o período e quanto tempo depois da anterior.
   const FZ={d:['👀','Conheceu a marca'],c:['📝','Pediu o diagnóstico'],a:['💬','Atendimento da pré-venda'],w:['🎟️','Workshop e produtos'],r:['🎥','Reunião com o especialista'],v:['✅','Compra']};
-  const fz=e=>{const t=e.tx||'';if(e.ic==='📤'||/^(Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|O time mandou|O lead respondeu|Ainda sem mensagem)/.test(t))return 'a';
+  const fz=e=>{const t=e.tx||'';if(e.ic==='📤'||/^(Reativação|Conversa do Lead Center|Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|O time mandou|O lead respondeu|Ainda sem mensagem)/.test(t))return 'a';
     if(/^(Comentou|Viu o anúncio|Veio do post)/.test(t))return 'd';if(/^(Comprou o MCP|Comprou o ingresso|Participou|Aplicou|Fez o diagnóstico)/.test(t)||/ aconteceu$/.test(t))return 'w';if(/^Comprou/.test(t))return 'v';if(e.ic==='📝'||e.ic==='🆕')return 'c';return 'r'};
   const G=[];ev.forEach(e=>{const k=fz(e),g=G[G.length-1];if(g&&g.k===k)g.ev.push(e);else G.push({k,ev:[e]})});let np=0;   // passo a passo: na ordem do tempo; a fase só muda o cabeçalho (pode voltar a uma fase)
   const dmd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
