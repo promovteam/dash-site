@@ -320,11 +320,15 @@ def montar(senha, F=None):
         if IG.get(k): o['u'] = IG[k]
         for x in CT.get(k, []):   # os contratos entram no caminho (fase Pós-venda) com o link do arquivo
             o['pos'].append([x[0], x[1], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'contrato'])
+        # 14/12/2026 (gestor: "por que não está no caminho? veja em todos"): o cadastro financeiro não tem o dia do cancelamento (a data era a do 1º pagamento
+        # e o passo caía antes da compra): sem dia certo, entra logo depois do último contato; repetidos viram um só
+        visC = set()
         for x in CAN.get(k, []):
             y = list(x)
-            if not y[1]: y[1] = o.get('dc') or hj
-            if y[0] in ('Cancelamento', 'Bloqueado') and y[1] < (o.get('dc') or '')[:10]: y[1] = o['dc']; y[7] += ' (sem dia na planilha)'
-            o['pos'].append(y)
+            if y[0] in ('Cancelamento', 'Bloqueado'): y[1] = ''; y[7] = y[7] + ' · sem dia na planilha'
+            ch = (y[0], y[1][:10], y[7])
+            if ch in visC: continue
+            visC.add(ch); o['pos'].append(y)
         # ⚠️ 14/12/2026 (gestor: "coloque no caminho o pedido de cancelamento ou se já cancelou"): achados por agente no texto do Drive
         # (anotações do Gemini, distratos): pos_canc.enc = {chave: [[tipo, dia, doc, motivo]]}; abre o documento no painel
         o['pos'] += [list(x) for x in PED.get(k, [])]
@@ -373,7 +377,10 @@ def montar(senha, F=None):
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
         # ✂️ 14/12/2026 (gestor: "a partir do distrato ele não ter mais sequência"): o 1º distrato assinado, cancelamento feito ou estorno encerra o contrato:
         # depois dessa data não há falta em encontro nem cobrança (o.enc = dia do encerramento)
-        enc = min([x[1][:10] for x in o['pos'] if str(x[0]).split(' · ')[0] in ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra') and x[1]] or [''])
+        ult = max([x[1] for x in o['pos'] if x[1] and x[0] not in ('Faltou ao encontro em grupo (Zoom)',) and not x[4] and x[0] not in ('Cancelamento', 'Bloqueado')] + [o.get('dc') or ''])
+        for x in o['pos']:
+            if x[0] in ('Cancelamento', 'Bloqueado') and not x[1]: x[1] = (ult[:10] + ' 23:59') if ult else hj
+        enc = min([x[1][:10] for x in o['pos'] if str(x[0]).split(' · ')[0] in ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra', 'Cancelamento') and x[1]] or [''])
         if enc:
             o['enc'] = enc
             o['pos'] = [x for x in o['pos'] if not (x[0] == 'Faltou ao encontro em grupo (Zoom)' and x[1][:10] > enc)]
