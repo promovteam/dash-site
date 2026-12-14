@@ -153,7 +153,8 @@ def montar(senha, F=None):
     # (pos_contratos.enc: chave → [[tipo, dia, id]], achados pelo nome no título por agente) e os modelos (contratos_modelos.json: o que cada modelo promete)
     CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
     DOCS = _EV._ler_enc('pos_docs.enc', senha) or {}
-    PASTAS = _EV._ler_enc('pos_pastas.enc', senha) or {}   # pasta → vídeos e anotações de dentro (agentes)
+    PASTAS = _EV._ler_enc('pos_pastas.enc', senha) or {}
+    CANC = _EV._ler_enc('pos_canc.enc', senha) or {}   # pasta → vídeos e anotações de dentro (agentes)
     MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}; GEM_M = {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
@@ -289,9 +290,14 @@ def montar(senha, F=None):
             if not y[1]: y[1] = o.get('dc') or hj
             if y[0] in ('Cancelamento', 'Bloqueado') and y[1] < (o.get('dc') or '')[:10]: y[1] = o['dc']; y[7] += ' (sem dia na planilha)'
             o['pos'].append(y)
+        # ⚠️ 14/12/2026 (gestor: "coloque no caminho o pedido de cancelamento ou se já cancelou"): achados por agente no texto do Drive
+        # (anotações do Gemini, distratos): pos_canc.enc = {chave: [[tipo, dia, doc, motivo]]}; abre o documento no painel
+        for x in CANC.get(k, []):
+            if len(x) >= 3 and x[1] and x[2]:
+                o['pos'].append([x[0], x[1][:10], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'doc:doc'])
         if en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO':
             o['pos'].append(['Marcado como inativo', iso(en.get('Data de expiração')) or hj, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
-        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo'))
+        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Cancelou', 'Pediu cancelamento'))
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
         vi = {x[2] for x in CT.get(k, [])}
