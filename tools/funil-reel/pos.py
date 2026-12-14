@@ -1,0 +1,151 @@
+"""🤝 Pós-venda (funil-pos/): a carteira das GCs (gerentes de contas) — todo mundo que comprou (Legado, Spark, Growth, Pro…),
+as reuniões de cada cliente (boas-vindas, onboarding 1, 2, 3…, encontros individuais, plantões), presença nos entregáveis e
+as mudanças das ofertas. 14/12/2026 (gestor: "crie um lugar para a pessoa que cuida do pós-venda, as GCs Áurea e Amanda,
+acompanhar os seus clientes").
+Fonte: planilha "Clientes e produtos (base do dash comercial)" — abas Uso e pagamento (um cliente por linha), Reuniões (Agenda),
+Reuniões (Drive), Clientes e Ofertas: linha do tempo. Só leitura (gviz). A página fica cifrada e, por enquanto, só o Admin abre."""
+import json, os, re, urllib.parse, urllib.request
+from datetime import datetime
+import build as B
+
+PLAN = '1bzoEC5S_SodCjF47-knsz9iCqbcXcnrBRmeNHQLmBd4'
+ABA = {'zoom': 88897580, 'compras': 334932851, 'uso': 1172112316, 'agenda': 207630882, 'drive': 1082954505, 'clientes': 6386928, 'ofertas': 18941340}
+RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+
+
+def tab(gid):
+    u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (PLAN, gid, urllib.parse.quote('select *'))
+    t = urllib.request.urlopen(u, timeout=120).read().decode('utf-8')
+    j = json.loads(t[t.find('{'):t.rfind('}') + 1])
+    cols = [(c.get('label') or c.get('id') or '').strip() for c in j['table']['cols']]
+    out = []
+    for r in j['table']['rows']:
+        v = []
+        for x in r['c']:
+            x = x or {}
+            raw = x.get('v')
+            if isinstance(raw, str) and raw.startswith('Date('):
+                m = re.match(r'Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+))?', raw)
+                v.append('%s-%02d-%02d' % (m[1], int(m[2]) + 1, int(m[3])) + (' %02d:%02d' % (int(m[4]), int(m[5])) if m[4] else ''))
+            else:
+                v.append(x.get('f') if x.get('f') is not None and not isinstance(raw, (int, float)) else raw)
+        out.append(dict(zip(cols, v)))
+    return out
+
+
+def iso(s):
+    """Data em AAAA-MM-DD (aceita dd/mm/aaaa, AAAA-MM-DD e 'Date(...)' já convertido)."""
+    s = str(s or '').strip()
+    m = re.match(r'(\d{4})-(\d{2})-(\d{2})', s)
+    if m: return m[0]
+    m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{2,4})', s)
+    if m: return '%s-%02d-%02d' % (m[3] if len(m[3]) == 4 else '20' + m[3], int(m[2]), int(m[1]))
+    return ''
+
+
+def gc(*vs):
+    for v in vs:
+        v = str(v or '').strip()
+        if not v: continue
+        n = B.norm(v)
+        if n.startswith('aurea'): return 'Áurea'
+        if n.startswith('amanda'): return 'Amanda'
+    return ''   # 14/12/2026 (gestor): GCs são só a Amanda e a Áurea; os outros nomes nessas colunas são mentores
+
+
+def num(v):
+    try: return float(v)
+    except Exception: return None
+
+
+def montar(senha, F=None):
+    U = tab(ABA['uso']); AG = tab(ABA['agenda']); DR = tab(ABA['drive']); OF = tab(ABA['ofertas'])
+    try: CL = {r.get('Chave do cliente'): r for r in tab(ABA['clientes'])}
+    except Exception: CL = {}
+    hj = datetime.now(B.BRT).strftime('%Y-%m-%d')
+    # reuniões por cliente: agenda (inclui boas-vindas e as futuras) + Drive (gravação e anotações do Gemini), uma por tipo+dia
+    R = {}
+    for r in AG:
+        k = r.get('Cliente cruzado (chave)')
+        if not k: continue
+        d = iso(r.get('Início'))
+        if not d: continue
+        R.setdefault(k, {})[(r.get('Tipo') or 'Outro', d[:10])] = [r.get('Tipo') or 'Outro', d[:16], 0, 0, 1 if d[:10] > hj or (r.get('Passado ou futuro') == 'Futuro') else 0]
+    for r in DR:
+        k = r.get('Cliente cruzado (chave)')
+        if not k: continue
+        d = iso(r.get('Data'))
+        if not d: continue
+        x = R.setdefault(k, {}).setdefault((r.get('Tipo') or 'Outro', d[:10]), [r.get('Tipo') or 'Outro', d, 0, 0, 0])
+        x[2] = 1 if str(r.get('Tem gravação') or '').lower().startswith(('s', 'y', 't')) else x[2]
+        x[3] = 1 if str(r.get('Tem anotações Gemini') or '').lower().startswith(('s', 'y', 't')) else x[3]
+    # 👥 14/12/2026 (gestor: "puxe se ele participou das reuniões do Zoom"): presença nos encontros em grupo (aba Zoom (presença), já ligada ao cliente)
+    try:
+        for r in tab(ABA['zoom']):
+            k = r.get('Chave do cliente na base'); d = iso(r.get('Data'))
+            if not k or not d or not str(r.get('Conta como encontro de cliente (Spark, Growth ou Legado)') or '').lower().startswith(('s', 'y', 't')): continue
+            tp = 'Encontro em grupo (Zoom)'; nm = ' · '.join(x for x in (str(r.get('Série') or '').strip(), str(r.get('Encontro') or '').strip()) if x)[:80]
+            R.setdefault(k, {}).setdefault((tp + nm, d[:10]), [tp, d[:16], 0, 0, 0, '', '', nm])
+    except Exception as e: print('aviso: Zoom no pós-venda (%s)' % e)
+    # telefone de cada cliente (aba Compras) → contato (WhatsApp, Lead Center) e as reuniões de venda da aba Vendas (as mesmas da ficha dos outros painéis)
+    TEL = {}
+    try:
+        for r in tab(ABA['compras']):
+            k = r.get('Chave do cliente'); tel = re.sub(r'\D', '', str(r.get('Telefone') or ''))
+            if k and len(tel) >= 8: TEL[k] = tel
+    except Exception as e: print('aviso: telefones do pós-venda (%s)' % e)
+    RU = {}
+    if F:
+        try:
+            import canal
+            for h in canal.reunioes(F):
+                if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't')})
+        except Exception as e: print('aviso: reuniões de venda no pós-venda (%s)' % e)
+    C = []; NG = [0]
+    for r in U:
+        k = r.get('Chave do cliente')
+        if not k: continue
+        cl = CL.get(k) or {}
+        rs = sorted(R.get(k, {}).values(), key=lambda x: x[1])
+        o = {'k': k, 'n': (r.get('Nome') or '').strip()[:80], 'st': 'ativo' if (r.get('Situação') or '').startswith('Cliente ativo') else 'estorno',
+             'p': r.get('Produto da última compra') or '', 'dc': iso(r.get('Data da última compra')), 'pr': (r.get('Programa (Jornada)') or '').strip(),
+             'gc': gc(r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')), 'mt': (r.get('Mentor (mais recente)') or '').strip(),
+             'mo': ', '.join(x for x in [(r.get('Outros mentores que atenderam') or '').strip()[:120]] + [str(v).strip() for v in (r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')) if v and not gc(v)] if x), 'at': (r.get('Ativo pela Jornada') or '').strip(),
+             'vg': iso(r.get('Vigência até (Jornada)')), 'cto': (r.get('Contrato (Jornada)') or '').strip()[:40], 'fp': (r.get('Forma de pagamento (Jornada)') or '').strip()[:40],
+             'pp': num(r.get('% de presença nos entregáveis')), 'pc': num(r.get('Presenças em entregáveis (consumo)')), 'fc': num(r.get('Faltas em entregáveis (consumo)')),
+             'zg': num(r.get('Encontros em grupo no Zoom (Spark, Growth, Legado; abr a dez/26)')), 'zu': iso(r.get('Último encontro em grupo no Zoom')),
+             'fin': (r.get('Cadastro financeiro (programa · situação · parcelas)') or '').strip()[:120], 'gps': (r.get('No GPS Legado') or '').strip()[:20],
+             'pa': (cl.get('Produtos em ordem (data da compra)') or '').strip()[:200], 'vt': num(cl.get('Valor total sem estornos (R$)')),
+             'cl': (cl.get('Closer da última compra') or '').strip(), 'nc': num(cl.get('Compras válidas')),
+             'pos': [x[:5] + ['', '', x[7] if len(x) > 7 else ''] for x in rs[-80:]]}
+        tel = TEL.get(k, ''); t8 = tel[-8:]
+        if tel and F:
+            try: o['ct'] = B.contato(F, {'t8': t8, 'tel': tel})
+            except Exception: pass
+        if t8 and RU.get(t8): o['reus'] = RU[t8][-8:]
+        # 🎬 14/12/2026 (gestor: "as reuniões devem estar dentro do caminho com a gravação"): a gravação do Drive do mesmo telefone no mesmo dia (±1)
+        if t8 and F and F.get('grav', {}).get(t8):
+            GV = F['grav'][t8]
+            for x in o['pos']:
+                if x[4] or x[0].startswith('Encontro em grupo'): continue
+                d0 = x[1][:10]
+                try: dd = datetime.strptime(d0, '%Y-%m-%d')
+                except Exception: continue
+                for g in GV:
+                    try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d')
+                    except Exception: continue
+                    if abs((gd - dd).days) <= 1: x[5], x[6] = g[1], (g[3] if len(g) > 3 else ''); NG[0] += 1; break
+        if t8: o['t8'] = t8
+        C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
+    ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
+                                     'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
+    D = {'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-pos', 'index.html'), senha, template='template_pos.html', so=['Admin'])
+    na = sum(1 for c in C if c['st'] == 'ativo')
+    print('Pós-venda: %d clientes (%d ativos), %d reuniões com link da gravação, %d com reunião, %d com GC, %d versões de oferta, %s' % (
+        len(C), na, NG[0], sum(1 for c in C if c.get('pos')), sum(1 for c in C if c.get('gc')), len(ofs), 'atualizado' if novo else 'sem mudança'))
+    return {'n': len(C), 'a': na}
+
+
+if __name__ == '__main__':
+    montar(os.environ.get('FUNIL_SENHA', ''))
