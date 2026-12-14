@@ -682,6 +682,7 @@ def montar_mcp(F, mes, n, senha):
                   'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms]},
          'grupos': grupos, 'pessoas': out}
     D['meta']['scp'] = scp_vendas()   # 🛒 14/12/2026: compras do SCP/MCP como no dash (Eduzz + Guru)
+    D['_axn'] = sorted({n for v in D['meta']['scp'].values() for n in (v[4] or {})})   # os anúncios das vendas da Guru entram na tabela (capa e gasto de cada criativo)
     meta_dados(D, [m for m in ms if m], 'mcp')   # 💸 12/12/2026: gasto das campanhas do MCP/SCP na Meta
     D['_axf'] = [('mcp',), [m for m in ms if m]]   # 📣 12/12/2026: os anúncios do MCP/SCP na Meta entram na tabela (lista "Anúncios" do MCP)
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-mcp', 'index.html'), senha, template='template_canal.html')
@@ -708,13 +709,15 @@ def scp_vendas():
     """🛒 14/12/2026 (gestor: "MCP e SCP é o mesmo, está contando?"): as compras do SCP/MCP como no dash principal (VSL Intelligence):
     Eduzz (planilha do funil, aba "02 - Vendas perpetuo": só preço, data, produto e status; compra = paga a partir de R$ 100, cobranças menores só somam
     na receita) + Guru (robô, ação de LEITURA scpVendasGuru, desde 07/12: só data, anúncio, valores, status e forma). Nenhum dado do comprador.
-    Volta {mes: [compras, receita, compras Eduzz, compras Guru, {anúncio: compras}]}."""
+    Volta {mes: [compras, receita bruta, compras Eduzz, compras Guru, {anúncio da Guru: [compras, receita líquida]}, receita líquida, {status do pedido na Guru: n}]}."""
     if 'm' in _SCP: return _SCP['m']
     import json, urllib.parse, urllib.request
     out = {}
-    def soma(m, n, v, ori, ad=''):
-        o = out.setdefault(m, [0, 0.0, 0, 0, {}]); o[0] += n; o[1] = round(o[1] + v, 2); o[2 if ori == 'e' else 3] += n
-        if ad and n: o[4][ad] = o[4].get(ad, 0) + n
+    def soma(m, n, v, ori, ad='', liq=None, st=None):
+        o = out.setdefault(m, [0, 0.0, 0, 0, {}, 0.0, {}]); o[0] += n; o[1] = round(o[1] + v, 2); o[2 if ori == 'e' else 3] += n
+        o[5] = round(o[5] + (v if liq is None else liq), 2)
+        if ad and v: a = o[4].setdefault(ad, [0, 0.0]); a[0] += n; a[1] = round(a[1] + (v if liq is None else liq), 2)
+        if st: o[6][st] = o[6].get(st, 0) + 1
     try:
         idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
         plan = re.search(r"VI_PLAN\s*=\s*'([^']+)'", idx)[1]; aba = re.search(r"VI_ABA_VENDAS\s*=\s*'?([0-9]+)", idx)[1]
@@ -734,8 +737,9 @@ def scp_vendas():
         q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': '2026-10-01', 'atualizar': False}))
         j = json.loads(urllib.request.urlopen(q, timeout=120).read().decode('utf-8'))
         for x in (j.get('linhas') or []) if j.get('success') else []:
-            if len(x) < 6 or x[5] != 'approved': continue
-            v = float(x[3] or 0); soma(str(x[0])[:7], 1 if v >= 100 else 0, v, 'g', str(x[2] or '').strip())
+            if len(x) < 6: continue
+            if x[5] != 'approved': out.setdefault(str(x[0])[:7], [0, 0.0, 0, 0, {}, 0.0, {}])[6][x[5]] = out[str(x[0])[:7]][6].get(x[5], 0) + 1; continue
+            v = float(x[3] or 0); soma(str(x[0])[:7], 1 if v >= 100 else 0, v, 'g', str(x[2] or '').strip(), float(x[4] or 0), 'approved')
     except Exception as e: print('aviso: vendas do SCP na Guru (%s)' % e)
     _SCP['m'] = out
     return out

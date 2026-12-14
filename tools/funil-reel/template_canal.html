@@ -652,15 +652,30 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
         +MTA.kpi('Custo por lead',G0&&c.ini?MTA.RC(z.g/c.ini):'—',pa?MTA.semFb(z):'investido ÷ quem preencheu o formulário','')+MTA.kpi('Custo por MQL',G0&&c.mql?MTA.RC(z.g/c.mql):'—',pa?MTA.semFb(z):'investido ÷ MQL',''),
       extra:MTA.tipos(z),
       nota:'O custo por lead e por MQL divide TODO o gasto pelos leads de todos os canais (anúncio, bio, ManyChat): é uma referência do conjunto; o custo do anúncio pago está no painel 📣 Anúncios. Como venda de um mês pode vir de anúncio pago no mês anterior (principalmente nos eventos), o retorno de períodos curtos é só uma referência.'});return}
-  if(MCP){const nC=c.ini,rec=nC*289,ret=z.g?(rec+c.fat)/z.g:0;
-    if(!z.g&&!z.i){el.innerHTML=MTA.quieto('sem campanha do MCP encontrada no Facebook em '+MTA.E(per));return}
-    el.innerHTML=MTA.bloco({tit:'💸 Investimento no MCP · '+MTA.E(per),sub:'campanhas MCP/SCP na Meta · como a chave 🧩 SCP da Gestão de funis',avisos:av,
-      kv:MTA.kpi('Investido',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'anúncios do MCP na Meta','inv')+MTA.kpi('Compras do MCP',MTA.N(nC),G0&&nC?MTA.RS(z.g/nC)+' investidos por compra':'compras no período','')
-        +MTA.kpi('Receita do MCP',MTA.RS(rec),MTA.N(nC)+' compras × R$ 289 (preço de lista)','')+MTA.kpi('Viraram clientes',MTA.N(c.vend)+(c.fat?' · '+MTA.RS(c.fat):''),'mentoria vendida a quem comprou o MCP, por qualquer origem','vd')
-        +MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','das mentorias vendidas a quem comprou o MCP','')+MTA.kpi('Retorno',G0?MTA.X(ret):'—',pa?MTA.semFb(z):'(MCP + mentoria) ÷ investido'+(z.g?' · só mentoria '+MTA.X(c.fat/z.g):''),!pa&&ret>=1?'bom':''),
-      km:MTA.kpisMeta(z,[['Custo por compra',nC,'investido ÷ compradores do MCP']],!!fbZ()),
+  if(MCP){
+    // 🎬 14/12/2026 (gestor mandou o VSL Intelligence do dash): o resultado do SCP/MCP com as vendas reais (Eduzz + Guru, M.scp) e o gasto da Meta:
+    // lucro, CPA, ROAS, faturamento, investimento, vendas, ticket, pedidos da Guru e os criativos que mais vendem (a Guru traz o anúncio; a Eduzz não)
+    const ks=(S.ms.length?S.ms:Object.keys(M.scp||{})).filter(m=>(M.scp||{})[m]),T={n:0,b:0,l:0,e:0,g:0,st:{},ad:{}};
+    ks.forEach(m=>{const x=M.scp[m];T.n+=x[0];T.b+=x[1];T.e+=x[2];T.g+=x[3];T.l+=x[5]||x[1];Object.entries(x[6]||{}).forEach(([k,v])=>T.st[k]=(T.st[k]||0)+v);Object.entries(x[4]||{}).forEach(([k,v])=>{const a=T.ad[k]||(T.ad[k]=[0,0]);a[0]+=v[0];a[1]+=v[1]})});
+    const nC=T.n||c.ini,rec=T.n?T.b:nC*289,liq=T.n?T.l:rec,luc=liq-z.g,ret=z.g?(rec+c.fat)/z.g:0;
+    if(!z.g&&!z.i&&!T.n){el.innerHTML=MTA.quieto('sem campanha do MCP encontrada no Facebook em '+MTA.E(per));return}
+    const st=T.st,pd=(st.approved||0)+(st.waiting_payment||0)+(st.canceled||0)+(st.refunded||0);
+    const msG=ks.filter(m=>M.scp[m][3]),cri=Object.entries(T.ad).map(([n,v])=>{let g=0;try{const gg=ADU.gasto(n,msG);g=gg?gg[0]:0}catch(e){}return {n,v:v[0],r:v[1],g,roas:g?v[1]/g:0}}).filter(x=>x.v);
+    const mv=[...cri].sort((a,b)=>b.v-a.v)[0],mr=[...cri].filter(x=>x.g>=1).sort((a,b)=>b.roas-a.roas)[0];
+    const cc=(t,x,big)=>x?`<div class="fb-kpi"><span>${t}</span><b>${MTA.E(x.n)}</b><small>${big}${x.g?' · investido '+MTA.RS(x.g)+' · CPA '+MTA.RS(x.g/x.v)+' · ROAS '+MTA.X(x.roas)+' · lucro '+MTA.RS(x.r-x.g):' · sem gasto no Facebook no período'}</small></div>`:'';
+    el.innerHTML=MTA.bloco({tit:'🎬 Resultado do SCP/MCP · '+MTA.E(per),sub:'vendas da Eduzz e da Guru (como o VSL Intelligence do dash) e o gasto das campanhas MCP/SCP na Meta',avisos:av,
+      kv:MTA.kpi('Lucratividade',G0?MTA.RS(luc):'—',G0&&liq?'margem '+Math.round(luc/liq*100)+'% · receita líquida '+MTA.RS(liq)+' − investido '+MTA.RS(z.g):'receita líquida − investido',G0&&luc>0?'bom':'')
+        +MTA.kpi('CPA',G0&&nC?MTA.RS(z.g/nC):'—','investido ÷ vendas','')+MTA.kpi('ROAS',G0&&z.g?MTA.X(rec/z.g):'—','faturamento ÷ investido · ref.: 2x ou mais',G0&&z.g&&rec/z.g>=2?'bom':'')
+        +MTA.kpi('Faturamento bruto',MTA.RS(rec),T.n?'Eduzz '+MTA.N(T.e)+' + Guru '+MTA.N(T.g)+' vendas':'compras × R$ 289 (sem dados da Eduzz/Guru)','')
+        +MTA.kpi('Investimento',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'campanhas MCP/SCP na Meta','inv')
+        +MTA.kpi('Vendas',MTA.N(nC),T.n?'pagas a partir de R$ 100':'compradores no painel','vd')+MTA.kpi('Ticket médio',nC?MTA.RS(rec/nC):'—','faturamento ÷ vendas · ref.: acima de R$ 400 com upsells','')
+        +(pd?MTA.kpi('Pedidos na Guru',MTA.N(pd),[st.approved?MTA.N(st.approved)+' aprovados':'',st.waiting_payment?MTA.N(st.waiting_payment)+' Pix esperando':'',st.canceled?MTA.N(st.canceled)+' cancelados':'',st.refunded?MTA.N(st.refunded)+' reembolsados':''].filter(Boolean).join(' · '),''):'')
+        +MTA.kpi('Viraram clientes',MTA.N(c.vend)+(c.fat?' · '+MTA.RS(c.fat):''),'mentoria vendida a quem comprou o MCP (só quem tem contato no painel)','vd')
+        +MTA.kpi('Retorno total',G0?MTA.X(ret):'—','(SCP + mentoria) ÷ investido',G0&&ret>=1?'bom':'')
+        ,
+      km:MTA.kpisMeta(z,[['Custo por venda',nC,'investido ÷ vendas do SCP']],!!fbZ()),
       passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Compraram o MCP','compra no período',nC],['marc','Tiveram reunião','reuniões da compra em diante, por qualquer funil',c.marc],['real','Com resultado','o dia chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Viraram cliente','mentoria vendida · status Vendido',c.vend]],G0),
-      nota:'Receita do MCP: o dash usa o valor real do checkout (Eduzz); aqui é a reserva do dash, compras × R$ 289. “Só mentoria” = vendido em high ticket ÷ investido.'});return}
+      nota:'Vendas e faturamento: Eduzz (até 07/12, planilha do funil) + Guru (desde 07/12, pelo robô, sem dados do comprador). Lucro usa a receita líquida da Guru (já sem as taxas); a Eduzz entra pelo preço. “Viraram clientes” = só quem a Central registrou com telefone.'});return}
   // 📣 Anúncios (chave Tráfego pago)
   el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+MTA.E(S.ad?S.ad:per),sub:S.ad?'só este anúncio, nos meses escolhidos':'campanhas de diagnóstico (lead quente) · como a chave 📣 Tráfego pago da Gestão de funis',avisos:av,
     kv:MTA.kpisVenda(z,{fat:c.fat,vend:c.vend,real:c.rr,subVd:'vendas fechadas no período'}),

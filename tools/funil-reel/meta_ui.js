@@ -63,7 +63,7 @@ var MTA = (function() {
     return '<div class="fb-tipos"><span class="fb-sub">Por tipo de campanha</span>' + FAM.filter(function(f) { return (z.porF[f[0]] || 0) > 0.5; }).map(function(f) {
       return '<span class="fb-tp" title="' + E(f[3]) + '"><i style="background:' + f[2] + '"></i>' + f[1] + ' <b>' + RS(z.porF[f[0]]) + '</b> <small>' + Math.round(z.porF[f[0]] / tot * 100) + '%</small></span>'; }).join('') + '</div>';
   }
-  var nK = function(h) { return (h.match(/class="fb-kpi /g) || []).length; };   // quantos quadros: uma linha só no computador (como os .trf-kpis.k6/k8 do dash)
+  var nK = function(h) { var n = (h.match(/class="fb-kpi /g) || []).length; return n > 6 ? Math.ceil(n / 2) : n; };   // 14/12/2026: mais de 6 quadros = duas linhas (10 numa linha ficavam espremidos)   // quantos quadros: uma linha só no computador (como os .trf-kpis.k6/k8 do dash)
   function bloco(o) {
     return '<div class="fb-box"><div class="fb-bt"><h3>' + o.tit + '</h3>' + (o.sub ? '<span class="fb-sub">' + o.sub + '</span>' : '') + '</div>' + (o.avisos || '')
       + (o.kv ? '<div class="fb-kpis" style="--n:' + nK(o.kv) + '">' + o.kv + '</div>' : '') + (o.km ? '<div class="fb-kpis fb-km" style="--n:' + nK(o.km) + '">' + o.km + '</div>' : '') + (o.extra || '') + (o.passos || '') + (o.nota ? '<p class="fb-nota">' + o.nota + '</p>' : '') + '</div>';
