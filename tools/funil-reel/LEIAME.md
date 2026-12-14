@@ -419,3 +419,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - 14/12/2026: player da gravação: a camada 'carregando' fica ATRÁS do vídeo (antes podia cobrir a imagem no iPhone: tocava o som sem imagem); botão 'Abrir no Google Drive' no celular.
 - 14/12/2026: na página de cada post, tocar no lead abre a ficha completa (fichaLead com Resumo, Atividades, Caminho, Reunião, Pagamento) na página de Comentários (#lead=@usuario); fechar volta para o post.
 - 14/12/2026: passo 'Preencheu o formulário' no caminho abre as respostas (nota, investimento, renda, momento, negócio, seguidores, objetivos, completou) e cada vez que preencheu.
+- 14/12/2026: quem comprou o ingresso do workshop por anúncio tem o passo '📣 Viu o anúncio e clicou' antes da compra no caminho (eventos passa ad/ado/cmp).
