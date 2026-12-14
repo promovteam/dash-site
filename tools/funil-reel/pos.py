@@ -71,13 +71,20 @@ def montar(senha, F=None):
         if not k: continue
         d = iso(r.get('Início'))
         if not d: continue
-        R.setdefault(k, {})[(r.get('Tipo') or 'Outro', d[:10])] = [r.get('Tipo') or 'Outro', d[:16], 0, 0, 1 if d[:10] > hj or (r.get('Passado ou futuro') == 'Futuro') else 0]
+        R.setdefault(k, {})[(r.get('Tipo') or 'Outro', d[:10])] = [r.get('Tipo') or 'Outro', d[:16], 0, 0, 1 if d[:10] > hj or (r.get('Passado ou futuro') == 'Futuro') else 0, '', '', '']
+    # 🎬 14/12/2026: a gravação e as anotações do Gemini de cada reunião (pos_grav.enc: chave|dia|tipo → [vídeo, anotações], ligadas pelo título no Drive da equipe)
+    import eventos as _EV
+    GV = _EV._ler_enc('pos_grav.enc', senha) or {}
     for r in DR:
         k = r.get('Cliente cruzado (chave)')
         if not k: continue
         d = iso(r.get('Data'))
         if not d: continue
-        x = R.setdefault(k, {}).setdefault((r.get('Tipo') or 'Outro', d[:10]), [r.get('Tipo') or 'Outro', d, 0, 0, 0])
+        x = R.setdefault(k, {}).setdefault((r.get('Tipo') or 'Outro', d[:10]), [r.get('Tipo') or 'Outro', d, 0, 0, 0, '', '', ''])
+        g = GV.get('%s|%s|%s' % (k, d[:10], r.get('Tipo') or 'Outro'))
+        if g:
+            if g[0]: x[5] = 'https://drive.google.com/file/d/%s/view' % g[0]; x[2] = 1
+            if g[1]: x[6] = g[1]; x[3] = 1
         x[2] = 1 if str(r.get('Tem gravação') or '').lower().startswith(('s', 'y', 't')) else x[2]
         x[3] = 1 if str(r.get('Tem anotações Gemini') or '').lower().startswith(('s', 'y', 't')) else x[3]
     # 👥 14/12/2026 (gestor: "puxe se ele participou das reuniões do Zoom"): presença nos encontros em grupo (aba Zoom (presença), já ligada ao cliente)
@@ -133,7 +140,7 @@ def montar(senha, F=None):
              'fin': (r.get('Cadastro financeiro (programa · situação · parcelas)') or '').strip()[:120], 'gps': (r.get('No GPS Legado') or '').strip()[:20],
              'pa': (cl.get('Produtos em ordem (data da compra)') or '').strip()[:200], 'vt': num(cl.get('Valor total sem estornos (R$)')),
              'cl': (cl.get('Closer da última compra') or '').strip(), 'nc': num(cl.get('Compras válidas')),
-             'pos': [x[:5] + ['', '', x[7] if len(x) > 7 else ''] for x in rs[-80:]]}
+             'pos': [list(x[:8]) + [''] * (8 - len(x[:8])) for x in rs[-80:]]}
         en = EN.get(k) or {}; ok = lambda v: str(v or '').strip()
         doc = [['Contrato recebido', ok(en.get('Contrato recebido'))], ['Contrato assinado', ok(en.get('Contrato Assinado'))], ['Grupo de WhatsApp', ok(en.get('Grupo Wthas'))],
                ['WhatsApp individual', ok(en.get('Whats individual'))], ['Pasta no Drive', ok(en.get('Drive'))], ['Boas-vindas', ok(en.get('Reunião de boas Vindas'))],
@@ -159,8 +166,9 @@ def montar(senha, F=None):
                 for g in GV:
                     try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d')
                     except Exception: continue
-                    if abs((gd - dd).days) <= 1: x[5], x[6] = g[1], (g[3] if len(g) > 3 else ''); NG[0] += 1; break
+                    if abs((gd - dd).days) <= 1 and not x[5]: x[5], x[6] = g[1], (g[3] if len(g) > 3 else ''); break
         if t8: o['t8'] = t8
+        NG[0] += sum(1 for x in o['pos'] if x[5])
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
                                      'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
