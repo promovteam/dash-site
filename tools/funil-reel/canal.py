@@ -810,7 +810,7 @@ def reus_ev(F, pessoas):
     if '_reus' not in F:
         RU = {}
         for h in reunioes(F):
-            if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't', 'nm')})
+            if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't')})   # 14/12/2026: + nm (o nome na aba Vendas): o "Editar dados" da ficha grava pelo nome + data, sem abrir o dash
         F['_reus'] = RU
     if '_evtel' not in F: F['_evtel'] = eventos_por_tel()
     RU, EV = F['_reus'], F['_evtel']
