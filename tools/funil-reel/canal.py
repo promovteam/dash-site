@@ -783,19 +783,24 @@ def eventos_por_tel(linhas=None):
             if not B.tel_ok(t8): continue
             nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
             pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
-            if not pres and CX and _EV and r.get('Programa') == 'WLD':
+            cx = {}
+            if CX and _EV and r.get('Programa') == 'WLD':
                 try:
                     m = _EV.mes_ed(r.get('Workshop'), _EV.data(r.get('2º dia')) or _EV.data(r.get('1º dia')))
-                    if m and (CX.get('o:' + m) or {}).get(t8, {}).get('pr'): pres = '1'
-                except Exception: pass
+                    cx = (CX.get('o:' + m) or {}).get(t8, {}) if m else {}
+                    if not pres and cx.get('pr'): pres = '1'
+                except Exception: cx = {}
+            # 14/12/2026 (gestor: "detalhe isso também"): o que a pessoa preencheu na Central (pesquisa, aplicação, diagnóstico), curto, para o caminho
+            cut = lambda d: {k: (v[:160] if isinstance(v, str) else v) for k, v in (d or {}).items()} if isinstance(d, dict) else None
+            cxs = {k: cut(cx.get(k)) for k in ('tk', 'pq', 'ap', 'dg') if cx.get(k)}
             ca = B.norm(r.get('Compra (aplicação)'))
             ev = [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('Ingresso pago em') or '')[:16], pres, (r.get('Aplicou em') or '')[:16],   # 12/12/2026 (gestor: "coloque os horários"): com a hora (dd/mm/aaaa hh:mm)
                  
-                  'paga' if ca.startswith('comprou') else ('aguardando pagamento' if ca else ''), (r.get('1º dia') or '')[:10]]
+                  'paga' if ca.startswith('comprou') else ('aguardando pagamento' if ca else ''), (r.get('1º dia') or '')[:10], cxs]
             if any(ev[1:5]) and (t8 not in out or ev[5][6:10] + ev[5][3:5] + ev[5][:2] > out[t8][5][6:10] + out[t8][5][3:5] + out[t8][5][:2]): out[t8] = ev
     except Exception as e:
         print('aviso: eventos para a ficha indisponíveis (%s)' % e)
-    return {k: v[:6] for k, v in out.items()}   # 11/12/2026: + 1º dia (data do evento, para o caminho do lead)
+    return {k: (v[:6] + [v[6]] if v[6] else v[:6]) for k, v in out.items()}   # 11/12/2026: + 1º dia (data do evento, para o caminho do lead)
 
 
 

@@ -112,10 +112,18 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
    if(Array.isArray(E)){const ed=E[0]||'evento',ti=dB(E[1]),td=dB(E[5])||ti,ta=dB(E[3]);
     // 👆 11/12/2026 (pedido: "ao clicar tenha como foi a participação do lead no workshop"): "ver como foi" abre o resumo da participação
     const det=[['Evento',ed],['1º dia',E[5]||''],['Ingresso pago em',E[1]||'não pagou'],['Presença',E[2]?String(E[2]).split('').map(d=>'dia '+d).join(', '):(td&&td<Date.now()-864e5?'sem registro de presença na planilha':'ainda não aconteceu')],['Aplicou para a mentoria',E[3]?E[3]+(E[4]?' · '+E[4]:''):'não aplicou']].filter(x=>x[1]);
-    if(ti)ev.push({ts:ti,ic:'🎟️',cor:'#E08F5C',tx:'Comprou o ingresso · '+ed,det});
-    if(E[2])ev.push({ts:td||ti,ic:'✅',cor:'#3FBF7F',tx:'Participou do '+ed,sub:String(E[2]).length>1?'dias '+String(E[2]).split('').join(' e '):'dia '+E[2],det});
+    // 🔎 14/12/2026 (gestor: "detalhe isso também"): o que a pessoa preencheu na Central do Workshop (E[6]: tk ingresso, pq pesquisa, ap aplicação, dg diagnóstico)
+    const X=(E[6]&&typeof E[6]==='object')?E[6]:{},tk=X.tk||{},pq=X.pq||{},ap=X.ap||{},dg=X.dg||{},ano=(String(E[5]||E[1]||'').match(/\d{4}/)||[''])[0];
+    const cod=v=>String(v==null?'':v).replace(/^(\d+k?)[_-](\d+k?)/,'$1 a $2').replace(/_grupo$/,' (grupo)').replace(/_/g,' ').replace(/(\d+)k\b/g,'$1 mil').replace(/^(\d)/,'R$ $1').replace(/^sem disponibilidade$/,'sem disponibilidade agora');
+    const dIng=[['Ingresso',[tk.v?'R$ '+String(tk.v).replace('.',','):'',tk.st||''].filter(Boolean).join(' · ')]].filter(x=>x[1]);
+    const dPq=[['Nota da pesquisa',[pq.f,pq.s!=null?pq.s+' pontos':''].filter(Boolean).join(' · ')],['Momento',pq.at],['De onde vem a renda',pq.fr],['Renda mensal',pq.rm],['Objetivo',pq.ob]].filter(x=>x[1]);
+    const dAp=[['Horário escolhido',ap.h],['Pode investir',ap.i?cod(ap.i):''],['Situação',ap.ps?cod(ap.ps):ap.s?cod(ap.s):''],['O que mais marcou',ap.d],['Por que agora',ap.mo]].filter(x=>x[1]);
+    const dDg=[['Nicho',dg.n],['Produto',dg.pd],['Já tem produto',dg.hp===true?'sim':dg.hp===false?'não':''],['Faturamento',dg.r?cod(dg.r):''],['Dor que resolve',dg.dor]].filter(x=>x[1]);
+    if(ti)ev.push({ts:ti,ic:'🎟️',cor:'#E08F5C',tx:'Comprou o ingresso · '+ed,sub:dIng.length?dIng[0][1]:'',det:det.concat(dIng)});
+    if(E[2])ev.push({ts:td||ti,ic:'✅',cor:'#3FBF7F',tx:'Participou do '+ed,sub:(String(E[2]).length>1?'dias '+String(E[2]).split('').join(' e '):'esteve presente')+(pq.f?' · pesquisa nota '+pq.f:''),det:dPq.length?dPq:det});
+    if(dg.em&&ano){const m=String(dg.em).match(/(\d{2})\/(\d{2})/);const t=m?d0(`${ano}-${m[2]}-${m[1]}T12:00:00-03:00`):0;if(t)ev.push({ts:t,ic:'🩺',cor:'#6CC6B0',tx:'Fez o diagnóstico no workshop',sub:[dg.n,dg.r?'faturamento '+cod(dg.r):''].filter(Boolean).join(' · '),det:dDg,semH:1})}
     else if(td&&td<Date.now()-864e5)ev.push({ts:td,ic:'🎟️',cor:'#9aa4b2',tx:ed+' aconteceu',sub:'sem registro de presença',det});   // a planilha não tem a presença de todas as edições: não afirma que faltou
-    if(ta)ev.push({ts:ta,ic:'📝',cor:'#b98aff',tx:'Aplicou para a mentoria',sub:E[4]||'',det});}}
+    if(ta)ev.push({ts:ta,ic:'📝',cor:'#b98aff',tx:'Aplicou para a mentoria',sub:[E[4]||'',ap.i?'pode investir '+cod(ap.i):''].filter(Boolean).join(' · '),det:dAp.length?dAp:det});}}
   // 📝 11/12/2026 (pedido: "que seja clicável e mostre como ele preencheu cada vez"): o.fl = [[ts, anúncio/origem, nota, investimento, renda, momento, completo]]
   const FL=Array.isArray(o.fl)?o.fl:[],flDet=FL.length>1?FL.map((f,i)=>[(i+1)+'º · '+fdt(f[0]*1000),[f[2]?'nota '+f[2]:'',f[3],f[4],f[5],f[6]?'completo':'parou no meio',f[1]].filter(Boolean).join(' · ')]):null;
   // 📣 12/12/2026 (gestor: "ela deve ter o impacto do anúncio depois o formulário"): o lead do anúncio pago ganha o passo do anúncio logo antes do formulário,
