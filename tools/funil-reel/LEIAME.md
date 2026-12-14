@@ -412,3 +412,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - 14/12/2026: foto do time em tudo (pedido "foto do SDR em tudo"): avNome() no card_lead.js; foto de quem está com o lead no topo do card (atualiza sozinha em abordagem.js), tabelas, feed, resumo, tags 'com X', gravações e botão do Time.
 - 14/12/2026: caminho do lead com SDR e closer (foto + nome) em reunião marcada, resultado, abordagem, atividades e 1º contato; quadro da reunião no card mostra SDR e closer com foto.
 - 14/12/2026: áudio do Lead Center toca dentro da conversa do caminho (<audio>), com link de reserva; hora e nome em cima da mensagem no celular.
+- 14/12/2026: presença do workshop no caminho do lead vem da Central (pr) quando a planilha não tem (canal.eventos_por_tel), igual ao painel Eventos.

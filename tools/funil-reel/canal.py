@@ -772,6 +772,10 @@ def eventos_por_tel(linhas=None):
     """06/12/2026 (pedido: "todas as informações do lead do evento no dash"): a participação de cada pessoa nos eventos (aba Workshop (Lovable)),
     pelo telefone: [edição, ingresso pago em, dias presentes, aplicou em, situação da aplicação]. A mais recente de cada pessoa."""
     out = {}
+    try:   # 14/12/2026 (gestor: "o caminho mostra que comprou mas não a participação no workshop"): a planilha não tem a presença desde agosto; vem da Central (pr), como no painel Eventos
+        import eventos as _EV, central as _CT
+        CX = _CT.ler(os.environ.get('FUNIL_SENHA', '')) or {}
+    except Exception: _EV = None; CX = {}
     try:
         for r in (linhas if linhas is not None else B.aba('Workshop (Lovable)', 'Tel8')) or []:
             if r.get('Programa') not in ('ILD', 'WLD'): continue
@@ -779,6 +783,11 @@ def eventos_por_tel(linhas=None):
             if not B.tel_ok(t8): continue
             nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
             pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
+            if not pres and CX and _EV and r.get('Programa') == 'WLD':
+                try:
+                    m = _EV.mes_ed(r.get('Workshop'), _EV.data(r.get('2º dia')) or _EV.data(r.get('1º dia')))
+                    if m and (CX.get('o:' + m) or {}).get(t8, {}).get('pr'): pres = '1'
+                except Exception: pass
             ca = B.norm(r.get('Compra (aplicação)'))
             ev = [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('Ingresso pago em') or '')[:16], pres, (r.get('Aplicou em') or '')[:16],   # 12/12/2026 (gestor: "coloque os horários"): com a hora (dd/mm/aaaa hh:mm)
                  
