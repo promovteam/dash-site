@@ -199,7 +199,12 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
       // 🔁 14/12/2026: reativação = o time volta a escrever depois de 5 dias ou mais sem conversa (de nenhum dos lados)
       if(tim){let ant=0;ord.forEach(x=>{const t=tm(x);if(ant&&!+x.lead&&tm(x)>tm(tim)&&t-ant>=5*864e5){const dd=Math.round((t-ant)/864e5),rr=ord.find(y=>+y.lead&&tm(y)>t);
         ev.push({pq:[['',x.q]],ts:t,ic:'🔁',cor:'#E0C068',tx:'Reativação',sub:[x.q?'por '+x.q:'pelo time',dd+' dias sem conversa',rr?'lead respondeu '+dm(tm(rr))+' '+hm(tm(rr)):'lead não respondeu depois'].join(' · ')})}ant=t})}
-      if(tim)ev.push({pq:[['',tim.q]],ts:tm(tim),ic:'📤',cor:'#9A8FE0',tx:'Primeiro contato no Lead Center',sub:[tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
+      // 🙋 14/12/2026 (gestor: "tenha também o primeiro contato humano"): mensagem do time sem nome (ou de robô/IA) = automática; a 1ª com nome de pessoa = contato humano
+      const huQ=x=>!+x.lead&&x.q&&!/^(i\.?\s?a\b|ia\b|bot|rob[oô]|automa|manychat|sistema|gpt|time$)/i.test(String(x.q).trim()),hum=ord.find(huQ),tAuto=tim&&!huQ(tim);
+      if(tim&&tAuto){const hr=hum?ord.find(x=>+x.lead&&tm(x)>=tm(hum)):null,dm2=t=>{const m=Math.round(t/6e4);return m<60?m+' min':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+' dias'};
+        if(hum)ev.push({pq:[['',hum.q]],ts:tm(hum),ic:'🙋',cor:'#3FBF7F',tx:'Primeiro contato humano',sub:['por '+hum.q,dm2(tm(hum)-tm(tim))+' depois da mensagem automática',hr?'lead respondeu '+dm(tm(hr))+' '+hm(tm(hr)):'lead ainda não respondeu'].join(' · ')});
+        else ev.push({ts:tm(ord[ord.length-1])+1,ic:'⏳',cor:'#ff9a5a',tx:'Ainda sem contato humano',sub:'só mensagens automáticas até agora · '+dm2(Date.now()-tm(tim))+' desde a primeira'})}
+      if(tim)ev.push({pq:[['',tAuto?'':tim.q]],ts:tm(tim),ic:tAuto?'🤖':'📤',cor:'#9A8FE0',tx:tAuto?'Primeira mensagem automática':'Primeiro contato no Lead Center',sub:[tAuto?'automática (sem pessoa)':tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
     else if(M!=='…'&&typeof PV!=='undefined'&&PV.msgs){LCM[lcC]='…';window.__LCO=window.__LCO||{};window.__LCO[lcC]=o;
       PV.msgs(lcC,ms=>{LCM[lcC]=Array.isArray(ms)?ms:'x';try{document.querySelectorAll('[data-camc="'+lcC+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcC]);if(h)el.outerHTML=h})}catch(e){}});}
   }
@@ -209,7 +214,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   // (Conheceu → Pediu o diagnóstico → Atendimento → Workshop → Reunião → Compra), na ordem em que o lead viveu cada uma; em cima, a trilha
   // com as fases que ele já passou e onde parou; em cada fase, o período e quanto tempo depois da anterior.
   const FZ={d:['👀','Conheceu a marca'],c:['📝','Pediu o diagnóstico'],a:['💬','Atendimento da pré-venda'],w:['🎟️','Workshop e produtos'],r:['🎥','Reunião com o especialista'],v:['✅','Compra']};
-  const fz=e=>{const t=e.tx||'';if(e.ic==='📤'||/^(Reativação|Conversa do Lead Center|Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|O time mandou|O lead respondeu|Ainda sem mensagem)/.test(t))return 'a';
+  const fz=e=>{const t=e.tx||'';if(e.ic==='📤'||/^(Reativação|Primeiro contato humano|Ainda sem contato humano|Primeira mensagem automática|Conversa do Lead Center|Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|O time mandou|O lead respondeu|Ainda sem mensagem)/.test(t))return 'a';
     if(/^(Comentou|Viu o anúncio|Veio do post)/.test(t))return 'd';if(/^(Comprou o MCP|Comprou o ingresso|Participou|Aplicou|Fez o diagnóstico)/.test(t)||/ aconteceu$/.test(t))return 'w';if(/^Comprou/.test(t))return 'v';if(e.ic==='📝'||e.ic==='🆕')return 'c';return 'r'};
   const G=[];ev.forEach(e=>{const k=fz(e),g=G[G.length-1];if(g&&g.k===k)g.ev.push(e);else G.push({k,ev:[e]})});let np=0;   // passo a passo: na ordem do tempo; a fase só muda o cabeçalho (pode voltar a uma fase)
   const dmd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
