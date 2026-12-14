@@ -353,6 +353,12 @@ def montar(senha, F=None):
         for x in o['pos']:
             m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0])) or GEM_M.get('%s|%s|%s' % (k, x[1][:10], x[0]))
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
+        # ✂️ 14/12/2026 (gestor: "a partir do distrato ele não ter mais sequência"): o 1º distrato assinado, cancelamento feito ou estorno encerra o contrato:
+        # depois dessa data não há falta em encontro nem cobrança (o.enc = dia do encerramento)
+        enc = min([x[1][:10] for x in o['pos'] if str(x[0]).split(' · ')[0] in ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra') and x[1]] or [''])
+        if enc:
+            o['enc'] = enc
+            o['pos'] = [x for x in o['pos'] if not (x[0] == 'Faltou ao encontro em grupo (Zoom)' and x[1][:10] > enc)]
         # 🎬 14/12/2026 (gestor: "em alguns abre a pasta do cliente e não tem o vídeo"): a gravação do Drive do mesmo dia vai para dentro da reunião
         # que estava sem vídeo (e sai da lista de documentos); vídeos achados dentro das pastas (pos_pastas.enc) contam como gravação do dia
         vids = {}
