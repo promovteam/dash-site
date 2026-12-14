@@ -1154,7 +1154,7 @@ def acompanhamento(F, pessoas, senha, at):
                 if (datetime.strptime(fd, '%Y-%m-%d').date() - d1).days >= 2: pf = d1.isoformat()   # já tinha preenchido antes: voltou
             if pf and t8p: dn = ((F.get('crm') or {}).get(t8p) or {}).get('dono') or ''
         row = [w, p.get('u') or '', (p.get('n') or '')[:40], p.get('org') or '', fd, cid, pf, dn[:30], p.get('inv') or '', p.get('rd') or '', p.get('no') or '',
-               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '', '.'.join(str(oi(x)) for x in (p.get('obj') or [])), p.get('sgf') or '', '|'.join(EV.get(w[-8:], [])) if len(w) >= 8 else '']   # 04/12 e 05/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
+               p.get('sc') if p.get('sc') is not None else '', p.get('at') or '', p.get('mod') or '', '' if p.get('pc') is None else p.get('pc'), p.get('seg') or '', p.get('nf') or '', p.get('jr') or '', (p.get('ad') or '')[:70], (p.get('cmp') or '')[:70], p.get('src') or '', '.'.join(str(oi(x)) for x in (p.get('obj') or [])), p.get('sgf') or '', '|'.join(x for x in EV.get(w[-8:], []) if isinstance(x, str)) if len(w) >= 8 else '']   # 04/12 e 05/12: perfil da ficha   # 03/12/2026: investimento, renda e nota para a ficha do Time
         while row and row[-1] == '': row.pop()
         L.append(row)
     gas = ''
