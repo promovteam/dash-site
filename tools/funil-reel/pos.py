@@ -59,6 +59,21 @@ def num(v):
     except Exception: return None
 
 
+def modelo(prod, dc, MOD):
+    """Índice do modelo de contrato pelo produto e pela data da compra (contratos_modelos.json, na ordem do agente)."""
+    p = B.norm(prod); m = (dc or '')[:7]
+    if not p or not MOD: return None
+    if 'ultra' in p: i = 11
+    elif 'black' in p: i = 10
+    elif 'spark pro' in p or p.endswith(' pro') or 'pro +' in p: i = 9
+    elif 'growth' in p: i = 3 if m >= '2025-11' else 2
+    elif 'semestral' in p: i = 8 if m >= '2026-09' else 4 if m >= '2025-12' else 0
+    elif 'spark' in p: i = 7 if m >= '2026-08' else 5 if m >= '2026-01' else 1
+    elif 'legado' in p: i = 6
+    else: return None
+    return i if i < len(MOD) else None
+
+
 def montar(senha, F=None):
     U = tab(ABA['uso']); AG = tab(ABA['agenda']); DR = tab(ABA['drive']); OF = tab(ABA['ofertas'])
     try: CL = {r.get('Chave do cliente'): r for r in tab(ABA['clientes'])}
@@ -75,6 +90,11 @@ def montar(senha, F=None):
     # 🎬 14/12/2026: a gravação e as anotações do Gemini de cada reunião (pos_grav.enc: chave|dia|tipo → [vídeo, anotações], ligadas pelo título no Drive da equipe)
     import eventos as _EV
     GV = _EV._ler_enc('pos_grav.enc', senha) or {}
+    # 📄 14/12/2026 (gestor: "a entrega deve ser baseada no contrato do lead; os contratos devem estar no caminho"): os contratos de cada cliente no Drive
+    # (pos_contratos.enc: chave → [[tipo, dia, id]], achados pelo nome no título por agente) e os modelos (contratos_modelos.json: o que cada modelo promete)
+    CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
+    try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
+    except Exception: MOD = []
     for r in DR:
         k = r.get('Cliente cruzado (chave)')
         if not k: continue
@@ -150,6 +170,11 @@ def montar(senha, F=None):
         doc = [x for x in doc if x[1]]
         if doc: o['doc'] = doc
         if IG.get(k): o['u'] = IG[k]
+        for x in CT.get(k, []):   # os contratos entram no caminho (fase Pós-venda) com o link do arquivo
+            o['pos'].append([x[0], x[1], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'contrato'])
+        o['pos'].sort(key=lambda x: x[1])
+        mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
+        if mi is not None: o['mod'] = mi
         tel = TEL.get(k, ''); t8 = tel[-8:]
         if tel and F:
             try: o['ct'] = B.contato(F, {'t8': t8, 'tel': tel})
@@ -172,8 +197,8 @@ def montar(senha, F=None):
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
                                      'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
-    D = {'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
-    novo = B.escrever(D, os.path.join(RAIZ, 'funil-pos', 'index.html'), senha, template='template_pos.html', so=['Admin'])
+    D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao')} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
+    novo = B.escrever(D, os.path.join(RAIZ, 'funil-pos', 'index.html'), senha, template='template_pos.html', so=['Admin'] + B.GCS)
     na = sum(1 for c in C if c['st'] == 'ativo')
     print('Pós-venda: %d clientes (%d ativos), %d reuniões com link da gravação, %d com reunião, %d com GC, %d versões de oferta, %s' % (
         len(C), na, NG[0], sum(1 for c in C if c.get('pos')), sum(1 for c in C if c.get('gc')), len(ofs), 'atualizado' if novo else 'sem mudança'))

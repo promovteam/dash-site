@@ -673,7 +673,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
         js = '<script>' + open(os.path.join(AQUI, 'm3d.js'), encoding='utf-8').read() + '</script>\n'
         tpl = tpl.rstrip('\n') + '\n' + js   # no fim do arquivo (há "</body>" dentro de textos do JS; procurar por ele quebrava a página)
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
-    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS) + '|so:' + ','.join(so or []) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + abordagem_js()).encode()).hexdigest()[:16]
+    impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS + GCS) + '|so:' + ','.join(so or []) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + abordagem_js()).encode()).hexdigest()[:16]
     try: atual = open(saida, encoding='utf-8').read()
     except Exception: atual = ''
     if '<!-- v:%s -->' % impressao in atual:
@@ -769,6 +769,8 @@ def fotos_time():
     return out
 
 
+# 🤝 14/12/2026 (gestor): logins do Pós-venda. Amanda e Áurea são as GCs; a Juliane cuida de todo o processo. Elas abrem só o Pós-venda (escrever so=...).
+GCS = ['Juliane', 'Amanda', 'Áurea']
 USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']   # 09/12/2026: Luana removida (pediu conta)
 _CHAVES = {}
 
@@ -817,7 +819,7 @@ def trancar(s, dados, senha):
     # 29/11/2026: compacta ANTES de criptografar (depois de criptografado o gzip do GitHub Pages quase não reduz): todos os leads 14 MB -> 2 MB na rede
     ct = AESGCM(dk).encrypt(iv, gzip.compress(dados.encode(), 9, mtime=0), None)
     us = []
-    for nome in [u for u in USUARIOS if not _SO or u in _SO]:
+    for nome in [u for u in USUARIOS + [g for g in GCS if _SO and g in _SO] if not _SO or u in _SO]:
         sal = _SAIS.setdefault(nome, os.urandom(16))   # um sal por pessoa por rodada (a chave dela é calculada uma vez só)
         ku = chave_pessoa(nome, senha_de(nome, mestre, senha), sal); iu = os.urandom(12)
         us.append({'n': nome, 's': base64.b64encode(sal).decode(), 'i': base64.b64encode(iu).decode(), 'w': base64.b64encode(AESGCM(ku).encrypt(iu, dk, None)).decode()})
@@ -828,7 +830,7 @@ def trancar(s, dados, senha):
     i = s.rindex("\n}\n</script>")
     s = s[:i] + "\n}\n" + abordagem_js() + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
     tam = ('%.1f MB' % (len(cofre) * .76 / 1e6)).replace('.', ',') if len(cofre) > 400000 else ''   # ~ o que vem pela rede (base64 com gzip)
-    trava = open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read().replace('__NOMES__', json.dumps([u for u in USUARIOS if not _SO or u in _SO], ensure_ascii=False)).replace(' (__TAM__)', ' (%s)' % tam if tam else '')
+    trava = open(os.path.join(AQUI, 'trava.html'), encoding='utf-8').read().replace('__NOMES__', json.dumps([u for u in USUARIOS + [g for g in GCS if _SO and g in _SO] if not _SO or u in _SO], ensure_ascii=False)).replace(' (__TAM__)', ' (%s)' % tam if tam else '')
     s = s.replace('<div class="wrap">', trava + '<div id="app" hidden>\n<div class="wrap">', 1)
     s = s.replace('<div id="lst" class="modal" hidden>', '</div>\n<div id="lst" class="modal" hidden>', 1)
     s = s.replace('</title>', '</title>\n<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
