@@ -145,7 +145,7 @@ def montar(senha, F=None):
     # (pos_contratos.enc: chave → [[tipo, dia, id]], achados pelo nome no título por agente) e os modelos (contratos_modelos.json: o que cada modelo promete)
     CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
     DOCS = _EV._ler_enc('pos_docs.enc', senha) or {}
-    MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
+    MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}; GEM_M = {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
     for r in DR:
@@ -160,6 +160,16 @@ def montar(senha, F=None):
             if g[1]: x[6] = g[1]; x[3] = 1
         x[2] = 1 if str(r.get('Tem gravação') or '').lower().startswith(('s', 'y', 't')) else x[2]
         x[3] = 1 if str(r.get('Tem anotações Gemini') or '').lower().startswith(('s', 'y', 't')) else x[3]
+    # 📝 14/12/2026 (gestor: "consegue puxar pela transcrição e data?"): reuniões achadas pelas anotações do Gemini (e-mail do convidado ou nome + data),
+    # por agentes: pos_gem.enc = {doc: {k, tipo, quando, video, mentor}}; entra a reunião que faltava e completa gravação/anotação da que já existia
+    for doc, g in (_EV._ler_enc('pos_gem.enc', senha) or {}).items():
+        k = g.get('k'); q = str(g.get('quando') or '')
+        if not k or len(q) < 10: continue
+        tp = g.get('tipo') or 'Outro'
+        x = R.setdefault(k, {}).setdefault((tp, q[:10]), [tp, q[:16], 0, 0, 0, '', '', ''])
+        if g.get('video') and not x[5]: x[5] = 'https://drive.google.com/file/d/%s/view' % g['video']; x[2] = 1
+        if not x[6]: x[6] = doc; x[3] = 1
+        if g.get('mentor'): GEM_M['%s|%s|%s' % (k, q[:10], tp)] = g['mentor']
     # 🎬 14/12/2026 (gestor: "cadê as gravações do onboarding?"): a gravação também vale para a reunião que só está na agenda (boas-vindas, plantões…),
     # não só para as da aba do Drive (pos_grav.enc ganhou as achadas pelos agentes: vídeo com a hora e o nome do cliente, ou gravação do cliente no mesmo dia)
     for k, rr in R.items():
@@ -178,6 +188,22 @@ def montar(senha, F=None):
             R.setdefault(k, {}).setdefault((tp + nm, d[:10]), [tp, d[:16], 0, 0, 0, '', '', nm])
             SZ.setdefault((d[:10], nm), d[:16])
     except Exception as e: print('aviso: Zoom no pós-venda (%s)' % e)
+    # 🗓️ 14/12/2026 (gestor: "cruze o Zoom com a Jornada, pois apagamos alguns do Zoom por espaço"): as abas de cada mês da Jornada de Sucesso marcam
+    # "Participou"/"Não participou" nos encontros coletivos (Spark 1 e 2, Growth) e na implementação; JP[chave][AAAA-MM] = quantos ele participou
+    JP = {}
+    MESES = ((1, 104422593), (2, 411464513), (3, 170136424), (4, 697959430), (5, 900194463), (6, 76542093), (7, 995698003), (8, 957476676),
+             (9, 1385409143), (10, 1812683071), (11, 1011214566), (12, 715190092))
+    for mi, gid in MESES:
+        try:
+            T = tab(gid, JORNADA)
+            if not T: continue
+            H = T[0]; cols = [c for c in H if re.search(r'coletivo|implementa', str(H.get(c) or ''), re.I)]; c0 = list(H.keys())[0]
+            for r in T[1:]:
+                k = casa(r.get(c0))
+                if not k: continue
+                n = sum(1 for c in cols if str(r.get(c) or '').strip().lower() == 'participou')
+                if n: JP.setdefault(k, {})['2026-%02d' % mi] = JP.get(k, {}).get('2026-%02d' % mi, 0) + n
+        except Exception as e: print('aviso: Jornada %d no pós-venda (%s)' % (mi, e))
     # 📄 14/12/2026 (gestor: "puxe o Instagram e todos os documentos deste lead"): aba Entrada + Boas vindas (contrato, grupo, Drive, boas-vindas,
     # onboarding, estrategista, expiração) ligada pela chave; o @ do Instagram vem da mesma aba na planilha Jornada de Sucesso (pelo nome)
     EN, IGN = {}, {}
@@ -274,12 +300,20 @@ def montar(senha, F=None):
                 try: fim = (datetime.strptime(o['dc'][:10], '%Y-%m-%d') + timedelta(days=365)).strftime('%Y-%m-%d')
                 except Exception: fim = ''
             foi = {(x[1][:10], x[7]) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}
-            for (d0, nm), ini in SZ.items():
+            jr = dict(JP.get(k, {}))   # presenças marcadas na Jornada que o Zoom não mostra (lista apagada)
+            for x in o['pos']:
+                if x[0] == 'Encontro em grupo (Zoom)' and jr.get(x[1][:7]): jr[x[1][:7]] -= 1
+            for (d0, nm), ini in sorted(SZ.items(), key=lambda z: z[1]):
                 if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or fam_zoom(nm) != fm: continue
-                o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
+                if jr.get(d0[:7], 0) > 0:
+                    jr[d0[:7]] -= 1; o['pos'].append(['Encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm + ' · presença marcada na Jornada'])
+                else: o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
+            for mm, n in jr.items():   # mês sem encontro no Zoom (apagado): a presença da Jornada entra no mês
+                for _ in range(max(0, n)):
+                    if mm >= o['dc'][:7] and mm <= hj[:7]: o['pos'].append(['Encontro em grupo (Zoom)', mm + '-01', 0, 0, 0, '', '', 'presença marcada na Jornada (lista do Zoom apagada)'])
         # 14/12/2026 (gestor: "coloque no caminho"): cada encontro em grupo que ele faltou fica no dia dele (sem juntar as faltas seguidas)
         for x in o['pos']:
-            m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0]))
+            m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0])) or GEM_M.get('%s|%s|%s' % (k, x[1][:10], x[0]))
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
         o['pos'].sort(key=lambda x: x[1])
         mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
