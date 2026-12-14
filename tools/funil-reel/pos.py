@@ -139,6 +139,23 @@ def montar(senha, F=None):
         except Exception as e: print('aviso: nomes do pós-venda (%s)' % e)
     import eventos as _EV0
     casa = casador(NOMES, _EV0._ler_enc('pos_nomes.enc', senha) or {})
+    # ⚠️ 14/12/2026 (gestor: "conseguiu acesso aos cancelamentos?"): o formulário "Solicitação de Pausa" (respostas) é lido a cada atualização;
+    # o cliente é achado pelo e-mail (aba Entrada) ou pelo nome; entra "Pediu cancelamento" ou "Pediu pausa" no dia da resposta (sem CPF, endereço ou motivo escrito)
+    FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}
+    try:
+        EM = {}
+        for r in tab(ABA['entrada']):
+            e = str(r.get('Email') or '').strip().lower()
+            if e and r.get('Cliente cruzado (chave)'): EM[e] = r['Cliente cruzado (chave)']
+        for r in tab(0, FORM_PAUSA):
+            k = EM.get(str(r.get('Email:') or '').strip().lower()) or casa(r.get('Nome completo e sem abreviações:'))
+            d = iso(r.get('Carimbo de data/hora'))
+            if not k or not d: continue
+            op = str(r.get('Qual sua opção?') or r.get('Qual a sua opção?') or '')
+            PED.setdefault(k, []).append(['Pediu pausa' if op.lower().startswith('pausa') else 'Pediu cancelamento', d[:16], 0, 0, 0,
+                                          'https://docs.google.com/spreadsheets/d/%s/edit' % FORM_PAUSA, '', 'doc:sheet'])
+        print('Pós-venda: formulário de pausa/cancelamento: %d pedidos de %d clientes' % (sum(map(len, PED.values())), len(PED)))
+    except Exception as e: print('aviso: formulário de pausa no pós-venda (%s)' % e)
     R = {}
     for r in AG:
         k = r.get('Cliente cruzado (chave)') or casa(r.get('Nome do cliente'))
@@ -292,8 +309,9 @@ def montar(senha, F=None):
             o['pos'].append(y)
         # ⚠️ 14/12/2026 (gestor: "coloque no caminho o pedido de cancelamento ou se já cancelou"): achados por agente no texto do Drive
         # (anotações do Gemini, distratos): pos_canc.enc = {chave: [[tipo, dia, doc, motivo]]}; abre o documento no painel
+        o['pos'] += [list(x) for x in PED.get(k, [])]
         for x in CANC.get(k, []):
-            if len(x) >= 3 and x[1] and x[2]:
+            if len(x) >= 3 and x[1] and x[2] and (x[2] != FORM_PAUSA or not PED):   # o formulário já entra direto (acima)
                 kd = x[4] if len(x) > 4 else 'doc'
                 lk = 'https://docs.google.com/spreadsheets/d/%s/edit' % x[2] if kd == 'sheet' else 'https://drive.google.com/file/d/%s/view' % x[2]
                 o['pos'].append([x[0] + (' · ' + x[3] if len(x) > 3 and x[3] else ''), x[1][:10], 0, 0, 0, lk, '', 'doc:' + kd])
