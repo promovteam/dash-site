@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-14-0630';
+var VERSAO_DASH = '2026-12-14-0730';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -45998,6 +45998,7 @@ function scpCkCarregar() {
     (j.table.rows || []).forEach(function(x) { var c = x.c || [], pr = c[0] && typeof c[0].v === 'number' ? c[0].v : 0, m = c[1] && /Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+))?/.exec(String(c[1].v || ''));
       var prod = String((c[2] || {}).v || ''), st = String((c[3] || {}).v || '').toLowerCase(), moe = String((c[4] || {}).v || '');
       if (!m || !pr || (st && st !== 'paid') || (moe && moe !== 'BRL') || !/conte.do pedag|mcp|scp/i.test(prod)) return;
+      if (g && g.linhas && !/mcp/i.test(prod)) return;   // 14/12: cópia da venda da Guru na planilha (nome sem "MCP"): a Guru ao vivo já conta
       v.push({ t: new Date(+m[1], +m[2], +m[3], +(m[4] || 12), +(m[5] || 0)).getTime(), p: pr, liq: pr, ck: 'eduzz' }); });
     SCPCK.guru = !!(g && g.linhas);
     if (SCPCK.guru) g.linhas.forEach(function(l) { var st = String(l[5] || ''), d = String(l[1] || l[0] || ''), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
@@ -47528,6 +47529,7 @@ try { trfMostrarMenu(); } catch (eTfM) {}
 .vi-big .vi-det { display:block; font-style:normal; font-size:.72rem; opacity:.7; margin-top:2px; }
 .vi-adl { color:inherit; text-decoration:underline; text-decoration-color:rgba(246,163,80,.45); text-underline-offset:3px; } .vi-adl:hover { color:#f6a350; text-decoration-color:#f6a350; } .vi-adl span { font-size:.75em; margin-left:4px; color:#f6a350; text-decoration:none; display:inline-block; }
 @media (min-width:701px) { .vi-tab tbody th .vi-adl { white-space:nowrap; } }
+.vi-md { display:flex; align-items:baseline; gap:5px; font:500 .72rem Inter,sans-serif; color:var(--tx2); margin:2px 0 4px; } .vi-md strong { font:700 .8rem Inter,sans-serif; color:var(--tx); font-variant-numeric:tabular-nums; } .vi-big .vi-md { font-size:.78rem; margin:2px 0 8px; } .vi-big .vi-md strong { font-size:.95rem; }
 /* 14/12: dica ao passar o mouse nos gráficos + tabelas no celular */
 .vi-hv line { stroke:rgba(255,255,255,.35); stroke-width:1; stroke-dasharray:3 3; opacity:0; } .vi-hv:hover line { opacity:1; } .vi-hv { cursor:crosshair; }
 #vi-tip { position:fixed; z-index:99999; pointer-events:none; background:#12151b; border:1px solid rgba(255,255,255,.16); border-radius:10px; padding:10px 12px; min-width:190px; box-shadow:0 10px 30px rgba(0,0,0,.5); font:500 .78rem Inter,sans-serif; color:#e6e9ef; display:none; }
@@ -47635,8 +47637,12 @@ var VI = (function () {
   function numBR(h) { var t = String(h).replace(/<small[^>]*>.*?<\/small>/g, '').replace(/<[^>]+>/g, ''); if (/Indispon|—/.test(t)) return null; var m = /-?[\d.]+(?:,\d+)?/.exec(t.replace(/\s/g, '')); if (!m) return null; var v = parseFloat(m[0].replace(/\./g, '').replace(',', '.')); return /−|- R\$/.test(t) ? -v : v; }
   function ref(rot, val) { var r = REF[rot]; if (!r) return ''; var ok = null; if (r[2] && val != null) { var v = numBR(val); ok = v == null ? null : r[2](v, String(val)); }
     return '<div class="vi-ref' + (ok === true ? ' ok' : ok === false ? ' no' : '') + '" title="' + E(r[1]) + '">' + E(r[0]) + '</div>'; }
+  // 14/12: média por dia nos quadros de soma (não faz sentido em taxas, CPA, ROAS e ticket, que já são médias).
+  var MD = { 'Lucratividade': 1, 'Lucratividade do funil total': 1, 'Faturamento bruto': 1, 'Faturamento do front': 1, 'Investimento': 1, 'Vendas': 1, 'Compras aprovadas': 1, 'Compras atribuídas': 1, 'Chegaram ao checkout': 1, 'Inícios de checkout': 1, 'Pedidos na Guru': 1, 'Impressões': 1, 'Visualizações da página': 1, 'Carregamentos': 1, 'Plays': 1, 'Chegaram ao pitch': 1, 'Cliques no botão': 1, 'Reembolsos': 1 };
+  function mdia(rot, val) { if (!MD[rot] || !(S.nd > 1) || val == null) return ''; var v = numBR(val); if (v == null) return ''; var m = v / S.nd, din = /R\$/.test(String(val).replace(/<small[^>]*>.*?<\/small>/g, ''));
+    return '<div class="vi-md" title="Total do período ÷ ' + S.nd + ' dias">média/dia <strong>' + (din ? sR(m) : m.toLocaleString('pt-BR', { maximumFractionDigits: m < 10 ? 1 : 0 })) + '</strong></div>'; }
   function kpi(ic, cor, rot, val, ch, fonte, dica, grande) {
-    return '<div class="vi-kpi' + (grande ? ' g' : '') + '" title="' + E((dica || '') + (fonte ? (dica ? ' · ' : '') + 'Fonte: ' + fonte : '')) + '"><i style="--c:' + cor + '">' + ic + '</i><div><small>' + E(rot) + '</small><b>' + val + '</b>' + (ch ? '<p>' + ch + '</p>' : '') + ref(rot, val) + '</div></div>';
+    return '<div class="vi-kpi' + (grande ? ' g' : '') + '" title="' + E((dica || '') + (fonte ? (dica ? ' · ' : '') + 'Fonte: ' + fonte : '')) + '"><i style="--c:' + cor + '">' + ic + '</i><div><small>' + E(rot) + '</small><b>' + val + '</b>' + mdia(rot, val) + (ch ? '<p>' + ch + '</p>' : '') + ref(rot, val) + '</div></div>';
   }
   var F_ED = 'Real · Guru + Eduzz', F_MT = 'Meta', F_AT = 'Atribuído · Meta', F_2 = 'Vendas + Meta';
   var SEM = { vturb: 'A VTurb ainda não respondeu.', upsell: 'Hoje só entra a venda do produto principal. Faltam order bump, upsells e downsells.', reemb: 'Só a Guru informa reembolso. A base antiga da Eduzz não traz.',
@@ -47707,7 +47713,7 @@ var VI = (function () {
   function sec(n, t, sub) { return '<div class="vi-sec"><i>' + n + '</i><h3>' + t + '</h3>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
   // 14/12: só a Lucratividade mostra a linha de detalhe (margem); nos outros cards o detalhe vai para a dica do mouse.
   function big(rot, val, ch, sub, est, dica) { var mostra = rot === 'Lucratividade', tt = (dica || '') + (!mostra && sub ? (dica ? ' · ' : '') + String(sub).replace(/<[^>]+>/g, '') : '');
-    return '<div class="vi-big ' + (est || '') + '" title="' + E(tt) + '"><small>' + rot + '</small><b>' + val + '</b><p>' + (ch || '') + '</p>' + (mostra && sub ? '<span>' + sub + '</span>' : '') + ref(rot, val) + '</div>'; }
+    return '<div class="vi-big ' + (est || '') + '" title="' + E(tt) + '"><small>' + rot + '</small><b>' + val + '</b>' + mdia(rot, val) + '<p>' + (ch || '') + '</p>' + (mostra && sub ? '<span>' + sub + '</span>' : '') + ref(rot, val) + '</div>'; }
   // um criativo por linha: investimento e métricas da Meta + vendas reais casadas pelo nome do anúncio (utm_content)
   function criativos(C, Fz) {
     var L = Object.keys(C.ads).map(function (k) { return C.ads[k]; }), vis = {};
@@ -47724,7 +47730,7 @@ var VI = (function () {
   function adNome(o, estilo) { var n = E(o.ad || o.nome || ''); return o.link ? '<a class="vi-adl" href="' + E(o.link) + '" target="_blank" rel="noopener" title="Abrir o criativo no Instagram"' + (estilo ? ' style="' + estilo + '"' : '') + '>' + n + '<span aria-hidden="true">↗</span></a>' : (estilo ? '<b style="' + estilo + '">' + n + '</b>' : n); }
   function destaque(rot, o, val, extra) {
     if (!o) return '<div class="vi-dc vz">' + E(rot) + '<br>sem criativo com dado suficiente</div>';
-    return '<div class="vi-dc"><small>' + rot + '</small><h4>' + adNome(o) + '</h4><b>' + val + '</b><ul>' + extra.map(function (x) { return '<li>' + x[0] + '<em>' + x[1] + '</em></li>'; }).join('') + '</ul></div>';
+    return '<div class="vi-dc"><small>' + rot + '</small><h4>' + adNome(o) + '</h4><b>' + val + '</b><ul>' + (o.res != null && S.nd > 1 ? [extra[0], ['Lucro médio/dia', '<b style="font:inherit;display:inline;margin:0;color:' + (o.res >= 0 ? '#3ddc97' : '#ff6b6b') + '">' + sR(o.res / S.nd) + '</b>']].concat(extra.slice(1)) : extra).map(function (x) { return '<li>' + x[0] + '<em>' + x[1] + '</em></li>'; }).join('') + '</ul></div>';
   }
   function geral(P, C, C0) {
     var cpa = C.vendas && C.gasto ? C.gasto / C.vendas : null, cpa0 = C0.vendas && C0.gasto ? C0.gasto / C0.vendas : null;
@@ -47940,7 +47946,7 @@ var VI = (function () {
       + '<p class="vi-nota">Tudo o que é ajuste fica na planilha do funil, para os sócios e os estrategistas mudarem sem depender de ninguém. Anúncios e vendas também vêm de lá.</p>';
   }
   function desenha() {
-    var P = periodo(); S.cmp = 'Comparado com ' + dia(P.a0) + (P.a0 !== P.b0 ? ' a ' + dia(P.b0) : '') + (S.per === 'mes' ? ', os mesmos dias do mês passado' : (P.n > 1 ? ', os ' + P.n + ' dias logo antes' : ', o dia anterior')); var C = conta(P.a, P.b), C0 = conta(P.a0, P.b0);
+    var P = periodo(); S.nd = P.n; S.cmp = 'Comparado com ' + dia(P.a0) + (P.a0 !== P.b0 ? ' a ' + dia(P.b0) : '') + (S.per === 'mes' ? ', os mesmos dias do mês passado' : (P.n > 1 ? ', os ' + P.n + ' dias logo antes' : ', o dia anterior')); var C = conta(P.a, P.b), C0 = conta(P.a0, P.b0);
     var pag = function (a) { return a === 'geral' ? geral(P, C, C0) : a === 'vsl' ? vsl(P, C, C0) : a === 'trafego' ? trafego(P, C, C0) : a === 'checkout' ? checkout(P, C, C0) : a === 'renta' ? renta(P, C) : config(); };
     // 14/12: rolagem contínua. Ao chegar ao fim de uma aba, a seguinte aparece embaixo (Visão Geral → VSL → Tráfego → Checkout & Front → Upsells & Rentabilidade).
     var i0 = ORD.indexOf(S.aba), corpo = '';
@@ -48031,10 +48037,12 @@ function viCarregar(forcar) {
   if (VI_ST.pedindo) return; var el = document.getElementById('vi-corpo'); if (!el || !viPode()) return;
   if (forcar) VI_VT = {};
   VI_ST.pedindo = true; var N = function (c) { return c && typeof c.v === 'number' ? c.v : 0; }, T = function (c) { return c && c.v != null ? String(c.v).trim() : ''; };
-  Promise.all([_viLer(VI_ABA_META, 'A,B,D,E,F,G,H,N,O,M'), _viLer(VI_ABA_VENDAS, 'A,B,E,F,K'), _viConfig(), _viGuru(forcar)]).then(function (r) {
+  Promise.all([_viLer(VI_ABA_META, 'A,B,D,E,F,G,H,N,O,M'), _viLer(VI_ABA_VENDAS, 'A,B,E,F,K,C'), _viConfig(), _viGuru(forcar)]).then(function (r) {
     var meta = {}, vendas = [], ped = [], reemb = [], pag = [], gu = r[3] && r[3].linhas ? r[3] : null, guru = null;
     r[0].forEach(function (x) { var c = x.c, d = _viData(c[0]); if (!d) return; (meta[d] || (meta[d] = [])).push({ ad: T(c[1]), camp: T(c[2]), gasto: N(c[3]), cli: N(c[4]), lpv: N(c[5]), imp: N(c[6]), conv: N(c[7]), chk: N(c[8]), link: /^https?:\/\//.test(T(c[9])) ? T(c[9]) : '' }); });
-    r[1].forEach(function (x) { var c = x.c, d = _viData(c[1]); if (!d) return; var st = T(c[2]).toLowerCase(); if (st && st !== 'paid') return; vendas.push([d, T(c[4]), T(c[3]) === 'BRL' ? N(c[0]) : 0, null, 'e']); });
+    // 14/12: a planilha também recebe as vendas da Guru (nome do produto sem "MCP"; as da Eduzz sempre têm "- MCP"). Com a Guru ao vivo, essas cópias ficam fora para não contar em dobro.
+    var guruVivo = !!(r[3] && r[3].linhas), copias = 0;
+    r[1].forEach(function (x) { var c = x.c, d = _viData(c[1]); if (!d) return; var st = T(c[2]).toLowerCase(); if (st && st !== 'paid') return; if (guruVivo && !/mcp/i.test(T(c[5]))) { copias++; return; } vendas.push([d, T(c[4]), T(c[3]) === 'BRL' ? N(c[0]) : 0, null, 'e']); });
     var eN = vendas.length, eDe = '', eAte = ''; vendas.forEach(function (v) { if (!eDe || v[0] < eDe) eDe = v[0]; if (v[0] > eAte) eAte = v[0]; });
     var vIds = {};
     if (gu) { guru = { de: '', aprov: 0 };
@@ -48045,7 +48053,7 @@ function viCarregar(forcar) {
     vendas.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
     if (!vendas.length || !Object.keys(meta).length) throw new Error('vazia');
     var h = new Date(), hoje = h.getFullYear() + '-' + ('0' + (h.getMonth() + 1)).slice(-2) + '-' + ('0' + h.getDate()).slice(-2);
-    VI_ST.dados = { cfg: r[2], meta: meta, eduzz: { de: vendas[0][0], ate: guru ? hoje : vendas[vendas.length - 1][0], vendas: vendas, pag: pag }, ped: ped, reemb: reemb, guru: guru, guruErro: gu ? '' : (r[3] && r[3].erro) || '', vslIds: Object.keys(vIds).sort().join(','), eduzzN: eN, eduzzDe: eDe, eduzzAte: eAte, vturb: null, hoje: hoje, lidoAs: ('0' + h.getHours()).slice(-2) + 'h' + ('0' + h.getMinutes()).slice(-2) };
+    VI_ST.dados = { cfg: r[2], meta: meta, eduzz: { de: vendas[0][0], ate: guru ? hoje : vendas[vendas.length - 1][0], vendas: vendas, pag: pag }, ped: ped, reemb: reemb, guru: guru, guruErro: gu ? '' : (r[3] && r[3].erro) || '', vslIds: Object.keys(vIds).sort().join(','), eduzzN: eN, copiasGuru: copias, eduzzDe: eDe, eduzzAte: eAte, vturb: null, hoje: hoje, lidoAs: ('0' + h.getHours()).slice(-2) + 'h' + ('0' + h.getMinutes()).slice(-2) };
     VI_ST.erro = ''; VI_ST.pedindo = false; VI.montar(el, VI_ST.dados);
   }).catch(function (e) { VI_ST.pedindo = false; VI_ST.erro = 'Não consegui ler a planilha do funil agora.'; if (!VI_ST.dados) el.innerHTML = '<div class="panel vi-carrega">' + VI_ST.erro + ' <button type="button" class="pl-chip" onclick="viCarregar(true)">Tentar de novo</button></div>'; });
 }
