@@ -93,6 +93,14 @@ def casador(U, extras):
     return casa
 
 
+CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo')
+
+
+def _brt(s):
+    try: return (datetime.strptime(str(s)[:16], '%Y-%m-%d %H:%M') - timedelta(hours=3)).strftime('%Y-%m-%d %H:%M')
+    except Exception: return ''
+
+
 def fam_zoom(t):
     t = (t or '').lower()
     if 'workshop' in t: return ''
@@ -145,6 +153,7 @@ def montar(senha, F=None):
     # (pos_contratos.enc: chave → [[tipo, dia, id]], achados pelo nome no título por agente) e os modelos (contratos_modelos.json: o que cada modelo promete)
     CT = _EV._ler_enc('pos_contratos.enc', senha) or {}
     DOCS = _EV._ler_enc('pos_docs.enc', senha) or {}
+    PASTAS = _EV._ler_enc('pos_pastas.enc', senha) or {}   # pasta → vídeos e anotações de dentro (agentes)
     MEN = _EV._ler_enc('pos_mentores.enc', senha) or {}; GEM_M = {}   # 🧑‍🏫 14/12/2026 (gestor: "coloque o nome do mentor que fez a reunião"): chave|dia|tipo → mentor (lido das anotações do Gemini por agentes)
     try: MOD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contratos_modelos.json'), encoding='utf-8'))['modelos']
     except Exception: MOD = []
@@ -286,7 +295,7 @@ def montar(senha, F=None):
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
         vi = {x[2] for x in CT.get(k, [])}
-        for x in DOCS.get(k, []):
+        for x in [y for z in DOCS.get(k, []) for y in ([z] if len(z) < 4 or z[3] != 'folder' or not PASTAS.get(z[2]) else [z] * bool(PASTAS[z[2]].get('outros') or PASTAS[z[2]].get('subpastas')) + [['Gravação', _brt(v[1]) or z[1], v[0], 'video'] for v in PASTAS[z[2]].get('videos') or []])]:
             if len(x) < 3 or not x[2] or x[2] in vi: continue
             vi.add(x[2]); kd = x[3] if len(x) > 3 else 'file'
             lk = 'https://drive.google.com/drive/folders/%s' % x[2] if kd == 'folder' else 'https://drive.google.com/file/d/%s/view' % x[2]
@@ -318,6 +327,17 @@ def montar(senha, F=None):
         for x in o['pos']:
             m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0])) or GEM_M.get('%s|%s|%s' % (k, x[1][:10], x[0]))
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
+        # 🎬 14/12/2026 (gestor: "em alguns abre a pasta do cliente e não tem o vídeo"): a gravação do Drive do mesmo dia vai para dentro da reunião
+        # que estava sem vídeo (e sai da lista de documentos); vídeos achados dentro das pastas (pos_pastas.enc) contam como gravação do dia
+        vids = {}
+        for x in o['pos']:
+            if x[7] == 'doc:video': vids.setdefault(x[1][:10], []).append(x)
+        for x in o['pos']:
+            if x[4] or x[5] or str(x[7]).startswith(('doc:', 'contrato')) or x[0] in ('Faltou ao encontro em grupo (Zoom)', 'Encontro em grupo (Zoom)') or x[0] in CANT_PY: continue
+            v = vids.get(x[1][:10])
+            if v:
+                y = v.pop(0); x[5] = y[5]; x[2] = 1; y[0] = '_usado'
+        o['pos'] = [x for x in o['pos'] if x[0] != '_usado']
         o['pos'].sort(key=lambda x: x[1])
         mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
         if mi is not None: o['mod'] = mi
