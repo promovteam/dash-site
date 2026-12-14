@@ -1030,3 +1030,17 @@ document.addEventListener('click',ev=>{const r=ev.target.closest&&ev.target.clos
   EVO.sel[id]=EVO.sel[id]===i?null:i;const el=r.closest('.evo');if(el)evoPinta(el,o)});
 document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const r=ev.target.closest&&ev.target.closest('tr.evo-r[data-evo]');if(!r)return;ev.preventDefault();r.click();
   requestAnimationFrame(()=>{const n=document.querySelector(`tr.evo-r[data-evo="${CSS.escape(r.dataset.evo)}"][data-evi="${r.dataset.evi}"]`);if(n)n.focus({preventScroll:true})})});
+// 🙈 14/12/2026 (gestor: "coloque para esconder os filtros e abrir, e organize"): os filtros das listas (#fgs) ficam atrás de "🔎 Filtros",
+// que mostra quantos estão ligados; a busca continua à vista. Vale para todos os painéis (a lista refaz o #fgs e ele é dobrado de novo).
+(function(){if(window.__fgsD)return;window.__fgsD=1;
+  const dobra=el=>{if(!el||el.querySelector(':scope>.fgs-in'))return;const gs=[...el.children];if(!gs.length)return;
+    const n=gs.reduce((s,g)=>s+([...g.querySelectorAll('.chip.on[data-fv]')].some(b=>b.dataset.fv!=='')?1:0),0);
+    const w=document.createElement('div');w.className='fgs-in';w.hidden=!window._fgsO;gs.forEach(g=>w.appendChild(g));
+    const b=document.createElement('button');b.type='button';b.className='chip fgs-bt'+(n?' on':'');b.setAttribute('aria-expanded',String(!!window._fgsO));
+    b.textContent='🔎 Filtros'+(n?' · '+n+(n===1?' ligado':' ligados'):'')+(window._fgsO?' ▴':' ▾');el.append(b,w)};
+  const liga=()=>{const el=document.getElementById('fgs');if(!el||el.__fd)return;el.__fd=1;dobra(el);new MutationObserver(()=>dobra(el)).observe(el,{childList:true})};
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.fgs-bt');if(!b)return;window._fgsO=!window._fgsO;const w=b.parentElement.querySelector('.fgs-in');if(w)w.hidden=!window._fgsO;
+    b.setAttribute('aria-expanded',String(window._fgsO));b.textContent=b.textContent.replace(/ [▴▾]$/,'')+(window._fgsO?' ▴':' ▾')},true);
+  document.addEventListener('click',()=>setTimeout(liga,0));
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga);else liga();setTimeout(liga,1500);setTimeout(liga,6000);
+  const st=document.createElement('style');st.textContent='#fgs .fgs-bt{margin:2px 0 8px}#fgs .fgs-in{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;margin-bottom:8px}#fgs .fgs-in[hidden]{display:none}#fgs .fgs-in .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#fgs .fgs-in .grp>span{min-width:120px;font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)}';(document.head||document.documentElement).appendChild(st)})();
