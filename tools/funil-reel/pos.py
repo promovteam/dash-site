@@ -253,8 +253,8 @@ def montar(senha, F=None):
                 if h.get('t'): RU.setdefault(h['t'], []).append({k: v for k, v in h.items() if k not in ('w', 't')})
         except Exception as e: print('aviso: reuniões de venda no pós-venda (%s)' % e)
     UM_T, UM_U = {}, {}
-    for p in (F or {}).get('_um') or []:
-        w = re.sub(r'\D', '', str((p.get('ct') or {}).get('w') or ''))
+    for p in ((F or {}).get('_um') or []) + ((F or {}).get('_out') or []):   # _out: todas as pessoas de todos os meses (a mais antiga também)
+        w = re.sub(r'\D', '', str(p.get('_t8') or (p.get('ct') or {}).get('w') or ''))
         if len(w) >= 8: UM_T.setdefault(w[-8:], p)
         if p.get('u'): UM_U.setdefault(str(p['u']).lower(), p)
     C = []; NG = [0]
