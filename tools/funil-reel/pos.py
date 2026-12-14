@@ -9,12 +9,13 @@ from datetime import datetime
 import build as B
 
 PLAN = '1bzoEC5S_SodCjF47-knsz9iCqbcXcnrBRmeNHQLmBd4'
-ABA = {'zoom': 88897580, 'compras': 334932851, 'uso': 1172112316, 'agenda': 207630882, 'drive': 1082954505, 'clientes': 6386928, 'ofertas': 18941340}
+JORNADA = '1J84EGu0_Khw5TojP-6NnWaSM6n7GWQiqwAncQZFY0gQ'   # planilha Jornada de Sucesso (tem o @ do Instagram)
+ABA = {'entrada': 1583121302, 'zoom': 88897580, 'compras': 334932851, 'uso': 1172112316, 'agenda': 207630882, 'drive': 1082954505, 'clientes': 6386928, 'ofertas': 18941340}
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
 
-def tab(gid):
-    u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (PLAN, gid, urllib.parse.quote('select *'))
+def tab(gid, plan=PLAN):
+    u = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:json&headers=1&gid=%s&tq=%s' % (plan, gid, urllib.parse.quote('select *'))
     t = urllib.request.urlopen(u, timeout=120).read().decode('utf-8')
     j = json.loads(t[t.find('{'):t.rfind('}') + 1])
     cols = [(c.get('label') or c.get('id') or '').strip() for c in j['table']['cols']]
@@ -87,6 +88,21 @@ def montar(senha, F=None):
             tp = 'Encontro em grupo (Zoom)'; nm = ' · '.join(x for x in (str(r.get('Série') or '').strip(), str(r.get('Encontro') or '').strip()) if x)[:80]
             R.setdefault(k, {}).setdefault((tp + nm, d[:10]), [tp, d[:16], 0, 0, 0, '', '', nm])
     except Exception as e: print('aviso: Zoom no pós-venda (%s)' % e)
+    # 📄 14/12/2026 (gestor: "puxe o Instagram e todos os documentos deste lead"): aba Entrada + Boas vindas (contrato, grupo, Drive, boas-vindas,
+    # onboarding, estrategista, expiração) ligada pela chave; o @ do Instagram vem da mesma aba na planilha Jornada de Sucesso (pelo nome)
+    EN, IGN = {}, {}
+    try:
+        for r in tab(ABA['entrada']):
+            k = r.get('Cliente cruzado (chave)')
+            if k: EN[k] = r
+            if k and r.get('Nome:'): IGN[B.norm(r.get('Nome:'))] = k
+    except Exception as e: print('aviso: entrada e boas-vindas no pós-venda (%s)' % e)
+    IG = {}
+    try:
+        for r in tab(653954774, JORNADA):
+            k = IGN.get(B.norm(r.get('Nome:') or '')); h = B.handle(str(r.get('Instagram') or '').strip())
+            if k and h: IG[k] = h
+    except Exception as e: print('aviso: Instagram da Jornada (%s)' % e)
     # telefone de cada cliente (aba Compras) → contato (WhatsApp, Lead Center) e as reuniões de venda da aba Vendas (as mesmas da ficha dos outros painéis)
     TEL = {}
     try:
@@ -118,6 +134,15 @@ def montar(senha, F=None):
              'pa': (cl.get('Produtos em ordem (data da compra)') or '').strip()[:200], 'vt': num(cl.get('Valor total sem estornos (R$)')),
              'cl': (cl.get('Closer da última compra') or '').strip(), 'nc': num(cl.get('Compras válidas')),
              'pos': [x[:5] + ['', '', x[7] if len(x) > 7 else ''] for x in rs[-80:]]}
+        en = EN.get(k) or {}; ok = lambda v: str(v or '').strip()
+        doc = [['Contrato recebido', ok(en.get('Contrato recebido'))], ['Contrato assinado', ok(en.get('Contrato Assinado'))], ['Grupo de WhatsApp', ok(en.get('Grupo Wthas'))],
+               ['WhatsApp individual', ok(en.get('Whats individual'))], ['Pasta no Drive', ok(en.get('Drive'))], ['Boas-vindas', ok(en.get('Reunião de boas Vindas'))],
+               ['Data das boas-vindas', iso(en.get('Data')) or ok(en.get('Data'))], ['Onboarding', iso(en.get('Onboarding')) or ok(en.get('Onboarding'))], ['Estrategista', ok(en.get('Estrategista'))],
+               ['Liberação', iso(en.get('Liberação')) or ok(en.get('Liberação'))], ['Validação do pagamento', ok(en.get('Validação'))], ['Nicho', ok(en.get('Nicho'))],
+               ['Seguidores', ok(en.get('Seguidores')).replace('.0', '')], ['Expira em', iso(en.get('Data de expiração'))], ['Renovação', iso(en.get('Data de renovação'))], ['2ª cadeira', ok(en.get('2ª cadeira?'))]]
+        doc = [x for x in doc if x[1]]
+        if doc: o['doc'] = doc
+        if IG.get(k): o['u'] = IG[k]
         tel = TEL.get(k, ''); t8 = tel[-8:]
         if tel and F:
             try: o['ct'] = B.contato(F, {'t8': t8, 'tel': tel})
