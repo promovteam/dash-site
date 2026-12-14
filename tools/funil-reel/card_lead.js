@@ -156,7 +156,10 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
     if(x.mc&&x.em)ev.push({ts:d0(x.em),ic:'📅',cor:'#E0C068',tx:'Reunião marcada',sub:dd?'para '+dd:'',pq:[['SDR',x.q||x.sd],['Closer',x.c]]});
     if(!quando)return;const fut=quando>Date.now()&&!x.a&&!x.v;
     const res=x.v?['✅','#3FBF7F','Comprou'+(x.vl?' · '+brl(x.vl):'')]:x.a?['🤝','#6edcb4','Compareceu'+(/n[aã]o vend/.test(s)?' e não comprou':x.s&&!/compareceu/i.test(x.s)?' · '+x.s:'')]:/no.?show/.test(s)?['❌','#EF5B5B','Não compareceu']:/remarc/.test(s)?['🔁','#ff9a5a','Remarcou']:fut?['⏳','#E0C068','Reunião vai acontecer']:['📅','#9aa4b2',x.s||'Reunião'];
-    ev.push({ts:quando,ic:res[0],cor:res[1],tx:res[2],sub:'',pq:[['SDR',x.q||x.sd],['Closer',x.c]],fut})});
+    // 🎬 14/12/2026 (gestor: "no caminho dê para abrir a gravação"): a reunião com gravação tem o botão que abre o player do painel
+    const gv=(()=>{const g=x.g&&Array.isArray(x.g[0])?x.g[x.g.length-1]:x.g;if(!g||!g[1])return '';const dc=(g.length>3?g[3]:g[2])||'',doc=/^[\w-]{10,}$/.test(dc)?dc:((String(dc).match(/\/d\/([^/?#]+)/)||[])[1]||'');
+      return `<a class="cd-g cm-gv" href="${esc(g[1])}" data-doc="${esc(doc)}" target="_blank" rel="noopener"><span class="cm-gp">▶</span><span><b>Reunião ${esc(g[0]||dd)}${x.c?' · '+esc(String(x.c).split(' ')[0]):''}</b><small>assistir a gravação${doc?' · com anotações':''}</small></span></a>`})();
+    ev.push({ts:quando,ic:res[0],cor:res[1],tx:res[2],sub:'',pq:[['SDR',x.q||x.sd],['Closer',x.c]],bl:gv||undefined,fut})});
   // 📤 12/12/2026 (gestor: "mostre quando mandamos o primeiro contato no Lead Center e o horário"): a 1ª mensagem do time na conversa do Lead Center
   // (e a 1ª resposta do lead depois dela), com dia e hora. As mensagens vêm do robô (ação de leitura pvMensagens, PV.msgs) quando a ficha abre;
   // enquanto chegam, o passo aparece como "conferindo…" e o caminho se redesenha sozinho (data-camc). Só lê: nada é gravado.
