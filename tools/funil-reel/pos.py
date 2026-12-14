@@ -219,6 +219,14 @@ def montar(senha, F=None):
             for (d0, nm), ini in SZ.items():
                 if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or fam_zoom(nm) != fm: continue
                 o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
+        # faltas seguidas viram um passo só ("não participou de 4 encontros em grupo · de 06/04 a 27/04"); x[2] = quantos
+        o['pos'].sort(key=lambda x: x[1]); jun = []
+        for x in o['pos']:
+            if x[0] == 'Faltou ao encontro em grupo (Zoom)' and jun and jun[-1][0] == x[0]:
+                y = jun[-1]; y[2] = (y[2] or 1) + 1; y[7] = 'de %s a %s' % (y[9], x[1][8:10] + '/' + x[1][5:7]); continue
+            if x[0] == 'Faltou ao encontro em grupo (Zoom)': x = list(x[:8]) + [''] + [x[1][8:10] + '/' + x[1][5:7]]; x[2] = 1
+            jun.append(x)
+        o['pos'] = [x[:9] if x[0] == 'Faltou ao encontro em grupo (Zoom)' else x for x in jun]
         for x in o['pos']:
             m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0]))
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
