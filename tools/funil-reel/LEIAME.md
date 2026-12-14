@@ -409,3 +409,4 @@ Pedido do gestor (Pré-venda, seção dos anúncios): "Tem que ser de qual criat
 - **Closer, evolução (template_acompanhamento evoPessoa)**: linha "⭐ Closer Score (média)" por mês (notas do dash principal; evoV P.dec = 1 casa decimal).
 - **Fotos do time (fotos_time.enc, cifrado com a senha do painel)**: Bruno Pardim, Sarah, Wesllene, João Victor e Selina (192 px); build.fotos_time() lê o .enc e vai em D.meta.ft de todos os painéis (avTime). Tony Londe sem foto (iniciais).
 - 14/12/2026: foto do Tony Londe adicionada em fotos_time.enc (cifrada).
+- 14/12/2026: foto do time em tudo (pedido "foto do SDR em tudo"): avNome() no card_lead.js; foto de quem está com o lead no topo do card (atualiza sozinha em abordagem.js), tabelas, feed, resumo, tags 'com X', gravações e botão do Time.
