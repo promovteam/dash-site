@@ -318,8 +318,14 @@ def montar(senha, F=None):
         doc = [x for x in doc if x[1]]
         if doc: o['doc'] = doc
         if IG.get(k): o['u'] = IG[k]
-        for x in CT.get(k, []):   # os contratos entram no caminho (fase Pós-venda) com o link do arquivo
-            o['pos'].append([x[0], x[1], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'contrato'])
+        vi = set()
+        # 📄 14/12/2026 (gestor: "nos contratos só coloque o documento assinado ou o enviado"): um contrato por cliente, o assinado (ou o enviado para assinar);
+        # rascunhos, "contrato gerado" e as cópias achadas no Drive saem
+        rk = lambda t: 2 if re.search('assinad', t, re.I) else 1 if re.search('enviad|clicksign', t, re.I) else 0
+        cts = sorted([x for x in CT.get(k, []) if rk(x[0])], key=lambda x: (rk(x[0]), x[1]))
+        if cts:
+            x = cts[-1]; o['pos'].append(['Contrato assinado' if rk(x[0]) == 2 else 'Contrato enviado para assinar', x[1], 0, 0, 0, 'https://drive.google.com/file/d/%s/view' % x[2], '', 'contrato'])
+            vi.update(y[2] for y in DOCS.get(k, []) if y[0] == 'Contrato')
         # 14/12/2026 (gestor: "por que não está no caminho? veja em todos"): o cadastro financeiro não tem o dia do cancelamento (a data era a do 1º pagamento
         # e o passo caía antes da compra): sem dia certo, entra logo depois do último contato; repetidos viram um só
         visC = set()
@@ -342,9 +348,9 @@ def montar(senha, F=None):
         o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Cancelou', 'Pediu cancelamento') or str(x[0]).startswith(('Cancelou ·', 'Pediu cancelamento ·')))
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
-        vi = {x[2] for x in CT.get(k, [])}
+        vi.update(x[2] for x in CT.get(k, []))
         for x in [y for z in DOCS.get(k, []) for y in ([z] if len(z) < 4 or z[3] != 'folder' or not PASTAS.get(z[2]) else [z] * bool(PASTAS[z[2]].get('outros') or PASTAS[z[2]].get('subpastas')) + [['Gravação', _brt(v[1]) or z[1], v[0], 'video'] for v in PASTAS[z[2]].get('videos') or []])]:
-            if len(x) < 3 or not x[2] or x[2] in vi: continue
+            if len(x) < 3 or not x[2] or x[2] in vi or x[0] == 'Contrato': continue
             vi.add(x[2]); kd = x[3] if len(x) > 3 else 'file'
             lk = 'https://drive.google.com/drive/folders/%s' % x[2] if kd == 'folder' else 'https://drive.google.com/file/d/%s/view' % x[2]
             o['pos'].append([x[0] or 'Documento', (x[1] or o.get('dc') or '')[:10], 0, 0, 0, lk, '', 'doc:' + kd])
@@ -379,7 +385,9 @@ def montar(senha, F=None):
         # depois dessa data não há falta em encontro nem cobrança (o.enc = dia do encerramento)
         ult = max([x[1] for x in o['pos'] if x[1] and x[0] not in ('Faltou ao encontro em grupo (Zoom)',) and not x[4] and x[0] not in ('Cancelamento', 'Bloqueado')] + [o.get('dc') or ''])
         for x in o['pos']:
-            if x[0] in ('Cancelamento', 'Bloqueado') and not x[1]: x[1] = (ult[:10] + ' 23:59') if ult else hj
+            if x[0] in ('Cancelamento', 'Bloqueado') and not x[1]:
+                try: x[1] = (datetime.strptime(ult[:16], '%Y-%m-%d %H:%M') + timedelta(minutes=1)).strftime('%Y-%m-%d %H:%M') if len(ult) >= 16 else (ult[:10] or hj)
+                except Exception: x[1] = ult[:10] or hj
         enc = min([x[1][:10] for x in o['pos'] if str(x[0]).split(' · ')[0] in ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra', 'Cancelamento') and x[1]] or [''])
         if enc:
             o['enc'] = enc
