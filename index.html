@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-14-1600';
+var VERSAO_DASH = '2026-12-14-1630';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -3259,6 +3259,16 @@ if (_dashNaInternet()) {
 // MOTOR DE DADOS V2 — planilha real dentro da proposta visual
 // =====================================================================
 var V2_SHEET = '1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg';
+// 14/12/2026 (Bruno: "incluir as métricas e vendas do ILD de São Paulo dentro da origem ILD e somar no faturamento anual"): as 33 vendas de SP que
+// NÃO estão na planilha de vendas entram no dash como linhas virtuais (origem ILD, Vendido, 21/05/2026). Só produto, valor e forma de pagamento
+// (nada de nome, telefone ou documento). Ficam só na memória: nunca são gravadas na planilha (sendToGAS recusa) nem entram no evento de Goiânia.
+var ILD_SP_LINHAS = [["Programa Growth", 42380.0, "Cartão"], ["Mentoria Legado Digital", 3596.4, "Cartão"], ["Programa Growth", 42380.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Mentoria Legado Digital", 2997.0, "À vista"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Entrada + recorrente"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Semestral", 12500.0, "Entrada + recorrente"], ["Mentoria Legado Digital", 3596.4, "Cartão"], ["Programa Spark Anual", 20500.0, "À vista"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Cartão"], ["Programa Spark Anual (upgrade)", 17503.0, "À vista"], ["Programa Spark Anual", 20500.0, "À vista"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Spark Anual", 20500.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Entrada + recorrente"], ["Programa Spark Anual", 22364.0, "Entrada + recorrente"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Cartão"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Cartão"], ["Programa Spark Anual + 2ª cadeira", 28364.0, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Programa Growth + 2ª cadeira (upgrade)", 18364.0, "Entrada + recorrente"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Mentoria Legado Digital", 3596.4, "Cartão"], ["Programa Spark Anual", 22364.0, "Cartão"], ["Mentoria Legado Digital", 3596.4, "Cartão"], ["Mentoria Legado Digital", 3596.4, "Cartão"], ["Mentoria Legado Digital", 3596.4, "Cartão"]];
+var ILD_SP_ROTULO = '📍 ILD SP · venda ';
+function ildSpLinhasVirtuais() {
+  var d = new Date(2026, 4, 21);
+  return ILD_SP_LINHAS.map(function(x, i) { return { nome: ILD_SP_ROTULO + (i < 9 ? '0' : '') + (i + 1), telefone: '', produto: x[0], status: 'Vendido', sn: 'vendido', closer: '', sdr: '', origem: 'ILD',
+    forma: x[2], obs: 'Venda do evento ILD São Paulo (19 a 21/05/2026) · planilha do evento', valor: x[1], carimbo: '21/05/2026 00:00:00', carimboT: d.getTime(), carimboVenda: '', vendaT: 0, leadId: '', date: d, ildSp: true }; });
+}
 var V2_GID = '2012456321';
 var V2 = { rows: [], carregado: false };
 var _v2reg = [];          // registro de leads para ficha/menu
@@ -3477,6 +3487,7 @@ window.__gvizV2 = function(resp, doGuardado) {
       avisarPlanilhaCortada(0);
       try { localStorage.setItem('v2Linhas', JSON.stringify({ n: rows.length, q: Date.now() })); localStorage.removeItem('v2LinhasAceita'); } catch (eS) {}
     }
+    try { rows = rows.concat(ildSpLinhasVirtuais()); } catch (eSp) {}   // 📍 vendas do ILD SP (fora da planilha de vendas)
     V2.rows = rows; // TODOS os leads, mesmo sem data preenchida
     V2.temCarimbo = iCar >= 0;
     if (doGuardado) { V2.doGuardado = true; renderV2(); return; }   // ⚡ só desenha; o resto espera a planilha de verdade
@@ -17841,6 +17852,7 @@ var META_ROBO_URL = 'https://script.google.com/macros/s/AKfycbxNPDQ2fIx-ZQms-IDI
   (document.head || document.documentElement).appendChild(sc);
 })();
 function sendToGAS(data) {
+  if (data && (String(data.nome || '').indexOf('📍 ILD SP · venda ') === 0)) return Promise.resolve(false);   // linha virtual do ILD SP: nunca vai para a planilha
   return new Promise(function(resolve) {
     var uid = 'gas_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
     var iframe = document.createElement('iframe');
@@ -42357,7 +42369,7 @@ function ildCarregar(forcar) {
 // ---------- as pessoas do evento (app + base + abordagens + reuniões com origem ILD) ----------
 function _ildTipo(t) { var n = v2norm(t || ''); return /mentorad/.test(n) ? 'mentorado' : /acompanh/.test(n) ? 'acompanhante' : /cortesia/.test(n) ? 'cortesia' : /staff|palestr|equipe/.test(n) ? 'staff' : /compr/.test(n) ? 'comprador' : ''; }
 var ILD_TIPO_TXT = { comprador: 'Comprador', acompanhante: 'Acompanhante', mentorado: 'Mentorado', cortesia: 'Cortesia', staff: 'Staff', '': 'Sem tipo' };
-function _ildRowIld(r) { return /\bild\b/.test(v2norm(r.origem || '')); }
+function _ildRowIld(r) { return !r.ildSp && /\bild\b/.test(v2norm(r.origem || '')); }
 function ildPessoas() {
   var P = {}, add = function(t8) { return P[t8] || (P[t8] = { t8: t8, nome: '', tel: '', ig: '', tipo: '', tipoTxt: '', perfil: '', temp: '', faixa: '', fat: '', inv: '', exp: '', acomp: '', conf: '', seg: '', ing: null, pres: false, apl: null, aplInv: '', aplSt: '', pq: '', ab: null, reun: [] }); };
   var B = ILDV.base, A = ILDV.app;
@@ -45850,7 +45862,7 @@ function _trfDadosWsConta(semMeta) {
     if (a && a < e.d1) { p.apl = false; p.aplT = false; p.mql = false; var e0 = edNaData(e.pres, a); if (e0 && e0 !== e) fantasma(e0, t8, x, e); }   // aplicou antes desta edição: vale para a edição daquela data
   });
   if (ok) (V2.rows || []).forEach(function(r) {
-    if (!r.date) return; var o = v2norm(r.origem || ''), ild = /(^|[^a-z])ild([^a-z]|$)|imers/.test(o); if (!ild && !/workshop/.test(o)) return;
+    if (!r.date || r.ildSp) return; var o = v2norm(r.origem || ''), ild = /(^|[^a-z])ild([^a-z]|$)|imers/.test(o); if (!ild && !/workshop/.test(o)) return;
     if (_trfOrigemLinha(r.origem) === 'pp') return;   // 12/11/2026 (Bruno): origem "Pré/Pós workshop" é lead do DIAGNÓSTICO — não conta nas edições do Workshop (cada reunião em um funil só)
     var t8 = ldTel8(r.telefone || ''), x = t8 ? WSL.porTel[t8] : null, e = null, dt = dia0(r.date);
     if (dt > hj0 && REAL_SET.indexOf(r.sn) !== -1) dt = hj0;   // 09/12/2026: resultado lançado com data futura conta hoje (igual aos painéis da pré-venda)
@@ -48285,8 +48297,6 @@ function anuVivo(){
     var pn = v2norm(r.produto || ''); if (/spark/.test(pn) && /semestr/.test(pn)) vss[d.getMonth()]++; else if (/growth/.test(pn)) vgr[d.getMonth()]++; else if (/legado/.test(pn) && !/club/.test(pn)) vml[d.getMonth()]++;
     if (ws) { fws[d.getMonth()] += r.valor || 0; vws[d.getMonth()]++; } else if (anuEhDiag(r)) { fdg[d.getMonth()] += r.valor || 0; vdg[d.getMonth()]++; }
   });
-  if (ILD_SP_VENDAS.m < n) { var mS = ILD_SP_VENDAS.m, PS = ILD_SP_VENDAS.prod, XS = ILD_SP_VENDAS.naPlanilha;   // 📍 14/12/2026: vendas do ILD SP entram no total de maio
-    Object.keys(PS).forEach(function(pk){ var q = PS[pk][0] - (XS[pk] || [0])[0], vv = PS[pk][1] - (XS[pk] || [0, 0])[1]; vtot[mS] += q; ftot[mS] += vv; if (pk === 'SS') vss[mS] += q; else if (pk === 'GR') vgr[mS] += q; else if (pk === 'MLD') vml[mS] += q; }); }
   var ok = rows.length > 0;
   for (var i = 0; i < n; i++) {
     var dg = ok && i >= ANU_DIAG_DESDE;
@@ -48338,7 +48348,7 @@ function anuRender(){
       '</div>' +
       '<div class="anu-card" id="anu-met"></div>' +
       '<div class="anu-card"><h3>Mês a mês no período</h3><div class="anu-tw"><table class="anu-tb" id="anu-tb"></table></div>' +
-        '<p class="anu-nota">Ticket médio = valor vendido ÷ vendas dos cinco produtos. Vendas “+ 2ª cadeira” contam no produto principal; estornos, entradas e não vendidos ficam de fora. Leads reais = pessoas novas no mês no formulário de diagnóstico, uma vez por telefone (sem as inscrições do evento ILD). Formulário completo = respondeu a faixa de investimento. MQL = marcou faixa de investimento (a partir de R$ 500/mês); HT = R$ 2 mil/mês ou mais; MQL score = faixa A ou B no lead score (a partir de outubro). Julho tem poucos leads porque o formulário mudou. Reuniões realizadas = reuniões do mês sem no-show, todas as origens. Faturamento por reunião = valor vendido ÷ reuniões realizadas. <b>Ao vivo da planilha:</b> “diagnóstico” (faturamento, reuniões, fat. por reunião e conversão) = só o funil do diagnóstico: origem [Org][Diag], [Ads][Diag], [Org][Diag][Mchat] ou social selling. Ficam de fora workshop (Workshop, Pré e Pós workshop), ILD/imersão, PV, indicação, recuperação e reuniões sem origem; começa em abril, quando a origem passou a ser preenchida; fat. por reunião = valor vendido no mês (pela data da venda) ÷ reuniões realizadas no mês (sem no-show); conversão = vendas ÷ reuniões realizadas; reuniões do diagnóstico e do workshop = reuniões realizadas no mês (sem no-show), separadas pela origem; CPL pago = tráfego do diagnóstico ÷ leads do pago; CPL global = (tráfego do diagnóstico + impulsionamento) ÷ leads do pago + orgânico; custo por venda = todo o tráfego (diagnóstico + workshop + impulsionamento) ÷ todas as vendas do mês; custo por venda do diagnóstico = (tráfego do diagnóstico + impulsionamento) ÷ vendas do funil diagnóstico (sem workshop e sem ILD, desde abril); faturamento total = soma do valor das vendas com status Vendido no mês (pela data da venda), todos os produtos e origens, ao vivo, mais as vendas do ILD São Paulo em maio (33 vendas · R$ 657.754 da planilha do evento, fora da planilha de vendas); custo por venda de Spark Semestral, MLD e Growth = todo o tráfego do mês ÷ vendas daquele produto (todas as origens; o tráfego não é separado por produto); nos cartões do período, os custos somam só os meses que têm o gasto e o denominador; nota lead score = média da nota (0 a 200) gravada no formulário desde o fim de setembro: nos funis com formulário, dos leads que chegaram no mês; nos demais (workshop, ILD, social selling…), de quem teve reunião no funil no mês, pelo telefone; leads do orgânico × do tráfego pago = base do formulário (site + planilha antiga, a mesma da Gestão de funis), cada telefone uma vez no ano, no mês e no canal do 1º formulário; pago = link de anúncio ou VSL do SCP, orgânico = etiqueta [Org] (bio, ManyChat, link orgânico); ingressos = ingressos do Workshop Legado Digital (programa WLD) pelo mês da compra, ao vivo da aba “Workshop (Lovable)” (a base não guarda o valor do ingresso); tráfego = gasto no Meta pelo nome da campanha, a mesma regra da Gestão de funis: WLD/workshop = workshop; distribuição, engajamento e posts turbinados = impulsionamento; o resto (DIAGNOSTICO, SCP…) = funil diagnóstico; campanhas da imersão (ILD) ficam de fora; faturamento do workshop = vendas das reuniões com origem Workshop, Pré ou Pós workshop. Ingressos = ingressos pagos do Workshop Legado Digital, a partir de julho. A comparação com o período anterior usa o mesmo número de meses logo antes.</p></div>' +
+        '<p class="anu-nota">Ticket médio = valor vendido ÷ vendas dos cinco produtos. Vendas “+ 2ª cadeira” contam no produto principal; estornos, entradas e não vendidos ficam de fora. Leads reais = pessoas novas no mês no formulário de diagnóstico, uma vez por telefone (sem as inscrições do evento ILD). Formulário completo = respondeu a faixa de investimento. MQL = marcou faixa de investimento (a partir de R$ 500/mês); HT = R$ 2 mil/mês ou mais; MQL score = faixa A ou B no lead score (a partir de outubro). Julho tem poucos leads porque o formulário mudou. Reuniões realizadas = reuniões do mês sem no-show, todas as origens. Faturamento por reunião = valor vendido ÷ reuniões realizadas. <b>Ao vivo da planilha:</b> “diagnóstico” (faturamento, reuniões, fat. por reunião e conversão) = só o funil do diagnóstico: origem [Org][Diag], [Ads][Diag], [Org][Diag][Mchat] ou social selling. Ficam de fora workshop (Workshop, Pré e Pós workshop), ILD/imersão, PV, indicação, recuperação e reuniões sem origem; começa em abril, quando a origem passou a ser preenchida; fat. por reunião = valor vendido no mês (pela data da venda) ÷ reuniões realizadas no mês (sem no-show); conversão = vendas ÷ reuniões realizadas; reuniões do diagnóstico e do workshop = reuniões realizadas no mês (sem no-show), separadas pela origem; CPL pago = tráfego do diagnóstico ÷ leads do pago; CPL global = (tráfego do diagnóstico + impulsionamento) ÷ leads do pago + orgânico; custo por venda = todo o tráfego (diagnóstico + workshop + impulsionamento) ÷ todas as vendas do mês; custo por venda do diagnóstico = (tráfego do diagnóstico + impulsionamento) ÷ vendas do funil diagnóstico (sem workshop e sem ILD, desde abril); faturamento total = soma do valor das vendas com status Vendido no mês (pela data da venda), todos os produtos e origens, ao vivo, mais as vendas do ILD São Paulo em maio (33 vendas · R$ 657.754 da planilha do evento, que entram no dash com origem ILD); custo por venda de Spark Semestral, MLD e Growth = todo o tráfego do mês ÷ vendas daquele produto (todas as origens; o tráfego não é separado por produto); nos cartões do período, os custos somam só os meses que têm o gasto e o denominador; nota lead score = média da nota (0 a 200) gravada no formulário desde o fim de setembro: nos funis com formulário, dos leads que chegaram no mês; nos demais (workshop, ILD, social selling…), de quem teve reunião no funil no mês, pelo telefone; leads do orgânico × do tráfego pago = base do formulário (site + planilha antiga, a mesma da Gestão de funis), cada telefone uma vez no ano, no mês e no canal do 1º formulário; pago = link de anúncio ou VSL do SCP, orgânico = etiqueta [Org] (bio, ManyChat, link orgânico); ingressos = ingressos do Workshop Legado Digital (programa WLD) pelo mês da compra, ao vivo da aba “Workshop (Lovable)” (a base não guarda o valor do ingresso); tráfego = gasto no Meta pelo nome da campanha, a mesma regra da Gestão de funis: WLD/workshop = workshop; distribuição, engajamento e posts turbinados = impulsionamento; o resto (DIAGNOSTICO, SCP…) = funil diagnóstico; campanhas da imersão (ILD) ficam de fora; faturamento do workshop = vendas das reuniões com origem Workshop, Pré ou Pós workshop. Ingressos = ingressos pagos do Workshop Legado Digital, a partir de julho. A comparação com o período anterior usa o mesmo número de meses logo antes.</p></div>' +
       '</div>';
     el.setAttribute('data-ok', '1');
     var ultimo = null;
@@ -48454,8 +48464,6 @@ function anuCamDados(){
     ks = funisDe(r, t);
     ks.forEach(function(k){ var o = F[k]; o.vd[m]++; o.ft[m] += v; o.q[p][m]++; o.r[p][m] += v; });
   });
-  if (ok && ILD_SP_VENDAS.m < n) { var mS = ILD_SP_VENDAS.m, PS = ILD_SP_VENDAS.prod, XS = ILD_SP_VENDAS.naPlanilha;   // 📍 vendas do ILD SP (fora da planilha)
-    Object.keys(PS).forEach(function(pk){ var q = PS[pk][0] - (XS[pk] || [0])[0], vv = PS[pk][1] - (XS[pk] || [0, 0])[1]; ['geral', 'ild'].forEach(function(k){ var o = F[k]; o.vd[mS] += q; o.ft[mS] += vv; o.q[pk][mS] += q; o.r[pk][mS] += vv; }); }); }
   F.ok = ok; return F;
 }
 // as linhas do funil e das camadas escolhidas
