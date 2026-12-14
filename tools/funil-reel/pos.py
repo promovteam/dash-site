@@ -198,7 +198,7 @@ def montar(senha, F=None):
             o['pos'].append(y)
         if en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO':
             o['pos'].append(['Marcado como inativo', iso(en.get('Data de expiração')) or hj, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
-        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo'))
+        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo'))
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
         vi = {x[2] for x in CT.get(k, [])}
