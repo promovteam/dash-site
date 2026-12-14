@@ -3111,7 +3111,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-14-0500';
+var VERSAO_DASH = '2026-12-14-0600';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -47523,6 +47523,9 @@ try { trfMostrarMenu(); } catch (eTfM) {}
 
 .vi-pg { scroll-margin-top:80px; display:grid; gap:14px; min-width:0; } .vi-pg > * { min-width:0; } .vi-corpo > * { min-width:0; } .vi-pgt { display:flex; align-items:center; gap:10px; margin:22px 0 0; padding:12px 16px; border-radius:14px; background:linear-gradient(90deg,rgba(246,163,80,.16),rgba(246,163,80,0)); border-left:3px solid #f6a350; font:800 1.15rem Inter,sans-serif; color:#fff; } .vi-pgt span { color:#f6a350; }
 .vi-mais { display:block; width:100%; margin:26px 0 6px; padding:14px; background:none; border:1px dashed rgba(255,255,255,.18); border-radius:14px; color:var(--tx2); font-size:.84rem; } .vi-mais b { color:#f6a350; }
+.vi-ref { display:flex; align-items:center; gap:5px; margin-top:7px; font:500 .66rem Inter,sans-serif; color:var(--tx2); opacity:.8; letter-spacing:.01em; cursor:help; } .vi-ref::before { content:''; width:5px; height:5px; border-radius:50%; background:rgba(154,163,178,.5); flex:none; } .vi-ref.ok::before { background:var(--ok); } .vi-ref.no::before { background:var(--no); }
+.vi-dl dd .vi-ref { justify-content:flex-start; } .vi-refh { display:block; font:500 .58rem Inter,sans-serif; color:var(--tx2); opacity:.75; text-transform:none; letter-spacing:0; margin-top:2px; }
+.vi-big .vi-det { display:block; font-style:normal; font-size:.72rem; opacity:.7; margin-top:2px; }
 /* 14/12: dica ao passar o mouse nos gráficos + tabelas no celular */
 .vi-hv line { stroke:rgba(255,255,255,.35); stroke-width:1; stroke-dasharray:3 3; opacity:0; } .vi-hv:hover line { opacity:1; } .vi-hv { cursor:crosshair; }
 #vi-tip { position:fixed; z-index:99999; pointer-events:none; background:#12151b; border:1px solid rgba(255,255,255,.16); border-radius:10px; padding:10px 12px; min-width:190px; box-shadow:0 10px 30px rgba(0,0,0,.5); font:500 .78rem Inter,sans-serif; color:#e6e9ef; display:none; }
@@ -47612,8 +47615,26 @@ var VI = (function () {
     var d = (v - v0) / Math.abs(v0), bom = menorMelhor ? d < 0 : d > 0;
     return '<span class="vi-chip ' + (Math.abs(d) < 0.005 ? 'nd' : bom ? 'ok' : 'no') + '" title="' + E(S.cmp || 'Comparado com o período anterior do mesmo tamanho') + '">' + (d >= 0 ? '▲ +' : '▼ ') + (d * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%</span>';
   }
+  // 14/12: referências do Método ROAS (Thiago) e metas internas da PROMOV, uma por quadro, discretas.
+  var REF = {
+    'ROAS': ['Ref.: 2x ou mais (com 10+ vendas)', 'Método ROAS: um criativo em teste é validado com ROAS de 2 ou mais e pelo menos 10 vendas.', function (v) { return v >= 2; }],
+    'ROAS do front': ['Ref.: 2x ou mais', 'Método ROAS: ROAS de 2 ou mais valida o front.', function (v) { return v >= 2; }],
+    'Ticket médio': ['Ref.: acima de R$ 400 com upsells', 'Método ROAS: ticket médio do funil imediato acima de R$ 400, somando as ofertas complementares. Acumulado com webinários: R$ 700+.', function (v) { return v >= 400; }],
+    'Custo por initiate checkout': ['Ref.: R$ 29,70 a R$ 59,40', 'Método ROAS: custo por initiate checkout de 10% a 20% do preço do front (R$ 297). R$ 29,70 é o excelente.', function (v) { return v <= 59.4; }],
+    'Custo por checkout': ['Ref.: R$ 29,70 a R$ 59,40', 'Método ROAS: custo por initiate checkout de 10% a 20% do preço do front (R$ 297).', function (v) { return v <= 59.4; }],
+    'Conversão do checkout': ['Meta PROMOV: 30%', 'Meta interna inicial. O método não define uma taxa ideal universal de conversão do checkout.', function (v) { return v >= 30; }],
+    'Play rate': ['Ref.: 60% ou mais', 'Método ROAS: play rate da VSL de 60% ou mais.', function (v) { return v >= 60; }],
+    'Chegaram ao pitch': ['Ref.: 30%+ dos plays no pitch', 'Método ROAS: retenção no início do pitch de 30% ou mais.', function (v, raw) { var m = /(\d+(?:,\d+)?)%/.exec(raw); return m ? parseFloat(m[1].replace(',', '.')) >= 30 : null; }],
+    'Conversão por play': ['Meta PROMOV: 3%', 'Meta experimental interna (o caso do método foi de ~1% para quase 3%). Não é benchmark oficial.', function (v) { return v >= 3; }],
+    'Investimento': ['Escala: até +20% ao dia', 'Método ROAS: escalar campanhas saudáveis aos poucos, até 20% de aumento por dia. Testes: observar pelo menos 48 horas.', null],
+    'Vendas': ['Validação: 10+ vendas por criativo', 'Método ROAS: só considere um criativo validado com pelo menos 10 vendas (e ROAS 2+).', null],
+    'Tempo médio assistido': ['VSL habitual: 20 a 25 min', 'Método ROAS: a VSL costuma ter de 20 a 25 minutos, podendo ser maior. Teste de 3 a 5 leads diferentes.', null]
+  };
+  function numBR(h) { var t = String(h).replace(/<small[^>]*>.*?<\/small>/g, '').replace(/<[^>]+>/g, ''); if (/Indispon|—/.test(t)) return null; var m = /-?[\d.]+(?:,\d+)?/.exec(t.replace(/\s/g, '')); if (!m) return null; var v = parseFloat(m[0].replace(/\./g, '').replace(',', '.')); return /−|- R\$/.test(t) ? -v : v; }
+  function ref(rot, val) { var r = REF[rot]; if (!r) return ''; var ok = null; if (r[2] && val != null) { var v = numBR(val); ok = v == null ? null : r[2](v, String(val)); }
+    return '<div class="vi-ref' + (ok === true ? ' ok' : ok === false ? ' no' : '') + '" title="' + E(r[1]) + '">' + E(r[0]) + '</div>'; }
   function kpi(ic, cor, rot, val, ch, fonte, dica, grande) {
-    return '<div class="vi-kpi' + (grande ? ' g' : '') + '" title="' + E(dica || '') + '"><i style="--c:' + cor + '">' + ic + '</i><div><small>' + E(rot) + '</small><b>' + val + '</b><p>' + (ch || '') + (fonte ? '<em>' + E(fonte) + '</em>' : '') + '</p></div></div>';
+    return '<div class="vi-kpi' + (grande ? ' g' : '') + '" title="' + E((dica || '') + (fonte ? (dica ? ' · ' : '') + 'Fonte: ' + fonte : '')) + '"><i style="--c:' + cor + '">' + ic + '</i><div><small>' + E(rot) + '</small><b>' + val + '</b>' + (ch ? '<p>' + ch + '</p>' : '') + ref(rot, val) + '</div></div>';
   }
   var F_ED = 'Real · Guru + Eduzz', F_MT = 'Meta', F_AT = 'Atribuído · Meta', F_2 = 'Vendas + Meta';
   var SEM = { vturb: 'A VTurb ainda não respondeu.', upsell: 'Hoje só entra a venda do produto principal. Faltam order bump, upsells e downsells.', reemb: 'Só a Guru informa reembolso. A base antiga da Eduzz não traz.',
@@ -47682,7 +47703,9 @@ var VI = (function () {
   // 13/12 (Bruno): no topo lucratividade, CPA e ROAS; depois o checkout; depois os criativos; depois o contexto do investimento.
   function sR(v) { return v < 0 ? '− ' + R$(-v) : R$(v); }
   function sec(n, t, sub) { return '<div class="vi-sec"><i>' + n + '</i><h3>' + t + '</h3>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
-  function big(rot, val, ch, sub, est, dica) { return '<div class="vi-big ' + (est || '') + '" title="' + E(dica || '') + '"><small>' + rot + '</small><b>' + val + '</b><p>' + (ch || '') + '</p><span>' + (sub || '') + '</span></div>'; }
+  // 14/12: só a Lucratividade mostra a linha de detalhe (margem); nos outros cards o detalhe vai para a dica do mouse.
+  function big(rot, val, ch, sub, est, dica) { var mostra = rot === 'Lucratividade', tt = (dica || '') + (!mostra && sub ? (dica ? ' · ' : '') + String(sub).replace(/<[^>]+>/g, '') : '');
+    return '<div class="vi-big ' + (est || '') + '" title="' + E(tt) + '"><small>' + rot + '</small><b>' + val + '</b><p>' + (ch || '') + '</p>' + (mostra && sub ? '<span>' + sub + '</span>' : '') + ref(rot, val) + '</div>'; }
   // um criativo por linha: investimento e métricas da Meta + vendas reais casadas pelo nome do anúncio (utm_content)
   function criativos(C, Fz) {
     var L = Object.keys(C.ads).map(function (k) { return C.ads[k]; }), vis = {};
@@ -47707,7 +47730,7 @@ var VI = (function () {
 
     // 1 · resultado
     h += sec('1', 'Resultado', dia(P.a) + (P.a !== P.b ? ' a ' + dia(P.b) : '') + ' · os % comparam com ' + dia(P.a0) + (P.a0 !== P.b0 ? ' a ' + dia(P.b0) : '') + (S.per === 'mes' ? ' (os mesmos dias do mês passado)' : (P.n > 1 ? ' (os ' + P.n + ' dias anteriores)' : ' (o dia anterior)')));
-    var subL = Fz ? 'Margem ' + (Fz.margem != null ? PC(Fz.margem) : '—') + ' · receita líquida ' + R$(Fz.liq) + ' − investimento ' + R$(C.gasto) + (Fz.vari ? ' − custos ' + R$(Fz.vari) : '') : 'Precisa de venda e de investimento no mesmo período.';
+    var subL = Fz ? 'Margem ' + (Fz.margem != null ? PC(Fz.margem) : '—') + '<i class="vi-det">receita líquida ' + R$(Fz.liq) + ' − investimento ' + R$(C.gasto) + (Fz.vari ? ' − custos ' + R$(Fz.vari) : '') + '</i>' : '';
     h += '<div class="vi-bigs">'
       + big('Lucratividade', Fz ? sR(Fz.lucro) : ind(SEM.custos), Fz ? chip(Fz.lucro, Fz0 ? Fz0.lucro : null) : '', subL, Fz ? (Fz.lucro >= 0 ? 'ok' : 'no') : '', 'Receita líquida das vendas − investimento na Meta' + (Fz && Fz.basico ? '. A receita líquida da Guru já vem sem a taxa do Mercado Pago e da Guru. Imposto e comissão entram quando forem preenchidos na aba "Config painel".' : ' − impostos e custos da aba "Config painel".'))
       + (function () { var A = typeof window.viAscensao === 'function' ? window.viAscensao(P.a, P.b) : null;
@@ -47727,7 +47750,7 @@ var VI = (function () {
     var pend = C.pedSt.waiting_payment || 0, canc = (C.pedSt.canceled || 0) + (C.pedSt.abandoned || 0) + (C.pedSt.expired || 0), apr = C.pedSt.approved || 0;
     h += sec('2', 'Checkout', 'quem chegou ao checkout, quanto custou cada um e quantos compraram');
     h += '<div class="vi-kpis">' + kpi('→', '#ffd166', 'Chegaram ao checkout', C.temMeta ? N(C.chk) : ind(SEM.chk), chip(C.temMeta ? C.chk : null, C0.temMeta ? C0.chk : null), F_MT, 'Inícios de checkout que o pixel da Meta contou nos anúncios MCP_.')
-      + '<div class="vi-kpi dq" title="Investimento ÷ inícios de checkout."><i style="--c:#ff6b6b">R$</i><div><small>Custo por initiate checkout</small><b>' + (cic == null ? ind(SEM.chk) : R$(cic)) + '</b><p>' + chip(cic, cic0, true) + '<em>Meta</em></p></div></div>'
+      + '<div class="vi-kpi dq" title="Investimento ÷ inícios de checkout."><i style="--c:#ff6b6b">R$</i><div><small>Custo por initiate checkout</small><b>' + (cic == null ? ind(SEM.chk) : R$(cic)) + '</b><p>' + chip(cic, cic0, true) + '</p>' + ref('Custo por initiate checkout', cic == null ? null : R$(cic)) + '</div></div>'
       + kpi('%', '#3ddc97', 'Conversão do checkout', cv == null ? ind(SEM.chk) : PC(cv), chip(cv, cv0), F_2, 'Vendas que vieram de anúncio (' + vAn + ') ÷ inícios de checkout. As ' + C.semUtm + ' vendas sem anúncio (orgânicas) ficam fora para não inflar a taxa.')
       + kpi('▤', '#6ea8ff', 'Pedidos na Guru', G ? N(C.ped) : ind('A Guru não respondeu agora.'), G && C.ped ? '<em>' + apr + ' aprovados · ' + PC(apr / C.ped) + '</em>' + (pend ? '<em>' + pend + ' Pix esperando</em>' : '') + (canc ? '<em>' + canc + ' cancelados</em>' : '') : '', 'Guru', 'Pedidos gerados no checkout da Guru (Mercado Pago), aprovados ou não. Pix esperando = gerou o Pix e ainda não pagou: vale chamar.') + '</div>';
 
@@ -47757,7 +47780,7 @@ var VI = (function () {
     var dd = P.n || 1;
     var ritmo = '<dl class="vi-dl"><div><dt>Investimento por dia</dt><dd>' + (C.temMeta ? R$(C.gasto / dd) : '—') + '</dd></div><div><dt>Vendas por dia</dt><dd>' + (C.temEduzz ? (C.vendas / dd).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—') + '</dd></div>'
       + '<div' + (gSemV > tot * 0.3 ? ' class="dq"' : '') + '><dt>Gasto em criativos sem venda</dt><dd>' + R$(gSemV) + ' · ' + PC(gSemV / tot) + '</dd></div><div><dt>Criativo que mais leva verba</dt><dd>' + (comG[0] ? PC(comG[0].gasto / tot) : '—') + '</dd></div>'
-      + '<div><dt>Vendas sem anúncio (orgânicas)</dt><dd>' + N(C.semUtm) + (C.vendas ? ' · ' + PC(C.semUtm / C.vendas) : '') + '</dd></div><div><dt>Pago no Pix / cartão</dt><dd>' + ((C.pag.pix || 0) + (C.pag.credito || 0) ? N(C.pag.pix || 0) + ' / ' + N(C.pag.credito || 0) : '—') + '</dd></div></dl>';
+      + '<div><dt>Vendas sem anúncio (orgânicas)</dt><dd>' + N(C.semUtm) + (C.vendas ? ' · ' + PC(C.semUtm / C.vendas) : '') + '</dd></div><div><dt>Pago no Pix / cartão</dt><dd>' + ((C.pag.pix || 0) + (C.pag.credito || 0) ? N(C.pag.pix || 0) + ' / ' + N(C.pag.credito || 0) : '—') + '<div class="vi-ref" title="Método ROAS: 60% a 70% dos pagamentos no cartão e cerca de 30% no Pix.">Ref.: cartão 60–70% · Pix ~30%</div></dd></div></dl>';
     h += '<div class="vi-g2">' + bloco('Para onde vai o investimento', 'cada criativo: % da verba × % das vendas', inv) + bloco('Ritmo do período', P.n + ' dia' + (P.n > 1 ? 's' : ''), ritmo) + '</div>';
     var ser = S.graf === 'roas' ? [{ k: 'roas', n: 'ROAS do dia', cor: '#ffd166', f: X2 }] : S.graf === 'cpa' ? [{ k: 'cpa', n: 'CPA do dia', cor: '#ff6b6b', f: R$ }] : S.graf === 'luc' ? [{ k: 'luc', n: 'Lucro do dia (receita líquida − investimento)', cor: '#3ddc97', f: sR, neg: true }] : [{ k: 'fat', n: 'Faturamento', cor: '#3ddc97', f: R$ }, { k: 'gasto', n: 'Investimento (Meta)', cor: '#6ea8ff', f: R$ }];
     var pts = C.porDia.map(function (p) { return { d: p.d, fat: p.fat, gasto: p.gasto, vendas: p.vendas, liq: p.liq, luc: p.liq != null && p.gasto != null ? p.liq - p.gasto : null, roas: p.fat != null && p.gasto ? p.fat / p.gasto : null, cpa: p.vendas && p.gasto ? p.gasto / p.vendas : null }; });
@@ -47838,7 +47861,7 @@ var VI = (function () {
       'Receita e vendas são exatas: a página da VSL manda para o checkout da Guru qual vídeo a pessoa estava vendo. Lucro = receita líquida (já sem a taxa da Guru/Mercado Pago) − investimento. *Investimento estimado: o gasto da Meta no período dividido entre as VSLs de anúncio na proporção dos plays (as VSLs "BIO" são orgânicas, sem investimento). Pedidos = checkouts gerados na Guru, pagos ou não.' + (RZ.semV ? ' ' + RZ.semV + ' venda' + (RZ.semV > 1 ? 's' : '') + ' do período não ' + (RZ.semV > 1 ? 'trazem' : 'traz') + ' a VSL (base antiga da Eduzz ou compra sem passar pelo vídeo).' : '') + ' Contagens da VTurb por dispositivo único.'));
     h += bloco('Curva de retenção', '% de quem deu play que ainda está assistindo', grafRet(L));
     var marcos = [['15 s', 15], ['30 s', 30], ['1 min', 60], ['3 min', 180], ['5 min', 300], ['10 min', 600], ['15 min', 900], ['20 min', 1200], ['25 min', 1500], ['30 min', 1800]];
-    h += bloco('Retenção nos marcos', 'e no início do pitch', tabela(['VSL'].concat(marcos.map(function (m) { return m[0]; })).concat(['No pitch']), L.map(function (p) { return ['<b style="color:#fff">' + E(p.nome) + '</b>'].concat(marcos.map(function (m) { var v = retEm(p, m[1]); return v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%'; })).concat([p.pitchSeg && retEm(p, p.pitchSeg) != null ? '<b>' + retEm(p, p.pitchSeg).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%</b>' : '—']); }),
+    h += bloco('Retenção nos marcos', 'e no início do pitch', tabela(['VSL'].concat(marcos.map(function (m) { return m[0] === '1 min' ? '1 min<small class="vi-refh" title="Método ROAS: retenção no 1º minuto de 60% ou mais.">ref. 60%</small>' : m[0]; })).concat(['No pitch<small class="vi-refh" title="Método ROAS: retenção no início do pitch de 30% ou mais.">ref. 30%</small>']), L.map(function (p) { return ['<b style="color:#fff">' + E(p.nome) + '</b>'].concat(marcos.map(function (m) { var v = retEm(p, m[1]); return v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%'; })).concat([p.pitchSeg && retEm(p, p.pitchSeg) != null ? '<b>' + retEm(p, p.pitchSeg).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%</b>' : '—']); }),
       'Onde a curva cai mais rápido é o trecho a rever. Os 30 primeiros segundos mostram a força do lead (gancho).'));
     return h;
   }
