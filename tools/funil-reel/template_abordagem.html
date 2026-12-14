@@ -969,7 +969,14 @@ function hojePre(el,eu){const dia=n=>new Date(Date.now()-3*3600e3+n*86400000).to
   const lin=(z,i)=>cardMeu(X[i],'fila',i,eu,ctx,[`<span class="t fz-m ${z.cor}">${esc(z.mot)}${z.sub?' · '+esc(z.sub):''}</span>`]);
   const fila=`<div class="fz-w"><div class="fz-h"><b>✅ Fazer agora</b><small>${n?n+(n===1?' tarefa':' tarefas')+' · em ordem de prioridade':'nada pendente'}</small></div>${n?'<div class="lista mgrid">'+F.slice(0,lim).map(lin).join('')+'</div>':'<div class="fz-ok">Tudo em dia: ninguém esperando você agora. 🎉</div>'}${n>lim?`<button type="button" class="fz-mais" data-fzt="1">ver todas as ${n} tarefas</button>`:hojePre.todos&&n>6?`<button type="button" class="fz-mais" data-fzt="0">mostrar só as 6 primeiras</button>`:''}</div>`;
   const nN=novosDe('hoje').length,nvL=nN?hlT({cls:'b',hj:'nv',ic:'hand',n:nN,txt:nN===1?'lead chegou hoje e ninguém chamou':'leads chegaram hoje e ninguém chamou',sub:'Toque para ver e assumir.'}):'';
-  el.innerHTML=hojeCab()+linhaMeta(eu)+nvL+fila+(ped?hlT({cls:'n',ic:'clock',n:ped,txt:(ped===1?'pedido':'pedidos')+' de mais tempo esperando o Admin'}):'')+'</div></section>'}
+  // ❌ 14/12/2026 (gestor: "coloque o no-show fácil para o SDR ver"): as reuniões que ele marcou nos últimos 14 dias e deram no-show, sem outra reunião depois
+  const NS=nsDe(eu);window._nsL=NS;const nsL=NS.length?hlT({cls:'q',hj:'ns',ic:'clock',n:NS.length,txt:NS.length===1?'no-show seu para remarcar':'no-shows seus para remarcar',sub:hojePre.ns?'Toque para esconder.':'Toque para ver e remarcar.'})
+    +(hojePre.ns?`<div class="lista mgrid" style="margin:8px 0 14px">${NS.map((x,i)=>{const p=x.p||{u:'',n:x.a.nm,ct:x.a.w?{w:x.a.w}:null};return cardHtml({fx:'ns:'+i,u:p.u||'',nome:p.n||x.a.nm||'Lead',sub:x.a.t?'tel. final '+esc(String(x.a.t).slice(-4)):'',badges:[],tags:[`<span class="t no">❌ no-show ${esc(String(x.a.dt).slice(8,10)+'/'+String(x.a.dt).slice(5,7))}${x.a.c?' · closer '+esc(String(x.a.c).split(' ')[0]):''}</span>`],ct:p.ct||null,ch:null})}).join('')}</div>`:''):'';
+  el.innerHTML=hojeCab()+linhaMeta(eu)+nsL+nvL+fila+(ped?hlT({cls:'n',ic:'clock',n:ped,txt:(ped===1?'pedido':'pedidos')+' de mais tempo esperando o Admin'}):'')+'</div></section>'}
+function nsDe(eu){const pn=s=>String(s||'').toLowerCase().split(' ')[0],lim=new Date(Date.now()-14*864e5).toISOString().slice(0,10),out=[],vis=new Set();
+  const dep={};HIST.forEach(x=>{if(x.a.t&&x.a.dt)dep[x.a.t]=dep[x.a.t]&&dep[x.a.t]>x.a.dt?dep[x.a.t]:x.a.dt});
+  HIST.filter(x=>pn(x.a.q)===pn(eu)&&/no.?show/i.test(x.a.s||'')&&(x.a.dt||'')>=lim&&x.a.t&&dep[x.a.t]===x.a.dt).sort((a,b)=>(b.a.dt||'').localeCompare(a.a.dt||'')).forEach(x=>{if(vis.has(x.a.t))return;vis.add(x.a.t);out.push(x)});
+  return out}
 // 🆕 03/12/2026: leads que mandaram o formulário e ninguém do time chamou ainda (sem dono no painel, sem mensagem do time no Lead Center).
 // É aqui que a SDR acha e assume os leads novos. A lista vem do build (de hora em hora); o dono e as mensagens vêm do robô, ao vivo.
 const SN={f:'hoje',n:12};
@@ -2401,6 +2408,7 @@ document.addEventListener('click',ev=>{
   if(b.dataset.nva!==undefined){const x=((window._fxL||{}).nv||[])[+b.dataset.nva];if(x)PV.cliqueO(b,x.p);return}
   if(b.dataset.fzt!==undefined){hojePre.todos=b.dataset.fzt==='1';hoje();return}
   if(b.dataset.agf!==undefined){const x=(window._agf||[])[+b.dataset.agf];if(x){const a=x.a,p=leadDe(a)||x.p||null;fichaAbrir({lead:p&&(p.u||PV.t8(p))?p:null,u:(p&&p.u)||'',nome:(p&&(p.n||(p.u?'@'+p.u:'')))||nomeX(x)||'Lead',ct:p?p.ct:(a.t?{w:a.t}:null),reu:reuInfo({m:1,a:a.a,v:a.v,d:a.d,dt:a.dt,c:a.c,s:a.s,vl:a.vl}),badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],aba:'reuniao',secoes:[['Reunião',[['Dia',a.d||a.dt],['Closer',a.c],['Marcada por',a.q],['Situação',a.s]]]]})}return}
+  if(b.dataset.hj==='ns'){hojePre.ns=!hojePre.ns;try{hoje()}catch(e){}return}
   if(b.dataset.hj==='nv'){SN.f='hoje';novos();document.getElementById('nv-sec').scrollIntoView({behavior:'smooth'});return}
   if(b.dataset.hj==='meta'){SM.q=PV.eu();meus();document.getElementById('fun').scrollIntoView({behavior:'smooth'});return}
   if(b.dataset.hj){if(b.dataset.hj!=='pool'){SM.f=b.dataset.hj==='venc'?'venc':b.dataset.hj==='sr'?'sr':'';SM.l=temVenda(PV.eu())?'venda':'';SM.n=30;meus();document.getElementById('meus-sec').scrollIntoView({behavior:'smooth'})}else{SP.f='livre';SP.n=30;pool();document.getElementById('pool-sec').scrollIntoView({behavior:'smooth'})}return}
