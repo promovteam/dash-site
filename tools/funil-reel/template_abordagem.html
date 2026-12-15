@@ -623,7 +623,12 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 /* 12/12/2026: lead que chegou pela compra do MCP ou pela aplicação do Workshop: o mesmo card, com a faixa da cor da origem */
 .cd.ev-mcp{box-shadow:inset 4px 0 0 #22d3ee!important}.cd.ev-apl{box-shadow:inset 4px 0 0 #b98aff!important}
 /* 🧹 14/12/2026 (gestor: "organize visualmente", prévia aprovada): cards de Chegaram sem a faixa repetida, tempo e origem na mesma linha, botões numa fileira, alinhados pelo topo */
-#nv{align-items:start}
+/* 📐 15/12/2026 (gestor: "todos os cards devem ter o mesmo tamanho"): todas as linhas com a mesma altura; botões e Lead Center sempre no pé do card */
+#nv{align-items:stretch;grid-auto-rows:1fr}#nv>.cd{display:flex;flex-direction:column;height:100%;box-sizing:border-box}#nv>.cd>.ac{margin-top:auto}
+/* 🧹 15/12/2026 (gestor aprovou a prévia: "pode"): um alerta só no alto; origem e investimento numa linha cinza simples */
+#nv .cd>.tags.nv-ok{display:none!important}#nv .cd .nv-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 8px;font-size:13px;color:var(--text2,#9aa)}
+#nv .cd .nv-al{align-self:flex-start;margin:0 0 8px;padding:4px 10px;border-radius:10px;font-size:13px;font-weight:700;background:rgba(255,90,90,.12);color:#ff8a8a}
+#nv .cd .nv-al.ok{background:rgba(255,200,60,.14);color:#ffd36b}#nv .cd .cd-st{margin-bottom:8px}#nv .cd .cd-ad{margin:0 0 8px}
 #nv .cd-st.nao{display:none!important}
 #nv .cd .tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #nv .cd .tags .t{margin:0!important}
@@ -1665,6 +1670,23 @@ function adSec(){if(!ADS.cx){ADS.cx=1;const v=new Set();ADU.ctx({L:P.filter(p=>!
     link:'../funil-anuncios/',linkT:'Investido e retorno: painel Anúncios →',vazio:ADS.p==='hoje'?'Nenhum lead de anúncio ou de post chegou hoje ainda.':'Nenhum lead de anúncio ou de post no período.',abre:adAbreLead})}
 const adAbreLead=p=>fichaAbrir({lead:p.u||PV.t8(p)?p:null,u:p.u,nome:p.n||(p.u?'@'+p.u:'Lead'),ct:p.ct,reu:reuInfo(p.rv),badges:p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],secoes:[['Lead',[['Origem',p.org],['Formulário',p.fd],['Investimento',p.inv],['Renda',p.rd]]]]});
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-adp]');if(!b)return;ADS.p=b.dataset.adp;ADS.k='';adSec()});
+// 🧹 15/12/2026 (gestor aprovou a prévia): nos cards de Chegaram/fila, as etiquetas viram um alerta só + uma linha cinza (origem, investimento e o resto)
+(function(){const tx=t=>t.textContent.trim();
+  const arruma=cd=>{const tg=cd.querySelector(':scope>.tags');if(!tg||tg.classList.contains('nv-ok'))return;tg.classList.add('nv-ok');const ts=[...tg.querySelectorAll('.t')];
+    const tempo=ts.find(t=>/chegou há/.test(tx(t))),or=ts.find(t=>t.classList.contains('or')),inv=ts.find(t=>/💰/.test(tx(t)));
+    const resto=ts.filter(t=>t!==tempo&&t!==or&&t!==inv&&!/ninguém respondeu/.test(tx(t)));
+    const m=document.createElement('div');m.className='nv-meta';const sp=[];
+    if(or)sp.push(tx(or).replace(/^📍\s*/,'').replace(/ \(ManyChat\)/,''));if(inv)sp.push(tx(inv));
+    m.innerHTML=sp.map(x=>'<span>'+esc(x)+'</span>').join('');resto.forEach(t=>{const c=t.cloneNode(true);c.className='';m.appendChild(c)});
+    const st=cd.querySelector('.cd-st');let al=null;
+    if(tempo){const urg=/responda em/.test(tx(tempo));const lim=tx(tempo).replace(/^⏱️\s*/,'').replace(/^⚡\s*/,'');
+      if(!st||urg){al=document.createElement('div');al.className='nv-al'+(urg?' ok':'');al.textContent=urg?tx(tempo):'⏱️ '+lim.replace(' · passou dos 5 min',' sem ninguém chamar')}
+      else m.insertAdjacentHTML('afterbegin','<span>⏱️ '+esc(lim.replace(' · passou dos 5 min',''))+'</span>')}
+    tg.after(m);if(al)m.before(al)};
+  const roda=()=>{const nv=document.getElementById('nv');if(nv)nv.querySelectorAll(':scope>.cd').forEach(cd=>{try{arruma(cd)}catch(e){}})};
+  const liga=()=>{const nv=document.getElementById('nv');if(!nv)return;roda();new MutationObserver(roda).observe(nv,{childList:true})};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga);else liga()})();
+
 function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;try{avisoA()}catch(e){}
   if(QC()){try{qcDesenha()}catch(e){console.error('fila',e)}return}qcLimpa();
   // 12/12/2026 (auditoria 2, item 4, aprovado): nota A primeiro, depois B, C e D; na mesma nota, quem espera há mais tempo. O "assuma antes de chamar" fica uma vez no alto.
