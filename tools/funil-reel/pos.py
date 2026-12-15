@@ -303,6 +303,14 @@ def montar(senha, F=None):
         w = re.sub(r'\D', '', str(p.get('_t8') or (p.get('ct') or {}).get('w') or ''))
         if len(w) >= 8: UM_T.setdefault(w[-8:], p)
         if p.get('u'): UM_U.setdefault(str(p['u']).lower(), p)
+    # 🎓 15/12/2026 (gestor: "pode montar a jornada do Club na ficha e no caminho do Pós"): o aluno no Legado Club (API, clube.py),
+    # ligado pelo telefone (8 últimos dígitos) e depois pelo @; vira o.lc (ficha) e os passos "Club · …" no caminho
+    LCR, LCT, LCI, NLC = {}, {}, {}, [0, 0]
+    try:
+        import clube
+        LCR = clube.ler(senha, hj); LCT, LCI = clube.indices(LCR)
+        print('Legado Club: %d gravações do Meet no índice' % clube.carregar_meet(senha))
+    except Exception as e: print('aviso: Legado Club no pós-venda (%s)' % e)
     C = []; NG = [0]
     for r in U:
         k = r.get('Chave do cliente')
@@ -367,7 +375,17 @@ def montar(senha, F=None):
             o['pos'].append([x[0] or 'Documento', (x[1] or o.get('dc') or '')[:10], 0, 0, 0, lk, '', 'doc:' + kd])
         # 👥 14/12/2026 (gestor: "os encontros de implementação acontecem no Zoom, conseguimos mapear se ele participou ou não?"): cada encontro em grupo
         # do programa dele, dentro do contrato (da compra até a vigência ou 12 meses), em que o nome dele não aparece na lista do Zoom entra como falta
-        fm = fam_zoom(o.get('p') or o.get('pr') or '')
+        sc = None
+        if LCR:
+            try:
+                # o telefone da aba Compras vem incompleto na leitura; a chave do cliente (telefone primeiro) tem os dígitos certos
+                t8c = next((t for t in (re.sub(r'\D', '', str(k))[-8:], TEL.get(k, '')[-8:]) if len(t) == 8 and t in LCT), ''); hc = clube.ig(o.get('u'))
+                sc = (len(t8c) == 8 and LCT.get(t8c)) or (hc and LCI.get(hc)) or None
+                if sc: NLC[1] += 1 if LCT.get(t8c) == sc else 0
+            except Exception as e: print('aviso: Legado Club no cliente (%s)' % type(e).__name__)
+        # 🎓 15/12/2026 (gestor: "pode publicar com as sugestões"): o programa que está no Club (Spark/Legado/Growth) vale sobre o nome do produto
+        # na planilha para decidir de quais encontros em grupo ele faltou (o produto às vezes diz "Mentoria Legado Digital" para um aluno do Spark)
+        fm = fam_zoom(((LCR[sc]['m'].get('programa') or {}).get('slug') or '').replace('_', ' ') if sc else '') or fam_zoom(o.get('p') or o.get('pr') or '')
         if fm and o.get('dc') and o['st'] == 'ativo':
             fim = o.get('vg') or ''
             if not fim:
@@ -414,6 +432,18 @@ def montar(senha, F=None):
             if v:
                 y = v.pop(0); x[5] = y[5]; x[2] = 1; y[0] = '_usado'
         o['pos'] = [x for x in o['pos'] if x[0] != '_usado']
+        if sc:
+            try:
+                clube.aplicar(o, LCR[sc], hj); NLC[0] += 1
+                # "30 dias sem atividade" só quando nem o Club nem o Pós (reunião, encontro em grupo, boas-vindas) têm nada nos últimos 30 dias:
+                # o Club só registra encontros desde 13/10/2026 e quem é atendido fora dele não está parado
+                al = (o.get('lc') or {}).get('al') or []
+                if 'parado30' in al:
+                    d30 = (datetime.strptime(hj, '%Y-%m-%d') - timedelta(days=30)).strftime('%Y-%m-%d')
+                    if any(hj >= str(x[1])[:10] >= d30 and not x[4] and not str(x[0]).startswith(('Club · ', 'Faltou', 'Não participou', 'Contrato', 'Cancel', 'Distrato', 'Estorno', 'Bloque', 'Pediu')) and not str(x[7]).startswith(('doc:', 'contrato')) for x in o['pos']):
+                        al.remove('parado30'); NLC.append(1)
+                    if not al: o['lc'].pop('al', None)
+            except Exception as e: print('aviso: Legado Club no cliente (%s)' % type(e).__name__)
         o['pos'].sort(key=lambda x: x[1])
         an = ANA.get(k) or {}
         if an.get('g'): o['an'] = an['g']
@@ -429,7 +459,7 @@ def montar(senha, F=None):
         if t8 and F and F.get('grav', {}).get(t8):
             GV = F['grav'][t8]
             for x in o['pos']:
-                if x[4] or x[0].startswith('Encontro em grupo'): continue
+                if x[4] or x[0].startswith(('Encontro em grupo', 'Club · ')): continue
                 d0 = x[1][:10]
                 try: dd = datetime.strptime(d0, '%Y-%m-%d')
                 except Exception: continue
@@ -444,6 +474,8 @@ def montar(senha, F=None):
         if t8: o['t8'] = t8
         NG[0] += sum(1 for x in o['pos'] if x[5])
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
+    if LCR: print('Pós-venda: Legado Club ligado a %d clientes (%d pelo telefone, %d pelo @) de %d alunos no Club' % (NLC[0], NLC[1], NLC[0] - NLC[1], len(LCR)))
+    if LCR: print('Pós-venda: %d encontros do Club ganharam o vídeo (Meet e Zoom); %d alertas de 30 dias parado tirados porque o Pós tem reunião recente' % (clube.N.get('videos', 0), len(NLC) - 2))
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
                                      'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
     D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao'), 'q': m.get('cotas') or []} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
