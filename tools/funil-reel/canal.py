@@ -607,17 +607,24 @@ def montar_mcp(F, mes, n, senha):
             for r in B._sb('/%s?select=email,whatsapp,nome,instagram&created_at=gte.2026-01-01T00:00:00Z' % t, 20) or []:
                 e = str(r.get('email') or '').strip().lower(); w = re.sub(r'\D', '', str(r.get('whatsapp') or ''))
                 if e and len(w) >= 8: EM[e] = r
-        tem = {o.get('t8') for o in L}; nE = 0
+        tem = {o.get('t8') for o in L}; nE = nC = 0
+        # 🔎 15/12/2026 (gestor: "cruze com a Central"): quem não preencheu o formulário tem o telefone achado na Central (ingresso, cortesia do MCP,
+        # compras da Eduzz, leads do workshop…) pelo e-mail; mcp_contatos.enc = md5(e-mail) → telefone (só criptografado; a Eduzz parou em 06/12)
+        import hashlib, eventos as _EVc
+        MC = _EVc._ler_enc('mcp_contatos.enc', senha) or {}
         for e, dd in _SCP.get('em', []):
             r = EM.get(e)
-            if not r: continue
+            if not r:
+                ph = MC.get(hashlib.md5(str(e).encode()).hexdigest())
+                if not ph: continue
+                r = {'whatsapp': ph}; nC += 1
             w = re.sub(r'\D', '', str(r.get('whatsapp') or '')); t8 = w[-8:]
             if t8 in tem: continue
             tem.add(t8); dm = datetime.strptime(dd + ' 12:00', '%Y-%m-%d %H:%M').replace(tzinfo=B.BRT)
             o = {'n': str(r.get('nome') or '').strip()[:80], 'u': B.handle(r.get('instagram')), 't8': t8, 'ct': B.contato(F, {'t8': t8, 'tel': w}),
-                 'em': dm.strftime('%d/%m/%Y'), 'ts': int(dm.timestamp()), 'crm': 'Eduzz (pelo e-mail do formulário)'}
+                 'em': dm.strftime('%d/%m/%Y'), 'ts': int(dm.timestamp()), 'crm': 'Eduzz (pelo e-mail do formulário)' if r.get('nome') or r.get('email') else 'Eduzz (telefone achado na Central pelo e-mail)'}
             L.append({k: v for k, v in o.items() if v not in (None, '', 0)}); nE += 1
-        print('MCP: %d compradores da Eduzz achados pelo e-mail do formulário' % nE)
+        print('MCP: %d compradores da Eduzz achados pelo e-mail (%d pelo telefone da Central)' % (nE, nC))
     except Exception as e: print('aviso: compradores da Eduzz pelo e-mail (%s)' % e)
     # 🛒 15/12/2026 (gestor: "esse mcp são sem contato nenhum ???"): desde 07/12 o MCP vende pela Guru, e a leitura pública (scpVendasGuru) não traz
     # o comprador. O robô ganhou a leitura pvScpCompradores (v483, só com o login do Admin): nome, e-mail e celular de cada compra aprovada.
