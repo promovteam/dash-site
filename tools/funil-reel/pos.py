@@ -377,6 +377,29 @@ def montar(senha, F=None):
             o['pos'].append([x[0] or 'Documento', (x[1] or o.get('dc') or '')[:10], 0, 0, 0, lk, '', 'doc:' + kd])
         # 👥 14/12/2026 (gestor: "os encontros de implementação acontecem no Zoom, conseguimos mapear se ele participou ou não?"): cada encontro em grupo
         # do programa dele, dentro do contrato (da compra até a vigência ou 12 meses), em que o nome dele não aparece na lista do Zoom entra como falta
+        # 🧹 15/12/2026 (gestor: "tem encontro de vendas como se fosse onboarding, outro sendo boas-vindas"):
+        # 1) "Outro" no mesmo dia de uma Boas-vindas é a mesma reunião (162 de 165 casos): junta na Boas-vindas (fica o vídeo/anotação que faltar);
+        # 2) reunião do pós (onboarding, boas-vindas, outro) no dia da compra ou na véspera é a reunião de venda gravada: vira "Reunião de venda"
+        try:
+            dcx = str(o.get('dc') or '')[:10]
+            dvx = (datetime.strptime(dcx, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d') if dcx else ''
+            bvd = {str(x[1])[:10]: x for x in o['pos'] if x[0] == 'Boas-vindas'}
+            novo = []
+            for x in o['pos']:
+                d0 = str(x[1])[:10]
+                if x[0] == 'Outro' and d0 in bvd:
+                    y = bvd[d0]
+                    while len(y) < 8: y.append('')
+                    if x[5] and not y[5]: y[5] = x[5]; y[2] = 1
+                    if x[6] and not y[6]: y[6] = x[6]; y[3] = 1
+                    continue
+                if dcx and x[0] in ('Onboarding', 'Boas-vindas', 'Outro') and not x[4] and not str(x[7] or '').startswith(('doc:', 'contrato')) and dvx <= d0 <= dcx:
+                    x[0] = 'Reunião de venda'
+                elif x[0] == 'Outro' and not str(x[7] or '').startswith(('doc:', 'contrato')):
+                    x[0] = 'Reunião'
+                novo.append(x)
+            o['pos'] = novo
+        except Exception as e: print('aviso: arrumar tipos do caminho (%s)' % type(e).__name__)
         sc = None
         if LCR:
             try:
@@ -401,7 +424,7 @@ def montar(senha, F=None):
                 # 14/12/2026 (gestor: "o Legado é feito no Zoom, mas não é o mesmo da Spark"): só o encontro em grupo do programa dele conta como falta;
                 # plantão de dúvidas e Implementation Day são opcionais (aparecem quando ele vai, nunca como falta)
                 if not nm.startswith(('Encontro ao Vivo Spark', 'Encontro ao Vivo Legado', 'Oficina/Encontro Growth')): continue
-                if d0 < o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or (d0, fm) in foiD or fam_zoom(nm) != fm: continue
+                if d0 <= o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or (d0, fm) in foiD or fam_zoom(nm) != fm: continue
                 if jr.get(d0[:7], 0) > 0:
                     jr[d0[:7]] -= 1; o['pos'].append(['Encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm + ' · presença marcada na Jornada'])
                 else: o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
