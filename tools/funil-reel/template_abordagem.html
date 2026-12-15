@@ -628,7 +628,7 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 /* 🧹 15/12/2026 (gestor aprovou a prévia: "pode"): um alerta só no alto; origem e investimento numa linha cinza simples */
 #nv .cd>.tags.nv-ok{display:none!important}#nv .cd .nv-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 8px;font-size:13px;color:var(--text2,#9aa)}
 #nv .cd .nv-al{align-self:flex-start;margin:0 0 8px;padding:4px 10px;border-radius:10px;font-size:13px;font-weight:700;background:rgba(255,90,90,.12);color:#ff8a8a}
-#nv .cd .nv-al.ok{background:rgba(255,200,60,.14);color:#ffd36b}#nv .cd .cd-st{margin-bottom:8px}#nv .cd .cd-ad{margin:0 0 8px}
+#nv .cd .nv-al.ia{background:rgba(185,138,255,.16);color:#cdb2ff}#nv .cd .nv-al.ok{background:rgba(255,200,60,.14);color:#ffd36b}#nv .cd .cd-st{margin-bottom:8px}#nv .cd .cd-ad{margin:0 0 8px}
 #nv .cd-st.nao{display:none!important}
 #nv .cd .tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #nv .cd .tags .t{margin:0!important}
@@ -1080,6 +1080,20 @@ function dcNovos(){const q=dcLigado(),nl=nlLigado();if(!q&&!nl)return;const L=no
   const ql=nv.filter(dcQualif),ou=nv.filter(p=>!dcQualif(p)),nm=p=>`${p.n||'@'+(p.u||'lead')}${p.no?' · nota '+p.no:''}${p.org?' · '+p.org:''}`;
   if(ql.length&&q){dcToque();avisoTela(`🚨 ${ql.length>1?ql.length+' leads qualificados chegaram':'Lead qualificado chegou'}: ${nm(ql[0])}`);return}
   if(ou.length&&nl){nlToque();avisoTela(`🆕 ${ou.length>1?ou.length+' leads novos chegaram':'Lead novo chegou'}: ${nm(ou[0])}`)}}
+// 🤖 15/12/2026 (gestor: "coloque o aviso quando a IA qualificar"): lead que a IA do Lead Center passou para a etapa "Qualificação" e ninguém do time chamou.
+// Toca (o mesmo som do alerta ligado) e mostra a faixa quando um lead ENTRA nessa etapa; na 1ª vez no aparelho, só o resumo de quantos já estão lá.
+const iaEt=p=>{let e='';try{const x=PV.lcDe(p);e=(x&&x.etapa)||''}catch(_){}return String(e||(p&&p.ct&&p.ct.etapa)||'')};
+const iaQ=p=>{const e=iaEt(p);return /qualifica/i.test(e)&&!/desqualif/i.test(e)};
+function iaAviso(){const K='iaQvis',ag=Date.now(),L=novosDe('7').filter(iaQ),ks=L.map(p=>PV.t8(p)||p.u||String(p.fts||''));let vis=null;
+  try{vis=JSON.parse(localStorage.getItem(K)||'null')}catch(_){}
+  const nm=p=>`${p.n||'@'+(p.u||'lead')}${p.org?' · '+p.org:''}${p.inv?' · '+p.inv:''}`;
+  if(!vis||typeof vis!=='object'){vis={};ks.forEach(k=>vis[k]=ag);if(L.length&&!iaAviso.r){iaAviso.r=1;avisoTela(`🤖 A IA qualificou ${L.length===1?'1 lead que ninguém chamou':L.length+' leads que ninguém chamou'}`)}}
+  else{Object.keys(vis).forEach(k=>{if(ag-vis[k]>8*864e5)delete vis[k]});const nv=L.filter((p,i)=>!vis[ks[i]]);ks.forEach(k=>{if(!vis[k])vis[k]=ag});
+    if(nv.length){try{if(dcLigado())dcToque();else if(nlLigado())nlToque()}catch(_){}
+      const t=nv.length>1?`🤖 A IA qualificou ${nv.length} leads agora: ${nm(nv[0])} e mais ${nv.length-1}`:`🤖 A IA qualificou: ${nm(nv[0])} · chame agora`;avisoTela(t);
+      const N=typeof Notification!=='undefined'?Notification:null;if(N&&N.permission==='granted'){try{const n=new N(t,{body:'Toque para abrir e assumir.',tag:'iaQ-'+ks[L.indexOf(nv[0])],renotify:true});n.onclick=()=>{try{window.focus();parent.focus()}catch(x){}SN.f='7';novos();document.getElementById('nv-sec').scrollIntoView({behavior:'smooth'});n.close()}}catch(_){}}}}
+  try{localStorage.setItem(K,JSON.stringify(vis))}catch(_){}}
+
 const AV_K='avisoLeadA';
 function avisoA(){const el=document.getElementById('nv-av');if(!el)return;const N=typeof Notification!=='undefined'?Notification:null,perm=N?N.permission:'nao';
   el.innerHTML=perm==='granted'?'<p class="nota" style="text-align:left;margin:0 0 10px">🔔 Aviso ligado neste aparelho: lead nota A sem ninguém há 5 minutos toca aqui (com o painel aberto).</p>'
@@ -1679,15 +1693,16 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
     if(or)sp.push(tx(or).replace(/^📍\s*/,'').replace(/ \(ManyChat\)/,''));if(inv)sp.push(tx(inv));
     m.innerHTML=sp.map(x=>'<span>'+esc(x)+'</span>').join('');resto.forEach(t=>{const c=t.cloneNode(true);c.className='';m.appendChild(c)});
     const st=cd.querySelector('.cd-st');let al=null;
+    const lco=cd.querySelector('.cd-o'),iaq=lco&&/· *Qualifica/i.test(lco.textContent)&&!/desqualif/i.test(lco.textContent);if(iaq){const ia=document.createElement('div');ia.className='nv-al ia';ia.textContent='🤖 A IA qualificou · chame agora';tg.after(ia)}
     if(tempo){const urg=/responda em/.test(tx(tempo));const lim=tx(tempo).replace(/^⏱️\s*/,'').replace(/^⚡\s*/,'');
-      if(!st||urg){al=document.createElement('div');al.className='nv-al'+(urg?' ok':'');al.textContent=urg?tx(tempo):'⏱️ '+lim.replace(' · passou dos 5 min',' sem ninguém chamar')}
-      else m.insertAdjacentHTML('afterbegin','<span>⏱️ '+esc(lim.replace(' · passou dos 5 min',''))+'</span>')}
+      if((!st||urg)&&!(iaq&&!urg)){al=document.createElement('div');al.className='nv-al'+(urg?' ok':'');al.textContent=urg?tx(tempo):'⏱️ '+lim.replace(' · passou dos 5 min',' sem ninguém chamar')}
+      else if(true)m.insertAdjacentHTML('afterbegin','<span>⏱️ '+esc(lim.replace(' · passou dos 5 min',''))+'</span>')}
     tg.after(m);if(al)m.before(al)};
   const roda=()=>{const nv=document.getElementById('nv');if(nv)nv.querySelectorAll(':scope>.cd').forEach(cd=>{try{arruma(cd)}catch(e){}})};
   const liga=()=>{const nv=document.getElementById('nv');if(!nv)return;roda();new MutationObserver(roda).observe(nv,{childList:true})};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga);else liga()})();
 
-function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;try{avisoA()}catch(e){}
+function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;try{avisoA()}catch(e){}try{iaAviso()}catch(e){}
   if(QC()){try{qcDesenha()}catch(e){console.error('fila',e)}return}qcLimpa();
   // 12/12/2026 (auditoria 2, item 4, aprovado): nota A primeiro, depois B, C e D; na mesma nota, quem espera há mais tempo. O "assuma antes de chamar" fica uma vez no alto.
   // 🔎 14/12/2026 (gestor: "coloque filtro de nota e disponibilidade de investimento"): chips de nota (A, B, C, D) e de investimento, com a contagem do período
