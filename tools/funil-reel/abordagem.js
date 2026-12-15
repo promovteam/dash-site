@@ -405,9 +405,9 @@ const PV=(()=>{
   const REG={};let RGN=0;
   function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Ainda carregando quem está com cada lead… tente de novo em instantes.');return}const c=de(o);
     if(k==='env'){menuEnviarLead(b,o,a,c);return}
-    if(k==='cp'){const w=String((o.ct||{}).w||'').replace(/\D/g,''),lk=(o.ct||{}).lk,t8v=w.slice(-8);let pn='';try{pn=new URL('../funil-abordagem/#lead='+lkKey(o),location.href).href}catch(e){}
+    if(k==='cp'){const w=String((o.ct||{}).w||'').replace(/\D/g,''),lk=(o.ct||{}).lk,t8v=w.slice(-8);let pn='';try{pn=new window.URL('../funil-abordagem/#lead='+lkKey(o),location.href).href}catch(e){}
       // 10/12/2026 (pedido: "tem como abrir um card?"): copia só o link do painel (com a prévia "Lead enviado para você") e um resumo sem telefone; o WhatsApp mostra o cartão do painel
-      let ln='';try{ln=new URL('../funil-lead/#'+lkKey(o),location.href).href}catch(e){}
+      let ln='';try{ln=new window.URL('../funil-lead/#'+lkKey(o),location.href).href}catch(e){}
       const nm=String(o.n||o.nome||'').trim().split(/\s+/)[0]||(o.u?'@'+o.u:'Lead'),det=[o.no?'Nota '+o.no:'',o.inv||'',c?'com '+c.q.split(' ')[0]:'livre'].filter(Boolean).join(' · ');
       // ✍️ 11/12/2026 (pedido: "o link e o card para que eu copie e envie para o SDR / enviar com alguma anotação"): abre uma janelinha com a prévia,
       // um campo de anotação e os botões Copiar e Abrir no WhatsApp (a anotação vai junto no texto e fica nas atividades do lead)
@@ -445,7 +445,7 @@ const PV=(()=>{
     // 10/12/2026: sem emoji (o WhatsApp mostrava "�"), com o link do lead no painel, e abre no WhatsApp Web no computador
     // 10/12/2026 (pedido: "mandar um link do painel com prévia, não os dados do lead"): a mensagem leva só o primeiro nome, a nota e o valor;
     // o link (funil-lead/#t:XXXXXXXX) mostra no WhatsApp um cartão genérico do painel e, ao tocar, abre a ficha do lead no painel (com senha)
-    const texto=p=>{const w=String((o.ct||{}).w||'').replace(/\D/g,''),t8v=w.slice(-8);let ln='';try{ln=new URL('../funil-lead/#'+lkKey(o),location.href).href}catch(e){}
+    const texto=p=>{const w=String((o.ct||{}).w||'').replace(/\D/g,''),t8v=w.slice(-8);let ln='';try{ln=new window.URL('../funil-lead/#'+lkKey(o),location.href).href}catch(e){}
       const nm=String(o.n||o.nome||'').trim().split(/\s+/)[0]||(o.u?'@'+o.u:'lead'),det=[o.no?'Nota '+o.no:'',o.inv||''].filter(Boolean).join(' · ');
       return ['*Lead para você'+(p?', '+p.split(' ')[0]:'')+'*',nm+(det?' · '+det:''),/#[tuc]:./.test(ln)?ln:'',rec()?'Anotação: '+rec():'','Enviado por '+a.n+' pelo painel'].filter(Boolean).join('\n')};
     m.querySelector('#pvm-wa').onclick=()=>{const p=para();if(!p)return;const tx=encodeURIComponent(texto(p)),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);window.open(cel?'https://wa.me/?text='+tx:'https://web.whatsapp.com/send?text='+tx,'_blank','noopener');try{if(typeof registrar==='function')registrar(o,{tipo:'Anotação',texto:'Enviado pelo WhatsApp para '+p+(rec()?': '+rec():'')})}catch(e){}fecha();aviso('💬 WhatsApp aberto com o link do lead para '+p+'.')};
