@@ -458,6 +458,21 @@ const PV=(()=>{
     if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#8FB0E0')+bt('mt','⏳ Mais tempo')+bt('cp','📋 Copiar link');
     return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#8FB0E0')+bt('cp','📋 Copiar link'):bt('cp','📋 Copiar link')}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k);else alert('Esta ficha ficou velha: feche e abra de novo.')},true);
+  // 🎯 15/12/2026 (gestor: "pode liberar para todos"): o Closer Score de cada reunião em TODOS os painéis (Pós-venda, funis, Time…), não só na
+  // Pré-venda: quem entrou no painel pede ao robô com o próprio acesso (leitura pvScore; os GCs também, robô v484). A Pré-venda já tem o dela (não sobrescreve).
+  if(typeof window.scoreReu!=='function'){const S2={ped:0,ok:0,sem:0,idx:{},nomes:{}};
+    const repinta=()=>{try{document.querySelectorAll('.lsc-vz[data-lsc]').forEach(x=>{try{if(typeof lscHtml==='function')x.outerHTML=lscHtml(JSON.parse(x.dataset.lsc))}catch(e){}})}catch(e){}};
+    const carrega=()=>{S2.ped=1;let tok='';try{tok=localStorage.getItem('comPainelTok')||localStorage.getItem('scoreTok')||''}catch(e){}const a=acesso();
+      if((!tok&&!a)||typeof DecompressionStream!=='function'||!/^https?:/.test(URL)){S2.sem=1;return}
+      const nm='sc2'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');let feito=0;
+      window[nm]=d=>{if(feito)return;feito=1;try{sc.remove()}catch(e){}if(!(d&&d.success&&d.z)){S2.sem=1;repinta();return}
+        const b=atob(d.z),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+        new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(t=>{const dd=JSON.parse(t);S2.nomes=(dd.closer||{}).nomes||{};
+          ((dd.closer||{}).reun||[]).forEach(r=>{S2.idx[String(r.tel||'').replace(/\D/g,'').slice(-8)+'|'+r.data]=r});S2.ok=1;repinta()}).catch(()=>{S2.sem=1;repinta()})};
+      sc.onerror=()=>{if(!feito){feito=1;S2.sem=1;repinta()}};setTimeout(()=>{if(!feito){feito=1;S2.sem=1}},90000);
+      sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(tok?{action:'scoreDados',token:tok,z:1}:{action:'pvScore',n:a.n,s:a.s,z:1}));document.head.appendChild(sc)};
+    const de=x=>{if(!S2.ok||!x||!x.t||!x.dt)return null;let r=S2.idx[x.t+'|'+x.dt];if(!r){const d=new Date(x.dt+'T12:00:00');for(const o of [-1,1]){r=S2.idx[x.t+'|'+new Date(d.getTime()+o*864e5).toISOString().slice(0,10)];if(r)break}}return r||null};
+    window.scoreReu=x=>{if(!S2.ped)carrega();const r=de(x);return r?{r,nomes:S2.nomes}:null};window.scoreEstado=()=>S2.ok?'ok':S2.sem?'sem':'carregando'}
   return {central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 

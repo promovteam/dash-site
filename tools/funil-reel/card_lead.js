@@ -360,7 +360,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dedit]')
 const lscN=v=>v==null||v===''?'—':(+v).toFixed(1).replace('.',','),lscCor=v=>v>=8?'#3FBF7F':v>=6?'#E0C068':'#EF5B5B';
 function lscDe(reu){try{return window.scoreReu?window.scoreReu(reu):null}catch(e){return null}}
 function lscHtml(reu){const x=lscDe(reu);if(!x||!x.r){const st=window.scoreEstado?window.scoreEstado():'sem';
-    return `<div class="lsc lsc-vz">🎯 <b>Closer Score</b><span>${st==='ok'?'Esta reunião ainda não tem nota.':st==='carregando'?'Carregando a nota…':'Para ver a nota, entre no Score do dash neste aparelho.'}</span></div>`}
+    let dl='';try{dl=esc(JSON.stringify({t:reu&&reu.t,dt:reu&&reu.dt}))}catch(e){}
+    return `<div class="lsc lsc-vz" data-lsc="${dl}">🎯 <b>Closer Score</b><span>${st==='ok'?'Esta reunião ainda não tem nota.':st==='carregando'?'Carregando a nota…':'Não deu para carregar a nota agora. Tente abrir a ficha de novo.'}</span></div>`}
   const r=x.r,nm=x.nomes||{},it=Object.entries(r.itens||{}).filter(([,v])=>v===true||v===false),ok=it.filter(([,v])=>v).length,er=(r.erros||[]).filter(e=>e&&(e.f||e.s)).slice(0,3);
   const bar=(t,v,w,k)=>`<div><small>${t}</small><b style="color:${k}">${v}</b><i style="--w:${w}%;--k:${k}"></i></div>`;
   return `<div class="lsc"><div class="lsc-h"><div class="lsc-fin" style="--k:${lscCor(+r.fin)}"><small>CLOSER SCORE</small><b>${lscN(r.fin)}</b></div><div class="lsc-pt">
