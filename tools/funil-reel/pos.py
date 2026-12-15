@@ -259,6 +259,16 @@ def montar(senha, F=None):
             if k: EN[k] = r
             if k and r.get('Nome:'): IGN[B.norm(r.get('Nome:'))] = k
     except Exception as e: print('aviso: entrada e boas-vindas no pós-venda (%s)' % e)
+    # 👋 15/12/2026 (gestor: "todos tem Boas vindas, por que alguns estão sem?"): a boas-vindas que está na ficha de Entrada (Reunião de boas Vindas +
+    # Data) e não está na agenda entra no caminho no dia marcado na ficha
+    nBV = 0
+    for k, en in EN.items():
+        d = iso(en.get('Data'))
+        if not d or not str(en.get('Reunião de boas Vindas') or '').strip(): continue
+        rr = R.setdefault(k, {})
+        if any(t[0] == 'Boas-vindas' for t in rr): continue
+        rr[('Boas-vindas', d[:10])] = ['Boas-vindas', d[:16], 0, 0, 1 if d[:10] > hj else 0, '', '', 'pela ficha de entrada (%s)' % str(en.get('Reunião de boas Vindas')).strip()[:30]]; nBV += 1
+    print('Pós-venda: %d boas-vindas que só estavam na ficha de entrada' % nBV)
     IG = {}
     try:
         for r in tab(653954774, JORNADA):
