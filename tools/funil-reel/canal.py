@@ -619,6 +619,31 @@ def montar_mcp(F, mes, n, senha):
             L.append({k: v for k, v in o.items() if v not in (None, '', 0)}); nE += 1
         print('MCP: %d compradores da Eduzz achados pelo e-mail do formulário' % nE)
     except Exception as e: print('aviso: compradores da Eduzz pelo e-mail (%s)' % e)
+    # 🛒 15/12/2026 (gestor: "esse mcp são sem contato nenhum ???"): desde 07/12 o MCP vende pela Guru, e a leitura pública (scpVendasGuru) não traz
+    # o comprador. O robô ganhou a leitura pvScpCompradores (v483, só com o login do Admin): nome, e-mail e celular de cada compra aprovada.
+    # Fica só na memória do build; o card sai com WhatsApp e Lead Center, e o @ vem do formulário quando o e-mail bate.
+    try:
+        import json as _j, urllib.parse as _up, urllib.request as _ur
+        idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
+        url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
+        q = url + '?payload=' + _up.quote(_j.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': senha, 'de': '2026-10-01'}))
+        gc = _j.loads(_ur.urlopen(q, timeout=180).read().decode('utf-8'))
+        if not gc.get('success'): raise RuntimeError(gc.get('error') or 'sem resposta')
+        try: EM
+        except NameError: EM = {}
+        tem = {o.get('t8') for o in L}; nG = nJ = 0
+        for x in gc.get('linhas') or []:
+            if len(x) < 7 or x[6] not in ('approved', 'complete', 'completed', 'paid'): continue
+            w = re.sub(r'\D', '', str(x[4] or '')); t8 = w[-8:] if len(w) >= 8 else ''
+            if not t8: continue
+            if t8 in tem: nJ += 1; continue
+            tem.add(t8); r = EM.get(str(x[3] or '').strip().lower()) or {}
+            dm = datetime.strptime((x[0] or x[1] + ' 12:00')[:16], '%Y-%m-%d %H:%M').replace(tzinfo=B.BRT)
+            o = {'n': (str(x[2] or '').strip() or str(r.get('nome') or '').strip())[:80], 'u': B.handle(r.get('instagram')), 't8': t8,
+                 'ct': B.contato(F, {'t8': t8, 'tel': w}), 'em': dm.strftime('%d/%m/%Y'), 'ts': int(dm.timestamp()), 'crm': 'Guru (compra do MCP)'}
+            L.append({k: v for k, v in o.items() if v not in (None, '', 0)}); nG += 1
+        print('MCP: %d compradores da Guru com contato (%d já estavam na lista)' % (nG, nJ))
+    except Exception as e: print('aviso: compradores da Guru (%s)' % e)
     try:
         import central
         E.mcp_enriquecer(F, L, linhas, central.ler(senha))   # @, nota, investimento, renda… de outras fontes (só completa o que faltar)
