@@ -466,8 +466,40 @@ function lista(){
     if(g.pt&&!g.e[2])t.push(`<span class="t pt pt${g.pt}">Potencial ${g.pt}</span>`);
     // 🧹 14/12/2026 (gestor: "organize visualmente"): só os 2 posts mais recentes; o resto vira "+N posts" (todos estão no caminho da ficha)
     g.p.slice(0,2).forEach(([i])=>t.push(`<a class="t pp" href="${PRE}${esc(P[i].cod)}/"${vis(i)?'':' style="opacity:.55"'} title="Abrir o post">💬 ${TIPO(P[i].tipo)} ${esc((P[i].data||'').slice(0,5))}</a>`));if(g.p.length>2)t.push(`<span class="t" title="Os outros posts estão no caminho da ficha">+${g.p.length-2} posts</span>`);
-    return cardHtml({ad:g.ad||'',cmp:g.cmp||'',i:ix,u:g.u,nome:g.n,sub:cdTel((g.ct||{}).w)||'comentou em '+g.p.length+' post'+(g.p.length>1?'s':''),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:g.org||'Comentário no Instagram'})})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
+    return cardHtml({ad:g.ad||'',cmp:g.cmp||'',i:ix,u:g.u,nome:g.n,sub:cdTel((g.ct||{}).w)||'comentou em '+g.p.length+' post'+(g.p.length>1?'s':''),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:g.org||'Comentário no Instagram'}).replace(/<a class="ab dm"[^>]*>Direct<\/a>/,g.u&&!g.e[2]&&!(g.ct&&g.ct.w)?`<button type="button" class="ab abd" data-abd="${ix}">💬 Puxar conversa</button>`:'$&')})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
 }
+// 💬 15/12/2026 (gestor: "o objetivo não é gerar a análise; primeiro conversar, gerar interesse e pegar o WhatsApp · depois ele vira lead para o SDR"):
+// em cada card de quem ainda não completou o formulário, "💬 Puxar conversa" abre um roteiro de 4 passos:
+// 1 olhar o perfil · 2 puxar conversa (sem oferta) · 3 gerar interesse (quando responder) · 4 pedir o WhatsApp.
+// Nada é enviado sozinho: quem manda é a pessoa do time, no Instagram.
+function abdRot(g){const nm=String(g.n||'').trim().split(/\s+/)[0]||'';const oi='Oi'+(nm?', '+nm:'')+'!';const p0=(g.p&&g.p[0]&&P[g.p[0][0]])||{};
+  let tema=String(p0.leg||'').replace(/[#@][\w.]+/g,'').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').replace(/\s+/g,' ').trim().split(' ').slice(0,6).join(' ').replace(/[.,:;!?]+$/,'');
+  const post=tema?'no post “'+tema+'…”':'no post do João';
+  const m1=g.e[1]
+    ?`${oi} Tudo bem? Vi que você comentou ${post} 😊 Dei uma olhada no seu perfil e vi que [o que você viu no perfil]. Me conta: o que te chamou atenção nesse conteúdo?`
+    :`${oi} Vi seu comentário ${post} e fui conhecer seu perfil 😊 Achei muito legal [o que você viu no perfil]. Há quanto tempo você trabalha com isso?`;
+  const m2=`Que legal! Muita gente que acompanha o João está exatamente nesse momento: sabe muito do que faz, mas ainda não transformou isso em renda no digital. Isso faz sentido pra você também?`;
+  const m3=`Acho que dá pra te ajudar com isso. Posso te chamar no WhatsApp pra gente conversar melhor? Me passa seu número com DDD 😊`;
+  return[m1,m2,m3]}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-abd]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const g=(window._lista||[])[+b.dataset.abd];if(!g)return;document.getElementById('abd-m')?.remove();const R=abdRot(g);
+  const ta=(i,t)=>`<textarea data-t="${i}" rows="4" style="width:100%;box-sizing:border-box;border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit;resize:vertical">${esc(t)}</textarea><button type="button" class="ab" data-cp="${i}" style="margin-top:6px">📋 Copiar</button>`;
+  const ps=(n,tit,sub,corpo)=>`<div style="display:flex;gap:10px;margin-top:14px"><b style="flex:none;width:26px;height:26px;border-radius:50%;background:#3FBF7F;color:#0d1512;display:flex;align-items:center;justify-content:center">${n}</b><div style="flex:1;min-width:0"><b>${tit}</b><div style="color:#93a39e;font-size:12.5px;margin:2px 0 6px">${sub}</div>${corpo}</div></div>`;
+  const m=document.createElement('div');m.id='abd-m';m.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+  m.innerHTML=`<div role="dialog" aria-label="Puxar conversa" style="background:#18211e;border:1px solid #33413b;border-radius:18px;max-width:540px;width:100%;padding:20px;color:#eef3f1;font:14px/1.45 Inter,system-ui,sans-serif;margin:auto">
+    <b style="font-size:18px">💬 Puxar conversa com ${esc('@'+g.u)}</b>
+    <p style="margin:6px 0 0;color:#9fd0ff;font-size:13px">Objetivo: a pessoa levantar a mão e passar o WhatsApp. Não é para mandar a análise.${g.e[1]?' (Ela já recebeu o link da automação no Direct.)':''}</p>
+    ${ps(1,'Olhe o perfil','O que a pessoa faz, o que vende, últimos posts. Use isso na 1ª mensagem.',`<a class="ab" href="https://instagram.com/${encodeURIComponent(g.u)}" target="_blank" rel="noopener">👀 Abrir perfil</a>`)}
+    ${ps(2,'Puxe conversa','Sem oferta. Troque o [ ] pelo que você viu no perfil.',ta(0,R[0]))}
+    ${ps(3,'Gere interesse','Só depois que ela responder.',ta(1,R[1]))}
+    ${ps(4,'Peça o WhatsApp','Quando ela mostrar interesse. Com o número, ela vira lead para o SDR.',ta(2,R[2]))}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button type="button" class="ab" id="abd-go" style="color:#3FBF7F">📲 Copiar a 1ª e abrir o Direct</button><button type="button" class="ab" id="abd-x">Fechar</button></div>
+    <p style="margin:10px 0 0;color:#93a39e;font-size:12px">Nada é enviado sozinho: quem manda é você, no Instagram.</p></div>`;
+  document.body.appendChild(m);m.querySelectorAll('textarea').forEach(t=>{t.style.height=t.scrollHeight+4+'px'});const cp=(t,f)=>{try{navigator.clipboard.writeText(t).then(f,f)}catch(x){f()}};
+  m.addEventListener('click',ev=>{const c=ev.target.closest('[data-cp]');if(c){cp(m.querySelector(`[data-t="${c.dataset.cp}"]`).value,()=>{c.textContent='✓ Copiado'});return}
+    if(ev.target===m||ev.target.id==='abd-x')m.remove()});
+  m.querySelector('#abd-go').onclick=()=>cp(m.querySelector('[data-t="0"]').value,()=>{window.open('https://ig.me/m/'+encodeURIComponent(g.u),'_blank','noopener')})},true);
+
 function fichaDe(g0){
   const g=Object.create(g0);if(!ehQuente(g0))g._q=null;   // “quentes” na ficha só para quem está mesmo nos quentes
   const bd=[];if(g._q)bd.push(`<span class="t hot">🔥 ${g._q.s} pontos</span>`);if(g.no)bd.push(`<span class="t ${g.no}">Nota ${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);if(g.e[5])bd.push('<span class="t ht">HT</span>');
