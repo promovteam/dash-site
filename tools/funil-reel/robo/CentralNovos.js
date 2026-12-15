@@ -33,3 +33,29 @@ function pvScore_(eu, data) {
   _scSessao = function () { return { nome: eu, papel: eu === 'Admin' ? 'admin' : 'pv' }; };
   try { return scoreDados({ token: 'pv', z: data && data.z }); } finally { _scSessao = keep; }
 }
+
+/**
+ * 📡 15/12/2026 (gestor: "quero que os funis se atualizem rápido, se possível imediatamente"): ação de LEITURA pvWsAoVivo.
+ * Para cada edição da Central: ingressos (pessoas distintas), aplicações (pessoas distintas) e aplicações pagas, lidos da mesma porta
+ * dash_workshop_export. Só contagens (nenhum dado de pessoa sai daqui). Cache de 2 min para o time inteiro.
+ */
+function pvWsAoVivo_() {
+  var ck = CacheService.getScriptCache(), c = ck.get('pvWsAoVivo');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  var p = PropertiesService.getScriptProperties(), url = p.getProperty('LOVABLE_WS_URL'), pub = p.getProperty('LOVABLE_WS_PUB'), k = p.getProperty('LOVABLE_WS_CHAVE');
+  if (!url || !pub || !k) return { success: false, error: 'o Workshop (Lovable) ainda não está ligado' };
+  var resp = UrlFetchApp.fetch(url + '/rest/v1/rpc/dash_workshop_export', { method: 'post', contentType: 'application/json',
+    headers: { apikey: pub }, payload: JSON.stringify({ p_chave: k }), muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) return { success: false, error: 'base do workshop: ' + resp.getResponseCode() };
+  var d = JSON.parse(resp.getContentText()), E = {};
+  var t8 = function (v) { var x = String(v || '').replace(/\D/g, ''); return x.slice(-8); };
+  var ed = function (slug) { if (!E[slug]) E[slug] = { ing: {}, apl: {}, pg: {} }; return E[slug]; };
+  (d.ingressos || []).forEach(function (r) { var k8 = t8(r[1]) || String(r[2] || ''); if (k8) ed(r[0]).ing[k8] = 1; });
+  (d.aplicacoes || []).forEach(function (r) { var k8 = t8(r[1]) || String(r[2] || ''); if (!k8) return; var e = ed(r[0]); e.apl[k8] = 1;
+    var cp = String(r[6] || '').toLowerCase(); if (cp && !/pend|aguard|cancel|refund|reemb|estorn|expir|recus|nao|não|false|null/.test(cp)) e.pg[k8] = 1; });
+  var out = { success: true, em: new Date().toISOString(), eds: [] };
+  (d.workshops || []).forEach(function (w) { var e = E[w.slug] || { ing: {}, apl: {}, pg: {} };
+    out.eds.push({ slug: w.slug, nome: String(w.nome || w.name || ''), dias: w.dias || w.event_days || w.eventDays || '', ing: Object.keys(e.ing).length, apl: Object.keys(e.apl).length, pg: Object.keys(e.pg).length }); });
+  try { ck.put('pvWsAoVivo', JSON.stringify(out), 120); } catch (e2) {}
+  return out;
+}
