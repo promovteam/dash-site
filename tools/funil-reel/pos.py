@@ -279,7 +279,9 @@ def montar(senha, F=None):
     TEL, CAN = {}, {}
     try:
         for r in tab(ABA['compras']):
-            k = r.get('Chave do cliente'); tel = re.sub(r'\D', '', str(r.get('Telefone') or ''))
+            # 15/12/2026 (gestor: "não está entrando a parte anterior"): o telefone vem da leitura como número ("5511….0"); o ".0" virava um
+            # dígito a mais e os 8 últimos saíam errados — o caminho da pré-venda, o contato e as reuniões de venda não achavam o cliente
+            k = r.get('Chave do cliente'); tel = re.sub(r'\D', '', re.sub(r'\.0+$', '', str(r.get('Telefone') or '').strip()))
             if k and len(tel) >= 8: TEL[k] = tel
             # 🚫 14/12/2026 (gestor: "se cancelou ou pediu cancelamento deve estar no caminho também"): a compra estornada entra no caminho com o dia
             if k and str(r.get('Status') or '').lower().startswith('estorn') and iso(r.get('Data')):

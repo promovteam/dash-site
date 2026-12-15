@@ -172,7 +172,7 @@ def organizar(cache):
         k = x.get('studentProfileId') or U.get(x.get('userId'))
         if k not in R or (k, x.get('gravacaoId')) in vis: continue
         vis.add((k, x.get('gravacaoId')))   # a mesma gravação vista várias vezes conta uma vez (no 1º dia)
-        R[k]['g'].append(_brt(x.get('em'), True))
+        R[k]['g'].append(_brt(x.get('em'), True)); R[k].setdefault('ga', []).append(x.get('alvo') or '')   # 15/12/2026: o tipo da gravação (coletiva, encontro, plantão)
     for pg, D in (cache.get('ent') or {}).items():
         for mes, A in D.items():
             for k, cs in A.items():
@@ -271,12 +271,17 @@ def resumo(r, hj=None):
     # gravações assistidas: um passo por mês, no último dia do mês (o mês atual fica em hoje)
     lc['gr'] = len(r['g'])
     GM = {}
-    for d in r['g']:
+    # 15/12/2026 (gestor: "ele não mostra o que o lead assistiu?"): a API diz o dia e o tipo (coletiva, encontro, plantão), não o título da gravação
+    GA = {}; ALV = {'COLETIVA': 'coletiva', 'ENCONTRO': 'encontro', 'PLANTAO': 'plantão'}
+    for i, d in enumerate(r['g']):
         GM[d[:7]] = GM.get(d[:7], 0) + 1; atv.append(d)
+        a = ALV.get((r.get('ga') or [''] * len(r['g']))[i] if i < len(r.get('ga') or []) else '', '')
+        if a: GA.setdefault(d[:7], {}); GA[d[:7]][a] = GA[d[:7]].get(a, 0) + 1
     for mes, n in GM.items():
         y, mm = int(mes[:4]), int(mes[5:7])
         fim = (datetime(y + (mm == 12), mm % 12 + 1, 1) - timedelta(days=1)).strftime('%Y-%m-%d')
-        ev.append(['Club · Gravação assistida', min(fim, hj), 0, 0, 0, '', '', '%d gravaç%s' % (n, 'ão' if n == 1 else 'ões')])
+        tp = ', '.join('%d de %s' % (q, a) for a, q in sorted((GA.get(mes) or {}).items(), key=lambda z: -z[1]))
+        ev.append(['Club · Gravação assistida', min(fim, hj), 0, 0, 0, '', '', '%d gravaç%s%s' % (n, 'ão' if n == 1 else 'ões', ' (' + tp + ')' if tp else '')])
     if ini: ev.append(['Club · Entrou no Club', ini, 0, 0, 0, '', '', ' · '.join(y for y in (lc['pg'], pl, ('CS ' + lc['cs']) if lc['cs'] else '', ('mentor ' + lc['me']) if lc['me'] else '') if y)])
     if exp: ev.append(['Club · Vence o acesso', exp, 0, 0, 0, '', '', lc['pg']])
     ua = max([a for a in atv if a and a <= hj] or [''])
