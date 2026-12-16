@@ -267,6 +267,20 @@ def montar(senha, F=None):
                     for v in re.split(r'[;|/\n]', str(r.get(cn) or '')): NOMES.append((r[ck], v))
                     EMP += [(r[ck], v) for v in cols_email(r)]
         except Exception as e: print('aviso: nomes do pós-venda (%s)' % e)
+    # 📧 16/12/2026: as abas não entregam o e-mail (colunas protegidas); o e-mail vem do Legado Club (telefone do aluno → cliente pela aba Compras),
+    # só na memória da montagem
+    try:
+        import clube as _CBE
+        T8K = {}
+        for r in tab(ABA['compras']):
+            k = r.get('Chave do cliente'); t = re.sub(r'\D', '', re.sub(r'\.0+$', '', str(r.get('Telefone') or '').strip()))
+            if k and len(t) >= 8: T8K[t[-8:]] = k
+        nE = 0
+        for t, e in _CBE.emails_telefones():
+            t = re.sub(r'\D', '', t)
+            if len(t) >= 8 and T8K.get(t[-8:]): EMP.append((T8K[t[-8:]], e)); nE += 1
+        print('Pós-venda: %d e-mails vindos do Legado Club' % nE)
+    except Exception as e: print('aviso: e-mails do Club na agenda (%s)' % type(e).__name__)
     EMK = indice_emails(EMP)
     print('Pós-venda: %d e-mails de clientes para casar a agenda' % len(EMK))
     import eventos as _EV0

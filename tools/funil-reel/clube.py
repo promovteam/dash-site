@@ -137,6 +137,14 @@ def _baixar(cache, hj):
     cache['v'] = 1
 
 
+def emails_telefones():
+    """📧 16/12/2026 (gestor: "analise a agenda olhando para o e-mail"): [(telefone, e-mail)] dos alunos do Club, só para casar a agenda
+    durante a montagem — não grava em lugar nenhum (o cache continua sem e-mail e CPF)."""
+    try: return [(str(x.get('telefone') or ''), str(x.get('email') or '').strip().lower()) for x in _todas('/mentorados') if x.get('email')]
+    except Exception as e:
+        print('aviso: e-mails do Club (%s)' % type(e).__name__); return []
+
+
 def ler(senha, hj=None):
     """{studentProfileId: {'m': mentorado, 'e': [encontros], 'p': [[dia BRT, título, tipo]], 'g': [dias das gravações], 'ent': {mês: [células]}}}.
     Sem senha não lê nem grava o cache (busca tudo). API falhou: usa o cache e avisa."""
