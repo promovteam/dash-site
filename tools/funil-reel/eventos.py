@@ -249,6 +249,20 @@ def ingressos_ad(senha):
     for slug, d in _ler_enc('ingressos_ad.enc', senha).items():
         k = chave_slug(slug)
         if k: out.setdefault(k, {}).update(d)
+    # 📣 16/12/2026 (gestor: "por que no workshop não mostra qual anúncio ele veio?"): o arquivo era de 12/12; agora o robô lê a origem de cada
+    # ingresso pago direto da Central a cada atualização (pvWsOrigem, só o Admin) e o arquivo fica só de reserva
+    try:
+        import json as _j, urllib.request as _ur, urllib.parse as _up
+        q = B.ROBO_PV + '?payload=' + _up.quote(_j.dumps({'action': 'pvWsOrigem', 'n': 'Admin', 's': senha}))
+        d = _j.load(_ur.urlopen(q, timeout=180))
+        n = 0
+        for slug, M in ((d or {}).get('eds') or {}).items():
+            k = chave_slug(slug)
+            if not k: continue
+            for t8, u in M.items():
+                if u and u[0]: out.setdefault(k, {})[t8] = u[0]; n += 1
+        print('Workshop: origem (anúncio) de %d ingressos pagos lida da Central' % n)
+    except Exception as e: print('aviso: origem dos ingressos pela Central (%s)' % type(e).__name__)
     return out
 
 
@@ -347,6 +361,16 @@ def montar(F, senha):
         if B.norm(v.get('Status')) != 'vendido': continue
         t8v = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; dv = data(v.get('Data'))
         if len(t8v) == 8 and dv and (t8v not in CLI or dia0(dv) < CLI[t8v]): CLI[t8v] = dia0(dv)
+    try:   # 16/12/2026 (gestor: "a pessoa que comprou, comprou bem antes"): também as compras da planilha do pós-venda (aba Compras), que guarda todas as compras
+        import pos as _P
+        for r in _P.tab(_P.ABA['compras']):
+            t8v = re.sub(r'\D', '', re.sub(r'\.0+$', '', str(r.get('Telefone') or '').strip()))[-8:] or re.sub(r'\D', '', str(r.get('Chave do cliente') or ''))[-8:]
+            dv = _P.iso(r.get('Data'))
+            if len(t8v) == 8 and dv and not str(r.get('Status') or '').lower().startswith('estorn'):
+                try: ts = dia0(datetime.strptime(dv[:10], '%Y-%m-%d').replace(tzinfo=B.BRT))
+                except Exception: continue
+                if t8v not in CLI or ts < CLI[t8v]: CLI[t8v] = ts
+    except Exception as e: print('aviso: compras do pós-venda no workshop (%s)' % type(e).__name__)
     out, usados, usadosCZ = [], set(), set()
     def pessoa(E, r, t8, aplica, fantasma=False):
         tel = re.sub(r'\D', '', r.get('Telefone') or '')
