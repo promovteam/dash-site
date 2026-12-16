@@ -401,6 +401,9 @@ def montar(senha, F=None):
         # 📅 16/12/2026: a agenda manda no tipo. Reunião do mesmo dia (até 90 min de diferença, ou sem hora) ganha o tipo da agenda e o vídeo que faltar;
         # reunião do pós que está só na agenda (com gravação ou já passada) entra no caminho
         try:
+            _dcs = str(o.get('dc') or '')[:10]
+            try: _dcv = ((datetime.strptime(_dcs, '%Y-%m-%d') - timedelta(days=60)).strftime('%Y-%m-%d'), (datetime.strptime(_dcs, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d'))
+            except Exception: _dcv = None
             for tp, qd, gv, gm, me, venda in AGK.get(k, []):
                 d0 = qd[:10]
                 def _m(x):
@@ -418,6 +421,9 @@ def montar(senha, F=None):
                     if me and (len(x) < 9 or not x[8]): x[8:9] = [me]
                 elif not venda and (gv or d0 <= hj):
                     o['pos'].append([tp, qd, 1 if gv else 0, 1 if gm else 0, 1 if d0 > hj else 0, ('https://drive.google.com/file/d/%s/view' % gv) if gv else '', gm, 'agenda', me])
+                elif venda and d0 <= hj and _dcv and _dcv[0] <= d0 <= _dcv[1]:
+                    # 🤝 16/12/2026 (gestor: "cadê a reunião? no pós"): a reunião de venda da agenda da closer (até 60 dias antes da compra ou no dia seguinte) entra no caminho com gravação e anotações
+                    o['pos'].append(['Reunião de venda', qd, 1 if gv else 0, 1 if gm else 0, 0, ('https://drive.google.com/file/d/%s/view' % gv) if gv else '', gm, 'agenda', me])
         except Exception as e: print('aviso: agenda no cliente (%s)' % type(e).__name__)
         # 🧹 15/12/2026 (gestor: "tem encontro de vendas como se fosse onboarding, outro sendo boas-vindas"):
         # 1) "Outro" no mesmo dia de uma Boas-vindas é a mesma reunião (162 de 165 casos): junta na Boas-vindas (fica o vídeo/anotação que faltar);
