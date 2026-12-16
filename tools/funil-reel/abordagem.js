@@ -13,7 +13,10 @@ const PV=(()=>{
     const nm='pv'+Math.random().toString(36).slice(2,9),sc=document.createElement('script');let feito=false;
     // 09/12/2026: a função de volta sai do window 5 min depois (antes ficava uma por pedido, a cada 20 s, até fechar a página) e o relógio de 60 s é desligado
     const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}cb(d||{success:false,error:'sem resposta'})};
-    window[nm]=fim;sc.onerror=()=>fim({success:false,error:'sem conexão'});const tm=setTimeout(()=>fim({success:false,error:'o sistema demorou para responder'}),60000);
+    window[nm]=fim;
+    // 🔌 16/12/2026 (gestor: "O Assumir não respondeu agora (sem conexão)"): se o <script> do robô não carrega (várias contas Google no navegador,
+    // extensão que bloqueia script.google.com…), tenta de novo por fetch SEM os cookies do Google (credentials:'omit'); o robô responde do mesmo jeito
+    sc.onerror=()=>{try{fetch(URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload)),{credentials:'omit',cache:'no-store'}).then(r=>r.text()).then(t=>{const i=t.indexOf('('),j=t.lastIndexOf(')');fim(JSON.parse(t.slice(i+1,j)))}).catch(()=>fim({success:false,error:'sem conexão'}))}catch(e){fim({success:false,error:'sem conexão'})}};const tm=setTimeout(()=>fim({success:false,error:'o sistema demorou para responder'}),60000);
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   // 09/12/2026: o que grava no robô (assumir, transferir, liberar, aprovar, metas) descarta a leitura da lista que estava no caminho (era de antes da mudança)
   const grava=(payload,cb)=>jsonp(payload,d=>{vez++;voa=0;cb(d)});
@@ -225,6 +228,9 @@ const PV=(()=>{
     pend=[b,o,fn,b&&b.textContent];if(b){b.disabled=true;b.textContent='Carregando…'}carregar()}
   function cliqueO(b,o){
     const a=acesso();if(!a)return;
+    // ⚡ 16/12/2026 (gestor: "crie uma experiência mais rápida e melhor de assumir"): quem não é Admin assume na hora, mesmo antes da lista chegar —
+    // o robô confere se o lead já é de alguém (ou tem reunião) e devolve "já é de X"; o Admin (que abre o menu de enviar) ainda espera a lista
+    if(!ok&&a.n!=='Admin'&&!o._papel&&!(papeisDe(a.n).includes('sdr')&&papeisDe(a.n).includes('ss'))){const ps0=papeisDe(a.n),pp=ps0.length===1&&ps0[0]==='closer'?'closer':ps0[0]==='ss'?'ss':'';enviar(b,o,a,{action:'pvAbordar',papel:pp});carregar();return}
     if(!ok){erro='';carregar.fal=0;
       pend=[b,o,null,b.textContent];b.disabled=true;b.textContent='Carregando…';carregar();return}   // clicou antes da lista chegar: segue sozinho quando chegar
     const pp0=o._papel||'';o._papel='';   // o papel escolhido (ou o "Assumir" do closer) vale só para este clique: se desistir, o próximo pergunta de novo
@@ -247,10 +253,12 @@ const PV=(()=>{
     bt.onclick=()=>{clearTimeout(aviso.t);e.hidden=true;desf()};w.append(sp,bt);e.appendChild(w);aviso.t=setTimeout(()=>{e.hidden=true},8000)}
   const papelDe=c=>c&&/social selling/.test(c.o||'')?'ss':c&&/closer/.test(c.o||'')?'closer':c&&c.o==='painel'?'sdr':'';
   function enviar(b,o,a,extra,volta){
-    const txt=b.textContent,antes=de(o),eraDq=!!dq(o);b.disabled=true;b.textContent='Salvando…';
+    const txt=b.textContent,antes=de(o),eraDq=!!dq(o),tinhaOk=b.classList.contains('ok');b.disabled=true;
+    // ⚡ 16/12/2026: Assumir mostra "✓ Seu" na hora (o robô confirma em segundo plano; se não der, o botão volta e aparece o motivo)
+    if(extra.action==='pvAbordar'&&!volta){b.textContent='✓ Seu';b.classList.add('ok');aviso('✓ Assumindo… o lead já aparece como seu');}else b.textContent='Salvando…';
     grava(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
       b.disabled=false;if(d.lista)guardar(d.lista);if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
-      if(!d.success){b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
+      if(!d.success){b.textContent=txt;if(extra.action==='pvAbordar'&&!tinhaOk)b.classList.remove('ok');alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
       else if(volta)aviso('↩️ Desfeito.');
       else{const r=resta(de(o)),ab=antes&&!antes.r?antes:null,sv=(x)=>()=>enviar(b,o,a,x,1);
         const desf=extra.action==='pvAbordar'&&!ab&&!eraDq?sv({action:'pvDesfazer'}):extra.desq&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):extra.action==='pvTransferir'&&ab&&a.n==='Admin'?sv({action:'pvTransferir',para:ab.q}):extra.action==='pvDesfazer'&&!extra.desq&&!extra.pedir&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):null;
