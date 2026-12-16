@@ -188,15 +188,18 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 {
 const D=JSON.parse(document.getElementById('dados').textContent),M=D.meta||{},NC=M.com||0,fmt=n=>Number(n||0).toLocaleString('pt-BR');
 // 📅 "Marcar reunião" abre a agenda na raiz do dash: este modelo serve /funil-reel/ e /funil-mes/<post>/ (dois níveis; antes caía no painel do mês)
-const RAIZ=/\/funil-mes\/[^/]+\/?$/.test(location.pathname)?'../../':'../';
+// 🔧 16/12/2026 (teste dos painéis): a página do post também abre como .../funil-mes/<código>/index.html
+const PAG_POST=/\/funil-mes\/[^/]+\/(index\.html)?$/.test(location.pathname)||/\/funil-mes\/[^/.]+$/.test(location.pathname),RAIZ=PAG_POST?'../../':'../';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TN=M.tipo==='CAROUSEL_ALBUM'?'carrossel':M.tipo==='IMAGE'?'post':'Reel',TNo=TN==='Reel'?'o Reel':'o '+TN;
-if(M.leg){const l1=(M.leg.split('\n').find(x=>x.trim())||'').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').trim().slice(0,90),ws=l1.split(/\s+/),k=Math.max(1,ws.length-2);
-  document.getElementById('h-tit').innerHTML=esc(ws.slice(0,k).join(' '))+(ws.length>1?' <em>'+esc(ws.slice(k).join(' '))+'</em>':'');document.title='Funil · '+l1.slice(0,40)}
+// 🔧 16/12/2026 (teste dos painéis): legenda longa cortada numa palavra inteira e com reticências (antes cortava no meio da palavra, sem aviso)
+if(M.leg){const l0=(M.leg.split('\n').find(x=>x.trim())||'').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').replace(/\s+/g,' ').trim(),l1=l0.length>90?l0.slice(0,90).replace(/\s+\S*$/,'').replace(/[\s,.;:!?–-]+$/,'')+'…':l0,ws=l1.split(/\s+/),k=Math.max(1,ws.length-2);
+  document.getElementById('h-tit').innerHTML=esc(ws.slice(0,k).join(' '))+(ws.length>1?' <em>'+esc(ws.slice(k).join(' '))+'</em>':'');document.getElementById('h-tit').title=l0;document.title='Funil · '+(l0.length>40?l0.slice(0,40).replace(/\s+\S*$/,'')+'…':l0)}
 document.getElementById('h-kick').textContent='Pré-venda · '+TN+' do Instagram'+(M.data?' · '+M.data.slice(0,5):'');
 document.getElementById('h-ver').textContent='▶ Ver '+TNo;document.getElementById('k-curl').textContent='curtidas · ▶ ver '+TNo;
-try{if(/\/funil-mes\/[^/]+\/?$/.test(location.pathname))document.getElementById('voltar').hidden=false}catch(e){}
-document.getElementById('k-cur').textContent=fmt(M.cur);document.getElementById('k-com').textContent=fmt(NC);
+try{if(PAG_POST)document.getElementById('voltar').hidden=false}catch(e){}
+document.getElementById('k-cur').textContent=fmt(M.cur);document.getElementById('k-com').textContent=fmt(D.reel.length);   // 🔧 16/12/2026: o número abre a lista de pessoas: mostra pessoas (comentários no rótulo)
+try{document.getElementById('k-com').nextElementSibling.textContent=(D.reel.length===1?'pessoa':'pessoas')+(NC>D.reel.length?' ('+fmt(NC)+' comentários)':' comentaram')}catch(e){}
 const mk=p=>{const l=p.l;return{u:p.u,c:p.c,x:p.x,ini:!!l,nome:l?l[0]:'',nota:l?l[1]:'',sc:l?l[2]:null,comp:!!(l&&l[3]),etapa:l?l[4]:0,inv:l?l[5]:'',renda:l?l[6]:'',atu:l?l[7]:'',mod:l?l[8]:'',form:l?l[9]:'',src:l?l[10]:'',st:l&&l[11]?l[11]:null,vd:l&&l[12]?l[12]:null,old:!!(l&&l[13])}};
 const BASE={reel:D.reel.map(p=>Object.assign(mk(p),{pal:p.pal!==false,pt:p.pt||null,pf:p.pf||null,op:p.op||[],opn:p.opn||0,ct:p.ct||null})),pos:D.pos.map(p=>Object.assign(mk(p),{pf:p.pf||null,ct:p.ct||null}))};
 // 🃏 card do lead (mesmo desenho no painel e na página do post): cabeçalho, situação, reunião (com valor e produto) e os botões de contato
@@ -227,7 +230,7 @@ const tem=(p,k)=>k==='com'?true:!!p[k];
 // filtros de cada etapa: só aparecem os que fazem sentido para ela
 const FD={
   pediu:['Comentário',[['s','Pediu a análise',p=>p.pal],['n','Comentou outra coisa',p=>!p.pal]]],
-  form:['Formulário depois do Reel',[['comp','Completou',p=>p.comp],['parou','Parou no meio',p=>p.ini&&!p.comp],['nao','Não preencheu',p=>!p.ini]]],
+  form:['Formulário depois d'+TNo,[['comp','Completou',p=>p.comp],['parou','Parou no meio',p=>p.ini&&!p.comp],['nao','Não preencheu',p=>!p.ini]]],
   pot:['Potencial pelo histórico',[['A','A',p=>p.pt&&p.pt.c==='A'],['B','B',p=>p.pt&&p.pt.c==='B'],['C','C',p=>p.pt&&p.pt.c==='C'],['D','D',p=>p.pt&&p.pt.c==='D']]],
   chamei:['Abordagem',[['m','Abordados por mim',x=>{const c=PV.de(x);return !!c&&c.q===PV.eu()}],['n','Ainda não abordado',p=>!PV.de(p)],['s','Já abordado',p=>!!PV.de(p)]]],
   vezes:['Outros posts',[['o','Já comentou em outros',p=>p.opn>0],['3','3 ou mais outros',p=>p.opn>=3],['s','Só neste post',p=>!p.opn]]],
@@ -250,8 +253,9 @@ const FD={
 const FE={com:['ainda','chamei','pediu','vezes','pfn','seg','pft','pot','form','antigo','nota'],pal:['ainda','chamei','vezes','pfn','seg','pft','pot','form','nota'],ini:['ainda','chamei','sit','src','vezes','nota'],comp:['ainda','chamei','verba','nota','renda'],mql:['ainda','chamei','perfil','nota','renda','vezes'],fal:['ainda','quem','resp','nota'],fin:['ainda','fquem','nota'],marc:['ainda','reu','perfil','nota'],apar:['ainda','reu','perfil','nota'],vend:['reu','perfil','nota']};
 const filtra=L=>L.filter(p=>{
   for(const k of FE[S.et]||[]){const v=S.f[k];if(!v)continue;const op=FD[k][1].find(o=>o[0]===v);if(op&&!op[2](p))return false}
-  const b=S.busca.trim().toLowerCase();
-  if(b&&!(p.u+' '+p.nome+' '+p.x).toLowerCase().includes(b))return false;
+  // 🔧 16/12/2026 (teste dos painéis): "@usuario" (tira o @ do começo) e telefone (só os números, 4 ou mais)
+  const b=S.busca.trim().toLowerCase().replace(/^@+/,'');
+  if(b&&!(p.u+' '+p.nome+' '+p.x).toLowerCase().includes(b)){const d=b.replace(/\D/g,'');if(!(d.length>=4&&d.length===b.replace(/[\s()+.-]/g,'').length&&String((p.ct||{}).w||'').replace(/\D/g,'').includes(d)))return false}
   return true});
 const acao=p=>{
   if(p.vend)return['a1','Vendido'];
@@ -269,7 +273,7 @@ function funil(c,L){
   const ks=(S.fonte==='reel'?['com']:[]).concat(['pal','ini','comp','mql','marc','apar','vend'].filter(k=>!(S.fonte==='pos'&&k==='pal')));
   const cam=[];
   if(S.fonte==='reel'&&M.vw)cam.push({k:'vw',rot:'Visualizações',n:M.vw,mt:1,desc:'vezes que '+TNo+' foi visto no Instagram'});
-  ks.forEach(k=>{const e=ETS.find(x=>x[0]===k)||[];cam.push({k,rot:nomeEt(k),n:k==='com'?(M.todos?BASE.reel.length:Math.max(NC,BASE.reel.length)):c[k],desc:k==='com'?'pessoas que comentaram':(e[2]||'')})});
+  ks.forEach(k=>{const e=ETS.find(x=>x[0]===k)||[];cam.push({k,rot:nomeEt(k),n:k==='com'?BASE.reel.length:c[k],desc:k==='com'?'pessoas'+(NC>BASE.reel.length?' ('+fmt(NC)+' comentários)':' que comentaram'):(e[2]||'')})});   // 🔧 16/12/2026 (teste dos painéis): o anel conta pessoas, como a lista; os comentários vão no texto
   const vl=L.filter(p=>p.vd&&p.vd.v).reduce((s,p)=>s+(p.vd.vl||0),0),ht=L.filter(p=>p.ht).length;
   if(vl)cam[cam.length-1].nota=brl(vl)+' vendidos';
   const mq=cam.find(x=>x.k==='mql');if(mq&&ht)mq.nota=ht+' com perfil HT';
@@ -282,7 +286,7 @@ function cards(c,L){
   const Lf=L.filter(p=>p.ini),ia1=Lf.filter(p=>p.falIa).length,tm1=Lf.filter(p=>p.falTime).length;
   const card=(ic,t,sub,txt,ks)=>`<div class="card"><div class="chd"><div class="cic"><svg viewBox="0 0 24 24">${ic}</svg></div><h3>${t}<small>${sub}</small></h3></div><p>${txt}</p><div class="ex">ETAPAS</div><div class="its">${ks.map(it).join('')}</div></div>`;
   document.getElementById('cards').innerHTML=
-    card(IC.olho,'TOPO','Viu o Reel',S.fonte==='reel'?(M.todos?fmt(BASE.reel.length)+' pessoas comentaram; '+BASE.reel.filter(p=>p.pal).length+' pediram a análise e receberam o link pelo ManyChat.':fmt(NC)+' comentários. Quem pediu a análise recebeu o link do formulário pelo ManyChat.'):'Leads que chegaram nas 48 h depois d'+TNo.slice(0,1)+' '+TN+' pelo ManyChat sem comentário salvo, ou pela bio.',S.fonte==='reel'?['com','pal','ini']:['ini'])
+    card(IC.olho,'TOPO','Viu '+TNo,S.fonte==='reel'?(M.todos?fmt(BASE.reel.length)+' pessoas comentaram; '+BASE.reel.filter(p=>p.pal).length+' pediram a análise e receberam o link pelo ManyChat.':fmt(NC)+' comentários. Quem pediu a análise recebeu o link do formulário pelo ManyChat.'):'Leads que chegaram nas 48 h depois d'+TNo.slice(0,1)+' '+TN+' pelo ManyChat sem comentário salvo, ou pela bio.',S.fonte==='reel'?['com','pal','ini']:['ini'])
     +card(IC.form,'MEIO','Qualificou no formulário',`Respondeu momento, renda e quanto pode investir por mês. Dentro do MQL, ${L.filter(p=>p.ht).length} têm perfil HT (R$ 2–4 mil).`,['comp','mql'])
     +card(IC.fone,'FUNDO','Atendimento e reunião',TEM_ST?`IA falou com ${ia1} e o time com ${tm1} de quem iniciou o formulário.`:'Quem falou com a IA ou com o time entra quando o robô rodar a função statusLeadsParaPlanilha.',['fal','fin','marc','apar','vend']);
 }
@@ -292,7 +296,7 @@ function leituras(c,L){
   const pararam=L.filter(p=>p.ini&&!p.comp),parA=pararam.filter(p=>p.nota==='A'||p.nota==='B'),ht=L.filter(p=>p.ht);
   const nm=a=>a.map(p=>(p.nome||'@'+p.u).split(' ')[0]).join(', ');
   document.getElementById('leit').innerHTML=(mq?`<div class="lt q"><small>Maior queda</small><b>${esc(mq.de)} → ${esc(mq.para)}</b><p>${mq.perdeu} pessoas ficaram pelo caminho (${Math.round(mq.q*100)}%).</p></div>`:'')
-   +`<div class="lt o"><small>Reuniões</small><b>${c.marc} marcada${c.marc===1?'':'s'} · ${c.vend} venda${c.vend===1?'':'s'}</b><p>${c.marc?'veja o funil comercial abaixo':'nenhum lead do Reel marcou reunião ainda'}</p></div>`
+   +`<div class="lt o"><small>Reuniões</small><b>${c.marc} marcada${c.marc===1?'':'s'} · ${c.vend} venda${c.vend===1?'':'s'}</b><p>${c.marc?'veja o funil comercial abaixo':'nenhum lead d'+TNo+' marcou reunião ainda'}</p></div>`
    +(pararam.length?`<div class="lt h"><small>Recuperar</small><b>${pararam.length} pararam no meio</b><p>${parA.length?esc(nm(parA))+(parA.length===1?' tem':' têm')+' nota A ou B.':'Reenviar o link pelo WhatsApp.'}</p></div>`:'')
    +(S.fonte==='reel'&&M.todos?`<div class="lt h"><small>Comentaram sem pedir</small><b>${fmt(L.filter(p=>!p.pal).length)} pessoas</b><p>${L.filter(p=>!p.pal&&(p.ini||p.old)).length} têm formulário (${L.filter(p=>!p.pal&&(p.mql||p.oldMql)).length} MQL). O resto pode receber a análise no direct.</p></div>`:'')
    +`<div class="lt"><small>Perfil HT (dentro do MQL)</small><b>${ht.length} com R$ 2–4 mil</b><p>${esc(nm(ht)||'—')}</p></div>`;
@@ -308,13 +312,13 @@ function render(){
   const L=BASE[S.fonte],c={};ETS.forEach(e=>c[e[0]]=L.filter(p=>tem(p,e[0])).length);
   funil(c,L);cards(c,L);leituras(c,L);
   document.getElementById('k-mql').textContent=c.mql;document.getElementById('k-pal').textContent=c.pal;
-  document.getElementById('nota-fonte').textContent=S.fonte==='reel'?'Comentários lidos até '+(M.cap||'—')+', cruzados com o formulário do site pelo @ ou pelo nome e horário. Atualizado em '+(M.at||'—')+' (a cada hora).':'Leads que chegaram nas 48 h depois d'+TNo.slice(0,1)+' '+TN+' pelo ManyChat sem comentário salvo, ou pelo link da bio. Não há prova de que vieram do Reel: o horário é que bate.';
+  document.getElementById('nota-fonte').textContent=S.fonte==='reel'?'Comentários lidos até '+(M.cap||'—')+', cruzados com o formulário do site pelo @ ou pelo nome e horário. Atualizado em '+(M.at||'—')+' (a cada hora).':'Leads que chegaram nas 48 h depois d'+TNo.slice(0,1)+' '+TN+' pelo ManyChat sem comentário salvo, ou pelo link da bio. Não há prova de que vieram d'+TNo+': o horário é que bate.';
   trilha(c);
   if(S.et)lista();
 }
 function trilha(c){   // 12/12/2026: "Funil comercial" também no funil 3D (tocar numa camada abre a lista; o link de cada etapa fica no botão "Copiar link desta etapa")
   funilRico('trilha',[{k:'mql',rot:'MQL',n:c.mql,desc:'declararam alguma verba'},{k:'marc',rot:'Agendou reunião',n:c.marc,desc:'reunião marcada'},{k:'apar',rot:'Compareceu',n:c.apar,desc:'entrou na reunião'},{k:'vend',rot:'Comprou',n:c.vend,desc:'fechou a compra'}],{titulo:'Funil comercial'});
-  document.getElementById('nota-com').textContent='Lido da aba Vendas da planilha em '+(M.at||'—')+'.'+(c.marc?'':' Nenhum lead do Reel tem reunião marcada ainda.');
+  document.getElementById('nota-com').textContent='Lido da aba Vendas da planilha em '+(M.at||'—')+'.'+(c.marc?'':' Nenhum lead d'+TNo+' tem reunião marcada ainda.');
 }
 function lista(){
   const L=filtra(BASE[S.fonte]);
@@ -324,8 +328,8 @@ function lista(){
   const ls=L.filter(p=>S.fora?tem(p,ant)&&!tem(p,S.et):tem(p,S.et)),ord={A:0,B:1,C:2,D:3};
   const chM=new Map(),chL=g=>{let v=chM.get(g);if(v===undefined)chM.set(g,v=!!PV.de(g));return v};
   ls.sort((a,b)=>(chL(a)-chL(b))||(b.vend-a.vend)||(b.marc-a.marc)||(b.ht-a.ht)||(b.mql-a.mql)||(b.ini-a.ini)||((ord[a.nota]??9)-(ord[b.nota]??9))||((b.sc??-999)-(a.sc??-999))||(((b.pf||{}).s||0)-((a.pf||{}).s||0))||(((b.pt||{}).e||0)-((a.pt||{}).e||0)));
-  // 🔧 16/12/2026 (teste dos painéis): "1.971 comentários" abria "1352 LEADS": em Comentaram a lista é de pessoas (uma por @), e os comentários contam respostas e repetidos
-  document.getElementById('m-kick').textContent=(S.fonte==='reel'?'COMENTARAM NO REEL':'POSSÍVEIS DO REEL')+' · '+fmt(ls.length)+(S.et==='com'&&S.fonte==='reel'?(ls.length===1?' PESSOA':' PESSOAS')+(NC>ls.length?' ('+fmt(NC)+' COMENTÁRIOS)':''):(ls.length===1?' LEAD':' LEADS'));
+  // 🔧 16/12/2026 (teste dos painéis): carrossel/foto não é "Reel" e a lista de Comentaram é de pessoas (os comentários contam respostas e repetidos)
+  document.getElementById('m-kick').textContent=((S.fonte==='reel'?'Comentaram n':'Possíveis d')+TNo).toUpperCase()+' · '+fmt(ls.length)+(ls.length===1?' PESSOA':' PESSOAS')+(S.et==='com'&&S.fonte==='reel'&&NC>ls.length?' ('+fmt(NC)+' COMENTÁRIOS)':'');
   document.getElementById('ltit').style.color=CORES[S.et]||'';
   document.getElementById('ltit').textContent=S.fora?`Pararam antes de “${e[1]}”`:e[1];
   const bf=document.getElementById('b-fora');bf.hidden=!ant;bf.textContent=S.fora?'Ver quem chegou':`Ver quem parou em “${ant?nomeEt(ant):''}”`;bf.classList.toggle('on',S.fora);
@@ -358,7 +362,9 @@ function lista(){
 function abrirVideo(){
   const cod=(String(M.link||'').match(/\/(?:reel|p|tv)\/([A-Za-z0-9_-]+)/)||[])[1];
   document.getElementById('v-cur').textContent=fmt(M.cur);document.getElementById('v-link').href=M.link||'#';
-  if(cod&&!document.querySelector('#vfr iframe'))document.getElementById('vfr').innerHTML=`<iframe src="https://www.instagram.com/reel/${cod}/embed/" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" title="Reel no Instagram"></iframe>`;
+  // 🔧 16/12/2026 (teste dos painéis): carrossel e foto usam /p/<código>/embed/ (o /reel/ não abre post que não é Reel); a janela diz o tipo certo
+  try{const vk=document.querySelector('#vid .kick'),vh=document.querySelector('#vid h3');if(vk)vk.textContent=(TN==='Reel'?'Reel':TN.charAt(0).toUpperCase()+TN.slice(1))+' do Instagram';if(vh)vh.textContent=TN==='Reel'?'O vídeo':'O post';document.querySelector('#vid .vcx').setAttribute('aria-label',TN==='Reel'?'Vídeo do Reel':'Post do Instagram')}catch(e){}
+  if(cod&&!document.querySelector('#vfr iframe'))document.getElementById('vfr').innerHTML=`<iframe src="https://www.instagram.com/${TN==='Reel'?'reel':'p'}/${cod}/embed/" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" title="${TN==='Reel'?'Reel':'Post'} no Instagram"></iframe>`;
   document.getElementById('vid').hidden=false;document.body.style.overflow='hidden';
 }
 function fecharVideo(){const v=document.getElementById('vid');v.hidden=true;document.getElementById('vfr').innerHTML='';document.body.style.overflow=''}
@@ -377,7 +383,7 @@ window.addEventListener('pv',fichaPinta);
 function ficha(p){
   if(!p)return;
   // 📇 14/12/2026 (gestor: "por que não estão aqui todos os dados do lead?"): a ficha completa (Resumo, Atividades, Caminho, Reunião, Pagamento) fica na página de Comentários
-  if(p.u&&!ficha.velha){location.href=(/\/funil-mes\/[^/]+\/?$/.test(location.pathname)?'../':'../funil-mes/')+'#lead='+encodeURIComponent(p.u);return}fichaG=p;const t=p.st||{},m=document.getElementById('ficha');
+  if(p.u&&!ficha.velha){location.href=(PAG_POST?'../':'../funil-mes/')+'#lead='+encodeURIComponent(p.u);return}fichaG=p;const t=p.st||{},m=document.getElementById('ficha');
   const lin=(k,v)=>v?`<div class="fl"><span>${k}</span><b>${esc(v)}</b></div>`:'';
   const [ac,at]=acao(p);
   m.innerHTML=`<div class="fcx" role="dialog" aria-label="Ficha do lead"><div class="fcab"><div style="display:flex;gap:12px;align-items:center">${(D.fotos||{})[p.u]?`<img class="cd-ft" style="width:72px;height:72px" src="https://lh3.googleusercontent.com/d/${encodeURIComponent(D.fotos[p.u])}=w160" alt="Foto do Instagram" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><h3>${esc(p.nome||'@'+p.u)}</h3><a href="https://instagram.com/${encodeURIComponent(p.u)}" target="_blank" rel="noopener">@${esc(p.u)} ↗</a></div></div><button type="button" id="fx" aria-label="Fechar">✕</button></div>
@@ -386,7 +392,7 @@ function ficha(p){
   ${p.pf?`<h4>Perfil no Instagram</h4>${lin('Nota do perfil',PFN[p.pf.n]+(p.pf.s!=null?' · '+p.pf.s+' pontos':''))}${lin('Tipo',p.pf.n==='P'?'':p.pf.tipo)}${lin('Nome no perfil',p.pf.nome)}${lin('Seguidores',p.pf.seg!=null?fmt(p.pf.seg):'')}${lin('Posts no total',p.pf.pub!=null?fmt(p.pf.pub):'')}${lin('Posts em 30 dias',p.pf.p30!=null?String(p.pf.p30):'')}${lin('Último post',p.pf.ult)}${lin('Link na bio',p.pf.site)}${lin('Bio',p.pf.bio)}${p.pf.w.map(x=>`<div class="fl"><span>porque</span><b>${esc(x)}</b></div>`).join('')}`:'<h4>Perfil no Instagram</h4><p class="fvz">Perfil ainda não lido. Ele entra quando a função perfisDoPost rodar no robô.</p>'}
   ${p.pt?`<h4>Potencial pelo histórico</h4>${lin('Nota',p.pt.c+' · cerca de '+String(p.pt.e).replace('.',',')+'% de chance de virar MQL')}${p.pt.w.map(x=>`<div class="fl"><span>porque</span><b>${esc(x)}</b></div>`).join('')}<p class="fvz">Calculado com o que aconteceu com quem comentou nos posts de setembro e outubro.</p>`:''}
   <h4>Outros posts que comentou</h4>${p.opn?p.op.map(o=>`<a class="pp" href="${linkPost(o)}">${esc(o[1])}</a>`).join('')+(p.opn>p.op.length?`<p class="fvz">e mais ${p.opn-p.op.length}.</p>`:''):'<p class="fvz">Só comentou neste post (desde setembro).</p>'}
-  <h4>Instagram</h4>${lin('Comentou',p.c)+lin('Comentário',p.x?'“'+p.x+'”':(p.pal?'':'comentou outra coisa (o texto não fica salvo)'))||'<p class="fvz">Sem comentário salvo (lead possível do Reel).</p>'}
+  <h4>Instagram</h4>${lin('Comentou',p.c)+lin('Comentário',p.x?'“'+p.x+'”':(p.pal?'':'comentou outra coisa (o texto não fica salvo)'))||'<p class="fvz">Sem comentário salvo (lead possível d'+TNo+').</p>'}
   ${p.vd?`<h4>Reunião</h4>${lin('Situação',reuSit(p)[0])}${lin('Data',p.vd.d)}${lin('Closer',p.vd.c)}${lin('Status na planilha',p.vd.s)}${p.vd.vl?lin('Valor da compra',brl(p.vd.vl)):''}${p.vd.p?lin('Produto',p.vd.p):''}${(p.vd.g||[]).length?p.vd.g.map(g=>`<div class="fl"><span>Gravação</span><b><a href="${esc(g[1])}" target="_blank" rel="noopener" style="color:var(--g)">🎬 Assistir (${esc(g[0])}${g[2]?' · '+esc(g[2]):''}) ↗</a></b></div>`).join(''):lin('Gravação','não encontrada na agenda do closer')}`:''}
   <h4>Atendimento</h4>${p.st?lin('Dono',t.d)+lin('IA falou',t.ia||'não')+lin('Respondeu à IA',t.ri?'sim':'não')+lin('Etapa da IA',t.ie?t.ie+' de 4':'')+lin('Por que a IA parou',t.im)+lin('Time falou',t.h?t.h+(t.hp?' · '+t.hp:''):'não')+lin('Respondeu ao time',t.rh?'sim':'não')+lin('Reunião',t.re?'marcada':'não'):'<p class="fvz">Aguardando o robô (statusLeadsParaPlanilha) para mostrar IA, time, dono e reunião.</p>'}</div>`;
   m.hidden=false;fichaPinta();

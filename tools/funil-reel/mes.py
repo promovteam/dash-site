@@ -147,10 +147,21 @@ def montar(F, mes, senha, n=3, so_ss=False):
     # Resultado do mês): o topo da aba Social selling usa estas, e não só quem comentou num post do mês escolhido. {mes: [vendas, faturado]}
     try:
         ssv, mcv = {}, {}   # 12/12/2026 (auditoria): também os Comentários (ORIGEM ManyChat = 'org'): vendas do canal = ORIGEM + data da reunião
+        # 🔧 16/12/2026 (teste dos painéis): as linhas da aba Vendas com ORIGEM Social selling / ManyChat, uma por reunião, para o funil do Social selling
+        #   (Marcaram, Compareceram e Compraram pela mesma origem do topo) e as listas desses anéis mostrarem as pessoas.
+        #   [mês, tel8 ('' sem telefone bom), nome, bits (1 marcou · 2 compareceu · 4 comprou), valor, dd/mm, closer, status, produto, whatsapp, data ISO]
+        ssr, mcr = [], []
         for v in C.RG.preparar(F)['V']:
-            if v['ko'] in ('ss', 'org') and v['sn'] == 'vendido' and v.get('t'):
-                o = (ssv if v['ko'] == 'ss' else mcv).setdefault(datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m'), [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
-        out['ssv'] = ssv; out['mcv'] = mcv
+            if v['ko'] not in ('ss', 'org') or not v.get('t'): continue
+            mk = datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m')
+            if v['sn'] == 'vendido':
+                o = (ssv if v['ko'] == 'ss' else mcv).setdefault(mk, [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
+            x, tel = v['v'], re.sub(r'\D', '', str(v['v'].get('Telefone') or ''))
+            (ssr if v['ko'] == 'ss' else mcr).append([mk, v['t8'] if B.tel_ok(v['t8']) else '', (x.get('Nome ') or x.get('Nome') or '').strip()[:60],
+                1 | (2 if v['sn'] in RG.COMP else 0) | (4 if v['sn'] == 'vendido' else 0), round(v['vl'] or 0) if v['sn'] == 'vendido' else 0,
+                (x.get('Data') or '').strip()[:5], (x.get('Closer') or '').strip()[:40], (x.get('Status') or '').strip()[:40], (x.get('Produtos') or '').strip()[:60] if v['sn'] == 'vendido' else '',
+                B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d')])
+        out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')

@@ -162,7 +162,8 @@ const PV=(()=>{
     jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(voa===v)voa=0;if(v!==vez)return;const ass=d.success?JSON.stringify([d.lista,d.resp,d.desq,d.pedidos,d.lc,d.metas,d.ativ,Math.floor(Date.now()/600000)]):'',igual=ok&&!!ass&&ass===carregar.ult;
       if(d.success){carregar.ult=ass;aplica(d);window.__pvCache=0;if(!igual)ckPoe(a,d);setTimeout(atEnvia,300)}else if(!ok)erro=d.error||'erro';if(!igual)avisa();
       // 🔁 16/12/2026 (gestor mandou o aviso "não respondeu (sem conexão)"): sem resposta, tenta de novo sozinho até 3 vezes (3 s, 6 s) antes de avisar
-      if(d.success)carregar.fal=0;if(pend&&!ok&&(carregar.fal=(carregar.fal||0)+1)<3){setTimeout(()=>{voa=0;carregar()},3000*carregar.fal);return}
+      // 🔧 16/12/2026 (teste dos painéis): a 1ª carga que falha tenta de novo em 3 s e em 8 s mesmo sem clique pendente (antes só com pend); depois fica o relógio de 20 s
+      if(d.success)carregar.fal=0;if(!ok&&(carregar.fal=(carregar.fal||0)+1)<3){setTimeout(()=>{if(!ok&&!voa)carregar()},carregar.fal===1?3000:8000);if(pend)return}
       if(pend){carregar.fal=0;const [pb,po,pf,pt]=pend;pend=null;pb.disabled=false;if(pt)pb.textContent=pt;if(ok)(pf||(()=>cliqueO(pb,po)))();else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
   function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
@@ -392,22 +393,10 @@ const PV=(()=>{
   // 🎯 metas (o Admin grava; todos veem)
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;grava({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
   // 💬 02/12/2026: todo botão do Lead Center (…/contacts/<id>) abre direto a CONVERSA do lead (o robô acha o atendimento)
-  const CONV={};
   // 04/12/2026: o endereço de atendimento que o robô devolvia (pvConversa) caía em "Página não encontrada" no Lead Center.
   // Agora o botão abre o contato pelo mesmo endereço que o dash usa (…/ir/contacts/ID), que leva à conversa dele.
-  function abrirConversa(href,c,ev){ev.preventDefault();window.open(href,'_blank','noopener');return true;
-    // (o caminho antigo, pelo robô, fica abaixo sem uso)
-    const a=acesso();if(!a||!c)return false;
-    if(CONV[c]){window.open(CONV[c],'_blank','noopener');return true}
-    // 03/12/2026: no iPhone a aba do painel "dorme" quando a nova aba abre, e a resposta do robô nunca chegava (ficava em "Abrindo a conversa…").
-    // Agora quem pergunta ao robô é a própria aba nova; se ele não responder em 8 s, abre o contato no Lead Center mesmo assim.
-    const w=window.open('','_blank');if(!w){location.href=href;return true}
-    const J=x=>JSON.stringify(x).replace(/</g,'\\u003c');
-    const src=URL+'?callback=pvAbre&payload='+encodeURIComponent(JSON.stringify({action:'pvConversa',n:a.n,s:a.s,c}));
-    try{w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abrindo a conversa…</title><body style="background:#0b0f14;color:#cfe;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center;padding:0 16px">💬 Abrindo a conversa no Lead Center…<script>var ir=function(u){try{location.replace(u)}catch(e){location.href=u}},alvo='+J(href)+',feito=0;'+
-      'function pvAbre(d){if(feito)return;feito=1;ir(d&&d.success&&d.url?d.url:alvo)}setTimeout(function(){if(!feito){feito=1;ir(alvo)}},8000);<\/script><script src="'+src.replace(/"/g,'&quot;')+'" onerror="pvAbre(null)"><\/script>');w.document.close()}
-    catch(e){try{w.location.replace(href)}catch(e2){location.href=href}}
-    return true}
+  // 🔧 16/12/2026 (teste dos painéis): saiu o caminho antigo pelo robô (pvConversa) que ficava depois do return e nunca rodava
+  function abrirConversa(href,c,ev){ev.preventDefault();window.open(href,'_blank','noopener');return true}
   document.addEventListener('click',ev=>{if(ev.defaultPrevented||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;const l=ev.target.closest&&ev.target.closest('a[href*="/contacts/"]');if(!l)return;
     const h=l.getAttribute('href')||'',m=h.match(/^https:\/\/[^/]*(legado\.club|clint\.digital)[^?#]*\/contacts\/([A-Za-z0-9_-]+)/);if(!m)return;abrirConversa(h,m[2],ev)},true);
   // 09/12/2026 (pedido: "os dados devem estar iguais em todos os lugares"): a ficha mostra o dono do Lead Center ao vivo, igual ao card
@@ -478,6 +467,7 @@ const PV=(()=>{
   // menuVarios = escolhe a pessoa e a anotação uma vez só e mostra "Enviando 3 de 5…" e o resumo no fim
   // ✉️ 16/12/2026 (gestor aprovou a prévia: "quando eu enviar apareça na tela uma animação de carta e fique a notificação no canto da tela"):
   // a carta aparece no meio e voa até o canto (uma vez, ~1 s, só transform/opacity; com "reduzir movimento" não aparece) e o aviso fica no canto até tocar no × ou no botão
+  // 🔧 16/12/2026 (teste dos painéis): o ✕ do aviso no canto (.avc-x) tinha 20×20 px; agora a área de toque é 44×44 (o desenho continua pequeno, margem negativa)
   function cartaCss(){if(document.getElementById('carta-css'))return;const st=document.createElement('style');st.id='carta-css';st.textContent=`
 .cartav{position:fixed;left:50%;top:45%;width:96px;height:64px;margin:-32px 0 0 -48px;z-index:9998;pointer-events:none;opacity:0;animation:cartaVoa 1.1s cubic-bezier(.5,0,.3,1) forwards}
 .cartav svg{width:100%;height:100%;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
@@ -486,7 +476,7 @@ const PV=(()=>{
 .avc{display:flex;gap:10px;align-items:flex-start;background:#1d2723;color:#e8efe9;border:1px solid #3FBF7F;border-radius:14px;padding:12px 12px 12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:avcEntra .25s ease-out both;font:14px/1.35 Inter,system-ui,sans-serif}
 .avc>i{font-style:normal;font-size:24px;line-height:1}.avc b{display:block}.avc small{color:#9aa8a0}
 .avc .avc-b{margin-top:8px;padding:6px 12px;font:700 13px Inter,system-ui,sans-serif;border-radius:999px;border:0;background:#3FBF7F;color:#03140c;cursor:pointer}
-.avc .avc-x{margin-left:auto;background:none;border:0;color:#9aa8a0;font-size:20px;padding:0 4px;cursor:pointer;line-height:1}
+.avc .avc-x{margin:-10px -8px -10px auto;min-width:44px;min-height:44px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:10px;color:#9aa8a0;font-size:20px;padding:0;cursor:pointer;line-height:1;touch-action:manipulation}.avc .avc-x:focus-visible{outline:2px solid #3FBF7F;outline-offset:-4px}
 @keyframes avcEntra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.cartav{display:none}.avc{animation:none}}`;document.head.appendChild(st)}
   function carta(){try{cartaCss();const c=document.createElement('div');c.className='cartav';c.setAttribute('aria-hidden','true');
