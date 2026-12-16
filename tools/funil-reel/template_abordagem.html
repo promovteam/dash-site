@@ -1565,7 +1565,7 @@ window.addEventListener('pv',()=>{try{notiAssumidos()}catch(e){}});
 // 📨 10/12/2026 (pedido: "enviar o lead ... aqui por dentro com notificação"): quem recebe um lead transferido vê o aviso (e no computador, se liberado)
 function notiChecaEnviados(){const eu=PV.eu();if(!eu||eu==='Admin')return;const ag=Date.now(),ini=NOTI.env0||(NOTI.env0=ag);
   PV.lista().filter(a=>a.q===eu&&/^transferido por/i.test(a.o||'')).forEach(a=>{const t=new Date(a.em).getTime()||0;if(!t||ag-t>864e5)return;   /* 10/12/2026: os enviados nas últimas 24 h também viram aviso (uma vez) */const id='env'+(a.t||a.k||a.c)+'|'+a.em;if(notiVisto(id))return;
-    const de=(String(a.o).match(/transferido por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4));
+    const de=(String(a.o).match(/(?:transferido|enviado) por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4));
     try{dcToque()}catch(e){}notiMostra({id,pisca:1,abre:()=>agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm}),cor:'#8FB0E0',tit:'📨 Lead enviado para você',nome:esc(nm),u:de?'enviado por '+esc(de.trim()):'',g:[],a:'<button type="button" class="lc" data-nte="1">📝 Abrir a ficha</button>',ptit:'📨 Lead enviado para você: '+nm,pbody:de?'Enviado por '+de.trim():'Novo lead para você'});
     const el=notiCaixa().querySelector('[data-nte]');if(el){el.removeAttribute('data-nte');el.onclick=()=>{try{notiVer()}catch(e){}agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm})}}})}
 // 🔗 10/12/2026 (pedido: "tem que ir com o link do lead dentro do dash"): funil-abordagem/#lead=t:12345678 (final do telefone) ou #lead=u:arroba abre a ficha do lead
@@ -1710,9 +1710,9 @@ setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hid
 // "Chegaram e ninguém chamou" (só leitura, pvMensagens, 4 por vez, cada contato no máximo 1 vez a cada 10 min); quem já recebeu mensagem do time sai da lista
 const NVCF={};function nvConfere(){try{if(document.hidden||document.getElementById('nv-sec').hidden||!PV.msgs||!PV.respMarca)return;
   // 16/12/2026: quem ainda não tem o contato do Lead Center no mapa é procurado pelo telefone (o robô acha e devolve o contato)
-  const L=novosDe(SN.f).slice(0,25).map(p=>({p,c:PV.cid(p),k:PV.cid(p)||'t'+PV.t8(p)})).filter(x=>x.k.length>1&&!(NVCF[x.k]>Date.now()-6e5)).slice(0,4);let mud=0,n=L.length;if(!n)return;
+  const L=novosDe(SN.f).slice(0,25).map(p=>({p,c:PV.cid(p),k:PV.cid(p)||'t'+PV.t8(p)})).filter(x=>x.k.length>1&&!(NVCF[x.k]>Date.now()-18e5)).slice(0,2);let mud=0,n=L.length;if(!n)return;
   L.forEach(x=>{NVCF[x.k]=Date.now();PV.msgs(x.c,(ms,c2)=>{const c=x.c||c2;if(c&&!x.c)mud=1;if(ms&&c&&PV.respMarca(c,ms))mud=1;if(--n===0&&mud){Object.keys(NVC).forEach(k=>delete NVC[k]);try{novos()}catch(e){}}},x.p)})}catch(e){}}
-setTimeout(nvConfere,4000);setInterval(nvConfere,20000);
+setTimeout(nvConfere,8000);setInterval(nvConfere,60000);   // 16/12/2026: 2 por minuto (antes 4 a cada 20 s sobrecarregava o robô com várias telas abertas)
 // 📣 12/12/2026 (pedido do gestor: "coloque os anúncios nos dashs"): "De qual anúncio vieram os leads", logo abaixo de "Chegaram e ninguém chamou",
 // para a SDR ver de relance o anúncio de onde vieram os leads de hoje (Hoje / 7 dias / 30 dias). Leads de anúncio pago da Pré-venda (P) e os que
 // chegaram agora (VIVO, da base do site), contados pelo nome do anúncio (ads_ui.js, ADU.lista): os que mais venderam primeiro, depois os com mais leads.
@@ -2342,11 +2342,16 @@ setInterval(()=>{if(!document.hidden&&!window.__pvPausa)try{cfrDesenha()}catch(e
 const ENV={k:'envVisto'};
 const envVis=()=>{try{return JSON.parse(localStorage.getItem(ENV.k)||'{}')}catch(e){return {}}};
 function envDesenha(){const sec=document.getElementById('env-sec');if(!sec)return;const eu=PV.eu();if(TV.on||!eu||eu==='Admin'){sec.hidden=true;return}
-  const ag=Date.now(),V=envVis(),L=PV.lista().filter(a=>a.q===eu&&/^transferido por/i.test(a.o||'')&&ag-(new Date(a.em).getTime()||0)<=7*864e5).sort((a,b)=>String(b.em).localeCompare(String(a.em)));
+  const ag=Date.now(),V=envVis(),L=PV.lista().filter(a=>a.q===eu&&/^(transferido|enviado) por/i.test(a.o||'')&&ag-(new Date(a.em).getTime()||0)<=7*864e5).sort((a,b)=>String(b.em).localeCompare(String(a.em)));
   ENV.L=L;if(!L.length){sec.hidden=true;return}sec.hidden=false;const idE=a=>(a.t||a.k||a.c)+'|'+a.em,nn=L.filter(a=>!V[idE(a)]).length;
-  const h=`<div class="envg${nn?' novo':''}"><h2>📨 ${L.length===1?'1 lead enviado':L.length+' leads enviados'} para você pelo gestor${nn?` · ${nn} novo${nn===1?'':'s'}`:''}</h2><p>Toque no lead para abrir a ficha e começar. Fica aqui por 7 dias.</p><div class="envl">${L.map((a,i)=>{const de=(String(a.o).match(/transferido por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4)),v=V[idE(a)];
+  const h=`<div class="envg${nn?' novo':''}"><h2>📨 ${L.length===1?'1 lead enviado':L.length+' leads enviados'} para você pelo gestor${nn?` · ${nn} novo${nn===1?'':'s'}`:''}</h2><p>Toque no lead para abrir a ficha e começar. Fica aqui por 7 dias.</p><div class="envl">${L.map((a,i)=>{const de=(String(a.o).match(/(?:transferido|enviado) por ([^(]+)/i)||[])[1]||'',nm=a.nm||(a.k&&String(a.k).startsWith('@')?a.k:'')||('tel. final '+String(a.t||'').slice(-4)),v=V[idE(a)];
     return `<button type="button" class="envi" data-envi="${i}"><b>${esc(nm)}</b><small>${de?'enviado por '+esc(de.trim())+' · ':''}${esc(PV.quando(a))}</small>${v?'<span class="vt">✓ aberto</span>':'<span class="nv">NOVO</span>'}</button>`}).join('')}</div></div>`;
-  if(sec.__h!==h){sec.innerHTML=h;sec.__h=h}}
+  if(sec.__h!==h){sec.innerHTML=h;sec.__h=h}
+  // ✉️ 16/12/2026 (gestor aprovou a prévia): lead novo enviado para a pessoa = carta voando + aviso no canto (fica até ela fechar ou tocar em "Ver os leads"); cada envio avisa uma vez neste aparelho
+  try{let A={},prim=true;try{const g=localStorage.getItem('envAvisado');prim=!g;A=JSON.parse(g||'{}')}catch(e){}const nv=L.filter(a=>!V[idE(a)]&&!A[idE(a)]);if(nv.length){nv.forEach(a=>A[idE(a)]=Date.now());
+    Object.keys(A).forEach(k=>{if(ag-A[k]>8*864e5)delete A[k]});try{localStorage.setItem('envAvisado',JSON.stringify(A))}catch(e){}
+    if(!prim||nv.some(a=>ag-(new Date(a.em).getTime()||0)<36e5)){const de=((String(nv[0].o).match(/(?:transferido|enviado) por ([^(]+)/i)||[])[1]||'o gestor').trim();
+      PV.carta();setTimeout(()=>PV.avisoCanto('📬',(nv.length===1?'1 lead novo':nv.length+' leads novos')+' para você','enviados por '+de+' · '+PV.quando(nv[0]),'Ver os leads',()=>{try{sec.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}),900)}}}catch(e){}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-envi]');if(!b||!ENV.L)return;const a=ENV.L[+b.dataset.envi];if(!a)return;const V=envVis();V[(a.t||a.k||a.c)+'|'+a.em]=Date.now();try{localStorage.setItem(ENV.k,JSON.stringify(V))}catch(e){}envDesenha();agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm})});
 function render(){
   base();_rm=null;
