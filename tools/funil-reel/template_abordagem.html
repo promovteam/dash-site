@@ -1716,16 +1716,20 @@ const HC={};const hcKey=p=>PV.t8(p)||p.u||p.n||'',hcSt=p=>{const h=HC[hcKey(p)];
 // 🔧 16/12/2026 (teste dos painéis): antes só olhava os 40 primeiros: do 41º em diante ficava "⏳ Conferindo" para sempre. Agora percorre a lista inteira,
 // 25 por pedido, primeiro quem nunca foi conferido (depois quem foi conferido há mais tempo); se ainda sobra alguém, pede de novo em 5 s.
 // Se o pvContatos falha, os leads não ficam presos: viram "não conferido" (sem selo, fora do ⏳ Conferindo) e o painel tenta de novo em 2 min.
-function nvConfere(){try{if(nvConfere.voa&&Date.now()-nvConfere.voa<70000)return;if(document.hidden||document.getElementById('nv-sec').hidden||!PV.contatos)return;const ag=Date.now();
-  const vence=p=>{const h=HC[hcKey(p)];return !h?0:h.v[0]==='f'?h.em+12e4:h.em+(h.v[0]==='h'?216e5:6e5)};
-  const F=novosDe(SN.f).filter(p=>hcKey(p)&&vence(p)<=ag).sort((a,b)=>vence(a)-vence(b)),L=F.slice(0,25);if(!L.length)return;nvConfere.voa=ag;
+// 🚨 16/12/2026 (o robô bateu o limite diário do Google "urlfetch"): a conferência no Lead Center gastava milhares de chamadas por tela aberta.
+// Agora: só leads que chegaram nas últimas 48 h, no máximo 10 por vez, a cada 5 min, só na tela visível (não nas cópias escondidas do Time) e sem emendar lotes
+function nvConfere(){try{if(nvConfere.voa&&Date.now()-nvConfere.voa<70000)return;if(document.hidden||document.getElementById('nv-sec').hidden||!PV.contatos)return;
+  try{if(window.frameElement&&!window.frameElement.offsetParent)return}catch(e){}
+  const ag=Date.now();
+  const vence=p=>{const h=HC[hcKey(p)];return !h?0:h.v[0]==='f'?h.em+9e5:h.em+(h.v[0]==='h'?216e5:18e5)};
+  const F=novosDe(SN.f).filter(p=>hcKey(p)&&(p.fts||0)*1000>ag-1728e5&&vence(p)<=ag).sort((a,b)=>vence(a)-vence(b)),L=F.slice(0,10);if(!L.length)return;nvConfere.voa=ag;
   PV.contatos(L.map(p=>[hcKey(p),PV.cid(p)||'',String((p.ct||{}).w||'').replace(/\D/g,'').slice(-13)]),R=>{nvConfere.voa=0;let mud=0;
     if(!R){L.forEach(p=>{const k=hcKey(p),o=HC[k];if(!o||o.v[0]==='f'){if(!o)mud=1;HC[k]={v:['f'],em:Date.now()}}else o.em=Date.now()-(o.v[0]==='h'?216e5:6e5)+12e4})}   // falhou: mantém o que já se sabia e tenta de novo em 2 min
     else{Object.keys(R).forEach(k=>{const o=HC[k];if(!o||o.v.join('|')!==R[k].join('|'))mud=1;HC[k]={v:R[k],em:Date.now()}});
       L.forEach(p=>{const k=hcKey(p);if(!R[k]){if(!HC[k])mud=1;HC[k]={v:['f'],em:Date.now()}}});   // o robô não devolveu este: não fica preso em "Conferindo"
-      if(F.length>L.length)setTimeout(nvConfere,5000)}
+      }
     if(mud){Object.keys(NVC).forEach(k=>delete NVC[k]);try{novos()}catch(e){}}})}catch(e){nvConfere.voa=0}}
-setTimeout(nvConfere,6000);setInterval(nvConfere,60000);
+setTimeout(nvConfere,6000);setInterval(nvConfere,300000);
 // 📣 12/12/2026 (pedido do gestor: "coloque os anúncios nos dashs"): "De qual anúncio vieram os leads", logo abaixo de "Chegaram e ninguém chamou",
 // para a SDR ver de relance o anúncio de onde vieram os leads de hoje (Hoje / 7 dias / 30 dias). Leads de anúncio pago da Pré-venda (P) e os que
 // chegaram agora (VIVO, da base do site), contados pelo nome do anúncio (ads_ui.js, ADU.lista): os que mais venderam primeiro, depois os com mais leads.
