@@ -93,6 +93,55 @@ def casador(U, extras):
     return casa
 
 
+# 📧 16/12/2026 (gestor: "analise a agenda olhando para o e-mail"): o convidado da reunião na agenda tem o e-mail do cliente; o nome no título
+# falha muito (apelido, só o 1º nome, título genérico). O e-mail do cliente vem das colunas de e-mail das abas Uso, Compras, Apelidos e Entrada
+# (qualquer coluna com "mail" no nome). Fica fora: e-mail da equipe (domínio da empresa), da agenda/sala do Google, genérico (contato@, noreply@…),
+# o que aparece em mais de um cliente e o que está em reuniões demais para ser de um cliente só (é da equipe).
+_RX_EM = re.compile(r'[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}')
+DOM_EQUIPE = ('ideiaspromov.com.br', 'resource.calendar.google.com', 'group.calendar.google.com', 'calendar.google.com')
+EM_GENERICO = re.compile(r'^(contato|contact|noreply|no-reply|naoresponda|nao-responda|suporte|support|financeiro|comercial|atendimento|adm|admin|administrativo|'
+                         r'vendas|marketing|sac|info|teste|test|calendar|agenda|equipe|time|rh)([._+\-]|\d|$)')
+
+
+def emails_de(v):
+    """os e-mails de um texto (minúsculo, sem espaço); fora os da equipe e os genéricos."""
+    out = []
+    for e in _RX_EM.findall(str(v or '').strip().lower()):
+        e = e.strip('.')
+        dom = e.split('@', 1)[1]
+        if any(dom == d or dom.endswith('.' + d) for d in DOM_EQUIPE) or EM_GENERICO.match(e.split('@', 1)[0]): continue
+        out.append(e)
+    return out
+
+
+def indice_emails(pares):
+    """pares (chave, texto com e-mail) → {e-mail: chave}; e-mail de mais de um cliente fica fora."""
+    V = {}
+    for k, v in pares:
+        if not k: continue
+        for e in emails_de(v): V.setdefault(e, set()).add(k)
+    return {e: next(iter(S)) for e, S in V.items() if len(S) == 1}
+
+
+def cols_email(r):
+    return [str(r.get(c) or '') for c in r if 'mail' in str(c).lower()]
+
+
+def casa_evento(convidados, nm, EMK, casa, demais=()):
+    """o cliente de uma reunião da agenda: (chave, 'email' | 'nome' | 'grupo' | None).
+    1º pelo e-mail dos convidados: um cliente só → ele; 2+ clientes (reunião em grupo) → só se o nome no título apontar um deles, senão fica sem;
+    nenhum → pelo nome no título (casador), como antes. demais: e-mails que estão em reuniões demais (equipe) e não contam."""
+    ks = set()
+    for e in (convidados or []):
+        for x in emails_de(e):
+            if x in demais: continue
+            if EMK.get(x): ks.add(EMK[x])
+    kn = casa(nm) if nm and len(nm) >= 5 else None
+    if len(ks) == 1: return next(iter(ks)), 'email'
+    if len(ks) > 1: return (kn, 'nome') if kn in ks else (None, 'grupo')
+    return (kn, 'nome') if kn else (None, None)
+
+
 CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Pediu cancelamento', 'Pediu pausa', 'Cancelou', 'Desistiu de cancelar')
 
 
@@ -128,37 +177,58 @@ def montar(senha, F=None):
     except Exception: CL = {}
     hj = datetime.now(B.BRT).strftime('%Y-%m-%d')
     # reuniões por cliente: agenda (inclui boas-vindas e as futuras) + Drive (gravação e anotações do Gemini), uma por tipo+dia
-    NOMES = []
+    NOMES = []; EMP = []   # EMP: (chave, e-mail) de todas as colunas de e-mail das mesmas abas (📧 16/12/2026)
     for r in U:
-        if r.get('Chave do cliente'): NOMES.append((r['Chave do cliente'], r.get('Nome') or ''))
+        if r.get('Chave do cliente'):
+            NOMES.append((r['Chave do cliente'], r.get('Nome') or '')); EMP += [(r['Chave do cliente'], v) for v in cols_email(r)]
     for gid, ck, cn in ((ABA['compras'], 'Chave do cliente', 'Nome'), (871701684, 'Chave do cliente', 'Nome (todas as formas que aparecem)'), (ABA['entrada'], 'Cliente cruzado (chave)', 'Nome:')):
         try:
             for r in tab(gid):
                 if r.get(ck):
                     for v in re.split(r'[;|/\n]', str(r.get(cn) or '')): NOMES.append((r[ck], v))
+                    EMP += [(r[ck], v) for v in cols_email(r)]
         except Exception as e: print('aviso: nomes do pós-venda (%s)' % e)
+    EMK = indice_emails(EMP)
+    print('Pós-venda: %d e-mails de clientes para casar a agenda' % len(EMK))
     import eventos as _EV0
     casa = casador(NOMES, _EV0._ler_enc('pos_nomes.enc', senha) or {})
     # 📅 16/12/2026 (gestor: "veja a agenda do Boas-vindas · lá existem várias agendas · pode ligar as agendas ao caminho"): as 19 agendas da equipe
     # (pos_agendas.enc, lidas por agentes: [agenda, início, título, gravação, Gemini, convidados]) dizem o TIPO certo de cada reunião pelo título;
-    # o cliente sai do nome no título (casador). Agendas de venda (closers) só corrigem o tipo para "Reunião de venda", não criam passo novo.
+    # o cliente sai do e-mail dos convidados e, sem ele, do nome no título (casador). Agendas de venda (closers) só corrigem o tipo para "Reunião de venda", não criam passo novo.
     AGK = {}
     try:
         TIPOS_AG = ((r'boas[ -]?vindas|boa vindas', 'Boas-vindas'), (r'on ?b?oa?rd', 'Onboarding'), (r'estrat', 'Estratégico'), (r'implementa', 'Implementação'),
                     (r'plant[aã]o|tira[- ]d[uú]vida|sess[aã]o de d[uú]vida', 'Plantão de dúvidas'), (r'individual|1[ :]?1|encontro', 'Encontro individual'))
         LIXO = re.compile(r'(?i)\b(boas?|vindas|onboarding|onbording|oboarding|encontro|individual|plant[aã]o|d[uú]vidas?|sess[aã]o|estrat[eé]gico|implementa[cç][aã]o|reuni[aã]o|'
                           r'spark|black|pro|ultra|semestral|anual|legado|digital|growth|club|mentoria|entrevista|diagn[oó]stico|recording|gravac[aã]o|assunto|com|de|da|do|e|\d+[ºª°]?)\b')
-        for ag, ini, tit, gv, gm, _cv in (_EV0._ler_enc('pos_agendas.enc', senha) or []):
+        EVS = _EV0._ler_enc('pos_agendas.enc', senha) or []
+        # 📧 16/12/2026 (gestor: "analise a agenda olhando para o e-mail"): o cliente sai 1º do e-mail dos convidados (EMK), depois do nome no título.
+        # E-mail de cliente que está em mais de 40 reuniões de títulos diferentes é da equipe (secretária, mentor com e-mail pessoal) e não conta.
+        QT = {}
+        for ev in EVS:
+            _c = ev[5] if len(ev) > 5 else None
+            for e in set(emails_de(_c if isinstance(_c, str) else ' '.join(map(str, _c or [])))):
+                if e in EMK: QT.setdefault(e, set()).add(str(ev[2] or '')[:60])
+        DEMAIS = {e for e, S in QT.items() if len(S) > 40}
+        NAG = {'email': 0, 'nome': 0, 'grupo': 0, 'difere': 0}
+        for ev in EVS:
+            ag, ini, tit, gv, gm = (list(ev) + [''] * 5)[:5]; _cv = ev[5] if len(ev) > 5 else None
+            if isinstance(_cv, str): _cv = re.split(r'[,;\s]+', _cv)
             tl = str(tit or ''); low = tl.lower()
             venda = 'vendas' in str(ag).lower() or re.search(r'diagn[oó]stico|entrevista', low)
             tp = 'Reunião de venda' if venda else next((t for rx, t in TIPOS_AG if re.search(rx, low)), None)
             if not tp: continue
             nm = re.sub(r'\s+', ' ', LIXO.sub(' ', re.sub(r'[|\-–:/]+', ' ', tl))).strip()
-            k = casa(nm) if len(nm) >= 5 else None
+            k, como = casa_evento(_cv, nm, EMK, casa, DEMAIS)
+            if como == 'grupo': NAG['grupo'] += 1
             if not k: continue
+            NAG[como] += 1
+            if como == 'email' and len(nm) >= 5 and casa(nm) not in (None, k): NAG['difere'] += 1
             me = '' if venda or re.search(r'(?i)boas vindas|juliane|aurea', str(ag)) else str(ag).split()[0].replace('COMPROMISSOS', 'Lilian')
             AGK.setdefault(k, []).append([tp, str(ini)[:16], gv or '', gm or '', me, bool(venda)])
         print('Pós-venda: agendas da equipe ligadas a %d clientes (%d reuniões)' % (len(AGK), sum(len(v) for v in AGK.values())))
+        print('agenda: %d reuniões casadas pelo e-mail, %d pelo nome (%d com convidados de 2+ clientes ficaram sem cliente; %d em que o e-mail e o nome do título '
+              'apontavam clientes diferentes, vale o e-mail; %d e-mails da equipe ignorados)' % (NAG['email'], NAG['nome'], NAG['grupo'], NAG['difere'], len(DEMAIS)))
     except Exception as e: print('aviso: agendas da equipe (%s)' % type(e).__name__)
     # ⚠️ 14/12/2026 (gestor: "conseguiu acesso aos cancelamentos?"): o formulário "Solicitação de Pausa" (respostas) é lido a cada atualização;
     # o cliente é achado pelo e-mail (aba Entrada) ou pelo nome; entra "Pediu cancelamento" ou "Pediu pausa" no dia da resposta (sem CPF, endereço ou motivo escrito)
