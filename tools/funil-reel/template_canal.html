@@ -159,7 +159,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .p.feito{opacity:.55}
 @media(max-width:600px){.filas{grid-template-columns:minmax(0,1fr)}}
 .fdet{width:100%}.fdet>summary{cursor:pointer;font:700 13px Inter,sans-serif;color:var(--g);margin-bottom:8px;list-style:none}.fdet>summary::-webkit-details-marker{display:none}.fdet>summary::before{content:"▾ "}.fdet:not([open])>summary::before{content:"▸ "}
-@media(min-width:701px){.fdet>summary{display:none}}
+.fdet>summary{display:none}/* 🔧 16/12/2026 (teste dos painéis): o "🔎 Filtros" (card_lead.js) já dobra os filtros; o <details> fica sempre aberto e sem o "Filtros" (no celular eram dois botões seguidos) */
 .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px;align-items:start}
 .lista>.vazio{grid-column:1/-1}
 .cd{background:var(--panel2);border:1px solid var(--border);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
@@ -175,7 +175,7 @@ input[type=search]{flex:1 1 220px;background:rgba(255,255,255,.03);border:1px so
 .ab.lc{background:rgba(143,176,224,.14);color:var(--blue);border-color:rgba(143,176,224,.35)}.ab.wa{background:rgba(236,239,234,.05);color:#DCE3E0;border-color:rgba(236,239,234,.16)}
 .nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}.nav a{font:700 13px Inter,sans-serif;color:var(--text2);text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:6px 12px}.nav a.on,.nav a:hover{color:#111513;background:var(--tx);border-color:var(--tx)}
 .cri{position:relative;height:200px;border-radius:12px;overflow:hidden;background:#000 linear-gradient(135deg,#0d1a14,#050807)}.cri img{width:100%;height:100%;object-fit:cover;display:block}.cri .tp{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.7);color:#fff;font:700 12px Inter,sans-serif;padding:3px 8px;border-radius:999px}
-.adv{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin:14px auto 0;max-width:760px;text-align:left;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:12px}.adv img{width:180px;height:180px;object-fit:cover;border-radius:12px}.adv p{margin:4px 0 8px;color:var(--text2);font-size:14px}
+.adv{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin:14px auto 0;max-width:760px;text-align:left;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:12px}.adv img{width:180px;height:180px;object-fit:cover;border-radius:12px}.adv p{margin:4px 0 8px;color:var(--text2);font-size:14px;overflow-wrap:anywhere}/* 🔧 16/12/2026 (teste dos painéis): nome de campanha sem espaço não estoura a largura no celular */
 /* card por anúncio: criativo com selo e play, mini funil em barras (cada etapa com a % da anterior), faturamento e conversão no rodapé */
 .grade2{gap:14px}
 .grade2 .gc{padding:0;gap:0;overflow:hidden;border-radius:18px;transition:border-color .2s,transform .2s,box-shadow .2s}
@@ -396,16 +396,21 @@ let GV=[];
 // 💬 12/12/2026 (gestor: "então crie uma separação"): desde 10/09/2026 o robô lê TODO comentário dos posts. Quem só comentou (sem pedir a análise e sem
 // formulário) fica separado em c.soc e FORA de "Todos os leads" (tod = formulário, reunião ou pedido da análise: a mesma regra de antes de setembro)
 const soC=g=>!!(g.so&&!g.pal);
+// 🔧 16/12/2026 (teste dos painéis): Marcada, Compareceu, Entrou, Com resultado e "ainda vão acontecer" contam PESSOAS (uma vez cada pk||u), como a lista
+//   que abre ao tocar no anel (antes somava as reuniões linha a linha: no "Tudo", quem teve reunião em 2 meses contava 2 vezes e o anel ficava maior que a lista).
+//   O faturado continua somado (é dinheiro).
 const conta=L=>{const c={tod:0,rr:0,fu:0,fat:0,soc:0};ET.forEach(k=>c[k]=0);const P=new Map(),SC=new Set();
-  L.forEach(g=>{if(soC(g)){SC.add(g.pk||g.u);return}for(let i=4;i<7;i++)c[ET[i]]+=g.e[i];c.rr+=g.rr||0;c.fu+=g.fu||0;c.fat+=g.fv||0;const k=g.pk||g.u;let o=P.get(k);if(!o)P.set(k,o=[0,0,0,0]);for(let i=0;i<4;i++)o[i]|=g.e[i]});
-  c.tod=P.size;c.soc=SC.size;P.forEach(o=>{for(let i=0;i<4;i++)c[ET[i]]+=o[i]});return c};
-const DESC_MCP={ini:'compra na aba Workshop (Lovable)',comp:'formulário do mesmo telefone ou @, até o fim',mql:'disse quanto investiria',marc:'reuniões na aba Vendas do dia da compra em diante',real:'o dia da reunião chegou e o resultado foi lançado',apar:'vendido, não vendido, entrada, bloqueio ou estorno',vend:'high ticket pago · status Vendido'};
+  L.forEach(g=>{if(soC(g)){SC.add(g.pk||g.u);return}c.fat+=g.fv||0;const k=g.pk||g.u;let o=P.get(k);if(!o)P.set(k,o=[0,0,0,0,0,0,0,0,0]);for(let i=0;i<7;i++)o[i]|=g.e[i]?1:0;o[7]|=(g.rr||0)>0?1:0;o[8]|=(g.fu||0)>0?1:0});
+  c.tod=P.size;c.soc=SC.size;P.forEach(o=>{for(let i=0;i<7;i++)c[ET[i]]+=o[i];c.rr+=o[7];c.fu+=o[8]});return c};
+// 🔧 16/12/2026 (teste dos painéis): no MCP, MQL só com o formulário completo (canal.montar_mcp); Marcada conta pessoas (conta())
+const DESC_MCP={ini:'compra na aba Workshop (Lovable)',comp:'formulário do mesmo telefone ou @, até o fim',mql:'completou o formulário e disse quanto investiria',marc:'pessoas com reunião na aba Vendas do dia da compra em diante',real:'o dia da reunião chegou e o resultado foi lançado',apar:'vendido, não vendido, entrada, bloqueio ou estorno',vend:'high ticket pago · status Vendido'};
 function funil(c){   // 10/12/2026: funil completo (funilRico em card_lead.js)
   c.real=c.rr;const cam=(TOD?['tod','ini','comp','mql','marc','real','apar','vend']:['ini','comp','mql','marc','real','apar','vend']).map(k=>({k,rot:NOME[k],n:c[k],co:CORES[k],prev:k==='apar'?c.rr:undefined,pcTxt:k==='apar'?'das reuniões que já aconteceram':undefined,desc:MCP?DESC_MCP[k]:undefined}));
   // 📣 12/12/2026 (pedido do gestor: "As impressões devem estar no funil, não separado"): com dados do Facebook no período (Anúncios e MCP), o funil começa
   // em Impressões → Cliques (sem lista, sem clique) e cada passo mostra "R$ X cada" (investido ÷ pessoas no passo); a lista "Custo de cada passo" saiu do bloco do Facebook.
   let z=null;try{z=fbZ()}catch(e){}
-  if(z){cam.forEach(x=>{if(z.g&&x.n)x.cst=z.g/x.n});
+  // 🔧 16/12/2026 (teste dos painéis): Marcada, Com resultado, Compareceu e Entrou dividem só o investido dos meses com reunião (fbV)
+  if(z){const zv=fbV(z,fbMeses()),RV=new Set(['marc','real','apar','vend']);cam.forEach(x=>{const g=zv&&RV.has(x.k)?zv.gV:z.g;if(g&&x.n)x.cst=g/x.n});
     cam.unshift({k:'imp',rot:'Impressões',n:z.i,mt:1,desc:'vezes que os anúncios apareceram',cst:z.g&&z.i?z.g/z.i:null},{k:'cli',rot:'Cliques',n:z.c,mt:1,desc:'todos os cliques nos anúncios',cst:z.g&&z.c?z.g/z.c:null});
     if(z.i&&z.c&&z.c<=z.i)cam[1].prev=z.i;}
   // 📸 12/12/2026 (aprovado pelo gestor): no Link na bio o funil começa no Instagram: Visualizações → Visitas ao perfil (→ Cliques no link da bio, quando
@@ -441,19 +446,22 @@ function igCam(z){const c=[{k:'igv',rot:'Visualizações',n:z.v,mt:1,desc:'dos '
 // com a MESMA conta do funil (conta()) no período escolhido. Tocar numa linha abre a lista daquela origem.
 const ORIG_N={pago:['📣','Anúncios (pago)'],bio:['🔗','Link na bio'],manychat:['💬','Comentários (ManyChat)'],ig:['📸','Pediram no Instagram (sem formulário)'],sem:['🌱','Orgânico sem marcação'],ws:['🎟️','Workshop on-line (WLD)'],pres:['🏛️','ILD presencial'],pp:['🎟️','Pré/pós workshop'],ss:['🤝','Social selling (pediram no Instagram)'],ind:['🤝','Indicação'],out:['•','Outras origens']};
 const origK=g=>g.so?'ss':((Gs[g.g]||{}).fn||'out');   // 12/12/2026: quem pediu a análise no Instagram (sem formulário) é o público do Social selling: uma linha só
+// 🔧 16/12/2026 (teste dos painéis): o número da coluna Leads abre a MESMA base que ele conta (o lead na origem do formulário; quem não tem
+//   formulário, na origem da reunião). Antes contava só essa base e o clique listava todos da origem. Porcentagem acima de 100% não aparece.
+let OCF=new Set();
 function origPinta(){const el=document.getElementById('origs');if(!el)return;if(!TOD){el.hidden=true;return}
   const by={};GV.forEach(g=>{const k=origK(g);(by[k]=by[k]||[]).push(g)});const tot=conta(GV);
   // 12/12/2026 (auditoria): a pessoa conta como LEAD só na origem do formulário; na origem da reunião (aba Vendas) conta a reunião/venda, não o lead de novo
-  const comForm=new Set(GV.filter(g=>g.e[IX.ini]||g.so).map(g=>g.pk||g.u));
+  const comForm=new Set(GV.filter(g=>g.e[IX.ini]||g.so).map(g=>g.pk||g.u));OCF=comForm;
   const L=Object.entries(by).map(([k,gs])=>{const c=conta(gs);c.tod=new Set(gs.filter(g=>g.e[IX.ini]||g.so||!comForm.has(g.pk||g.u)).map(g=>g.pk||g.u)).size;return [k,c]}).filter(([,c])=>c.tod||c.marc||c.vend).sort((a,b)=>b[1].tod-a[1].tod);if(!L.length){el.hidden=true;return}
-  const pc=(a,b)=>b?Math.round(a/b*100)+'%':'—',R$=v=>v>=1e4?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e5?0:1})+' mil':'R$ '+Math.round(v||0).toLocaleString('pt-BR');
+  const pc=(a,b)=>b&&a<=b?Math.round(a/b*100)+'%':'—',R$=v=>v>=1e4?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e5?0:1})+' mil':'R$ '+Math.round(v||0).toLocaleString('pt-BR');
   el.hidden=false;el.innerHTML=`<div class="og-h"><h3>🧭 De onde vieram</h3><p>${esc(nomeP())} · cada lead conta na origem do formulário (ou da reunião, para quem veio de outras origens) · toque num número para ver os leads</p></div>
   <div class="og-tw"><table class="og-t"><thead><tr><th scope="col">Origem</th><th scope="col">Leads</th><th scope="col">MQL</th><th scope="col">Reuniões</th><th scope="col">Compareceram</th><th scope="col">Vendas</th><th scope="col">Faturado</th></tr></thead><tbody>
   ${L.map(([k,c])=>{const n=ORIG_N[k]||['•',k];return `<tr data-origr="${esc(k)}"><th scope="row"><button type="button" class="og-n" data-orig="${esc(k)}" data-st="tod"><span class="og-i">${n[0]}</span>${esc(n[1])}<em aria-hidden="true">›</em></button><i style="--p:${tot.tod?Math.max(1.5,c.tod/tot.tod*100).toFixed(1):0}%"></i></th>
-    ${[['tod',c.tod,pc(c.tod,tot.tod)+' do total'],['mql',c.mql,pc(c.mql,c.tod)],['marc',c.marc,pc(c.marc,c.tod)+' dos leads'],['apar',c.apar,pc(c.apar,c.rr)+' das que aconteceram'],['vend',c.vend,pc(c.vend,c.apar)+' de quem compareceu']].map(([st,v,sub])=>`<td>${v?`<button type="button" class="og-b" data-orig="${esc(k)}" data-st="${st}" title="Ver ${fmt(v)} ${esc(n[1])}"><b${st==='vend'?' class="v"':''}>${fmt(v)}</b></button>`:`<b${st==='vend'?' class="v"':''}>0</b>`}<small>${sub}</small></td>`).join('')}<td>${c.fat?`<button type="button" class="og-b" data-orig="${esc(k)}" data-st="vend" title="Ver quem comprou (${esc(n[1])})"><b class="v">${R$(c.fat)}</b></button>`:'<b class="v">—</b>'}<small>${c.fat&&tot.fat?pc(c.fat,tot.fat)+' do total':''}</small></td></tr>`}).join('')}
+    ${[['lead',c.tod,pc(c.tod,tot.tod),' do total'],['mql',c.mql,pc(c.mql,c.tod),''],['marc',c.marc,pc(c.marc,c.tod),' dos leads'],['apar',c.apar,pc(c.apar,c.rr),' de quem já teve a reunião'],['vend',c.vend,pc(c.vend,c.apar),' de quem compareceu']].map(([st,v,p0,sf])=>[st,v,p0==='—'?'':p0+sf]).map(([st,v,sub])=>`<td>${v?`<button type="button" class="og-b" data-orig="${esc(k)}" data-st="${st}" title="Ver ${fmt(v)} ${esc(n[1])}"><b${st==='vend'?' class="v"':''}>${fmt(v)}</b></button>`:`<b${st==='vend'?' class="v"':''}>0</b>`}<small>${sub}</small></td>`).join('')}<td>${c.fat?`<button type="button" class="og-b" data-orig="${esc(k)}" data-st="vend" title="Ver quem comprou (${esc(n[1])})"><b class="v">${R$(c.fat)}</b></button>`:'<b class="v">—</b>'}<small>${c.fat&&tot.fat?pc(c.fat,tot.fat)+' do total':''}</small></td></tr>`}).join('')}
   <tr class="og-tot"><th scope="row">Total</th><td><b>${fmt(tot.tod)}</b></td><td><b>${fmt(tot.mql)}</b></td><td><b>${fmt(tot.marc)}</b></td><td><b>${fmt(tot.apar)}</b></td><td><b class="v">${fmt(tot.vend)}</b></td><td><b class="v">${tot.fat?R$(tot.fat):'—'}</b></td></tr></tbody></table></div>`}
 // 12/12/2026 (gestor: "tem que ser algo clicável"): cada número abre a lista daquela origem naquela etapa; o nome abre todos os leads da origem
-const OST={tod:['',g=>true],mql:[' · MQL',g=>g.e[IX.mql]],marc:[' · reunião marcada',g=>g.e[IX.marc]],apar:[' · compareceram',g=>g.e[IX.apar]],vend:[' · compraram',g=>g.e[IX.vend]]};
+const OST={tod:['',g=>true],lead:['',g=>!!(g.e[IX.ini]||g.so||!OCF.has(g.pk||g.u))],mql:[' · MQL',g=>g.e[IX.mql]],marc:[' · reunião marcada',g=>g.e[IX.marc]],apar:[' · compareceram',g=>g.e[IX.apar]],vend:[' · compraram',g=>g.e[IX.vend]]};
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-orig][data-st]');if(!b)return;const k=b.dataset.orig,st=b.dataset.st,n=(ORIG_N[k]||['',k])[1],o=OST[st]||OST.tod,id='o_'+k+'_'+st;
   FILA[id]={t:n+o[0],d:'origem '+n.toLowerCase()+(o[0]?','+o[0].replace(' ·',''):'')+' no período',f:g=>origK(g)===k&&!!o[1](g)};if(!FE[id])FE[id]=FE.tod;abrir(id)});
 window.evoRecalc=()=>{try{evoCanal()}catch(e){console.error('evolução',e)}};
@@ -479,7 +487,7 @@ function evoCanal(){const el=document.getElementById('evo');if(!el)return;
       const passos=ks.map(k=>({k,rot:NOME[k],v:cs.map(x=>x[k])}));
       if(TOD&&cs.some(x=>x.soc))passos.splice(1,0,{k:'soc',rot:'💬 Só comentaram (fora da conta)',aux:1,v:cs.map(x=>x.soc)});
       if(porDia)passos.forEach(P=>{if(['marc','real','apar','vend'].includes(P.k))P.aux=1});   // datas diferentes (marcada × reunião): sem "% seguiram" entre elas
-      passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Valor por reunião',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)});
+      passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Faturado por quem compareceu',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)});
       const U=GR==='d'?'dia':'semana';
       const mN=MR?(MS.find(m=>m[0]===MR)||['',MR])[1]:'';
       return {id:'canal',cols:C2,un:U,gr:GR,mopts:MS.slice().reverse(),msel:MR,tit:'Evolução de cada etapa por '+U+(mN?' · '+mN:''),passos,sub:(S.ad?(TOD?'Origem aberta: ':'Anúncio aberto: ')+esc(S.ad)+'. ':'')+(MR?(GR==='d'?'Cada dia de '+mN:'Cada semana de '+mN+' (segunda a domingo, cortada no mês)'):GR==='d'?'Os últimos 30 dias':'As últimas 12 semanas (segunda a domingo)')+'.',
@@ -489,9 +497,11 @@ function evoCanal(){const el=document.getElementById('evo');if(!el)return;
     const cs=C.map(c=>{const x=conta(G.filter(g=>Gs[g.g].mes===c.k&&(!S.ad||Gs[g.g].nome===S.ad)));x.real=x.rr;return x});
     const passos=ks.map(k=>({k,rot:NOME[k],v:cs.map(x=>x[k])}));
     if(TOD&&cs.some(x=>x.soc))passos.splice(1,0,{k:'soc',rot:'💬 Só comentaram (fora da conta)',aux:1,v:cs.map(x=>x.soc)});   // 12/12/2026: a separação, mês a mês
+    // 🔧 16/12/2026 (teste dos painéis): "Valor por reunião" virou "Faturado por quem compareceu" (faturado ÷ compareceu); no bloco do Facebook é outra
+    //   conta, "Vendido por reunião com resultado" (vendido ÷ reuniões com resultado): nomes diferentes para contas diferentes
     // 💵 12/12/2026 (gestor: "no último coloque o valor e o valor por reunião"): depois de Entrou, o faturado do mês e o valor por reunião
     // (faturado ÷ reuniões em que o lead compareceu, a mesma conta do dash), como linhas de apoio (sem "seguiram")
-    passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Valor por reunião',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)},
+    passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Faturado por quem compareceu',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)},
       {k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:C.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){if(evoDU(new Date(y,m-1,d)))du++}return du?(cs[j].fat||0)/du:null})});   // faturado ÷ dias úteis (seg a sex; mês atual até hoje)
     if(FBV&&(M.canal==='ads'||MCP)){const fb=C.map(c=>{if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&x.mes===c.k).map(x=>x.mt));return t?{i:t[1],c:t[2]}:null}const z=MTA.soma(FBV,[c.k],FBV.f);return z.com&&(z.i||z.c)?z:null});
       if(fb.some(Boolean))passos.unshift({k:'imp',rot:'Impressões',mt:1,v:fb.map(z=>z?z.i:null)},{k:'cli',rot:'Cliques',mt:1,v:fb.map(z=>z?z.c:null)})}
@@ -544,18 +554,24 @@ const FE={ini:['ainda','chamei','form','perfil','nota','zap'],comp:['ainda','cha
   quente:['chamei','form','perfil','nota','zap'],sdr:['chamei','form','perfil','nota','zap'],nap:['chamei','reu','perfil','nota'],
   tod:['ainda','chamei','form','perfil','nota','zap'],s_ig:['chamei','ig','seg'],s_inc:['ainda','chamei','nota','zap'],s_comp:['ainda','chamei','perfil','nota','zap'],s_mql:['ainda','chamei','perfil','nota','zap'],
   s_nap:['chamei','reu','perfil','nota'],s_ncp:['chamei','reu','perfil','nota']};
+// 🔧 16/12/2026 (teste dos painéis): a lista "Com resultado" (anel) ganha os filtros, como Compareceu; as filas Quentes e Fila do SDR já tiram quem tem
+//   dono (como o número do chip), então o filtro "Abordagem" sai delas (só sobraria "Ainda não abordado")
+FE.real=['ainda','reu','perfil','nota'];FE.quente=FE.quente.filter(f=>f!=='chamei');FE.sdr=FE.sdr.filter(f=>f!=='chamei');
+// as filas que só mostram quem ainda não tem dono: o chip e a lista usam esta mesma regra
+const SEM_DONO=new Set(['quente','sdr']);
+const pvPronto=()=>typeof PV!=='undefined'&&(PV.ok&&PV.ok()||PV.erro&&PV.erro());
 function topo(c){const fat=c.fat;
   const k=(b,s,e)=>`<${e?'button type="button" data-e="'+e+'"':'div'} class="kpi"><b>${b}</b><span>${s}</span></${e?'button':'div'}>`;
   // 🛒 14/12/2026 (gestor: "MCP e SCP é o mesmo, está contando?"): as compras do SCP como no dash (Eduzz + Guru, M.scp). As pessoas do painel são só
   // as que a Central do Workshop registrou com telefone (a Eduzz e a Guru não trazem o contato), por isso o número das compras é maior.
   let scpK='';if(MCP&&M.scp){const ks=(S.ms.length?S.ms:Object.keys(M.scp)).filter(m=>M.scp[m]);const t=ks.reduce((a,m)=>{const x=M.scp[m];a[0]+=x[0];a[1]+=x[1];a[2]+=x[2];a[3]+=x[3];return a},[0,0,0,0]);
     if(t[0]||t[1])scpK=k(fmt(t[0]),'compras do SCP/MCP (Eduzz '+fmt(t[2])+' + Guru '+fmt(t[3])+')')+k(brl(t[1]),'receita do SCP/MCP')}
-  document.getElementById('kpis').innerHTML=scpK+(TOD?k(fmt(c.tod),'pessoas no total','tod'):'')+k(fmt(c.ini),TOD?'preencheram o formulário':MCP&&scpK?'compradores com contato no painel':NOME.ini.toLowerCase(),'ini')+k(fmt(c.comp),'completaram','comp')+k(fmt(c.mql),'MQL ('+c.ht+' HT)','mql')+k(fmt(c.marc),MCP?'reuniões depois da compra':'agendaram'+(c.marc?' · '+fmt(c.rr)+' já aconteceram':''),'marc')+k(fmt(c.vend),'compraram','vend')+k(brl(fat),'faturamento');
+  document.getElementById('kpis').innerHTML=scpK+(TOD?k(fmt(c.tod),'pessoas no total','tod'):'')+k(fmt(c.ini),TOD?'preencheram o formulário':MCP&&scpK?'compradores com contato no painel':NOME.ini.toLowerCase(),'ini')+k(fmt(c.comp),'completaram','comp')+k(fmt(c.mql),'MQL ('+fmt(c.ht)+' HT)','mql')+k(fmt(c.marc),MCP?'reuniões depois da compra':'agendaram'+(c.marc?' · '+fmt(c.rr)+' já aconteceram':''),'marc')+k(fmt(c.vend),'compraram','vend')+k(brl(fat),'faturamento');
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   const pr=(t,b,x)=>`<div class="card"><h3 style="font-size:24px">${t}<small>${b}</small></h3><p>${x}</p></div>`;
   let dest='';if(TOD){const np=GV.filter(g=>g.so&&g.pal).length,nc=GV.filter(soC).length;dest=pr('Instagram','Sem formulário',`${fmt(np)} pessoas pediram a análise no Instagram e nunca mandaram o formulário (contam em Todos os leads).${nc?' Outras '+fmt(nc)+' só comentaram nos posts sem pedir: ficam separadas, fora da conta.':' Quem só comentou sem pedir a análise não é lead: fica no Social selling.'}`)}else if(!BIO){const ag=agrupa();const top=[...ag].sort((a,b)=>b.c.mql-a.c.mql)[0];if(top)dest=pr('Destaque','Anúncio que mais trouxe MQL',`${esc(top.nome)}: ${top.c.mql} MQL de ${top.c.ini} leads${top.c.vend?' · '+top.c.vend+' venda(s)':''}.`)}
-  document.getElementById('cards').innerHTML=(MCP?pr('MCP','Compras e qualificação',`${fmt(c.ini)} pessoas compraram o MCP; ${fmt(GV.filter(g=>g.nf).length)} têm formulário (${fmt(c.comp)} completo), ${fmt(c.mql)} são MQL e ${c.ht} têm perfil HT.`):pr('Formulário','Leads e qualificação',`${fmt(c.ini)} leads, ${fmt(c.comp)} completaram (${pct(c.comp,c.ini)}) e ${fmt(c.mql)} são MQL (${pct(c.mql,c.ini)} dos leads; MQL conta quem disse a verba mesmo sem terminar), ${c.ht} com perfil HT.`))
-    +pr('Reunião','Agenda e venda',`${fmt(c.marc)} reuniões agendadas no período (${fmt(c.rr)} já aconteceram${c.fu?', '+fmt(c.fu)+' ainda vão acontecer':''}${c.marc-c.rr-c.fu>0?', '+fmt(c.marc-c.rr-c.fu)+' remarcadas ou sem resultado':''}). ${fmt(c.apar)} compareceram (${pct(c.apar,c.rr)} das que aconteceram) e ${fmt(c.vend)} compraram${fat?', '+brl(fat):''}.`)+dest;
+  document.getElementById('cards').innerHTML=(MCP?pr('MCP','Compras e qualificação',`${fmt(c.ini)} pessoas compraram o MCP; ${fmt(GV.filter(g=>g.nf).length)} têm formulário (${fmt(c.comp)} completo), ${fmt(c.mql)} são MQL e ${fmt(c.ht)} têm perfil HT.`):pr('Formulário','Leads e qualificação',`${fmt(c.ini)} leads, ${fmt(c.comp)} completaram (${pct(c.comp,c.ini)}) e ${fmt(c.mql)} são MQL (${pct(c.mql,c.ini)} dos leads; MQL conta quem disse a verba mesmo sem terminar), ${fmt(c.ht)} com perfil HT.`))
+    +pr('Reunião','Agenda e venda',`${fmt(c.marc)} pessoas com reunião agendada no período (${fmt(c.rr)} já tiveram a reunião${c.fu?', '+fmt(c.fu)+' ainda vão ter':''}${c.marc-c.rr-c.fu>0?', '+fmt(c.marc-c.rr-c.fu)+' remarcadas ou sem resultado':''}). ${fmt(c.apar)} compareceram (${pct(c.apar,c.rr)} de quem já teve a reunião) e ${fmt(c.vend)} compraram${fat?', '+brl(fat):''}.`)+dest;
 }
 function agrupa(){const m={};GV.forEach(g=>{const gr=Gs[g.g],k=BIO?gr.mes:gr.nome;const o=m[k]||(m[k]={nome:BIO?(MS.find(x=>x[0]===gr.mes)||['',gr.mes||'sem data da compra'])[1]:gr.nome,sub:gr.sub,mes:gr.mes,L:[],ids:new Set()});o.L.push(g);o.ids.add(g.g)});
   return Object.values(m).map(o=>{const c=conta(o.L);o.c=c;o.n=c.tod;o.fat=c.fat;delete o.L;return o})}
@@ -568,34 +584,40 @@ function grade(){
   // ⚡ 10/12/2026: 24 cartões por vez (eram 120 de uma vez, ~0,7 s; com o player de cada criativo)
   const gk=JSON.stringify([S.ms,S.ord,grade.n||24]);if(grade.k!==undefined&&JSON.parse(grade.k).slice(0,2).join('|')!==[S.ms,S.ord].join('|'))grade.n=24;grade.k=JSON.stringify([S.ms,S.ord,grade.n||24]);const N=grade.n||(grade.n=24);
   let L=agrupa();L.sort(TOD?((a,b)=>b.n-a.n):BIO?((a,b)=>a.mes<b.mes?1:-1):((a,b)=>S.ord==='fat'?b.fat-a.fat:b.c[S.ord]-a.c[S.ord]));
-  const TOT=Math.min(L.length,120);
-  document.getElementById('grade').innerHTML=L.slice(0,Math.min(N,120)).map((o,i)=>{const cr=BIO||TOD?null:criDe(o.nome),l0=TOD?o.n:o.c.ini;
+  // 🔧 16/12/2026 (teste dos painéis): sem o teto de 120 (escondia o resto e o texto "Mostrando 120 de N" não batia com os 24 na tela): "Mostrar mais" vai até o fim
+  const TOT=L.length;
+  document.getElementById('grade').innerHTML=L.slice(0,N).map((o,i)=>{const cr=BIO||TOD?null:criDe(o.nome),l0=TOD?o.n:o.c.ini;
     const st=[[l0,TOD?'pessoas':MCP?'compraram':'leads','#4dd4e6'],[o.c.mql,'MQL','#E08F5C'],[o.c.marc,'agendou','#E0C068'],[o.c.apar,'apareceu','#b98aff'],[o.c.vend,'compras','#3FBF7F']];
     const fun=st.map(([v,t,co],j)=>`<div class="gf"><span>${t}</span><i><s style="width:${v?Math.max(2,Math.round(v/(l0||1)*100)):0}%;background:${co}"></s></i><b>${fmt(v)}</b><em${j&&v>st[j-1][0]?' title="Inclui reuniões de quem mandou o formulário em outro mês (a reunião conta no mês em que acontece)"':''}>${j&&st[j-1][0]?(v>st[j-1][0]?'*':Math.round(v/st[j-1][0]*100)+'%'):j&&v?'*':''}</em></div>`).join('');
     const cv=l0?(o.c.vend/l0*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
     const emb=cr&&cr.pg&&(cr.vd||cr.ps);   // criativo tocando dentro do card (player do Facebook), igual aos posts
     return `<div role="button" tabindex="0" class="gc${BIO||TOD?'':' tem-cri'}${emb?' emb':''}" data-ad="${esc(o.nome)}">${BIO||TOD?'':`<div class="cri">${cr&&(emb||cr.f)?`<span class="cri-ph" aria-hidden="true"><i>${esc(iniAd(o.nome))}</i><small>${cr.v?'🎬 Vídeo':'🖼️ Imagem'} · ${esc(o.nome)}</small></span>`:''}${emb?`<iframe data-src="${esc(fbSrc(cr))}" title="Criativo do anúncio" loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`:cr&&cr.f?`<img src="${esc(cr.f)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'<span class="sem">Sem criativo</span>'}<span class="tp">${cr&&cr.v?'Vídeo':cr?'Imagem':'—'}</span><span class="rk">#${i+1}</span>${cr&&cr.v&&!emb?'<span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>':''}</div>`}<div class="gb"><h4>${esc(BIO?o.nome.charAt(0).toUpperCase()+o.nome.slice(1):o.nome)}</h4>${o.sub?`<small title="${esc(o.sub)}">${esc(o.sub)}</small>`:''}
-    <div class="gfun" aria-label="Funil">${fun}</div>${fbCard(o)}<div class="gft"><div><b>${o.fat?brl(o.fat):'—'}</b><span>faturado</span></div><div><b style="color:var(--text)">${cv}</b><span>${TOD?'pessoa':MCP?'MCP':'lead'} → compra</span></div><span class="gver">Ver funil →</span></div></div></div>`}).join('')+(L.length>120?`<p class="nota">Mostrando 120 de ${L.length}.</p>`:'');
-  if(TOT>N)document.getElementById('grade').insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-gmais="1" style="grid-column:1/-1;justify-self:center;padding:10px 18px">Mostrar mais ${Math.min(24,TOT-N)} (faltam ${fmt(TOT-N)})</button>`);
+    <div class="gfun" aria-label="Funil">${fun}</div>${fbCard(o)}<div class="gft"><div><b>${o.fat?brl(o.fat):'—'}</b><span>faturado</span></div><div><b style="color:var(--text)">${cv}</b><span>${TOD?'pessoa':MCP?'MCP':'lead'} → compra</span></div><span class="gver">Ver funil →</span></div></div></div>`}).join('');
+  if(TOT>N)document.getElementById('grade').insertAdjacentHTML('beforeend',`<p class="nota" style="grid-column:1/-1">Mostrando ${fmt(N)} de ${fmt(TOT)}.</p><div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="chip" data-gmais="1" style="padding:10px 18px">Mostrar mais ${Math.min(24,TOT-N)}</button><button type="button" class="chip" data-gmais="all" style="padding:10px 18px">Ver todos (${fmt(TOT)})</button></div>`);
   try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const f=e.target;if(!f.src)f.src=f.dataset.src;io.unobserve(f)}}),{rootMargin:'300px'});document.querySelectorAll('#grade .cri iframe[data-src]').forEach(f=>io.observe(f))}catch(e){}
 }
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-gmais]')){grade.n=(grade.n||24)+24;grade()}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gmais]');if(b){grade.n=b.dataset.gmais==='all'?1e6:(grade.n||24)+24;grade()}});
 function fgsPinta(){const k=S.et,base=S._base||[];
   document.getElementById('fgs').innerHTML=(FE[k]||[]).map(f=>{const [lab,ops]=FD[f];return `<div class="grp"><span>${lab}</span><button type="button" class="chip${!S.f[f]?' on':''}" data-fk="${f}" data-fv="">Todos</button>`+ops.map(([v,t,fn])=>`<button type="button" class="chip${S.f[f]===v?' on':''}" data-fk="${f}" data-fv="${v}">${t} <small>${nP(base.filter(fn))}</small></button>`).join('')+'</div>'}).join('')}
 function lista(){
   const k=S.et,i=IX[k],fl=FILA[k]||EXTRA[k];if(i==null&&!fl)return;
   let base=GV.filter(g=>fl?fl.f(g):g.e[i]);
+  if(SEM_DONO.has(k))base=base.filter(g=>!PV.de(g));   // 🔧 16/12/2026 (teste dos painéis): a mesma regra do número do chip (fora quem já tem dono)
   if(S.grupo)base=base.filter(g=>(BIO?Gs[g.g].mes:Gs[g.g].nome)===S.grupo.k);
   S._base=base;fgsPinta();
-  const b=S.busca.trim().toLowerCase();
-  let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n+' '+g.ad+' '+g.cmp).toLowerCase().includes(b)});
+  // 🔧 16/12/2026 (teste dos painéis): a busca aceita "@usuario" (o @ sai) e o telefone (só os dígitos, 4 ou mais, no WhatsApp ou no final do telefone)
+  const b=S.busca.trim().toLowerCase().replace(/^@+/,''),bd=S.busca.replace(/\D/g,''),bTel=bd.length>=4&&bd.length>=S.busca.replace(/[\s()+.-]/g,'').length;
+  let L=base.filter(g=>{for(const f of FE[k]||[]){const v=S.f[f];if(!v)continue;const op=FD[f][1].find(o=>o[0]===v);if(op&&!op[2](g))return false}return !b||(g.u+' '+g.n+' '+g.ad+' '+g.cmp).toLowerCase().includes(b)||(bTel&&(String((g.ct||{}).w||'')+' '+String(g.pk||'')+' '+String(g.t8||'')).replace(/[^\d ]/g,'').includes(bd.length>8?bd.slice(-8):bd))});
   {const U=new Map();L.forEach(g=>{const q=g.pk||g.u,a=U.get(q);if(!a||((g.e[4]-a.e[4])||((g.fts||0)-(a.fts||0)))>0)U.set(q,g)});L=[...U.values()]}   // uma vez cada pessoa (vários meses; no Todos, também formulário + outra origem no mesmo mês). 09/12/2026: a linha com reunião primeiro, depois a mais nova
   if(k==='quente')L.forEach(g=>{if(!g._q)g._q=quente(g)});
   const ord={A:0,B:1,C:2,D:3},chM=new Map(),ch=g=>{let v=chM.get(g);if(v===undefined)chM.set(g,v=!!PV.de(g));return v};   // uma conta por lead (antes, milhões de vezes dentro da ordenação)
   L.sort(k==='quente'?((a,c)=>(ch(a)-ch(c))||(c._q.s-a._q.s)||((c.fts||0)-(a.fts||0))):((a,c)=>(ch(a)-ch(c))||(c.e[6]-a.e[6])||(c.e[4]-a.e[4])||(c.e[3]-a.e[3])||(c.e[2]-a.e[2])||(c.e[1]-a.e[1])||((ord[a.no]??9)-(ord[c.no]??9))||((c.fts||0)-(a.fts||0))));
-  if(k!=='quente'){const OR=new Map();L.forEach(g=>OR.set(g,[(cdEstado(g,PV.de(g))||{}).k==='esp'?1:0,cdRec(g)]));L.sort((a,c)=>(OR.get(c)[0]-OR.get(a)[0])||(OR.get(c)[1]-OR.get(a)[1]))}   // 14/12/2026: espera resposta, depois os mais recentes
+  // 🔧 16/12/2026 (teste dos painéis): nas filas (Fila do SDR, Agendou e não apareceu…) quem ainda não foi abordado continua primeiro; depois espera resposta e os mais recentes
+  if(k!=='quente'){const OR=new Map();L.forEach(g=>OR.set(g,[(cdEstado(g,PV.de(g))||{}).k==='esp'?1:0,cdRec(g)]));L.sort((a,c)=>(fl?ch(a)-ch(c):0)||(OR.get(c)[0]-OR.get(a)[0])||(OR.get(c)[1]-OR.get(a)[1]))}   // 14/12/2026: espera resposta, depois os mais recentes
   document.getElementById('m-kick').textContent=(nomeP()||'')+' · '+fmt(L.length)+(L.length===1?' pessoa':' pessoas')+(fl?' · '+fl.d:'')+(S.grupo?' · '+S.grupo.k:'');
-  document.getElementById('ltit').textContent=fl?fl.t:(S.grupo?S.grupo.k:NOME[k]);document.getElementById('ltit').style.color=fl?(k==='quente'?'#EF5B5B':'#8FB0E0'):CORES[k]||'';
+  document.getElementById('ltit').textContent=fl?fl.t:(S.grupo?S.grupo.k:NOME[k]);
+  // 🔧 16/12/2026 (teste dos painéis): no MCP o passo "Compraram" conta as compras da Eduzz + Guru (M.scp) e a lista só tem quem tem contato: o título diz a diferença
+  if(MCP&&k==='ini'&&!S.grupo&&M.scp){const nS=(S.ms.length?S.ms:Object.keys(M.scp)).reduce((a,m)=>a+((M.scp[m]||[0])[0]||0),0),nc=nP(base);if(nS>nc)document.getElementById('ltit').textContent=fmt(nc)+' com contato ('+fmt(nS-nc)+' sem contato)'}document.getElementById('ltit').style.color=fl?(k==='quente'?'#EF5B5B':'#8FB0E0'):CORES[k]||'';
   window._lista=L;const max=400;
   const dt=ts=>ts?new Date(ts*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'';
   // 🃏 12/12/2026 (pedido: "quero que fique igual"): o card é o da Pré-venda (cardHtml): nota só com a letra, "tel. final" embaixo do nome, cor e 📍 da origem,
@@ -647,6 +669,14 @@ function fechar(){document.getElementById('lst').hidden=true;document.body.style
 // Os dados (D.mt, g.mt) vêm do build (meta.py, por mês). Mês sem dados do Facebook: aviso discreto.
 const FBV=D.mt||null;
 function fbMeses(){return S.ms.length?S.ms.slice():MS.map(x=>x[0])}
+// 🔧 16/12/2026 (teste dos painéis): no "Tudo", os meses antigos (antes da 1ª reunião lançada na aba Vendas para este painel) não têm reunião nem venda,
+//   mas o gasto deles entrava no investido: o Retorno ficava baixo e o custo por venda/reunião alto. fbV(z, ms) = o investido só dos meses com reunião
+//   (gV), os meses fora e o aviso; null quando todos os meses do período já têm reunião (nada muda).
+const MV0=(()=>{let m='';for(const g of G){const k=(Gs[g.g]||{}).mes;if(k&&(g.e[4]||g.e[6])&&(!m||k<m))m=k}return m})();
+function fbV(z,ms){if(!MV0)return null;const fora=ms.filter(m=>m&&m<MV0);if(!fora.length)return null;const dentro=ms.filter(m=>m&&m>=MV0);
+  let gV=0;if(S.ad&&M.canal==='ads'){const t=MTA.somaG(Gs.filter(x=>x.nome===S.ad&&dentro.includes(x.mes)).map(x=>x.mt));gV=t?t[0]:0}else if(dentro.length)gV=MTA.soma(FBV,dentro,FBV.f).g;
+  const sub='só '+(dentro.length?MTA.meses(dentro):'meses com reunião');
+  return {gV,dentro,fora,sub,av:`<div class="fb-aviso">ℹ️ ${MTA.E(MTA.meses(fora))} ainda não ${fora.length===1?'tem':'têm'} reunião nem venda lançada na aba Vendas. O investido mostra todo o período, mas o Retorno e os custos por venda e por reunião usam só o investido ${dentro.length?'de '+MTA.E(MTA.meses(dentro))+' ('+MTA.RS(gV)+')':'dos meses com reunião (nenhum no período)'}.</div>`}}
 function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
   if(!FBV||M.canal==='bio'){el.innerHTML='';return}
   const ms=fbMeses(),per=MTA.meses(ms)||'todo o período';let z=MTA.soma(FBV,ms,FBV.f);
@@ -656,10 +686,11 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
     if(!t){el.innerHTML=MTA.quieto('este anúncio não aparece nos dados do Facebook em '+MTA.E(per)+' (o nome do anúncio não bate com o utm_content)');return}
     z.g=t[0];z.i=t[1];z.c=t[2];z.l=t[3];z.sem=[]}
   const av=MTA.avisoSem(z,ms);MTA.parcial(z,ms);const pa=!!z.parc,G0=pa?null:z.g;   // 12/12/2026 (auditoria, item 2): parcial = sem divisões
-  if(M.canal==='todos'){const ret=z.g?c.fat/z.g:0;
-    el.innerHTML=MTA.bloco({tit:'💸 Investimento em anúncios · '+MTA.E(per),sub:'todo o gasto na Meta no período (diagnóstico, SCP/MCP, distribuição, workshop e imersão) · como o “Tudo junto” dos Funis finais da Gestão de funis',avisos:av,
-      kv:MTA.kpi('Investido em anúncios',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'gasto na Meta','inv')+MTA.kpi('Vendido',MTA.RS(c.fat),'vendas fechadas no período','vd')+MTA.kpi('Retorno',G0&&c.fat?MTA.X(ret):'—',pa?MTA.semFb(z):'vendido ÷ investido',!pa&&ret>=1?'bom':'')
-        +MTA.kpi('Custo por venda',G0&&c.vend?MTA.RS(z.g/c.vend):'—',pa?MTA.semFb(z):'investido ÷ vendas','')+MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','vendido ÷ vendas','')
+  const zv=pa?null:fbV(z,ms),GV0=zv?zv.gV:G0;   // 🔧 16/12/2026 (teste dos painéis): investido dos meses com reunião (fbV)
+  if(M.canal==='todos'){const ret=GV0?c.fat/GV0:0;
+    el.innerHTML=MTA.bloco({tit:'💸 Investimento em anúncios · '+MTA.E(per),sub:'todo o gasto na Meta no período (diagnóstico, SCP/MCP, distribuição, workshop e imersão) · como o “Tudo junto” dos Funis finais da Gestão de funis',avisos:av+(zv?zv.av:''),
+      kv:MTA.kpi('Investido em anúncios',MTA.RS(z.g),pa?'só '+MTA.E(z.com_txt)+' · '+MTA.semFb(z):'gasto na Meta','inv')+MTA.kpi('Vendido',MTA.RS(c.fat),'vendas fechadas no período','vd')+MTA.kpi('Retorno',GV0&&c.fat&&c.vend?MTA.X(ret):'—',pa?MTA.semFb(z):'vendido ÷ investido'+(zv?' · '+zv.sub:''),!pa&&c.fat&&ret>=1?'bom':'')
+        +MTA.kpi('Custo por venda',GV0&&c.vend?MTA.RS(GV0/c.vend):'—',pa?MTA.semFb(z):'investido ÷ vendas'+(zv?' · '+zv.sub:''),'')+MTA.kpi('Ticket médio',c.vend?MTA.RS(c.fat/c.vend):'—','vendido ÷ vendas','')
         +MTA.kpi('Custo por lead',G0&&c.ini?MTA.RC(z.g/c.ini):'—',pa?MTA.semFb(z):'investido ÷ quem preencheu o formulário','')+MTA.kpi('Custo por MQL',G0&&c.mql?MTA.RC(z.g/c.mql):'—',pa?MTA.semFb(z):'investido ÷ MQL',''),
       extra:MTA.tipos(z),
       nota:'O custo por lead e por MQL divide TODO o gasto pelos leads de todos os canais (anúncio, bio, ManyChat): é uma referência do conjunto; o custo do anúncio pago está no painel 📣 Anúncios. Como venda de um mês pode vir de anúncio pago no mês anterior (principalmente nos eventos), o retorno de períodos curtos é só uma referência.'});return}
@@ -705,9 +736,9 @@ function fbPinta(c){const el=document.getElementById('fbm');if(!el)return;
       passos:(V&&vm[1]?'':fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Compraram o MCP','compra no período',nC],['marc','Tiveram reunião','reuniões da compra em diante, por qualquer funil',c.marc],['real','Com resultado','o dia chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar],['pag','Viraram cliente','mentoria vendida · status Vendido',c.vend]],G0)),
       nota:'Vendas e faturamento: Eduzz (até 07/12, planilha do funil) + Guru (desde 07/12, pelo robô, sem dados do comprador). Lucro usa a receita líquida da Guru (já sem as taxas); a Eduzz entra pelo preço. “Viraram clientes” = só quem a Central registrou com telefone.'});return}
   // 📣 Anúncios (chave Tráfego pago)
-  el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+MTA.E(S.ad?S.ad:per),sub:S.ad?'só este anúncio, nos meses escolhidos':'campanhas de diagnóstico (lead quente) · como a chave 📣 Tráfego pago da Gestão de funis',avisos:av,
-    kv:MTA.kpisVenda(z,{fat:c.fat,vend:c.vend,real:c.rr,subVd:'vendas fechadas no período'}),
-    km:MTA.kpisMeta(z,[['Custo por lead',c.ini,'investido ÷ leads com formulário'],['Custo por MQL',c.mql,'investido ÷ MQL'],['Custo por reunião',c.marc,'investido ÷ reuniões marcadas']],!!fbZ()),
+  el.innerHTML=MTA.bloco({tit:'💸 Investimento no Facebook · '+MTA.E(S.ad?S.ad:per),sub:S.ad?'só este anúncio, nos meses escolhidos':'campanhas de diagnóstico (lead quente) · como a chave 📣 Tráfego pago da Gestão de funis',avisos:av+(zv?zv.av:''),
+    kv:MTA.kpisVenda(z,Object.assign({fat:c.fat,vend:c.vend,real:c.rr,subVd:'vendas fechadas no período'},zv?{gV:zv.gV,subV:zv.sub}:{})),
+    km:MTA.kpisMeta(z,[['Custo por lead',c.ini,'investido ÷ leads com formulário'],['Custo por MQL',c.mql,'investido ÷ MQL'],['Custo por reunião',c.marc,'investido ÷ pessoas com reunião marcada'+(zv?' · '+zv.sub:''),zv?zv.gV:undefined]],!!fbZ()),
     passos:fbZ()?'':MTA.passos([['imp','Impressões','vezes que os anúncios apareceram',z.i],['cli','Cliques','todos os cliques nos anúncios',z.c],['ini','Iniciou o formulário','deixou nome e WhatsApp',c.ini],['comp','Formulário completo','respondeu a pesquisa até o fim',c.comp],['mql','MQL','marcou algum investimento',c.mql],['marc','Marcada','tem reunião na planilha',c.marc],['real','Com resultado','o dia da reunião chegou e o resultado foi lançado',c.rr],['apar','Compareceu','vendido, não vendido, entrada, bloqueio ou estorno',c.apar,c.rr?[c.apar/c.rr*100,'das reuniões que já aconteceram']:null],['pag','Entrou','pagou tudo · status Vendido',c.vend]],G0),
     nota:'Investido, impressões e cliques: campanhas de diagnóstico na Meta (sem SCP/MCP e sem distribuição), igual à chave Tráfego pago do dash; o gasto é do mês inteiro de cada mês escolhido. As visitas à página do diagnóstico, que o dash mostra entre cliques e formulário, não chegam aos painéis.'});
 }
@@ -721,13 +752,17 @@ function adAbre(n){let nm=Gs.some(x=>x.nome===n)?n:'';if(!nm){const kn=adK(n),g=
   try{document.getElementById('ficha').hidden=true;if(!document.getElementById('lst').hidden)fechar()}catch(e){}render();scrollTo({top:0,behavior:'smooth'});return true}
 function adusPinta(){const el=document.getElementById('adus');if(!el)return;
   const ms=S.ms.length?S.ms.slice():null,per=nomeP()||'todo o período';
-  ADU.ctx(M.canal==='ads'?{aoAbrir:adAbre}:{L:GV.filter(g=>g.ad).map(adNorm),ms,per,abre:fichaDe});
+  // 🔧 16/12/2026 (teste dos painéis): o contexto da página leva também os leads orgânicos com o post de onde vieram (pc): o "🌱 Post" do card abria a janela
+  //   do post com "Leads do post 0" (ADU.post procura pc nesta lista e ela só tinha os leads de anúncio). fichaNoCard: tocar no texto do "🌱 Post" dentro do
+  //   card abre a ficha (a capa e o "ver →" continuam abrindo a janela do post)
+  const Lc=[];if(M.canal!=='ads')GV.forEach(g=>{if(g.so)return;const cr=(Gs[g.g]||{}).fn==='pago'?null:ADU.criDe(g);if(cr&&cr.c)Lc.push(Object.assign(adNorm(g),{pc:cr.c}));else if(g.ad)Lc.push(adNorm(g))});
+  ADU.ctx(M.canal==='ads'?{aoAbrir:adAbre,fichaNoCard:1}:{L:Lc,ms,per,abre:fichaDe,fichaNoCard:1});
   if(M.canal==='ads'||M.canal==='bio'||S.ad){el.hidden=true;el.innerHTML='';return}   // (BIO também é verdadeiro no MCP)
   if(MCP){const T=D.ax||{},meta=[];Object.keys(T).forEach(n=>{if(T[n][5]!=='mcp')return;const g=ADU.gasto(n,ms);if(g&&(g[0]>=1||g[1]))meta.push([n,g[0],g[1],g[2],g[3]])});
     el.hidden=false;ADU.lista(el,{meta,L:GV.filter(g=>g.ad).map(adNorm),ms,per,tit:'📣 Anúncios do MCP',sub:'Campanhas MCP/SCP na Meta · '+esc(per)+'. A compra não traz o anúncio: os números são os da Meta; “no painel” = compradores com este anúncio no formulário.',vazio:'Nenhum anúncio do MCP com gasto no período'+(FBV&&FBV.t&&Object.keys(FBV.t).length?'.':' (sem dados do Facebook).'),abre:fichaDe});return}
   // 🎬 12/12/2026 (pedido do gestor: "de qual criativo … pago ou orgânico"): no Todos os leads (Time › Funis) a lista é de criativos: anúncios pagos
   // e os posts do Instagram de onde os leads orgânicos vieram (D.pst, ADU.criDe), com o selo 💰 Pago / 🌱 Orgânico e o filtro Todos / Pago / Orgânico.
-  const L=[];GV.forEach(g=>{if(g.so)return;const fn=(Gs[g.g]||{}).fn;if(fn==='pago'){if(g.ad)L.push(adNorm(g));return}const cr=ADU.criDe(g);if(cr&&cr.c)L.push(Object.assign(adNorm(g),{ad:'',pc:cr.c}))});
+  const L=Lc.filter(x=>x.pc||(Gs[x.ref.g]||{}).fn==='pago').map(x=>x.pc?Object.assign({},x,{ad:''}):x);   // 🔧 16/12/2026: a mesma separação de antes, a partir de Lc
   el.hidden=false;ADU.lista(el,{L,ms,per,cri:1,tit:'🎬 Criativos que mais venderam',sub:'Anúncios pagos e posts do Instagram · '+esc(per)+' · tocar abre o funil do criativo',link:'../funil-anuncios/',linkT:'Abrir o painel Anúncios →',abre:fichaDe,vazio:'Nenhum lead de anúncio ou de post no período.'})}
 function render(){
   const cr=S.ad?criDe(S.ad):null,gAd=S.ad?Gs.find(x=>x.nome===S.ad):null;
@@ -737,16 +772,20 @@ function render(){
   document.getElementById('h-sub').textContent='atualizado '+String(M.at||'');
   document.getElementById('fmes').innerHTML=[['',MCP||MS.length&&MS[0][0]<='2025-07'?'Tudo':MS.length&&MS[0][0].slice(5)==='01'?'Ano todo':'Últimos '+MS.length+' meses']].concat(MS).map(([k,t])=>`<button type="button" class="chip${(k?S.ms.includes(k):!S.ms.length)?' on':''}" data-m="${k}">${k?t.charAt(0).toUpperCase()+t.slice(1):t}</button>`).join('');
   GV=G.filter(vis);const c=conta(GV);funil(c);try{evoCanal()}catch(e){console.error('evolução',e)}topo(c);try{origPinta()}catch(e){console.error('origens',e)}try{fbPinta(c)}catch(e){document.getElementById('fbm').innerHTML=''}grade();try{adusPinta()}catch(e){console.error('anúncios',e)}
-  const nQ=nP(GV.filter(ehQuente).filter(g=>!PV.de(g))),nS=nP(GV.filter(FILA.sdr.f).filter(g=>!PV.de(g))),nN=nP(GV.filter(FILA.nap.f));
+  // 🔧 16/12/2026 (teste dos painéis): o número das filas Quentes e SDR é o mesmo da lista (fora quem tem dono); enquanto o registro de abordagens não chegou
+  //   aparece "…" (antes o número "pulava" quando ele chegava)
+  const pvOk=pvPronto(),nQ=nP(GV.filter(ehQuente).filter(g=>!PV.de(g))),nS=nP(GV.filter(FILA.sdr.f).filter(g=>!PV.de(g))),nN=nP(GV.filter(FILA.nap.f));
   if(TOD){const sg=[['tod','👥 Todos os leads','Formulário, reunião ou pediram a análise no Instagram.'],['s_ig','📸 Pediram no Instagram','Pediram a análise (palavra-chave) e nunca mandaram formulário.'],['s_inc','✏️ Leads incompletos','Começaram o formulário e pararam no meio.'],['s_comp','✅ Leads completos','Responderam o formulário inteiro.'],['s_mql','💰 Leads MQL','Disseram quanto investiriam, mesmo sem terminar o formulário.'],['s_nap','❌ Não apareceram','Agendaram e não compareceram (fora reuniões que ainda vão acontecer).'],['s_ncp','🛑 Não compraram','Agendaram e não compraram (fora reuniões que ainda vão acontecer).'],['quente','🔥 Quentes sem reunião','Muito nosso perfil e nunca tiveram reunião.']];
     // 🧱 12/12/2026 (gestor: "melhore a visualização"): dois grupos (Leads do período / Para agir), número grande em cima, nome e explicação curta embaixo
-    const fb=([k,t,d])=>{const i=t.indexOf(' '),n=nP(GV.filter(FILA[k].f)),tot=nP(GV.filter(FILA.tod.f));return `<button type="button" class="fila f2${k==='quente'?' hot':k==='s_ig'?' ss':k==='s_com'?' cm':k==='s_nap'||k==='s_ncp'?' rd':k==='s_mql'?' mq':k==='s_comp'?' ok':''}" data-fila="${k}"><i aria-hidden="true">${t.slice(0,i)}</i><b>${fmt(n)}</b><em>${t.slice(i+1)}${k!=='tod'&&tot&&!['s_nap','s_ncp','quente','s_com'].includes(k)?` <small>${Math.round(n/tot*100)}%</small>`:''}</em><span>${d}</span></button>`};
+    const fb=([k,t,d])=>{const i=t.indexOf(' '),sd=SEM_DONO.has(k),n=nP(GV.filter(FILA[k].f).filter(g=>!sd||!PV.de(g))),tot=nP(GV.filter(FILA.tod.f));return `<button type="button" class="fila f2${k==='quente'?' hot':k==='s_ig'?' ss':k==='s_com'?' cm':k==='s_nap'||k==='s_ncp'?' rd':k==='s_mql'?' mq':k==='s_comp'?' ok':''}" data-fila="${k}"><i aria-hidden="true">${t.slice(0,i)}</i><b>${sd&&!pvOk?'…':fmt(n)}</b><em>${t.slice(i+1)}${k!=='tod'&&tot&&!['s_nap','s_ncp','quente','s_com'].includes(k)?` <small>${Math.round(n/tot*100)}%</small>`:''}</em><span>${d}</span></button>`};
     document.getElementById('filas').innerHTML='<div class="fg fg-l"><h4 class="fg-t">Leads do período</h4><div class="fg-g">'+sg.slice(0,5).map(fb).join('')+'</div></div><div class="fg fg-a"><h4 class="fg-t">Para agir</h4><div class="fg-g">'+sg.slice(5).map(fb).join('')+'</div></div>'}
-  else document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${fmt(nQ)}</b><span>Completaram, têm verba e são nosso perfil (nota A/B, HT, renda), mas nunca tiveram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${fmt(nS)}</b><span>Ainda não marcaram reunião (fora quem não tem verba).</span></button><button type="button" class="fila ss" data-fila="nap"><b>🔁 Agendou e não apareceu · ${fmt(nN)}</b><span>Marcaram e não compareceram: remarcar.</span></button>`;
-  document.getElementById('nota').textContent=lvNota()+(MCP?'Só quem comprou o MCP (aba Workshop (Lovable): Programa MCP e quem é do WLD/ILD com "MCP comprado em"), no mês da compra. Os dados do lead vêm do formulário do mesmo telefone ou @ (ou da aba Workshop e da Central). Reuniões e vendas: aba Vendas pelo telefone, de qualquer origem, do dia da compra em diante (as reuniões ao vivo não valem aqui: mudam na atualização de hora em hora). A participação no Workshop/ILD fica dentro da ficha. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.':BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+(MCP?'':' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste ficam fora. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.');
+  else document.getElementById('filas').innerHTML=`<button type="button" class="fila hot" data-fila="quente"><b>🔥 Quentes sem reunião · ${pvOk?fmt(nQ):'…'}</b><span>Completaram, têm verba e são nosso perfil (nota A/B, HT, renda), mas nunca tiveram reunião.</span></button><button type="button" class="fila" data-fila="sdr"><b>📞 Fila do SDR · ${pvOk?fmt(nS):'…'}</b><span>Ainda não marcaram reunião (fora quem não tem verba).</span></button><button type="button" class="fila ss" data-fila="nap"><b>🔁 Agendou e não apareceu · ${fmt(nN)}</b><span>Marcaram e não compareceram: remarcar.</span></button>`;
+  // 🔧 16/12/2026 (teste dos painéis): regras.TIRAR_TESTES=False (lead de teste conta, como no dash): o rodapé dizia o contrário
+  document.getElementById('nota').textContent=lvNota()+(MCP?'Só quem comprou o MCP (aba Workshop (Lovable): Programa MCP e quem é do WLD/ILD com "MCP comprado em"), no mês da compra. Os dados do lead vêm do formulário do mesmo telefone ou @ (ou da aba Workshop e da Central). Reuniões e vendas: aba Vendas pelo telefone, de qualquer origem, do dia da compra em diante (as reuniões ao vivo não valem aqui: mudam na atualização de hora em hora). A participação no Workshop/ILD fica dentro da ficha. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.':BIO?'Leads que chegaram pelo link da bio do Instagram.':TOD?'Todos os formulários do período (anúncio, bio, ManyChat e outros) e quem só comentou nos posts sem mandar formulário (comentários lidos a partir de 10/09).':'Leads que chegaram por anúncio pago (tráfego, VSL e páginas de diagnóstico), pelo nome do anúncio e da campanha.')+(MCP?'':' Mesma conta da Gestão de funis do dash: lead é quem mandou formulário no mês (quem mandou em dois meses conta nos dois), cada pessoa fica num funil só, e MQL é quem disse quanto investiria, mesmo sem terminar o formulário. Reuniões e vendas contam pela data da reunião e pela origem escrita na aba Vendas (venda de evento fica no painel de eventos); entram também as de quem mandou o formulário antes. Leads de teste entram, para bater com o dash. “Assumir” vale para todo o time: o lead fica de quem marcou e muda no Lead Center.');
 }
 document.addEventListener('click',ev=>{
-  const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
+  // 🔧 16/12/2026 (teste dos painéis): o texto do "🌱 Post" no card abre a ficha (ads_ui.js deixa passar)
+  const cd=ev.target.closest('.cd[data-i]');if(cd&&!ev.target.closest('a,button:not(.cd-pst)')){const g=(window._lista||[])[+cd.dataset.i];if(g)fichaDe(g);return}
   if(ev.target.id==='fx'||ev.target.id==='ficha'){document.getElementById('ficha').hidden=true;return}
   const ga=ev.target.closest('[data-ad]');if(ga){if(BIO){const m=(MS.find(x=>x[1]===ga.dataset.ad)||[])[0];if(m){S.ms=[m];render();scrollTo({top:0,behavior:'smooth'})}}else{S.ad=ga.dataset.ad;render();scrollTo({top:0,behavior:'smooth'})}return}
   if(ev.target.closest('#ad-voltar')){S.ad='';render();return}
@@ -762,7 +801,7 @@ document.addEventListener('click',ev=>{
   if(b.id==='b-copia'){const txt=(window._lista||[]).filter(g=>g.u).map(g=>'@'+g.u).join('\n');try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar os @',1500)},()=>{b.textContent='Não deu para copiar'})}catch(e){b.textContent='Não deu para copiar'}}
 });
 document.addEventListener('keydown',e=>{const fi=document.getElementById('ficha');if(e.key==='Escape'&&fi&&!fi.hidden){fi.hidden=true;return}if(e.key==='Enter'&&e.target.matches&&e.target.matches('.cd[data-i]')){const g=(window._lista||[])[+e.target.dataset.i];if(g)fichaDe(g);return}if(e.key==='Escape'&&!document.getElementById('lst').hidden)fechar()});
-try{if(matchMedia('(max-width:700px)').matches)document.getElementById('fdet').open=false}catch(e){}
+// 🔧 16/12/2026 (teste dos painéis): o <details> dos filtros não fecha mais no celular (o "🔎 Filtros" do card_lead.js é o único botão)
 document.getElementById('busca').addEventListener('input',e=>{clearTimeout(S._bt);S._bt=setTimeout(()=>{S.busca=e.target.value;lista()},160)});   // espera parar de digitar (cada letra refazia a lista inteira)
 window.addEventListener('pv',()=>{try{if(document.getElementById('lst').hidden)render();else if(S.f.chamei)lista();else fgsPinta()}catch(e){}});   // 09/12/2026 (auditoria): com a lista aberta, as contagens dos chips "Abordagem" (e a lista, se o filtro de abordagem está ligado) acompanham o robô
 // ⏱️ 09/12/2026 (pedido: "reuniões e vendas ao vivo nos Funis e leads, como no Time"): a cada 1 min (setInterval 60000) lê a aba Vendas da planilha (a mesma do build)

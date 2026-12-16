@@ -184,7 +184,8 @@ def mentores_nome_completo(C):
     from collections import Counter
     vistos = Counter()
     for c in C:
-        for nm in [c.get('mt')] + [x[8] for x in c.get('pos') or [] if len(x) > 8]: 
+        # 🔧 16/12/2026 (teste dos painéis): os nomes completos também vêm de "outros mentores" (mo) e do mentor do Club (lc.me)
+        for nm in [c.get('mt'), (c.get('lc') or {}).get('me')] + _mo_partes(c.get('mo')) + [x[8] for x in c.get('pos') or [] if len(x) > 8]:
             if nm and len(B.norm(nm).split()) >= 2: vistos[str(nm).strip()] += 1
     graf = {}
     for nm, q in vistos.most_common(): graf.setdefault(B.norm(nm), nm)
@@ -211,7 +212,22 @@ def mentores_nome_completo(C):
             v = can(c['mt']); n0 += v != c['mt']
             if v: c['mt'] = v
             else: c.pop('mt', None)
+        # 🔧 16/12/2026 (teste dos painéis): "outros mentores" (mo) passa pelo mesmo mapa: PV vira Patrícia Vieira, GC (Áurea, Amanda, Juliane) sai,
+        # nome repetido some; 1º nome que é de mais de um mentor (Beatriz…) fica como está
+        if c.get('mo'):
+            vs = []
+            for nm in _mo_partes(c['mo']):
+                v = can(nm)
+                if v and B.norm(v) not in {B.norm(y) for y in vs}: vs.append(v)
+            v = ', '.join(vs); n0 += v != c['mo']
+            if v: c['mo'] = v
+            else: c.pop('mo', None)
     return n0
+
+
+def _mo_partes(t):
+    """🔧 16/12/2026 (teste dos painéis): separa a coluna "Outros mentores que atenderam" (vírgula, ponto e vírgula, barra, " e ") em nomes."""
+    return [x.strip() for x in re.split(r'\s*[,;/|\n]\s*|\s+e\s+', str(t or '')) if x and x.strip()]
 
 
 def drive_id(u):

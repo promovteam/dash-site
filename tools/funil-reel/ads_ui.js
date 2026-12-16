@@ -352,7 +352,11 @@ var ADU = (function() {
       if (janClique(ev, t, m, fecha)) return;
       if (t.closest('#adu-m')) return;
     }
-    var pv = t.closest('[data-adpv]'); if (pv && !t.closest('a[href]')) { ev.preventDefault(); ev.stopPropagation(); post(pv.getAttribute('data-adpv'), pv, ctxDe(pv)); return; }
+    var pv = t.closest('[data-adpv]');
+    // 🔧 16/12/2026 (teste dos painéis): no card do lead da lista da página (#lista), com ADU.ctx({fichaNoCard: 1}), só a capa e o "ver →" do "🌱 Post" abrem
+    //   a janela do post; tocar no texto (o meio do card) deixa o clique seguir para o card, que abre a ficha
+    if (pv && PAG.fichaNoCard && pv.classList.contains('cd-pst') && pv.closest('#lista .cd[data-i]') && ev.detail !== 0 && !t.closest('.adu-cv,em')) pv = null;   // teclado (Enter no botão): continua abrindo o post
+    if (pv && !t.closest('a[href]')) { ev.preventDefault(); ev.stopPropagation(); post(pv.getAttribute('data-adpv'), pv, ctxDe(pv)); return; }
     var fl = t.closest('[data-aduf]'); if (fl) { ev.preventDefault(); ev.stopPropagation(); var sf = LS[fl.getAttribute('data-aduf')], ef = document.getElementById(fl.getAttribute('data-aduf')); if (sf && ef) { sf.f = fl.getAttribute('data-k') || ''; sf.n = 12; lista(ef, sf.o); } return; }
     var a = t.closest('[data-adv]'); if (!a || t.closest('a[href]')) return;
     ev.preventDefault(); ev.stopPropagation(); abrir(a.dataset.adv, a, ctxDe(a));

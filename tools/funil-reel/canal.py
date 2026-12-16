@@ -178,7 +178,8 @@ def ax_um(nome):
 def ax_familia(fams, meses):
     """Os nomes (da Meta) dos anúncios das famílias pedidas com gasto nos meses (MCP: 'mcp'; Workshop: 'ws'/'pres')."""
     PA, INF, IDS, CRI = _ax_base()
-    ks = {k for m in meses for k in (PA.get(m) or {}) if k in INF and INF[k][3] in fams and (PA[m][k][0] or PA[m][k][1])}
+    sc = _scp_chaves() if 'mcp' in fams else set()   # 🔧 16/12/2026 (teste dos painéis): + os anúncios da aba "00 - FB" do SCP
+    ks = {k for m in meses for k in (PA.get(m) or {}) if k in INF and (INF[k][3] in fams or (k in sc and INF[k][3] not in ('ws', 'pres'))) and (PA[m][k][0] or PA[m][k][1])}
     return [INF[k][0] for k in ks]
 
 
@@ -286,8 +287,14 @@ def extra_pagina(D, template, F):
         try: axn.update(ax_familia(axf[0], axf[1]))
         except Exception as e: print('aviso: anúncios da família %s (%s)' % (axf[0], e))
     ax = {}
+    sc = _scp_chaves() if axf and 'mcp' in axf[0] else set()
     for n in sorted(axn):
         e = ax_um(n)
+        if e and sc and e[5] not in ('mcp', 'ws', 'pres'):   # 🔧 16/12/2026 (teste dos painéis): anúncio da aba "00 - FB" = MCP nesta página (cópia: ax_um guarda a linha)
+            try:
+                import meta as MT
+                if MT.chave(re.sub(r'\|?\d{15,20}', '', str(n))) in sc: e = e[:5] + ['mcp'] + e[6:]
+            except Exception: pass
         if e: ax[n] = e
     if ax: D['ax'] = ax
     if template != 'template.html':   # a página de um post ainda usa a ficha antiga (sem a aba Caminho)
@@ -333,12 +340,34 @@ def extra_pagina(D, template, F):
 FAM_CANAL = {'ads': ('quente',), 'mcp': ('mcp',), 'todos': ('quente', 'mcp', 'distri', 'outra', 'ws', 'pres')}
 
 
+# 🔧 16/12/2026 (teste dos painéis): campanhas novas do SCP (dez/26) sem "MCP"/"SCP" no nome caíam fora da família 'mcp' (meta.fam olha o nome da
+#   campanha): o funil e o Resultado do MCP (aba "00 - FB", vsl_dados) tinham o gasto, mas a Evolução e a lista "Anúncios do MCP" (meta_cache) não.
+#   No painel do MCP, todo anúncio que aparece na aba "00 - FB" (a planilha do funil do SCP) conta como 'mcp' (fora workshop e imersão).
+def _scp_chaves():
+    try:
+        import meta as MT
+        return {k for k in (MT.chave(n) for n in ((_SCP.get('v') or {}).get('ad') or {})) if k}
+    except Exception: return set()
+
+
+def _fam_scp(MT, ks):
+    f0 = MT.fam
+    def f(a):
+        o = f0(a)
+        return 'mcp' if ks and o not in ('ws', 'pres') and MT.chave(a.get('anuncio')) in ks else o
+    return f
+
+
 def meta_dados(D, ms, canal):
     fams = FAM_CANAL[canal]
     try:
         import meta as MT
         dados = MT.ler(ms)
-        D['mt'] = {'t': MT.totais(dados, fams), 'sem': [m for m in ms if m and m not in dados], 'f': list(fams)}
+        ks = _scp_chaves() if canal == 'mcp' else set(); f0 = MT.fam
+        try:
+            if ks: MT.fam = _fam_scp(MT, ks)   # 🔧 16/12/2026: os anúncios da aba "00 - FB" entram na família 'mcp' (só nesta conta)
+            D['mt'] = {'t': MT.totais(dados, fams), 'sem': [m for m in ms if m and m not in dados], 'f': list(fams)}
+        finally: MT.fam = f0
         if MT.resumo_build().get('bloq'): D['mt']['bloq'] = 1
         if canal == 'ads':
             PA = {}
@@ -702,7 +731,10 @@ def montar_mcp(F, mes, n, senha):
         rv = None
         for v in rs: rv = _soma_linha(F, rv, v['v'])
         if rv: _grav(F, rv, t8, datetime.fromtimestamp(d0, B.BRT).date())
-        e = [1, int(any(f.get('pesquisa_completa') is True for f in fs)), int(RG.mql(inv_raw)), int(RG.ht(inv_raw)),
+        # 🔧 16/12/2026 (teste dos painéis): no MCP, MQL (e HT) só com o formulário completo; antes a verba da aplicação do workshop (ou de um
+        #   formulário pela metade) fazia MQL passar de Formulário completo no funil
+        _cp = int(any(f.get('pesquisa_completa') is True for f in fs))
+        e = [1, _cp, int(bool(_cp and RG.mql(inv_raw))), int(bool(_cp and RG.mql(inv_raw) and RG.ht(inv_raw))),
              len(rs), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]
         gi = grupo(mesr)
         for x, y in zip(ETAPAS, e): grupos[gi]['c'][x] += y

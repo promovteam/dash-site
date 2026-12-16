@@ -26,12 +26,16 @@ var MTA = (function() {
   // 12/12/2026 (auditoria, item 2): z.parc = texto dos meses (ou edições) do período SEM dados do Facebook. Aí o investido é só de uma parte do período e
   // dividir dinheiro por contagens do período inteiro infla o retorno e baixa o custo: os quadros de divisão mostram "—" e "sem dados do Facebook para …".
   function semFb(z) { return 'sem dados do Facebook para ' + E(z.parc); }
+  // 🔧 16/12/2026 (teste dos painéis): sem venda no período, Retorno e "Vendido por reunião com resultado" mostram "—" (antes 0,0x e R$ 0).
+  //   v.gV = investido só dos meses que já têm reunião/venda na aba Vendas (v.subV explica): Retorno e Custo por venda usam ele, para os meses
+  //   antigos sem reunião lançada não entrarem no investido (o retorno ficava baixo demais e o custo por venda alto demais).
+  //   "Vendido / reunião" virou "Vendido por reunião com resultado", diferente do "Faturado por quem compareceu" da Evolução (outra conta).
   function kpisVenda(z, v) {
-    var ret = z.g ? v.fat / z.g : 0, pa = !!z.parc;
+    var gv = v.gV != null ? v.gV : z.g, ret = gv ? v.fat / gv : 0, pa = !!z.parc, sv = v.gV != null && v.subV ? ' · ' + v.subV : '';
     return kpi('Investido', RS(z.g), pa ? 'só ' + E(z.com_txt || 'o que tem dados') + ' · ' + semFb(z) : (v.subInv || 'gasto na Meta'), 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
-      + kpi('Retorno', pa ? '—' : z.g ? X(ret) : '—', pa ? semFb(z) : 'vendido ÷ investido' + (z.g && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), !pa && ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
-      + kpi('Ticket médio', v.vend ? RS(v.fat / v.vend) : '—', 'vendido ÷ vendas', '') + (v.real != null ? kpi('Vendido / reunião', v.real ? RS(v.fat / v.real) : '—', 'vendido ÷ reuniões com resultado', '') : '')
-      + kpi('Custo por venda', pa ? '—' : v.vend && z.g ? RS(z.g / v.vend) : '—', pa ? semFb(z) : 'investido ÷ vendas', '');
+      + kpi('Retorno', pa ? '—' : gv && v.vend && v.fat ? X(ret) : '—', pa ? semFb(z) : 'vendido ÷ investido' + sv + (gv && v.fat && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), !pa && v.fat && ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
+      + kpi('Ticket médio', v.vend ? RS(v.fat / v.vend) : '—', 'vendido ÷ vendas', '') + (v.real != null ? kpi('Vendido por reunião com resultado', v.real && v.vend && v.fat ? RS(v.fat / v.real) : '—', 'vendido ÷ reuniões com resultado', '') : '')
+      + kpi('Custo por venda', pa ? '—' : v.vend && gv ? RS(gv / v.vend) : '—', pa ? semFb(z) : 'investido ÷ vendas' + sv, '');
   }
   // a linha da Meta: impressões, cliques, CTR, CPM, CPC e o custo de cada etapa pedida (cs = [[rótulo, divisor, explicação]])
   // noFunil: impressões e cliques já estão no funil (12/12/2026, pedido do gestor: "As impressões devem estar no funil, não separado"): saem daqui
@@ -39,7 +43,8 @@ var MTA = (function() {
     return (noFunil ? '' : kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c)))
       + kpi('CTR', z.i ? PC(z.c, z.i, 2) : '—', 'cliques ÷ impressões', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')
       + kpi('CPC', z.c ? RC(z.g / z.c) : '—', 'investido ÷ cliques', 'l')
-      + (cs || []).map(function(c) { return kpi(c[0], !z.parc && z.g && c[1] ? RC(z.g / c[1]) : '—', z.parc ? semFb(z) : c[2], 'l'); }).join('');
+      // 🔧 16/12/2026 (teste dos painéis): c[3] = outro investido para esta divisão (Custo por reunião: só os meses que têm reunião lançada)
+      + (cs || []).map(function(c) { var g = c[3] != null ? c[3] : z.g; return kpi(c[0], !z.parc && g && c[1] ? RC(g / c[1]) : '—', z.parc ? semFb(z) : c[2], 'l'); }).join('');
   }
   // os passos do funil com o custo de cada um, como o _trfFnBlocos: nome e explicação · número · "↓ X% do passo anterior" · "R$ X cada"
   var COR = { pag: 'var(--ok,#3FBF7F)' };   // 12/12/2026 (parte 2): passos neutros, só o último (venda) verde
