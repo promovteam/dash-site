@@ -4,7 +4,8 @@ const PV=(()=>{
   const acesso=()=>{for(const k of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[k].getItem('funilAcesso')||'null');if(v&&v.n)return v}catch(e){}}return null};   // 09/12/2026: ler window.localStorage já pode dar erro (dados do site bloqueados): fica dentro do try
   const eu=()=>(acesso()||{}).n||'';
   const t8=o=>{const d=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''};
-  const cid=o=>{const m=String(((o&&o.ct)||{}).lk||'').match(/\/contacts\/([^/?#]+)/);return m?m[1]:''};
+  // 🔎 16/12/2026 (gestor: "muitos estão sem a conversa no Lead Center"): sem o link no mapa da hora, o contato achado pelo telefone (pvMensagens com tel) fica guardado aqui
+  const CIDT={};const cid=o=>{const m=String(((o&&o.ct)||{}).lk||'').match(/\/contacts\/([^/?#]+)/);return m?m[1]:(CIDT[t8(o)]||'')};
   // 🔗 11/12/2026 (pedido: "tem que ter o link do card do lead"): chave do link do lead: telefone (t:), @ (u:) ou, sem os dois, o contato do Lead Center (c:)
   const lkKey=o=>{const t=t8(o)||String((o&&o.t)||'').replace(/\D/g,'').slice(-8);if(t.length===8)return 't:'+t;if(o&&o.u)return 'u:'+encodeURIComponent(String(o.u).replace(/^@/,''));const c=cid(o);return c?'c:'+encodeURIComponent(c):''};
   const chave=o=>o.u?'@'+String(o.u).toLowerCase():t8(o)?'t'+t8(o):(o.n||o.nome)?'n'+String(o.n||o.nome).toLowerCase().slice(0,60):'';
@@ -155,7 +156,7 @@ const PV=(()=>{
     // 29/11/2026: a conferência de 20 em 20 s só redesenha a página quando algo mudou (antes refazia tudo, a lista aberta pulava e o celular travava)
     jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(voa===v)voa=0;if(v!==vez)return;const ass=d.success?JSON.stringify([d.lista,d.resp,d.desq,d.pedidos,d.lc,d.metas,d.ativ,Math.floor(Date.now()/600000)]):'',igual=ok&&!!ass&&ass===carregar.ult;
       if(d.success){carregar.ult=ass;aplica(d);window.__pvCache=0;if(!igual)ckPoe(a,d);setTimeout(atEnvia,300)}else if(!ok)erro=d.error||'erro';if(!igual)avisa();
-      if(pend){const [pb,po]=pend;pend=null;pb.disabled=false;if(ok)cliqueO(pb,po);else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
+      if(pend){const [pb,po,pf,pt]=pend;pend=null;pb.disabled=false;if(pt)pb.textContent=pt;if(ok)(pf||(()=>cliqueO(pb,po)))();else alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.')}})}
   function rotDe(o){const c=de(o);if(!c&&dq(o))return '♻️ Recuperar';return rot(c)}
   function rotDe0(o){const r=rotDe(o);return pedido(o)?r+' · ⏳':r}
   function rot(c){if(!c)return 'Assumir';if(c.r){const d=resta(c),quem=c.q==='Time'?'':c.q===eu()?' · você':' · '+c.q;if(c.pm)return (c.v?'✅ Comprou':/bloq/i.test(c.s)?'🔒 Bloqueio':'💳 Entrada')+quem;return '📅 Reunião'+quem+(d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'')}const d=resta(c),dd=d!=null?' · '+Math.max(d,0)+(d===1?' dia':' dias'):'';return c.q===eu()?'✓ Seu'+dd:(eu()==='Admin'?'↔️ ':'🔒 ')+c.q+dd}   // Admin: o botão abre transferir/liberar
@@ -215,10 +216,15 @@ const PV=(()=>{
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
     if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
     cliqueO(b,o)}
+  // 16/12/2026 (gestor mandou o aviso "Ainda carregando quem está com cada lead"): tocar antes de a lista chegar não dá mais aviso: o botão mostra
+  // "Carregando…" e a ação segue sozinha quando a lista chega (igual ao Assumir do card)
+  function espera(b,o,fn){if(erro){alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.');erro='';carregar();return}
+    if(pend&&pend[0]&&pend[0]!==b){try{pend[0].disabled=false;if(pend[3])pend[0].textContent=pend[3]}catch(e){}}
+    pend=[b,o,fn,b&&b.textContent];if(b){b.disabled=true;b.textContent='Carregando…'}carregar()}
   function cliqueO(b,o){
     const a=acesso();if(!a)return;
-    if(!ok){if(erro){alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.');carregar();return}
-      pend=[b,o];b.disabled=true;b.textContent='Carregando…';return}   // clicou antes da lista chegar: segue sozinho quando chegar
+    if(!ok){if(erro){alert('O registro de abordagens não respondeu ('+erro+'). Tente de novo em instantes.');erro='';carregar();return}
+      pend=[b,o,null,b.textContent];b.disabled=true;b.textContent='Carregando…';carregar();return}   // clicou antes da lista chegar: segue sozinho quando chegar
     const pp0=o._papel||'';o._papel='';   // o papel escolhido (ou o "Assumir" do closer) vale só para este clique: se desistir, o próximo pergunta de novo
     {const c1=de(o);if(c1&&c1.r&&!c1.pm&&c1.q===a.n){menuTempo(b,o,a,c1);return}
      if(c1&&c1.r&&!c1.pm&&a.n==='Admin'){menu(b,o,c1,a);return}
@@ -289,7 +295,7 @@ const PV=(()=>{
   // 🚫 05/12/2026 (pedido: desqualificar direto, sem assumir antes): para lead LIVRE (Base, "Chegaram e ninguém chamou").
   // O robô só desqualifica lead com dono: aqui o painel assume e, logo em seguida, desqualifica com o motivo escolhido.
   function dqLivre(b,o){const a=acesso();if(!a)return;if(a.n==='Admin'){alert('O acesso Admin só olha. Entre com o seu nome para desqualificar.');return}
-    if(!ok){alert('Ainda carregando quem está com cada lead… tente de novo em instantes.');return}
+    if(!ok){espera(b,o,()=>dqLivre(b,o));return}
     if(de(o)){cliqueO(b,o);return}   // já tem dono: usa o menu normal (transferir, liberar, desqualificar)
     document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Desqualificar"></div>`;
@@ -398,12 +404,13 @@ const PV=(()=>{
   // ⚡ 12/12/2026 (gestor: "a aplicação deve ser imediata"): aplicações do Workshop e compras do MCP das últimas 30 h, direto da Central do Workshop
   // pelo robô (ação de leitura pvCentralNovos; sem a ação no robô, devolve null e o painel segue com a aba da planilha)
   function central(cb){const a=acesso&&acesso();if(!a){cb(null);return}jsonp({action:'pvCentralNovos',n:a.n,s:a.s},d=>cb(d&&d.success!==false&&Array.isArray(d.itens)?d.itens:null))}
-  function msgs(c,cb){const a=acesso&&acesso();if(!a||!c){cb(null);return}jsonp({action:'pvMensagens',n:a.n,s:a.s,c},d=>cb(d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null))}
+  function msgs(c,cb,o){const a=acesso&&acesso();const tel=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'').slice(-13);if(!a||(!c&&tel.length<10)){cb(null);return}
+    jsonp(c?{action:'pvMensagens',n:a.n,s:a.s,c}:{action:'pvMensagens',n:a.n,s:a.s,tel},d=>{if(!c&&d&&d.c&&tel)CIDT[tel.slice(-8)]=String(d.c);cb(d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null,d&&d.c)})}
   const ativ=()=>todas().sort((a,b)=>(b.em||'').localeCompare(a.em||''));
   // 🚫 09/12/2026 (pedido: "botão para os SDRs desqualificarem e etc"): botões diretos na ficha (desqualificar, liberar, transferir, mais tempo), sem abrir o menu de opções
   // 09/12/2026 (bug2): o índice só cresce e cada lead sai 3000 desenhos depois (antes REG.length=0 recomeçava do 0 e um botão desenhado antes agia em OUTRO lead)
   const REG={};let RGN=0;
-  function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){alert('Ainda carregando quem está com cada lead… tente de novo em instantes.');return}const c=de(o);
+  function acao(b,o,k){const a=acesso();if(!a)return;if(!ok){espera(b,o,()=>acao(b,o,k));return}const c=de(o);
     if(k==='env'){menuEnviarLead(b,o,a,c);return}
     if(k==='cp'){const w=String((o.ct||{}).w||'').replace(/\D/g,''),lk=(o.ct||{}).lk,t8v=w.slice(-8);let pn='';try{pn=new window.URL('../funil-abordagem/#lead='+lkKey(o),location.href).href}catch(e){}
       // 10/12/2026 (pedido: "tem como abrir um card?"): copia só o link do painel (com a prévia "Lead enviado para você") e um resumo sem telefone; o WhatsApp mostra o cartão do painel
@@ -473,7 +480,11 @@ const PV=(()=>{
       sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(tok?{action:'scoreDados',token:tok,z:1}:{action:'pvScore',n:a.n,s:a.s,z:1}));document.head.appendChild(sc)};
     const de=x=>{if(!S2.ok||!x||!x.t||!x.dt)return null;let r=S2.idx[x.t+'|'+x.dt];if(!r){const d=new Date(x.dt+'T12:00:00');for(const o of [-1,1]){r=S2.idx[x.t+'|'+new Date(d.getTime()+o*864e5).toISOString().slice(0,10)];if(r)break}}return r||null};
     window.scoreReu=x=>{if(!S2.ped)carrega();const r=de(x);return r?{r,nomes:S2.nomes}:null};window.scoreEstado=()=>S2.ok?'ok':S2.sem?'sem':'carregando'}
-  return {ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  // 💬 16/12/2026 (gestor: "nas mensagens tem ele, mas está como se ninguém tivesse assumido"): o robô só confere a conversa de quem foi assumido no painel;
+  // quem o SDR chamou direto no Lead Center ficava em "ninguém chamou". respMarca grava a última mensagem do time achada na conversa (pvMensagens)
+  const respMarca=(c,ms)=>{if(!c||!Array.isArray(ms))return false;const tm=ultTime(ms);let cl=0;ms.forEach(x=>{if(x&&(String(x.lead)==='1'||x.lead===true)){const t=Date.parse(x.em)||0;if(t>cl)cl=t}});
+    if(!tm)return false;const r=R[c];if(r&&(r[1]||0)>=tm)return false;R[c]=[Math.max(cl,(r&&r[0])||0),tm];return true};
+  return {respMarca,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 
 // ↔️ 10/12/2026 (pedido: "coloque um cursor que segue a página"): barra de rolagem lateral do quadro presa embaixo da tela enquanto o quadro está à vista
