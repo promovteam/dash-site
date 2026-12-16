@@ -363,6 +363,21 @@ def carregar(leads_path=None):
     FOTOS = {k: (v.get('Foto') or '').strip() for k, v in F['perfis'].items() if (v.get('Foto') or '').strip()}
     sys.modules.setdefault('build', sys.modules[__name__]).FOTOS = FOTOS   # o build.py roda como __main__ e os painéis o importam como 'build'
     print('fotos do Instagram: %d perfis' % len(FOTOS))
+    # 🛒 16/12/2026 (gestor: "na Guru temos SCP · no caminho sim"): as compras do SCP/MCP aprovadas na Guru (robô pvScpCompradores, login do Admin)
+    # entram no caminho de qualquer painel ("Comprou o MCP") quando a pessoa ainda não tinha essa data (escrever() completa o campo mcp pelo telefone)
+    global MCPG
+    try:
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': os.environ.get('FUNIL_SENHA', ''), 'de': '2026-01-01'}))
+        gc = json.loads(urllib.request.urlopen(q, timeout=180).read().decode('utf-8'))
+        for x in (gc.get('linhas') or []) if gc.get('success') else []:
+            if len(x) < 7 or x[6] not in ('approved', 'complete', 'completed', 'paid'): continue
+            w = re.sub(r'\D', '', str(x[4] or ''))[-8:]; q0 = str(x[0] or (str(x[1] or '') + ' 12:00'))[:16]
+            if len(w) == 8 and re.match(r'\d{4}-\d{2}-\d{2}', q0):
+                br = '%s/%s/%s %s' % (q0[8:10], q0[5:7], q0[:4], q0[11:16] or '12:00')
+                if w not in MCPG or q0 < MCPG[w][0]: MCPG[w] = (q0, br)
+        print('Guru (SCP/MCP): %d compradores para o caminho' % len(MCPG))
+    except Exception as e: print('aviso: compras do SCP na Guru (%s)' % type(e).__name__)
+    sys.modules.setdefault('build', sys.modules[__name__]).MCPG = MCPG
     global FG   # 📣💬 12/12/2026: as fontes ficam à mão do escrever() (anúncio de cada lead e posts que ele comentou: canal.extra_pagina)
     FG = F; sys.modules.setdefault('build', sys.modules[__name__]).FG = F
     F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
@@ -632,6 +647,7 @@ def montar_post(F, codigo):
 
 
 FOTOS = {}
+MCPG = {}
 FG = None   # 📣💬 12/12/2026: as fontes lidas por carregar() (canal.extra_pagina)
 
 
@@ -644,6 +660,18 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     import hashlib
     global _SO
     _SO = so   # 14/12/2026: quem pode abrir esta página (Pós-venda: só o Admin por enquanto); None = todo o time
+    if MCPG:   # 🛒 16/12/2026: compra do MCP na Guru → campo mcp (o caminho mostra "Comprou o MCP") de quem tem telefone e ainda não tinha a data
+        def _mc(x, n=[0]):
+            if isinstance(x, dict):
+                w = re.sub(r'\D', '', str(x.get('t8') or x.get('_t8') or ((x.get('ct') or {}).get('w') if isinstance(x.get('ct'), dict) else '') or ''))[-8:]
+                if len(w) == 8 and ('u' in x or 'n' in x) and not x.get('mcp') and w in MCPG: x['mcp'] = MCPG[w][1]
+                for v in x.values():
+                    if isinstance(v, (dict, list)): _mc(v)
+            elif isinstance(x, list):
+                for v in x:
+                    if isinstance(v, (dict, list)): _mc(v)
+        try: _mc(D)
+        except Exception as e: print('aviso: MCP da Guru no caminho (%s)' % type(e).__name__)
     if FOTOS and 'fotos' not in D:   # só as fotos de quem aparece nesta página
         us = set(re.findall(r'"u": ?"([^"]+)"', json.dumps(D, ensure_ascii=False)))
         D = dict(D, fotos={u: FOTOS[u] for u in us if u in FOTOS})
