@@ -702,8 +702,8 @@ const F3K=v=>{v=+v||0;return v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':v>
   F3N=x=>x.nt!=null?String(x.nt):(x.mt||(+x.n||0)>=1e5)?F3K(x.n):Number(x.n||0).toLocaleString('pt-BR'),   // x.nt: texto no lugar do número (ex.: "—" = não deu para conferir)
   F3PC=v=>v>=10?String(Math.round(v)):v>=1?(Math.round(v*10)/10).toFixed(1).replace('.',','):v>0?v.toFixed(2).replace('.',','):'0',
   F3RC=v=>v>=10?'R$ '+Math.round(v).toLocaleString('pt-BR'):'R$ '+(+v).toFixed(2).replace('.',','),
-  // 🖱️ 16/12/2026 (gestor: "POR QUE NÃO ESTÁ CLICÁVEL ???"): os anéis sem lista (Impressões, Cliques) ficavam por cima dos de baixo e engoliam o clique de Inscritos/Presentes; agora o clique passa por eles
-  F3AT=(o,x,esc)=>x.mt||o.nc?'data-mt="1" role="img" style="pointer-events:none"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
+  // 16/12/2026: anel sem lista (Impressões, Cliques, Visitas) segura o toque sem abrir nada (a causa do Workshop "não clicável" era outra: o filtro "Já é cliente" quebrava a lista)
+  F3AT=(o,x,esc)=>x.mt||o.nc?'data-mt="1" role="img" tabindex="-1"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
 // 🔻 12/12/2026 (pedido do gestor no iPhone: "Tem opções de melhora? — Visualmente", escolheu M2-A "Vidro"): modo compacto (celular, < 700px) do funilRico.
 // Funil 3D estreito à esquerda (anéis de vidro com o nº da etapa, lábio visível em todos) e, à direita de cada anel, uma etiqueta de vidro fosco
 // (nome, número grande, "↓ X%" do passo anterior; a 1ª diz "início"). Anel e etiqueta são <g class="seg"> com o mesmo attr (o toque abre a lista).
