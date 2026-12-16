@@ -504,17 +504,33 @@ function alertas(c){const A=[],P=(p,ic,t,m,k,cl)=>A.push({p,ic,t,m,k,cl});
   if(c._abx&&qi)P(6,'🎟️',`Usou ${qi.u} de ${qi.q} individuais`,`até hoje o esperado era ${qi.esp}`,'abx','a');
   if(FK.sem30[1](c))P(c._mk?21:7,'⚠️',c._du==null?'Nenhuma reunião ainda':`Sem reunião há ${c._du} dias`,mk||(c._du==null?`cliente há ${c._dc} dias`:'marcar um encontro'),'sem30','r');
   if(c._n.fal>=3)P(8,'❌',`Faltou a ${c._n.fal} encontros em grupo`,'encontros em grupo no Zoom','fal','a');
+  if(finSit(c)==='atrasado')P(2.5,'💸','Pagamento atrasado',finTxt(finDe(c))[0].replace(/^\S+\s/,''),'fin','r');   // 💸 16/12/2026: Guru/Lia (pvFinPos)
   if(la.includes('parado30'))P(9,'🎓','Club parado há 30+ dias','sem atividade no Legado Club','parado30','l');
   if(la.includes('entr50'))P(10,'🎓','Menos da metade dos entregáveis','do Legado Club a que tem direito','entr50','l');
   return A.sort((a,b)=>a.p-b.p)}
+// 💸 16/12/2026 (gestor: "a Guru e a Lia devem estar conectadas e ver se o lead está em dia, no caso de recorrente e boleto"; "se a pessoa pagou tudo no cartão
+// valor total já está 100%"): o robô (pvFinPos, só leitura) junta as assinaturas da Guru, os boletos da Lia e a forma de pagamento do formulário pelo celular (c.t8).
+// Linha por contrato: [modo, situação, pagas, total, vencidas, próximo vencimento, último pagamento, desde, meio, deduzido]; a 1ª é a mais importante.
+// Carrega ao abrir e a cada 10 min; sem acesso ou com erro o painel fica como era.
+let FIN=null,finT=0;
+const finDe=c=>FIN&&c.t8&&FIN[c.t8]?FIN[c.t8][0]:null,finSit=c=>(finDe(c)||[])[1]||'';
+const finTxt=f=>{if(!f)return null;const [m,s,p,t,v,px,,d,me]=f,dm=x=>x?ddm(x):'';
+  if(m==='cartao')return s==='cancelado'?[`💳 Pagamento estornado${d?' · '+dm(d):''}`,'no']:[`💳 Pago 100% (${me==='pix'?'Pix':me==='boleto'?'boleto à vista':me==='cartao'?'cartão':'à vista'})`,'ok'];
+  if(m==='recorrente')return s==='em_dia'?[`🔁 Recorrente em dia${px?' · próxima '+dm(px):''}`,'ok']:s==='atrasado'?[`🔁 Recorrente atrasado${d?' · desde '+dm(d):''}`,'no']:s==='quitado'?[`🔁 Recorrente quitado${t?' · '+p+' de '+t:''}`,'ok']:[`🔁 Recorrente cancelado${d?' · '+dm(d):''}`,'no'];
+  return s==='em_dia'?[`🧾 Boleto em dia · ${p} de ${t} pago${plS(p)}`,'ok']:s==='atrasado'?[`🧾 ${v} boleto${plS(v)} vencido${plS(v)}${d?' · desde '+dm(d):''}`,'no']:s==='quitado'?[`🧾 Boletos quitados · ${p} de ${t}`,'ok']:[`🧾 Boletos cancelados${d?' · '+dm(d):''}`,'no']};
+const finLer=()=>{if(typeof PV==='undefined'||!PV.ler||Date.now()-finT<6e4)return;finT=Date.now();
+  PV.ler('pvFinPos',r=>{if(r&&r.success&&r.c){FIN=r.c;try{pinta()}catch(e){}}else if(r&&r.ocupado){finT=0;setTimeout(finLer,31e3)}else if(r&&r.error==='sem acesso')finT=0})};
+{const at=FK.ativo;delete FK.ativo;FK.fin=['💸 Pagamento atrasado',c=>c.st==='ativo'&&!fora(c)&&finSit(c)==='atrasado','al'];FK.ativo=at}   // o botão "ativos" continua o primeiro
+setTimeout(finLer,0);setInterval(()=>{finT=0;finLer()},6e5);window.addEventListener('pv',()=>{if(!FIN)finLer()});
 function card(c,i){   // 14/12/2026 (gestor: "esse tanto de informações"): o card mostra só o essencial; o resto fica na ficha
   // 📅 15/12/2026 (gestor: "melhore a experiência visual das GCs"): um alerta principal por card (os outros ficam em "+N", com a lista ao passar o mouse)
   const prog=String(c.p||c.pr||'programa').replace(/^(Programa|Mentoria)\s+/i,'');
   const tags=[`<span class="t">🎓 ${esc(prog)}</span>`];
   if(c.gc&&!F.gc)tags.push(`<span class="t">🤝 ${typeof avNome==='function'?avNome(c.gc,16):esc(c.gc)}</span>`);
-  const AL=alertas(c).filter(a=>a.cl!=='n'),a1=AL[0];   // boas-vindas já marcada não é alerta: o selo 📅 próxima já mostra
+  const AL=alertas(c).filter(a=>a.cl!=='n'&&a.k!=='fin'),a1=AL[0];   // boas-vindas já marcada não é alerta: o selo 📅 próxima já mostra
   if(!(a1&&a1.k==='sem30'))tags.push(c._du==null?'<span class="t">📭 nenhuma reunião ainda</span>':`<span class="t">🗓 última reunião ${c._du===0?'hoje':c._du===1?'ontem':'há '+c._du+' dias'}</span>`);
   if(c._mk)tags.push(`<span class="t ok">📅 próxima ${ddm(c._mk)}</span>`);
+  {const x=finTxt(finDe(c));if(x)tags.push(`<span class="t ${x[1]}">${esc(x[0])}</span>`)}   // 💸 16/12/2026: pagamento em dia (Guru/Lia); o selo já mostra, não repete no alerta
   if(a1)tags.push(`<span class="t al1 ${a1.cl==='l'?'lcal':'no'}"${AL.length>1?` title="${esc(AL.map(a=>a.t).join(' · '))}"`:''}>${a1.ic} ${esc(a1.t)}${AL.length>1?`<b>+${AL.length-1}</b>`:''}</span>`);
   return cardHtml({fx:'pv:'+i,u:c.u||'',nome:c.n,sub:[c.dc?'cliente desde '+c.dc.slice(8,10)+'/'+c.dc.slice(5,7)+'/'+c.dc.slice(0,4):'',c.vt?brl(c.vt):''].filter(Boolean).join(' · '),badges:[],tags,ct:c.ct||null,ch:null,dono:c.gc||''}).replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,'')}
 function pinta(){const L=lista(),A=C.filter(c=>c.st==='ativo');
@@ -596,6 +612,8 @@ function ficha(c){const l=Object.assign({},c.ld||{},{n:c.n,u:c.u||(c.ld||{}).u||
   if(c.an){const SC={verde:'🟢 Verde',amarelo:'🟡 Amarelo',vermelho:'🔴 Vermelho'};ex.unshift(['🧠 Análise do cliente (lida das reuniões)',[['Saúde',SC[c.an.saude]||esc(c.an.saude||'')],['Como está',esc(c.an.resumo||'')],['Risco',esc(c.an.risco||'')],['Próximo passo da GC',esc(c.an.passo||'')]].filter(x=>x[1])])}
   if(c._q.length)ex.unshift(['🎟️ Acessos do contrato (o que tem direito × o que já usou)',c._q.map(q=>[q.r,q.q?`${q.u} de ${q.q} · ${q.u>=q.q?'✅ usou tudo':q.u<q.esp/2?'⚠️ abaixo do esperado (até hoje: '+q.esp+')':'em dia (até hoje: '+q.esp+')'}`:`${q.u} feito${q.u===1?'':'s'} (o contrato não diz quantos)`]).concat([['Faltas nos encontros em grupo (Zoom)',c._n.fal?String(c._n.fal):''],['Mentores que atenderam',esc(c._men.join(', '))],['Contatos nos últimos 30 dias',String(c._u30)]]).filter(x=>x[1])]);
   const dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):v;if(c.doc&&c.doc.length)ex.push(['📄 Documentos e entrada',c.doc.map(([k,v])=>[k,esc(dt(v))])]);
+  // 💸 16/12/2026: cada contrato achado na Guru, na Lia ou no formulário de pagamento
+  {const L=FIN&&c.t8?FIN[c.t8]||[]:[];if(L.length)ex.push(['💸 Pagamento (Guru e Lia)',L.map(f=>[{cartao:'À vista',recorrente:'Recorrente (Guru)',boleto:'Boletos (Lia)'}[f[0]]||f[0],esc([finTxt(f)[0].replace(/^\S+\s/,''),f[6]?'último pagamento '+dt(f[6]):'',f[0]==='boleto'&&f[8]==='cartao'?'pago no cartão pela Lia':'',f[9]?'deduzido pelas cobranças (a Guru não mandou a assinatura)':''].filter(Boolean).join(' · '))])])}
   const corpo=fichaLead({l,w:(c.ct||{}).w,u:c.u||'',nome:c.n,ct:c.ct||{},reus:R0,abord:[],resp:null,aba:'caminho',pos:c.pos||[],anm:c.anm||null,dono:c.gc||'',extra:ex,extraDepois:1});
   fichaAbrir({u:c.u||'',nome:c.n,ct:c.ct||{},badges:[`<span class="t">🎓 ${esc(c.p||c.pr||'')}</span>`],corpo:clubHtml(c)+corpo})}   // 🎓 15/12/2026: bloco do Legado Club antes das abas
 // 📅 15/12/2026: botões do Hoje e do ambiente da GC (data-ir) aplicam o filtro e levam até a lista
