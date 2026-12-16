@@ -139,6 +139,27 @@ def montar(senha, F=None):
         except Exception as e: print('aviso: nomes do pós-venda (%s)' % e)
     import eventos as _EV0
     casa = casador(NOMES, _EV0._ler_enc('pos_nomes.enc', senha) or {})
+    # 📅 16/12/2026 (gestor: "veja a agenda do Boas-vindas · lá existem várias agendas · pode ligar as agendas ao caminho"): as 19 agendas da equipe
+    # (pos_agendas.enc, lidas por agentes: [agenda, início, título, gravação, Gemini, convidados]) dizem o TIPO certo de cada reunião pelo título;
+    # o cliente sai do nome no título (casador). Agendas de venda (closers) só corrigem o tipo para "Reunião de venda", não criam passo novo.
+    AGK = {}
+    try:
+        TIPOS_AG = ((r'boas[ -]?vindas|boa vindas', 'Boas-vindas'), (r'on ?b?oa?rd', 'Onboarding'), (r'estrat', 'Estratégico'), (r'implementa', 'Implementação'),
+                    (r'plant[aã]o|tira[- ]d[uú]vida|sess[aã]o de d[uú]vida', 'Plantão de dúvidas'), (r'individual|1[ :]?1|encontro', 'Encontro individual'))
+        LIXO = re.compile(r'(?i)\b(boas?|vindas|onboarding|onbording|oboarding|encontro|individual|plant[aã]o|d[uú]vidas?|sess[aã]o|estrat[eé]gico|implementa[cç][aã]o|reuni[aã]o|'
+                          r'spark|black|pro|ultra|semestral|anual|legado|digital|growth|club|mentoria|entrevista|diagn[oó]stico|recording|gravac[aã]o|assunto|com|de|da|do|e|\d+[ºª°]?)\b')
+        for ag, ini, tit, gv, gm, _cv in (_EV0._ler_enc('pos_agendas.enc', senha) or []):
+            tl = str(tit or ''); low = tl.lower()
+            venda = 'vendas' in str(ag).lower() or re.search(r'diagn[oó]stico|entrevista', low)
+            tp = 'Reunião de venda' if venda else next((t for rx, t in TIPOS_AG if re.search(rx, low)), None)
+            if not tp: continue
+            nm = re.sub(r'\s+', ' ', LIXO.sub(' ', re.sub(r'[|\-–:/]+', ' ', tl))).strip()
+            k = casa(nm) if len(nm) >= 5 else None
+            if not k: continue
+            me = '' if venda or re.search(r'(?i)boas vindas|juliane|aurea', str(ag)) else str(ag).split()[0].replace('COMPROMISSOS', 'Lilian')
+            AGK.setdefault(k, []).append([tp, str(ini)[:16], gv or '', gm or '', me, bool(venda)])
+        print('Pós-venda: agendas da equipe ligadas a %d clientes (%d reuniões)' % (len(AGK), sum(len(v) for v in AGK.values())))
+    except Exception as e: print('aviso: agendas da equipe (%s)' % type(e).__name__)
     # ⚠️ 14/12/2026 (gestor: "conseguiu acesso aos cancelamentos?"): o formulário "Solicitação de Pausa" (respostas) é lido a cada atualização;
     # o cliente é achado pelo e-mail (aba Entrada) ou pelo nome; entra "Pediu cancelamento" ou "Pediu pausa" no dia da resposta (sem CPF, endereço ou motivo escrito)
     FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}; CANC = _EV0._ler_enc('pos_canc.enc', senha) or {}
@@ -377,6 +398,27 @@ def montar(senha, F=None):
             o['pos'].append([x[0] or 'Documento', (x[1] or o.get('dc') or '')[:10], 0, 0, 0, lk, '', 'doc:' + kd])
         # 👥 14/12/2026 (gestor: "os encontros de implementação acontecem no Zoom, conseguimos mapear se ele participou ou não?"): cada encontro em grupo
         # do programa dele, dentro do contrato (da compra até a vigência ou 12 meses), em que o nome dele não aparece na lista do Zoom entra como falta
+        # 📅 16/12/2026: a agenda manda no tipo. Reunião do mesmo dia (até 90 min de diferença, ou sem hora) ganha o tipo da agenda e o vídeo que faltar;
+        # reunião do pós que está só na agenda (com gravação ou já passada) entra no caminho
+        try:
+            for tp, qd, gv, gm, me, venda in AGK.get(k, []):
+                d0 = qd[:10]
+                def _m(x):
+                    if str(x[1])[:10] != d0 or str(x[7] or '').startswith(('doc:', 'contrato')) or str(x[0]).startswith(('Club', 'Contrato', 'Faltou', 'Encontro em grupo')) or x[0] in CANT_PY: return False
+                    if len(str(x[1])) >= 16 and len(qd) >= 16 and qd[11:16] != '00:00':
+                        try: return abs((datetime.strptime(str(x[1])[:16], '%Y-%m-%d %H:%M') - datetime.strptime(qd, '%Y-%m-%d %H:%M')).total_seconds()) <= 5400
+                        except Exception: return True
+                    return True
+                x = next((y for y in o['pos'] if _m(y)), None)
+                if x is not None:
+                    while len(x) < 8: x.append('')
+                    x[0] = tp
+                    if gv and not x[5]: x[5] = 'https://drive.google.com/file/d/%s/view' % gv; x[2] = 1
+                    if gm and not x[6]: x[6] = gm; x[3] = 1
+                    if me and (len(x) < 9 or not x[8]): x[8:9] = [me]
+                elif not venda and (gv or d0 <= hj):
+                    o['pos'].append([tp, qd, 1 if gv else 0, 1 if gm else 0, 1 if d0 > hj else 0, ('https://drive.google.com/file/d/%s/view' % gv) if gv else '', gm, 'agenda', me])
+        except Exception as e: print('aviso: agenda no cliente (%s)' % type(e).__name__)
         # 🧹 15/12/2026 (gestor: "tem encontro de vendas como se fosse onboarding, outro sendo boas-vindas"):
         # 1) "Outro" no mesmo dia de uma Boas-vindas é a mesma reunião (162 de 165 casos): junta na Boas-vindas (fica o vídeo/anotação que faltar);
         # 2) reunião do pós (onboarding, boas-vindas, outro) no dia da compra ou na véspera é a reunião de venda gravada: vira "Reunião de venda"
