@@ -815,7 +815,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
 .f3d .f3d-deco{animation:f3dFade .5s ease .25s both}
 /* 12/12/2026 (revisão de design, parte 1): o funil 3D se monta uma vez (f3dIn/f3dBar/f3dFade) e fica parado; as gotas caindo, o brilho pulsando e os cartões flutuando rodavam sem parar */
 .f3d .f3d-gota{display:none}
-.f3d .f3d-bri{opacity:.6}
+.f3d .f3d-bri{opacity:.6;pointer-events:none}
 .f3d-pausa .f3d-gota,.f3d-pausa .f3d-bri,.f3d-pausa .f3d-fl{animation-play-state:paused}
 @keyframes f3dIn{from{opacity:0;transform:translateY(-26px)}}
 @keyframes f3dBar{from{transform:scaleX(0)}}
@@ -876,7 +876,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
     G[i]=`<g class="seg${x.mt||o.nc?' nc':''}" ${F3AT(o,x,esc)} style="--i:${i}"><title>${esc(`${x.rot}: ${x.nt!=null?x.nt:F(x.n)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}`)}</title>${g}`});
   // bico, facho de luz com pontinhos e base iluminada
   const yL=Y(Math.max(0,n-1))+hh,sw=cmp?30:36,sh=cmp?22:26,sr=sw*.2,yb=yL+sh+(cmp?50:60),Rb=cmp?112:150,rb=Rb*.19;
-  let deco=n?`<ellipse cx="${cx}" cy="${yb+6}" rx="${Rb*1.7}" ry="${rb*3.2}" fill="url(#${id}g)" opacity=".3"/>
+  let deco=n?`<ellipse cx="${cx}" cy="${yb+6}" rx="${Rb*1.7}" ry="${rb*3.2}" fill="url(#${id}g)" opacity=".3" pointer-events="none"/>
     <path d="M${cx-sw/2+3} ${yL+sh}L${cx-Rb*.5} ${yb}L${cx+Rb*.5} ${yb}L${cx+sw/2-3} ${yL+sh}Z" fill="url(#${id}b)"/>
     <path d="M${cx-Rb} ${yb}L${cx-Rb} ${yb+16}A${Rb} ${rb} 0 0 0 ${cx+Rb} ${yb+16}L${cx+Rb} ${yb}Z" fill="url(#${id}m)"/><path d="${arco(yb+16,Rb*2,rb)}" fill="none" stroke="${AC}" stroke-opacity=".35"/>
     <ellipse cx="${cx}" cy="${yb}" rx="${Rb}" ry="${rb}" fill="#1E2428" stroke="#3FBF7F" stroke-opacity=".55"/>
