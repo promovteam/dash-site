@@ -202,6 +202,13 @@ def indices(R):
     return T, I
 
 
+def cancelado_em(r):
+    """🔧 16/12/2026 (auditoria dos caminhos): o dia em que o acesso foi cancelado no Club, se a API trouxer algum campo de data com "cancel" no nome; senão ''."""
+    for kk, v in (r.get('m') or {}).items():
+        if re.search('cancel', str(kk), re.I) and re.match(r'\d{4}-\d{2}-\d{2}', str(v or '')): return _brt(v, True)
+    return ''
+
+
 def _p1(p): return (str((p or {}).get('nome') or '').split() or [''])[0].capitalize() if p else ''
 
 
@@ -312,11 +319,16 @@ def aplicar(o, r, hj=None):
     lc, ev = resumo(r, hj)
     o['lc'] = lc
     P = o.setdefault('pos', [])
-    us = set(); NV = N.setdefault('videos', 0)
+    NV = N.setdefault('videos', 0)
+    # 🔧 16/12/2026 (auditoria dos caminhos, privacidade): a gravação do Meet usada num encontro não vai para outro cliente com encontro na mesma hora
+    # (_USADOS vale a atualização toda, não só o cliente); encontro que "não aconteceu", em que ele "faltou" ou ainda futuro não ganha vídeo;
+    # entre as gravações perto da hora, vale a do mesmo mentor (quando o índice tem o mentor)
     for e in ev:
         meta = e.pop() if isinstance(e[-1], dict) else {}
-        t = meta.get('_t')
-        lk = (_zoom(e[1], e[7]) if t == 'COLETIVA' else _video(t, e[1], us)) if t else ''
+        t = meta.get('_t'); sc = 0
+        if not t or e[4] or meta.get('_c') in ('não aconteceu', 'faltou'): lk = ''
+        elif t == 'COLETIVA': lk = _zoom(e[1], e[7])
+        else: lk, sc = _video(t, e[1], _USADOS, meta.get('_m') or '')
         if lk: N['videos'] += 1
         if t:
             tps = MESMO.get(t) or (('Encontro em grupo (Zoom)',) if t == 'COLETIVA' else ())
@@ -324,12 +336,16 @@ def aplicar(o, r, hj=None):
             if x is not None:
                 while len(x) < 8: x.append('')
                 if 'Club:' not in str(x[7]): x[7] = (str(x[7] or '') + ' · Club: ' + meta['_c']).lstrip(' ·')
-                if lk and not x[5]: x[5] = lk; x[2] = 1
+                if lk and not x[5]:
+                    x[5] = lk; x[2] = 1
+                    if sc: PROV[id(x)] = (sc, lk.split('/d/')[-1].split('/')[0], False)
                 if meta.get('_m'):
                     if len(x) < 9: x.append(meta['_m'])
                     elif not x[8]: x[8] = meta['_m']
                 continue
-        if lk and not e[5]: e[5] = lk; e[2] = 1
+        if lk and not e[5]:
+            e[5] = lk; e[2] = 1
+            if sc: PROV[id(e)] = (sc, lk.split('/d/')[-1].split('/')[0], False)
         P.append(e)
     return lc
 
@@ -340,14 +356,19 @@ def aplicar(o, r, hj=None):
 MEET_TIPO = {'ONBOARDING': ('onboarding', 'boas_vindas'), 'INDIVIDUAL': ('individual',), 'ESTRATEGICO': ('estrategico', 'individual'),
              'IMPLEMENTACAO': ('implementacao', 'individual'), 'PLANTAO': ('plantao',)}
 _MEET = {}
+_USADOS = set()   # 🔧 16/12/2026: gravações do Meet já ligadas nesta atualização (todos os clientes); zera em carregar_meet (início da atualização)
+PROV = {}         # 🔧 16/12/2026: id(passo) → (nota do casamento, id da gravação, False) para o passe final do pos.py (mesma gravação em 2+ clientes)
 _ZOOM = []   # 15/12/2026: os encontros em grupo são no Zoom; a coletiva do Club ganha a gravação do mesmo dia (até 2h), do mesmo tipo (plantão × ao vivo/oficina)
 
 
 def carregar_meet(senha):
     import eventos
-    _MEET.clear()
-    for i, ini, tp, _pg in (eventos._ler_enc('meet_grav.enc', senha) or []):
-        try: _MEET.setdefault(ini[:10], []).append((int(ini[11:13]) * 60 + int(ini[14:16]), tp, i))
+    _MEET.clear(); _USADOS.clear(); PROV.clear()
+    for it in (eventos._ler_enc('meet_grav.enc', senha) or []):
+        # [id, início, tipo, programa] e, quando os agentes acharem, [.., mentor/organizador] (🔧 16/12/2026)
+        try:
+            i, ini, tp = it[0], it[1], it[2]; me = _n1(it[4]) if len(it) > 4 else ''
+            _MEET.setdefault(ini[:10], []).append((int(ini[11:13]) * 60 + int(ini[14:16]), tp, i, me))
         except Exception: pass
     _ZOOM[:] = eventos._ler_enc('zoom_grav.enc', senha) or []   # coletivas: [['AAAA-MM-DD HH:MM', título, link do Zoom]]
     return sum(len(v) for v in _MEET.values())
@@ -361,11 +382,21 @@ def _zoom(quando, desc):
     return c[0][1] if c and c[0][0] <= 120 else ''
 
 
-def _video(t, quando, usados):
+def _n1(v):
+    import unicodedata
+    return (unicodedata.normalize('NFKD', str(v or '')).encode('ascii', 'ignore').decode().lower().split() or [''])[0]
+
+
+def _video(t, quando, usados, mentor=''):
+    """(link, nota) da gravação do Meet do mesmo tipo até 25 min da hora. 🔧 16/12/2026: a mesma gravação não vai para dois encontros
+    (usados = a atualização toda), menos plantão (é em grupo); com o mentor no índice, vale primeiro a do mesmo mentor. nota = 60 − minutos (+15 mentor igual)."""
     tps = MEET_TIPO.get(t)
-    if not tps or not _MEET or len(str(quando)) < 16: return ''
+    if not tps or not _MEET or len(str(quando)) < 16: return '', 0
     try: m0 = int(quando[11:13]) * 60 + int(quando[14:16])
-    except Exception: return ''
-    c = sorted((abs(m - m0), i) for m, tp, i in _MEET.get(quando[:10], []) if tp in tps and abs(m - m0) <= 25 and i not in usados)
-    if not c: return ''
-    usados.add(c[0][1]); return 'https://drive.google.com/file/d/%s/view' % c[0][1]
+    except Exception: return '', 0
+    mn = _n1(mentor); grupo = t == 'PLANTAO'
+    c = sorted((0 if mn and me == mn else 1 if not me or not mn else 2, abs(m - m0), i) for m, tp, i, me in _MEET.get(quando[:10], [])
+               if tp in tps and abs(m - m0) <= 25 and (grupo or i not in usados))
+    if not c or c[0][0] == 2: return '', 0   # só sobrou gravação de outro mentor: não é dele
+    if not grupo: usados.add(c[0][2])
+    return 'https://drive.google.com/file/d/%s/view' % c[0][2], 60 - c[0][1] + (15 if c[0][0] == 0 else 0)

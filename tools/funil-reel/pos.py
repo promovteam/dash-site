@@ -142,7 +142,86 @@ def casa_evento(convidados, nm, EMK, casa, demais=()):
     return (kn, 'nome') if kn else (None, None)
 
 
-CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Pediu cancelamento', 'Pediu pausa', 'Cancelou', 'Desistiu de cancelar')
+# 🔧 16/12/2026 (auditoria dos caminhos): "Marcado como inativo" virou "Vigência da ficha terminou" (ATIVO? = NÃO na ficha de entrada quase sempre é o fim da vigência, não cancelamento)
+INAT = 'Vigência da ficha terminou'
+CANT_PY = ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', INAT, 'Pediu cancelamento', 'Pediu pausa', 'Cancelou', 'Desistiu de cancelar')
+FIM_PY = ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra', 'Cancelamento')   # passos que encerram o contrato (o.enc)
+GCS_NOMES = ('aurea', 'amanda', 'juliane')   # GCs (e a Juliane, das boas-vindas) nunca aparecem como mentor
+
+
+def fam_prog(t):
+    """🔧 16/12/2026 (auditoria dos caminhos): a família do programa (Spark, Growth, Club, Legado, MCP) para comparar cancelamento do financeiro × produto atual."""
+    n = B.norm(t)
+    return 'Growth' if 'growth' in n else 'Spark' if 'spark' in n else 'Club' if 'club' in n else 'Legado' if 'legado' in n else 'MCP' if 'mcp' in n else ''
+
+
+def prog_fin(t7):
+    """o programa escrito no passo do cadastro financeiro ('no financeiro: Situação · Programa · sem dia na planilha')."""
+    ps = str(t7 or '').split(' · ')
+    return ps[1].strip() if len(ps) > 1 and not ps[1].startswith('sem dia') else ''
+
+
+def dmais(d, n):
+    try: return (datetime.strptime(str(d)[:10], '%Y-%m-%d') + timedelta(days=n)).strftime('%Y-%m-%d')
+    except Exception: return ''
+
+
+def renomear(REN, x, novo):
+    """🔧 16/12/2026 (auditoria dos caminhos): troca o tipo do passo e lembra o(s) tipo(s) antigo(s) daquele dia, para as anotações da análise
+    (o.anm, chave 'AAAA-MM-DD|tipo') e o mentor (chave|dia|tipo) seguirem a reunião renomeada/juntada."""
+    if x[0] == novo: return
+    d = str(x[1])[:10]
+    REN.setdefault((d, novo), set()).update({x[0]} | REN.get((d, x[0]), set()))
+    x[0] = novo
+
+
+MENT_APELIDO = {'patricia': 'Patrícia Vieira', 'pv': 'Patrícia Vieira', 'rafa': 'Rafael Sabino', 'rafael': 'Rafael Sabino', 'lilian': 'Lilian Medeiros'}
+
+
+def mentores_nome_completo(C):
+    """🔧 16/12/2026 (auditoria dos caminhos): um nome por mentor em x[8], lc.me e mt. Nome completo: a grafia mais comum (Patricia/Patrícia Vieira).
+    Um nome só: os apelidos conhecidos (MENT_APELIDO) e, para os outros, o 1º nome que é de um mentor só na lista de nomes completos. GC sai."""
+    from collections import Counter
+    vistos = Counter()
+    for c in C:
+        for nm in [c.get('mt')] + [x[8] for x in c.get('pos') or [] if len(x) > 8]: 
+            if nm and len(B.norm(nm).split()) >= 2: vistos[str(nm).strip()] += 1
+    graf = {}
+    for nm, q in vistos.most_common(): graf.setdefault(B.norm(nm), nm)
+    pn = {}
+    for n, nm in graf.items():
+        if n.split()[0] not in GCS_NOMES: pn.setdefault(n.split()[0], set()).add(nm)
+    AL = {f: next(iter(S)) for f, S in pn.items() if len(S) == 1}
+    AL.update(MENT_APELIDO)
+    def can(nm):
+        n = B.norm(nm)
+        if not n: return nm
+        if n.split()[0] in GCS_NOMES: return ''
+        return graf.get(n) or AL.get(n) or str(nm).strip()
+    n0 = 0
+    for c in C:
+        for x in c.get('pos') or []:
+            if len(x) > 8 and x[8]:
+                v = can(x[8]); n0 += v != x[8]; x[8] = v
+        if c.get('lc') and c['lc'].get('me'):
+            v = can(c['lc']['me']); n0 += v != c['lc']['me']
+            if v: c['lc']['me'] = v
+            else: c['lc'].pop('me', None)
+        if c.get('mt'):
+            v = can(c['mt']); n0 += v != c['mt']
+            if v: c['mt'] = v
+            else: c.pop('mt', None)
+    return n0
+
+
+def drive_id(u):
+    m = re.search(r'/file/d/([^/?#]+)', str(u or ''))
+    return m[1] if m else ''
+
+
+# 🔧 16/12/2026 (auditoria dos caminhos, privacidade): gravação ligada por aproximação (mesmo telefone ±1 dia) não pode ir para dois clientes;
+# GRAV_US = gravações já usadas nesta atualização (todos os clientes); PROV[id(passo)] = (nota, id da gravação, levou as anotações junto) para o passe final
+GRAV_US = set(); PROV = {}
 
 
 def _brt(s):
@@ -271,7 +350,8 @@ def montar(senha, F=None):
         if not k: continue
         d = iso(r.get('Início'))
         if not d: continue
-        R.setdefault(k, {})[(r.get('Tipo') or 'Outro', d[:10])] = [r.get('Tipo') or 'Outro', d[:16], 0, 0, 1 if d[:10] > hj or (r.get('Passado ou futuro') == 'Futuro') else 0, '', '', '']
+        # 🔧 16/12/2026 (auditoria dos caminhos): "agendado" é só data depois de hoje (a coluna "Passado ou futuro" da planilha fica velha e marcava reunião passada como futura)
+        R.setdefault(k, {})[(r.get('Tipo') or 'Outro', d[:10])] = [r.get('Tipo') or 'Outro', d[:16], 0, 0, 1 if d[:10] > hj else 0, '', '', '']
     # 🎬 14/12/2026: a gravação e as anotações do Gemini de cada reunião (pos_grav.enc: chave|dia|tipo → [vídeo, anotações], ligadas pelo título no Drive da equipe)
     import eventos as _EV
     GV = _EV._ler_enc('pos_grav.enc', senha) or {}
@@ -405,6 +485,8 @@ def montar(senha, F=None):
         print('Legado Club: %d gravações do Meet no índice' % clube.carregar_meet(senha))
     except Exception as e: print('aviso: Legado Club no pós-venda (%s)' % e)
     C = []; NG = [0]
+    GRAV_US.clear(); PROV.clear()   # 🔧 16/12/2026: gravações usadas valem para a atualização toda (todos os clientes)
+    NAUD = {k0: 0 for k0 in ('antes60', 'junto', 'inat_fora', 'canc_junto', 'pausado', 'anm', 'grav_dup', 'mentor')}
     for r in U:
         k = r.get('Chave do cliente')
         if not k: continue
@@ -430,7 +512,7 @@ def montar(senha, F=None):
         doc = [x for x in doc if x[1]]
         if doc: o['doc'] = doc
         if IG.get(k): o['u'] = IG[k]
-        vi = set()
+        vi = set(); REN = {}   # REN: (dia, tipo novo) → tipos antigos (🔧 16/12/2026)
         # 📄 14/12/2026 (gestor: "nos contratos só coloque o documento assinado ou o enviado"): um contrato por cliente, o assinado (ou o enviado para assinar);
         # rascunhos, "contrato gerado" e as cópias achadas no Drive saem
         rk = lambda t: 2 if re.search('assinad', t, re.I) else 1 if re.search('enviad|clicksign', t, re.I) else 0
@@ -444,7 +526,8 @@ def montar(senha, F=None):
         for x in CAN.get(k, []):
             y = list(x)
             if y[0] in ('Cancelamento', 'Bloqueado'): y[1] = ''; y[7] = y[7] + ' · sem dia na planilha'
-            ch = (y[0], y[1][:10], y[7])
+            # 🔧 16/12/2026 (auditoria dos caminhos): sem dia, o mesmo cancelamento do mesmo programa (situações diferentes no financeiro) vira um passo só
+            ch = (y[0], fam_prog(prog_fin(y[7])) or B.norm(prog_fin(y[7]))) if not y[1] else (y[0], y[1][:10], y[7])
             if ch in visC: continue
             visC.add(ch); o['pos'].append(y)
         # ⚠️ 14/12/2026 (gestor: "coloque no caminho o pedido de cancelamento ou se já cancelou"): achados por agente no texto do Drive
@@ -455,9 +538,7 @@ def montar(senha, F=None):
                 kd = x[4] if len(x) > 4 else 'doc'
                 lk = 'https://docs.google.com/spreadsheets/d/%s/edit' % x[2] if kd == 'sheet' else 'https://drive.google.com/file/d/%s/view' % x[2]
                 o['pos'].append([x[0] + (' · ' + x[3] if len(x) > 3 and x[3] else ''), x[1][:10], 0, 0, 0, lk, '', 'doc:' + kd])
-        if en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO':
-            o['pos'].append(['Marcado como inativo', iso(en.get('Data de expiração')) or hj, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
-        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', 'Marcado como inativo', 'Cancelou', 'Pediu cancelamento') or str(x[0]).startswith(('Cancelou ·', 'Pediu cancelamento ·')))
+        inat = bool(en and str(en.get('ATIVO?') or '').strip().upper() == 'NÃO')   # 🔧 16/12/2026: entra mais abaixo, depois de olhar o Club (item "Vigência da ficha terminou")
         # 📁 14/12/2026 (gestor: "analisar todo o Drive de maneira profunda e que no caminho eles tenham acesso aos documentos"): os arquivos de cada cliente
         # achados por agentes, nome por nome, no Drive da equipe (pos_docs.enc: chave → [[tipo, dia, id, tipo do arquivo]]); sem repetir os contratos
         vi.update(x[2] for x in CT.get(k, []))
@@ -483,9 +564,12 @@ def montar(senha, F=None):
                         except Exception: return True
                     return True
                 x = next((y for y in o['pos'] if _m(y)), None)
+                # 🔧 16/12/2026 (auditoria dos caminhos): a agenda da closer só vira "Reunião de venda" perto da compra (60 dias antes até o dia seguinte);
+                # fora disso a reunião da closer é de outra venda/renovação e não mexe no passo do pós
+                if venda and not (_dcv and _dcv[0] <= d0 <= _dcv[1]): continue
                 if x is not None:
                     while len(x) < 8: x.append('')
-                    x[0] = tp
+                    renomear(REN, x, tp)
                     if gv and not x[5]: x[5] = 'https://drive.google.com/file/d/%s/view' % gv; x[2] = 1
                     if gm and not x[6]: x[6] = gm; x[3] = 1
                     if me and (len(x) < 9 or not x[8]): x[8:9] = [me]
@@ -508,13 +592,14 @@ def montar(senha, F=None):
                 if x[0] == 'Outro' and d0 in bvd:
                     y = bvd[d0]
                     while len(y) < 8: y.append('')
+                    REN.setdefault((d0, 'Boas-vindas'), set()).update({'Outro'} | REN.get((d0, 'Outro'), set()))   # 🔧 16/12/2026: a anotação do "Outro" segue para a Boas-vindas
                     if x[5] and not y[5]: y[5] = x[5]; y[2] = 1
                     if x[6] and not y[6]: y[6] = x[6]; y[3] = 1
                     continue
                 if dcx and x[0] in ('Onboarding', 'Boas-vindas', 'Outro') and not x[4] and not str(x[7] or '').startswith(('doc:', 'contrato')) and dvx <= d0 <= dcx:
-                    x[0] = 'Reunião de venda'
+                    renomear(REN, x, 'Reunião de venda')
                 elif x[0] == 'Outro' and not str(x[7] or '').startswith(('doc:', 'contrato')):
-                    x[0] = 'Reunião'
+                    renomear(REN, x, 'Reunião')
                 novo.append(x)
             o['pos'] = novo
         except Exception as e: print('aviso: arrumar tipos do caminho (%s)' % type(e).__name__)
@@ -526,14 +611,103 @@ def montar(senha, F=None):
                 sc = (len(t8c) == 8 and LCT.get(t8c)) or (hc and LCI.get(hc)) or None
                 if sc: NLC[1] += 1 if LCT.get(t8c) == sc else 0
             except Exception as e: print('aviso: Legado Club no cliente (%s)' % type(e).__name__)
+        # 🔧 16/12/2026 (auditoria dos caminhos): o resumo do Club sai antes (situação, início, vencimento, última atividade e encontros em que esteve),
+        # para decidir faltas, encerramento e "Vigência da ficha terminou"; os passos "Club · …" continuam entrando mais abaixo (clube.aplicar)
+        lcx, evx = {}, []
+        if sc:
+            try: lcx, evx = clube.resumo(LCR[sc], hj)
+            except Exception as e: print('aviso: resumo do Club no cliente (%s)' % type(e).__name__)
+        dcs = str(o.get('dc') or '')[:10]; dc1 = dmais(dcs, -1)
+        bse = lambda x: str(x[0]).split(' · ')[0]
+        eh_reu = lambda x: bool(x[1]) and not x[4] and not str(x[7] or '').startswith(('doc:', 'contrato')) and bse(x) not in CANT_PY and not str(x[0]).startswith(('Faltou', 'Club · ', 'Contrato'))
+        clv = sorted(str(e[1])[:10] for e in evx if str(e[0]).startswith('Club · ') and not e[4] and isinstance(e[-1], dict) and e[-1].get('_c') in ('compareceu', 'presença'))
+        # 🔧 16/12/2026 (auditoria dos caminhos): quem comprou uma vez só (histórico sem "→"): reunião/documento de mais de 60 dias antes da compra
+        # é de outra pessoa com nome parecido; sai do caminho (a reunião de venda já tem a janela dela; cancelamentos ficam como histórico)
+        if dcs and '→' not in str(o.get('pa') or '') and (o.get('nc') or 0) <= 1:
+            d60 = dmais(dcs, -60)
+            n0 = len(o['pos'])
+            o['pos'] = [x for x in o['pos'] if not (x[1] and str(x[1])[:10] < d60 and x[0] != 'Reunião de venda' and bse(x) not in CANT_PY)]
+            NAUD['antes60'] += n0 - len(o['pos'])
+        # 🔧 16/12/2026 (auditoria dos caminhos): depois de trocar os tipos, reuniões do mesmo dia com o mesmo link de gravação são a mesma reunião: viram uma
+        try:
+            ORD = ('Reunião de venda', 'Boas-vindas', 'Onboarding', 'Estratégico', 'Implementação', 'Encontro individual', 'Plantão de dúvidas', 'Reunião', 'Outro')
+            grp = {}
+            for x in o['pos']:
+                if x[5] and eh_reu(x) and not str(x[0]).startswith('Encontro em grupo'): grp.setdefault((str(x[1])[:10], x[5]), []).append(x)
+            for (d0, _l), L in grp.items():
+                if len(L) < 2: continue
+                L.sort(key=lambda z: (ORD.index(z[0]) if z[0] in ORD else len(ORD) - 1, -len(str(z[1]))))
+                y = L[0]
+                while len(y) < 8: y.append('')
+                for z in L[1:]:
+                    if z[6] and not y[6]: y[6] = z[6]; y[3] = 1
+                    if len(z) > 8 and z[8] and (len(y) < 9 or not y[8]): y[8:9] = [z[8]]
+                    if z[0] != y[0]: REN.setdefault((d0, y[0]), set()).update({z[0]} | REN.get((d0, z[0]), set()))
+                    z[0] = '_junto'; NAUD['junto'] += 1
+            o['pos'] = [x for x in o['pos'] if x[0] != '_junto']
+        except Exception as e: print('aviso: juntar reuniões com a mesma gravação (%s)' % type(e).__name__)
+        # 🔧 16/12/2026 (auditoria dos caminhos): ATIVO? = NÃO na ficha de entrada é o fim da vigência da ficha, não cancelamento ("Vigência da ficha terminou");
+        # com o Club ativo e atividade depois dessa data (renovou ou segue sendo atendido), não entra
+        if inat:
+            dmk = iso(en.get('Data de expiração')) or hj
+            if lcx.get('st') == 'ACTIVE' and (str(lcx.get('ua') or '') > dmk or any(eh_reu(x) and str(x[1])[:10] > dmk for x in o['pos'])): NAUD['inat_fora'] += 1
+            else: o['pos'].append([INAT, dmk, 0, 0, 0, '', '', 'Entrada + Boas-vindas: ATIVO? = NÃO'])
+        # 🔧 16/12/2026 (auditoria dos caminhos): "Cancelamento"/"Bloqueado" do financeiro não têm dia. Cancelamento com estorno/distrato/cancelou com dia
+        # (do mesmo programa) é o mesmo fato: junta nele (sem passo a mais); senão entra logo depois da última reunião de verdade (documentos não contam)
+        try:
+            alvo = [x for x in o['pos'] if x[1] and bse(x) in ('Estorno da compra', 'Distrato (cancelamento)', 'Cancelou')]
+            ult = max([str(x[1]) for x in o['pos'] if eh_reu(x)] + [o.get('dc') or ''])
+            novo = []
+            for x in o['pos']:
+                if x[0] in ('Cancelamento', 'Bloqueado') and not x[1]:
+                    if x[0] == 'Cancelamento':
+                        pf = fam_prog(prog_fin(x[7]))
+                        al = [y for y in alvo if not (pf and y[0] == 'Estorno da compra' and fam_prog(y[7]) and fam_prog(y[7]) != pf)]
+                        if al:
+                            y = max(al, key=lambda z: str(z[1]))
+                            if not str(y[7] or '').startswith('doc:') and 'no financeiro' not in str(y[7]): y[7] = (str(y[7] or '') + ' · ' + str(x[7]).replace(' · sem dia na planilha', '')).lstrip(' ·')
+                            NAUD['canc_junto'] += 1; continue
+                    try: x[1] = (datetime.strptime(ult[:16], '%Y-%m-%d %H:%M') + timedelta(minutes=1)).strftime('%Y-%m-%d %H:%M') if len(ult) >= 16 else (ult[:10] or hj)
+                    except Exception: x[1] = ult[:10] or hj
+                novo.append(x)
+            o['pos'] = novo
+        except Exception as e: print('aviso: cancelamento sem dia (%s)' % type(e).__name__)
+        # ✂️ 14/12/2026 (gestor: "a partir do distrato ele não ter mais sequência"): o 1º distrato assinado, cancelamento feito ou estorno encerra o contrato:
+        # depois dessa data não há falta em encontro nem cobrança (o.enc = dia do encerramento)
+        # 🔧 16/12/2026 (auditoria dos caminhos): só encerra o que é desta compra: passo de antes da véspera da última compra é de compra antiga (fica no caminho
+        # como histórico); cancelamento do financeiro de outro programa (Spark × Legado × Growth × Club) ou com o Club ativo e encontros depois dele também não encerra
+        clA = lcx.get('st') == 'ACTIVE'; fpa = fam_prog(o.get('p') or o.get('pr') or '')
+        def _encerra(x):
+            d = str(x[1])[:10]
+            if dc1 and d < dc1: return False
+            if x[0] == 'Cancelamento' and str(x[7]).startswith('no financeiro'):
+                pf = fam_prog(prog_fin(x[7]))
+                if pf and fpa and pf != fpa:
+                    x[7] = str(x[7]) + ' · de outro programa: não encerra o atual'; return False
+                if clA and any(z > d for z in clv):
+                    x[7] = str(x[7]) + ' · o Club segue ativo com encontros depois: não encerra'; return False
+            return True
+        enc = min([str(x[1])[:10] for x in o['pos'] if x[1] and bse(x) in FIM_PY and _encerra(x)] or [''])
         # 🎓 15/12/2026 (gestor: "pode publicar com as sugestões"): o programa que está no Club (Spark/Legado/Growth) vale sobre o nome do produto
         # na planilha para decidir de quais encontros em grupo ele faltou (o produto às vezes diz "Mentoria Legado Digital" para um aluno do Spark)
-        fm = fam_zoom(((LCR[sc]['m'].get('programa') or {}).get('slug') or '').replace('_', ' ') if sc else '') or fam_zoom(o.get('p') or o.get('pr') or '')
-        if fm and o.get('dc') and o['st'] == 'ativo':
-            fim = o.get('vg') or ''
-            if not fim:
-                try: fim = (datetime.strptime(o['dc'][:10], '%Y-%m-%d') + timedelta(days=365)).strftime('%Y-%m-%d')
-                except Exception: fim = ''
+        # 🔧 16/12/2026 (auditoria dos caminhos): antes de entrar no Club vale o programa do produto; o fim é o maior entre a vigência e o vencimento no Club;
+        # as faltas param no encerramento, no cancelamento do Club (última atividade), no pedido de cancelamento sem "desistiu" e durante a pausa (até voltar)
+        fmc = fam_zoom(((LCR[sc]['m'].get('programa') or {}).get('slug') or '').replace('_', ' ') if sc else ''); fmp = fam_zoom(o.get('p') or o.get('pr') or '')
+        inic = str(lcx.get('ini') or '')[:10]
+        para = [enc]
+        if lcx.get('st') in ('CANCELLED', 'INACTIVE'): para.append(clube.cancelado_em(LCR[sc]) or str(lcx.get('ua') or '') or inic or dcs)
+        des = [str(x[1])[:10] for x in o['pos'] if bse(x) == 'Desistiu de cancelar']
+        para += [str(x[1])[:10] for x in o['pos'] if bse(x) == 'Pediu cancelamento' and x[1] and not any(z >= str(x[1])[:10] for z in des)]
+        reud = sorted(set([str(x[1])[:10] for x in o['pos'] if eh_reu(x)] + clv)); pausas = []
+        for x in o['pos']:
+            if bse(x) == 'Pediu pausa' and x[1]:
+                ret = next((z for z in reud if z > str(x[1])[:10]), '')
+                if ret: pausas.append((str(x[1])[:10], ret))
+                else: para.append(str(x[1])[:10])
+        if lcx.get('st') == 'PAUSED' and not any(bse(x) == 'Pediu pausa' for x in o['pos']): para.append(str(lcx.get('ua') or '') or hj)
+        parar = min([p for p in para if p] or [''])
+        if (fmc or fmp) and dcs and o['st'] == 'ativo':
+            fim = max(o.get('vg') or '', str(lcx.get('exp') or '')) or dmais(dcs, 365)
             foi = {(x[1][:10], x[7]) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}; foiD = {(x[1][:10], fam_zoom(x[7])) for x in o['pos'] if x[0] == 'Encontro em grupo (Zoom)'}
             jr = dict(JP.get(k, {}))   # presenças marcadas na Jornada que o Zoom não mostra (lista apagada)
             for x in o['pos']:
@@ -542,28 +716,27 @@ def montar(senha, F=None):
                 # 14/12/2026 (gestor: "o Legado é feito no Zoom, mas não é o mesmo da Spark"): só o encontro em grupo do programa dele conta como falta;
                 # plantão de dúvidas e Implementation Day são opcionais (aparecem quando ele vai, nunca como falta)
                 if not nm.startswith(('Encontro ao Vivo Spark', 'Encontro ao Vivo Legado', 'Oficina/Encontro Growth')): continue
-                if d0 <= o['dc'][:10] or (fim and d0 > fim) or d0 > hj or (d0, nm) in foi or (d0, fm) in foiD or fam_zoom(nm) != fm: continue
+                fm = fmc if fmc and (not inic or d0 >= inic) else fmp
+                if not fm or d0 <= dcs or (fim and d0 > fim) or d0 > hj or (parar and d0 > parar) or any(a0 < d0 < b0 for a0, b0 in pausas): continue
+                if (d0, nm) in foi or (d0, fm) in foiD or fam_zoom(nm) != fm: continue
                 if jr.get(d0[:7], 0) > 0:
                     jr[d0[:7]] -= 1; o['pos'].append(['Encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm + ' · presença marcada na Jornada'])
                 else: o['pos'].append(['Faltou ao encontro em grupo (Zoom)', ini, 0, 0, 0, '', '', nm])
             for mm, n in jr.items():   # mês sem encontro no Zoom (apagado): a presença da Jornada entra no mês
                 for _ in range(max(0, n)):
-                    if mm >= o['dc'][:7] and mm <= hj[:7]: o['pos'].append(['Encontro em grupo (Zoom)', mm + '-01', 0, 0, 0, '', '', 'presença marcada na Jornada (lista do Zoom apagada)'])
+                    if mm >= dcs[:7] and mm <= hj[:7] and (not parar or mm <= parar[:7]): o['pos'].append(['Encontro em grupo (Zoom)', mm + '-01', 0, 0, 0, '', '', 'presença marcada na Jornada (lista do Zoom apagada)'])
         # 14/12/2026 (gestor: "coloque no caminho"): cada encontro em grupo que ele faltou fica no dia dele (sem juntar as faltas seguidas)
+        # 🔧 16/12/2026 (auditoria dos caminhos): o mentor também é achado pelo tipo antigo da reunião (antes de virar Boas-vindas, Reunião de venda…)
         for x in o['pos']:
-            m = MEN.get('%s|%s|%s' % (k, x[1][:10], x[0])) or GEM_M.get('%s|%s|%s' % (k, x[1][:10], x[0]))
+            d0 = x[1][:10]; m = None
+            for t in [x[0]] + sorted(REN.get((d0, x[0]), ())):
+                m = MEN.get('%s|%s|%s' % (k, d0, t)) or GEM_M.get('%s|%s|%s' % (k, d0, t))
+                if m: break
             if m: x[:] = list(x[:8]) + [''] * (8 - len(x[:8])) + [m]
-        # ✂️ 14/12/2026 (gestor: "a partir do distrato ele não ter mais sequência"): o 1º distrato assinado, cancelamento feito ou estorno encerra o contrato:
-        # depois dessa data não há falta em encontro nem cobrança (o.enc = dia do encerramento)
-        ult = max([x[1] for x in o['pos'] if x[1] and x[0] not in ('Faltou ao encontro em grupo (Zoom)',) and not x[4] and x[0] not in ('Cancelamento', 'Bloqueado')] + [o.get('dc') or ''])
-        for x in o['pos']:
-            if x[0] in ('Cancelamento', 'Bloqueado') and not x[1]:
-                try: x[1] = (datetime.strptime(ult[:16], '%Y-%m-%d %H:%M') + timedelta(minutes=1)).strftime('%Y-%m-%d %H:%M') if len(ult) >= 16 else (ult[:10] or hj)
-                except Exception: x[1] = ult[:10] or hj
-        enc = min([x[1][:10] for x in o['pos'] if str(x[0]).split(' · ')[0] in ('Distrato (cancelamento)', 'Cancelou', 'Estorno da compra', 'Cancelamento') and x[1]] or [''])
         if enc:
             o['enc'] = enc
-            o['pos'] = [x for x in o['pos'] if not (x[0] == 'Faltou ao encontro em grupo (Zoom)' and x[1][:10] > enc)]
+            # 🔧 16/12/2026 (auditoria dos caminhos): depois do encerramento não há falta nem presença em encontro em grupo
+            o['pos'] = [x for x in o['pos'] if not (x[0] in ('Faltou ao encontro em grupo (Zoom)', 'Encontro em grupo (Zoom)') and x[1][:10] > enc)]
         # 🎬 14/12/2026 (gestor: "em alguns abre a pasta do cliente e não tem o vídeo"): a gravação do Drive do mesmo dia vai para dentro da reunião
         # que estava sem vídeo (e sai da lista de documentos); vídeos achados dentro das pastas (pos_pastas.enc) contam como gravação do dia
         vids = {}
@@ -587,10 +760,27 @@ def montar(senha, F=None):
                         al.remove('parado30'); NLC.append(1)
                     if not al: o['lc'].pop('al', None)
             except Exception as e: print('aviso: Legado Club no cliente (%s)' % type(e).__name__)
+            # 🔧 16/12/2026 (auditoria dos caminhos): Club pausado sem pedido de pausa no caminho ganha o passo "Club · Pausado" (na última atividade, se houver)
+            lc0 = o.get('lc') or {}
+            if lc0.get('st') == 'PAUSED' and not any(str(x[0]).split(' · ')[0] == 'Pediu pausa' for x in o['pos']):
+                o['pos'].append(['Club · Pausado', lc0.get('ua') or hj, 0, 0, 0, '', '', 'o Club mostra o acesso pausado' + ('' if lc0.get('ua') else ' (sem atividade registrada)')]); NAUD['pausado'] += 1
+        # 🔧 16/12/2026: o.can contado aqui, depois de todos os passos (antes ficava antes do Club e de "Vigência da ficha terminou")
+        o['can'] = sum(1 for x in o['pos'] if x[0] in ('Distrato (cancelamento)', 'Estorno da compra', 'Cancelamento', 'Bloqueado', INAT, 'Cancelou', 'Pediu cancelamento') or str(x[0]).startswith(('Cancelou ·', 'Pediu cancelamento ·')))
         o['pos'].sort(key=lambda x: x[1])
         an = ANA.get(k) or {}
         if an.get('g'): o['an'] = an['g']
-        if an.get('m'): o['anm'] = {kk: v for kk, v in an['m'].items() if isinstance(v, dict)}
+        if an.get('m'):
+            # 🔧 16/12/2026 (auditoria dos caminhos): a anotação da análise ('AAAA-MM-DD|tipo') segue a reunião que mudou de tipo ou foi juntada (REN);
+            # a chave que já bate com um passo vale primeiro
+            tem = {(str(x[1])[:10], x[0]) for x in o['pos']}; am = {}
+            for kk, v in sorted(an['m'].items(), key=lambda z: tuple(z[0].split('|', 1)) not in tem):
+                if not isinstance(v, dict): continue
+                d0, _, t = kk.partition('|')
+                if (d0, t) not in tem:
+                    nv = next((tn for (dd, tn), olds in REN.items() if dd == d0 and t in olds and (d0, tn) in tem), None)
+                    if nv: kk = d0 + '|' + nv; NAUD['anm'] += 1
+                am.setdefault(kk, v)
+            o['anm'] = am
         mi = modelo(o.get('p') or o.get('pr') or '', o.get('dc') or '', MOD)
         if mi is not None: o['mod'] = mi
         tel = TEL.get(k, ''); t8 = tel[-8:]
@@ -601,15 +791,23 @@ def montar(senha, F=None):
         # 🎬 14/12/2026 (gestor: "as reuniões devem estar dentro do caminho com a gravação"): a gravação do Drive do mesmo telefone no mesmo dia (±1)
         if t8 and F and F.get('grav', {}).get(t8):
             GV = F['grav'][t8]
+            # 🔧 16/12/2026 (auditoria dos caminhos, privacidade): a mesma gravação não vai para duas reuniões nem para dois clientes (GRAV_US, a atualização toda);
+            # vale a do dia mais perto; falta em encontro, cancelamento, contrato e documento não ganham vídeo; a anotação que já existia não é trocada
+            ja = {x[5] for x in o['pos'] if x[5]}
             for x in o['pos']:
-                if x[4] or x[0].startswith(('Encontro em grupo', 'Club · ')): continue
-                d0 = x[1][:10]
-                try: dd = datetime.strptime(d0, '%Y-%m-%d')
+                if x[4] or x[5] or x[0].startswith(('Encontro em grupo', 'Club · ', 'Faltou', 'Contrato')) or str(x[0]).split(' · ')[0] in CANT_PY or str(x[7] or '').startswith(('doc:', 'contrato')): continue
+                try: dd = datetime.strptime(x[1][:10], '%Y-%m-%d')
                 except Exception: continue
+                cand = []
                 for g in GV:
                     try: gd = datetime.strptime(g[0][:10], '%Y-%m-%d')
                     except Exception: continue
-                    if abs((gd - dd).days) <= 1 and not x[5]: x[5], x[6] = g[1], (g[3] if len(g) > 3 else ''); break
+                    if abs((gd - dd).days) <= 1 and g[1] and g[1] not in GRAV_US and g[1] not in ja: cand.append((abs((gd - dd).days), g))
+                if cand:
+                    dg, g = min(cand, key=lambda z: z[0]); gm3 = g[3] if len(g) > 3 else ''
+                    x[5] = g[1]; x[2] = 1; GRAV_US.add(g[1]); leva = bool(gm3 and not x[6])
+                    if leva: x[6] = gm3; x[3] = 1
+                    PROV[id(x)] = (40 - 10 * dg, drive_id(g[1]) or g[1], leva)
         # 🧭 14/12/2026 (gestor: "cadê o caminho dele pré-reunião?"): o lead da pré-venda (formulário, anúncio, origem, posts) pelo telefone ou @,
         # para o caminho mostrar tudo desde o primeiro contato, igual aos outros painéis
         ld = (t8 and UM_T.get(t8)) or (o.get('u') and UM_U.get(str(o['u']).lower())) or None
@@ -617,6 +815,33 @@ def montar(senha, F=None):
         if t8: o['t8'] = t8
         NG[0] += sum(1 for x in o['pos'] if x[5])
         C.append({kk: v for kk, v in o.items() if v not in (None, '', [])} | {'k': k, 'n': o['n'], 'st': o['st']})
+    # 🔧 16/12/2026 (auditoria dos caminhos, privacidade): a mesma gravação (id do Drive/Meet) em 2+ clientes fica só no que casou melhor
+    # (ligação pelo próprio cliente: agenda, Drive, Gemini, pasta = 80; Meet do Club pela hora/mentor = 35 a 75; mesmo telefone ±1 dia = 30 a 40);
+    # nos outros o link sai. Encontros em grupo, coletivas e plantões (são em grupo de verdade) ficam fora
+    try:
+        PVv = dict(PROV)
+        try: PVv.update(clube.PROV)
+        except Exception: pass
+        OC = {}
+        for c in C:
+            for x in c.get('pos') or []:
+                if not x[5] or str(x[7] or '').startswith(('doc:', 'contrato')) or str(x[0]).startswith(('Encontro em grupo', 'Club · Coletiva', 'Club · Plantão', 'Plantão')): continue
+                rid = drive_id(x[5])
+                if rid: OC.setdefault(rid, []).append((PVv.get(id(x), (80,))[0], c, x))
+        for rid, L in OC.items():
+            if len({id(c) for _, c, _ in L}) < 2: continue
+            bc = max(L, key=lambda z: z[0])[1]
+            for _, c, x in L:
+                if c is bc: continue
+                x[5] = ''; x[2] = 0; NAUD['grav_dup'] += 1
+                pv = PVv.get(id(x))
+                if pv and pv[2]: x[6] = ''; x[3] = 0
+        NG[0] = sum(1 for c in C for x in c.get('pos') or [] if x[5])
+    except Exception as e: print('aviso: gravação repetida entre clientes (%s)' % type(e).__name__)
+    # 🔧 16/12/2026 (auditoria dos caminhos): o mentor com um nome só (apelido, 1º nome, iniciais) vira o nome completo; GC não aparece como mentor
+    try: NAUD['mentor'] = mentores_nome_completo(C)
+    except Exception as e: print('aviso: nomes dos mentores (%s)' % type(e).__name__)
+    print('Pós-venda (auditoria): %s' % ', '.join('%s=%d' % kv for kv in NAUD.items()))
     if LCR: print('Pós-venda: Legado Club ligado a %d clientes (%d pelo telefone, %d pelo @) de %d alunos no Club' % (NLC[0], NLC[1], NLC[0] - NLC[1], len(LCR)))
     if LCR: print('Pós-venda: %d encontros do Club ganharam o vídeo (Meet e Zoom); %d alertas de 30 dias parado tirados porque o Pós tem reunião recente' % (clube.N.get('videos', 0), len(NLC) - 2))
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',

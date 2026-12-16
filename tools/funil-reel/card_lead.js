@@ -190,10 +190,11 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
   // 🤝 14/12/2026 (gestor: "a pessoa comprou, ela vai para o pós-venda"): as reuniões do pós-venda (boas-vindas, onboarding 1, 2, 3…, encontros individuais,
   // plantões) entram no caminho como a fase Pós-venda. o.pos = [[tipo, 'AAAA-MM-DD HH:MM', gravou, anotações do Gemini, futura]] (planilha Clientes e produtos)
   // 🚫 16/12/2026 (gestor: "tem que estar no caminho o cancelamento e o motivo"): no passo de cancelamento/pausa/estorno o motivo fica à vista (os outros passos do pós mostram só o vídeo)
-  const motCan=(tp,t)=>{t=String(t||'').trim();if(tp==='Marcado como inativo')return 'na planilha Entrada + Boas-vindas está ATIVO? = NÃO · motivo não registrado';
+  // 🔧 16/12/2026 (auditoria dos caminhos): "Marcado como inativo" virou "Vigência da ficha terminou" (o antigo fica aceito até a próxima atualização dos dados)
+  const motCan=(tp,t)=>{t=String(t||'').trim();if(tp==='Vigência da ficha terminou'||tp==='Marcado como inativo')return 'na planilha Entrada + Boas-vindas está ATIVO? = NÃO (a vigência da ficha terminou) · motivo não registrado';
     let m=t.match(/^pelo formulário\s*·\s*(.+)$/i);if(m)return 'Motivo: '+m[1]+' · pelo formulário';m=t.match(/^no financeiro:\s*(.+)$/i);if(m)return 'No financeiro: '+m[1].replace(/\s*·\s*sem dia na planilha/,'')+(/sem dia na planilha/.test(t)?' (sem dia exato)':'');
     const cm=String(tp).match(/·\s*(.+)$/);return (cm?'Motivo: '+cm[1]+(t?' · ':''):'')+(t||(cm?'':'motivo não registrado'))};
-  if(Array.isArray(o.pos)){const nT={},CAN={'Pediu cancelamento':'⚠️','Pediu pausa':'⏸️','Cancelou':'🚫','Desistiu de cancelar':'↩️','Distrato (cancelamento)':'✂️','Estorno da compra':'💸','Cancelamento':'🚫','Bloqueado':'⛔','Marcado como inativo':'⏸️'},IC={'Diagnóstico':'🔎','Plano estratégico':'🗺️','Anotações da reunião':'📝','Material entregue':'🎁','Pasta do cliente':'📁','Boas-vindas':'🎉','Onboarding':'🧭','Encontro individual':'👤','Plantão de dúvidas':'🙋','Implementação':'🛠️','Estratégico':'🎯','Encontro em grupo (Zoom)':'👥'};
+  if(Array.isArray(o.pos)){const nT={},CAN={'Pediu cancelamento':'⚠️','Pediu pausa':'⏸️','Cancelou':'🚫','Desistiu de cancelar':'↩️','Distrato (cancelamento)':'✂️','Estorno da compra':'💸','Cancelamento':'🚫','Bloqueado':'⛔','Vigência da ficha terminou':'⏸️','Marcado como inativo':'⏸️'},IC={'Diagnóstico':'🔎','Plano estratégico':'🗺️','Anotações da reunião':'📝','Material entregue':'🎁','Pasta do cliente':'📁','Boas-vindas':'🎉','Onboarding':'🧭','Encontro individual':'👤','Plantão de dúvidas':'🙋','Implementação':'🛠️','Estratégico':'🎯','Encontro em grupo (Zoom)':'👥'};
     // 📁 14/12/2026: os documentos do Drive (x[7] 'doc:…') de um mesmo dia viram UM passo com a lista; a gravação/anotação solta do dia em que já há reunião com link não repete
     const ehDoc=x=>String(x[7]||'').startsWith('doc:'),dReu=new Set(o.pos.filter(x=>!ehDoc(x)&&x[5]).map(x=>String(x[1]).slice(0,10))),dDocs={};
     o.pos.filter(ehDoc).forEach(x=>{const d=String(x[1]).slice(0,10);if((x[0]==='Gravação'||x[0]==='Anotações da reunião')&&dReu.has(d))return;(dDocs[d]=dDocs[d]||[]).push(x)});
@@ -203,7 +204,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
     // 📄 15/12/2026 (gestor: "veja a agenda do Boas-vindas"): um documento sozinho no dia aparece como "Documento · Onboarding", não como se fosse um encontro
     // 🎓 15/12/2026 (gestor: "pode montar a jornada do Club na ficha e no caminho do Pós"): os eventos 'Club · …' (Legado Club) entram com o ícone 🎓, a cor do Club
     // e a situação em selo (✓ compareceu verde, ✗ faltou vermelho suave, ⏳ a conferir neutro; "a conferir" não é falta). Gravações assistidas chegam 1 por mês.
-    const CLI={'Entrou no Club':'Entrou no Legado Club','Vence o acesso':'Vence o acesso ao Club','Gravação assistida':'Gravações assistidas'},CLN=/^(Onboarding|Encontro individual|Encontro estratégico|Implementação|Plantão|Coletiva)$/,
+    const CLI={'Entrou no Club':'Entrou no Legado Club','Vence o acesso':'Vence o acesso ao Club','Gravação assistida':'Gravações assistidas','Pausado':'Acesso pausado no Club'},CLN=/^(Onboarding|Encontro individual|Encontro estratégico|Implementação|Plantão|Coletiva)$/,
       clSt=d=>/faltou/i.test(d)?['f','✗ faltou']:/n[aã]o aconteceu/i.test(d)?['n','não aconteceu']:/a conferir/i.test(d)?['a','⏳ a conferir']:/compareceu/i.test(d)?['c','✓ compareceu']:null,CLC={c:'#3FBF7F',f:'#E07A7A',a:'#9aa4b2',n:'#6f7a76'};
     o.pos.filter(x=>!ehDoc(x)&&/^Club · /.test(x[0]||'')).forEach(x=>{const tp=String(x[0]).slice(7),s1=String(x[1]||''),s2=/^\d{4}-\d{2}$/.test(s1)?s1+'-01':s1,
       t=d0(s2.replace(' ','T')+(s2.length>10?':00':'T12:00:00')+'-03:00');if(!t)return;const k='Club · '+tp;nT[k]=(nT[k]||0)+1;
@@ -701,7 +702,8 @@ const F3K=v=>{v=+v||0;return v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':v>
   F3N=x=>x.nt!=null?String(x.nt):(x.mt||(+x.n||0)>=1e5)?F3K(x.n):Number(x.n||0).toLocaleString('pt-BR'),   // x.nt: texto no lugar do número (ex.: "—" = não deu para conferir)
   F3PC=v=>v>=10?String(Math.round(v)):v>=1?(Math.round(v*10)/10).toFixed(1).replace('.',','):v>0?v.toFixed(2).replace('.',','):'0',
   F3RC=v=>v>=10?'R$ '+Math.round(v).toLocaleString('pt-BR'):'R$ '+(+v).toFixed(2).replace('.',','),
-  F3AT=(o,x,esc)=>x.mt||o.nc?'data-mt="1" role="img" tabindex="-1"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
+  // 🖱️ 16/12/2026 (gestor: "POR QUE NÃO ESTÁ CLICÁVEL ???"): os anéis sem lista (Impressões, Cliques) ficavam por cima dos de baixo e engoliam o clique de Inscritos/Presentes; agora o clique passa por eles
+  F3AT=(o,x,esc)=>x.mt||o.nc?'data-mt="1" role="img" style="pointer-events:none"':(o.attr?o.attr(x):`data-e="${esc(x.k)}"`)+' role="button" tabindex="0"';
 // 🔻 12/12/2026 (pedido do gestor no iPhone: "Tem opções de melhora? — Visualmente", escolheu M2-A "Vidro"): modo compacto (celular, < 700px) do funilRico.
 // Funil 3D estreito à esquerda (anéis de vidro com o nº da etapa, lábio visível em todos) e, à direita de cada anel, uma etiqueta de vidro fosco
 // (nome, número grande, "↓ X%" do passo anterior; a 1ª diz "início"). Anel e etiqueta são <g class="seg"> com o mesmo attr (o toque abre a lista).
