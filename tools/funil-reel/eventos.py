@@ -340,6 +340,13 @@ def montar(F, senha):
         if not e: e = ed_na_data(tipo, dia0(dt))
         if not e: continue
         reus.setdefault((e['k'], t8 or 'n:' + B.norm(v.get('Nome ') or v.get('Nome'))), []).append(v)
+    # 🎓 16/12/2026 (gestor: "quem comprou antes assim não tem que contar para mentoria"): quem já comprou a mentoria ANTES da edição (venda "vendido" na
+    # planilha de Vendas, de qualquer origem) entra na lista como "já é cliente", mas não conta como aplicação/venda nova desta edição
+    CLI = {}
+    for v in F['vendas']:
+        if B.norm(v.get('Status')) != 'vendido': continue
+        t8v = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; dv = data(v.get('Data'))
+        if len(t8v) == 8 and dv and (t8v not in CLI or dia0(dv) < CLI[t8v]): CLI[t8v] = dia0(dv)
     out, usados, usadosCZ = [], set(), set()
     def pessoa(E, r, t8, aplica, fantasma=False):
         tel = re.sub(r'\D', '', r.get('Telefone') or '')
@@ -351,6 +358,9 @@ def montar(F, senha):
         p1 = B.norm(r.get('Presença D1')) == 'sim' and E['d1t'] <= h0 and not fantasma; p2 = B.norm(r.get('Presença D2')) == 'sim' and E['d1t'] <= h0 and not fantasma   # 09/12/2026 (auditoria): a presença da linha é da edição em que a pessoa se inscreveu, não da edição da aplicação
         apg = 1 if aplica and re.match(r'comprou', B.norm(r.get('Compra (aplicação)'))) else 0
         e = {'ins': 1, 'pag': int(bool(pago)) or (1 if fantasma else 0), 'pes': int(bool(pesq)), 'apl': 1 if aplica else 0, 'marc': int(bool(rs)), 'apar': apar, 'vend': vend, 'real': real, 'apg': apg}
+        cli = CLI.get(t8) if t8 else None
+        if cli and E['d1t'] and cli < E['d1t']:
+            for x in ('apl', 'apg', 'marc', 'real', 'apar', 'vend'): e[x] = 0
         for x in ET: E['c'][x] += e[x]
         E['p1'] += 1 if p1 else 0; E['p2'] += 1 if p2 else 0
         if rv and rv['v']: E['fat'] += rv.get('vl') or 0
@@ -363,6 +373,7 @@ def montar(F, senha):
              'rc': (r.get('Receita (diagnóstico)') or '').strip(), 'crm': (r.get('CRM do workshop') or '').strip(),
              'tp': (r.get('Temperatura') or '').strip(), 'pr': pres, 'gz': 1 if B.norm(r.get('Grupo WhatsApp')) == 'sim' else 0,
              'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '',
+             'cli': datetime.fromtimestamp(cli, B.BRT).strftime('%d/%m/%y') if cli and E['d1t'] and cli < E['d1t'] else '',
              'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
         cx = CX.get(E['k'], {}).get(t8) if t8 else None
         # 🎁 / 🛒 12/12/2026: como entrou. Cortesia = inscrito sem ingresso pago e sem compra nenhuma na Central (st 'Aberta' = ingresso em aberto,
