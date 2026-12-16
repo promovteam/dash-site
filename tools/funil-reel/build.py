@@ -367,7 +367,7 @@ def carregar(leads_path=None):
     # entram no caminho de qualquer painel ("Comprou o MCP") quando a pessoa ainda não tinha essa data (escrever() completa o campo mcp pelo telefone)
     global MCPG
     try:
-        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': os.environ.get('FUNIL_SENHA', ''), 'de': '2026-01-01'}))
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': os.environ.get('FUNIL_SENHA', ''), 'de': (datetime.now(BRT) - timedelta(days=175)).strftime('%Y-%m-%d')}))   # a Guru aceita no máximo 180 dias
         gc = json.loads(urllib.request.urlopen(q, timeout=180).read().decode('utf-8'))
         for x in (gc.get('linhas') or []) if gc.get('success') else []:
             if len(x) < 7 or x[6] not in ('approved', 'complete', 'completed', 'paid'): continue
