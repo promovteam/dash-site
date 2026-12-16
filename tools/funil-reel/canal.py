@@ -1304,6 +1304,12 @@ def hub(F, mes, senha, resumo):
             if ult.strftime('%Y-%m') < '2025-05': break
             rm[ult.strftime('%Y-%m')] = resultado_mes(F, ult)
         resumo['resm'] = rm
+        # ⚡ 16/12/2026 (gestor: "a atualização do valor do mês demora muito"): o que a entrada precisa para refazer, ao vivo, a parte de vendas do
+        #   Resultado do mês (faturado, vendas, origens, reuniões, compareceram, no-show) lendo a aba Vendas como o build (build.carregar: a aba do dash,
+        #   senão "Vendas"), com os mesmos conjuntos de status (regras.COMP/REAL) e feriados; nv = linhas lidas pelo build (a leitura ao vivo com
+        #   bem menos linhas é descartada). Leads e MQL continuam do build.
+        resumo['rlv'] = {'sh': B.PLANILHA, 'abas': ['Vendas (dash) — não mexer', 'Vendas'], 'nv': len(F.get('vendas') or []),
+                         'comp': sorted(RG.COMP), 'real': sorted(RG.REAL), 'fer': sorted(FERIADOS_BR)}
     except Exception as e: print('aviso: resultado do mês na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')

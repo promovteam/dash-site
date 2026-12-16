@@ -320,12 +320,59 @@ const resPinta=X=>{try{if(X&&X.a){const A=X.a,P=X.p||{},MS=['janeiro','fevereiro
    <div class="rs-g"><div><b>${fmt(A.l)}</b><span>leads</span>${dl(A.l,P.l)}</div><div><b>${fmt(A.mql)}</b><span>MQL</span>${dl(A.mql,P.mql)}</div><div><b>${fmt(A.marc)}</b><span>reuniões</span>${dl(A.marc,P.marc)}</div>
     <div><b>${fmt(A.apar)}</b><span>compareceram</span>${dl(A.apar,P.apar)}</div><div class="ns"><b>${fmt(A.ns||0)}</b><span>no-show${A.real?' ('+Math.round((A.ns||0)/A.real*100)+'%)':''}</span>${dl(A.ns||0,P.ns||0).replace('rs-up','rs-X').replace('rs-dn','rs-up').replace('rs-X','rs-dn')}</div><div><b>${fmt(A.v)}</b><span>vendas</span>${dl(A.v,P.v)}</div><div><b>${Math.round(cv)}%</b><span>conversão</span>${A.apar&&P.apar?dl(cv,cvp,1):''}</div><div><b>${A.apar?RSc(A.f/A.apar):'—'}</b><span>por reunião</span>${A.apar&&P.apar?dl(A.f/A.apar,P.f/P.apar):''}</div></div></div>
    ${ks.length?ORG():''}
-   <p class="rs-ft rs-ft2">↑↓ = comparado com ${X.fech?pmn+' inteiro':'o mesmo dia de '+pmn} · meta do dash · toque para ver o funil do mês</p></a>`;
+   <p class="rs-ft rs-ft2">↑↓ = comparado com ${X.fech?pmn+' inteiro':'o mesmo dia de '+pmn} · meta do dash · toque para ver o funil do mês${X.lv?' · <b>atualizado ao vivo às '+X.lv+'</b>':''}</p></a>`;
   document.getElementById('res-sec').hidden=false}}catch(e){console.error('resultado do mês',e)}};
 // 📅 12/12/2026 (gestor: "coloque um seletor para mostrar outros meses"): o mês atual (até hoje) ou um dos 6 meses fechados (R.resm, canal.hub)
 try{resPinta(R.res);const RM=R.resm||{},ks=Object.keys(RM).sort().reverse();if(R.res&&ks.length){const MSn=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],nm=k=>{const t=MSn[+k.slice(5,7)-1];return t.charAt(0).toUpperCase()+t.slice(1)+(k.slice(0,4)!==R.res.m.slice(0,4)?'/'+k.slice(2,4):'')};
   document.querySelector('#res-sec .hg-t').insertAdjacentHTML('beforeend',`<select id="res-ms" class="res-ms" aria-label="Escolher o mês do resultado"><option value="">${nm(R.res.m)} (até hoje)</option>${ks.map(k=>`<option value="${k}">${nm(k)}</option>`).join('')}</select>`);
   document.getElementById('res-ms').addEventListener('change',e=>resPinta(e.target.value?RM[e.target.value]:R.res))}}catch(e){console.error('seletor do resultado',e)}
+// ⚡ 16/12/2026 (gestor: "a atualização do valor do mês demora muito"): o Resultado do mês só mudava no build de hora em hora (+ ~10 min do build).
+// Agora a parte de VENDAS do mês atual (faturado, vendas, origens, reuniões, compareceram, realizadas, no-show) e do mesmo período do mês passado
+// é refeita aqui, lendo a aba Vendas da planilha como os painéis de canal (template_canal lvLer): 8 s depois de abrir e a cada 1 min.
+// Mesmas regras do canal.resultado_mes + regras.preparar: linha sem Status e sem Data não conta; Data dd/mm/aaaa (ano com 2 dígitos = 20xx);
+// resultado (regras.REAL) com data futura conta hoje; compareceu = regras.COMP; vendido = "vendido"; Valor pelo build.valor_br; origem pelo
+// regras.orig_linha ("out:<ORIGEM normalizada>" nas outras). Leads e MQL ficam os do build. Conferência: refeita a conta para o dia do build,
+// se o faturado ou as reuniões ficarem muito longe do que o build calculou, a leitura ao vivo é ignorada (ficam os números do build).
+{const RLC=R.rlv,RL={busy:0,tent:0};
+ const rlNorm=t=>String(t||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();   // build.norm
+ const rlValor=v=>{let t=String(v||'').replace(/[^\d,.-]/g,'');if(t.includes(',')||/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'').replace(/,/g,'.');   // build.valor_br
+   const n=t===''?NaN:Number(t);return isFinite(n)?Math.round(n*100)/100:0};
+ const rlData=ds=>{const p=ds.split('/'),n=x=>/^\s*\d+\s*$/.test(x);if(p.length!==3||!n(p[2].slice(0,4))||!n(p[1])||!n(p[0]))return '';   // regras.preparar
+   let a=+p[2].slice(0,4);if(a<100)a+=2000;const mo=+p[1],d=+p[0],x=new Date(Date.UTC(a,mo-1,d));if(a<1||x.getUTCFullYear()!==a||x.getUTCMonth()!==mo-1||x.getUTCDate()!==d)return '';
+   return String(a).padStart(4,'0')+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+ const rlOrig=o=>{const n=rlNorm(o),b=w=>new RegExp('(^|[^a-z])'+w+'([^a-z]|$)').test(n);   // regras.orig_linha
+   return b('ads')?'pago':/mchat|manychat/.test(n)?'org':b('org')?'bio':(b('ild')||n.includes('imers'))?'pres':(/call ?meet/.test(n)||(n.includes('workshop')&&b('(pre|pos)')))?'pp':n.includes('workshop')?'ws':n.includes('social')?'ss':n.includes('indica')?'ind':'out'};
+ const rlCSV=t=>{const W=[];let row=[],f='',q=false;   // csv.DictReader: linha vazia some, cabeçalho repetido fica com a última coluna
+   for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
+     else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);W.push(row);row=[];f=''}else f+=c}
+   if(f!==''||row.length){row.push(f);W.push(row)}
+   const H=W.shift()||[];return {H,L:W.filter(r=>!(r.length===1&&r[0]==='')).map(r=>{const o={};H.forEach((h,j)=>{o[h]=r[j]});return o})}};
+ const pad=n=>String(n).padStart(2,'0'),hoje=()=>new Date(Date.now()-108e5).toISOString().slice(0,10);
+ // canal.resultado_mes.conta para o mês de hj (dia 1 até hj) e o mês passado até o mesmo dia
+ const rlConta=(L,hj)=>{const C=new Set(RLC.comp),RE=new Set(RLC.real),m=hj.slice(0,7),y=+hj.slice(0,4),mo=+hj.slice(5,7),py=mo===1?y-1:y,pmo=mo===1?12:mo-1,
+     pm=py+'-'+pad(pmo),pd=Math.min(+hj.slice(8,10),new Date(Date.UTC(py,pmo,0)).getUTCDate()),pfim=pm+'-'+pad(pd),z=()=>({marc:0,apar:0,real:0,ns:0,v:0,f:0,k:{}}),A=z(),P=z();
+   for(const v of L){const st=String(v['Status']||'').trim(),ds=String(v['Data']||'').trim();if(!st&&!ds)continue;let dia=rlData(ds);if(!dia)continue;const sn=rlNorm(st);
+     if(dia>hj&&RE.has(sn))dia=hj;
+     const X=dia.slice(0,7)===m&&dia<=hj?A:dia.slice(0,7)===pm&&dia<=pfim?P:null;if(!X)continue;
+     X.marc++;if(C.has(sn))X.apar++;if(RE.has(sn))X.real++;if(sn==='no show')X.ns++;
+     if(sn==='vendido'){const vl=rlValor(v['Valor']),ko=rlOrig(v['ORIGEM']),k=ko!=='out'?ko:'out:'+(rlNorm(String(v['ORIGEM']||'').trim())||'sem origem'),o=X.k[k]=X.k[k]||[0,0];X.v++;X.f+=vl;o[0]++;o[1]+=vl}}
+   for(const X of [A,P]){X.f=Math.round(X.f*100)/100;for(const k in X.k)X.k[k][1]=Math.round(X.k[k][1]*100)/100}
+   return {A,P,pate:pad(pd)+'/'+pad(pmo)}};
+ const rlRest=hj=>{const F=new Set(RLC.fer||[]),y=+hj.slice(0,4),mo=+hj.slice(5,7),n=new Date(Date.UTC(y,mo,0)).getUTCDate();let r=0;   // dias úteis de hoje até o fim do mês
+   for(let d=+hj.slice(8,10);d<=n;d++){const w=new Date(Date.UTC(y,mo-1,d)).getUTCDay(),s=hj.slice(0,8)+pad(d);if(w>0&&w<6&&!F.has(s))r++}return r};
+ const rlLer=async()=>{for(const a of RLC.abas){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+RLC.sh+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(a)+'&_='+Date.now());if(!r.ok)continue;
+   const o=rlCSV(await r.text());if(o.L.length&&String(o.H[0]||'').trim()==='Nome')return o.L}catch(e){}}return null};
+ const B0=R.res;   // o do build (a conferência é sempre contra ele)
+ const rlCada=async()=>{if(RL.busy||document.hidden)return;const hj=hoje();if(!B0||!B0.a||B0.fech||B0.m!==hj.slice(0,7))return;RL.busy=1;RL.tent=Date.now();
+   try{const L=await rlLer();if(!L||L.length<(RLC.nv||0)*.9)return;
+     const db=B0.m.slice(0,4)+'-'+String(B0.ate||'').slice(3,5)+'-'+String(B0.ate||'').slice(0,2),S=rlConta(L,db).A,BA=B0.a;   // a conta no dia do build
+     if(Math.abs(S.f-(BA.f||0))>Math.max(.2*(BA.f||0),30000)||Math.abs(S.marc-(BA.marc||0))>Math.max(.2*(BA.marc||0),10)){
+       console.warn('resultado ao vivo ignorado: longe do build',{vivo:S,build:BA});return}
+     const N=rlConta(L,hj),J=(b,x)=>Object.assign({},b,{marc:x.marc,apar:x.apar,real:x.real,ns:x.ns,v:x.v,f:x.f,k:x.k});
+     R.res=Object.assign({},B0,{a:J(B0.a,N.A),p:J(B0.p||{},N.P),ate:hj.slice(8,10)+'/'+hj.slice(5,7),pate:N.pate,rest:rlRest(hj),lv:new Date(Date.now()-108e5).toISOString().slice(11,16)});
+     const sel=document.getElementById('res-ms');if(!sel||!sel.value)resPinta(R.res)}   // só repinta com o seletor no mês atual
+   catch(e){console.error('resultado do mês ao vivo',e)}finally{RL.busy=0}};
+ if(RLC&&RLC.sh&&RLC.abas){setTimeout(rlCada,8000);setInterval(rlCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-RL.tent>60000)rlCada()})}}
 document.getElementById('h-at').textContent=String(M.at||'');
 const I={posts:'<path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 20.5l1.4-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M8 10h8M8 13.5h5"/>',
  ads:'<path d="M3 10.5v3a1 1 0 0 0 1 1h2.5L12 19V5L6.5 9.5H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
