@@ -473,8 +473,10 @@ function clubHtml(c){const L=c.lc;if(!L)return '<p class="lc-no">🎓 Não achei
 const F={gc:'',pr:'',k:'',q:'',me:'',cad:0,cl:''};try{const eu=PV.eu();if(eu==='Amanda'||eu==='Áurea')F.gc=eu}catch(e){}try{const h=decodeURIComponent((location.hash.match(/gc=([^&]+)/)||[])[1]||'');if(h)F.gc=h}catch(e){}   // a GC abre já na carteira dela (pode trocar no filtro); a Juliane e o Admin veem todas
 // ✂️ 15/12/2026 (gestor: "encerrado separado"): quem teve o contrato encerrado (distrato, cancelamento, estorno) ou está cancelado no Club sai da lista
 // principal e fica num botão próprio
-const FK={enc:['✂️ Contrato encerrado',c=>!!c.enc||(c.st==='ativo'&&c.lc&&c.lc.st==='CANCELLED'),''],sem30:['⚠️ Sem reunião há 30+ dias',c=>c.st==='ativo'&&!c.enc&&(c._du==null?c._dc>30:c._du>30),'al'],sembv:['🎉 Sem boas-vindas',c=>c.st==='ativo'&&!c.enc&&!c._bv&&!c._ob&&!(c._fam==='Legado'&&c._n.ind)&&c._dc!=null&&c._dc>7,'al'],venc:['⏳ Vence em até 30 dias',c=>c.st==='ativo'&&!c.enc&&((c._venc!=null&&c._venc>=0&&c._venc<=30)||lcAl(c).includes('vence30')),'']   /* 15/12/2026 (gestor: "pode publicar com as sugestões"): conta também quem vence no Club */,verm:['🔴 Saúde vermelha',c=>c.st==='ativo'&&!c.enc&&c.an&&c.an.saude==='vermelho','al'],can:['🚫 Cancelou, pediu ou estornou',c=>!!c.can,'al'],abx:['🎟️ Usou menos da metade dos individuais',c=>c.st==='ativo'&&!c.enc&&c._abx,'al'],ativo:['✅ Clientes ativos',c=>c.st==='ativo','']};
-function lista(){return C.filter(c=>(!F.me||String(c.dc||'').slice(0,7)===F.me)&&(!F.gc||(F.gc==='—'?!c.gc:c.gc===F.gc))&&(!F.pr||c._prog===F.pr)&&(!F.cad||c._cad)&&(!F.cl||(F.cl==='nao'?!c.lc:lcAl(c).includes(F.cl)))&&(!F.k?c.st==='ativo'&&!c.enc:FK[F.k][1](c))&&(!F.q||[c.n,c.p,c.pr,c.mt,c.gc].join(' ').toLowerCase().includes(F.q)))}
+// ✂️ 16/12/2026 (gestor: "quem estornou ou cancelou não deve estar nos ativos"): fora dos ativos = distrato, cancelamento, estorno (c.enc) ou acesso cancelado no Club
+const fora=c=>!!c.enc||!!(c.lc&&c.lc.st==='CANCELLED');
+const FK={enc:['✂️ Contrato encerrado',c=>!!c.enc||(c.st==='ativo'&&c.lc&&c.lc.st==='CANCELLED'),''],sem30:['⚠️ Sem reunião há 30+ dias',c=>c.st==='ativo'&&!fora(c)&&(c._du==null?c._dc>30:c._du>30),'al'],sembv:['🎉 Sem boas-vindas',c=>c.st==='ativo'&&!fora(c)&&!c._bv&&!c._ob&&!(c._fam==='Legado'&&c._n.ind)&&c._dc!=null&&c._dc>7,'al'],venc:['⏳ Vence em até 30 dias',c=>c.st==='ativo'&&!fora(c)&&((c._venc!=null&&c._venc>=0&&c._venc<=30)||lcAl(c).includes('vence30')),'']   /* 15/12/2026 (gestor: "pode publicar com as sugestões"): conta também quem vence no Club */,verm:['🔴 Saúde vermelha',c=>c.st==='ativo'&&!fora(c)&&c.an&&c.an.saude==='vermelho','al'],can:['🚫 Cancelou, pediu ou estornou',c=>!!c.can,'al'],abx:['🎟️ Usou menos da metade dos individuais',c=>c.st==='ativo'&&!fora(c)&&c._abx,'al'],ativo:['✅ Clientes ativos',c=>c.st==='ativo','']};
+function lista(){return C.filter(c=>(!F.me||String(c.dc||'').slice(0,7)===F.me)&&(!F.gc||(F.gc==='—'?!c.gc:c.gc===F.gc))&&(!F.pr||c._prog===F.pr)&&(!F.cad||c._cad)&&(!F.cl||(F.cl==='nao'?!c.lc:lcAl(c).includes(F.cl)))&&(!F.k?c.st==='ativo'&&!fora(c):FK[F.k][1](c))&&(!F.q||[c.n,c.p,c.pr,c.mt,c.gc].join(' ').toLowerCase().includes(F.q)))}
 // 📅 15/12/2026 (gestor: "melhore a experiência para a Juliane e para as GCs"): data de hoje, encontros marcados e os alertas de cada cliente numa ordem só
 // (a mesma ordem vale para o alerta principal do card e para a lista "O que fazer agora" da GC)
 const isoD=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -486,9 +488,14 @@ C.forEach(c=>{const P=c.pos||[],a7=dMais(7);
   c._e7=P.filter(x=>{if(!ehR(x))return false;const d=dias(dDe(x[1]));return d!=null&&d>=0&&d<=7}).length;   // encontros feitos nos últimos 7 dias
   c._a7=P.filter(x=>x[4]&&ehEnc(x)&&(s=>s>=H0&&s<=a7)(String(x[1]).slice(0,10))).length});   // marcados para os próximos 7 dias
 function alertas(c){const A=[],P=(p,ic,t,m,k,cl)=>A.push({p,ic,t,m,k,cl});
-  if(c.enc){P(0,'✂️','Contrato encerrado','em '+c.enc.split('-').reverse().join('/'),'enc','r');return A}
+  if(fora(c)){const ce=(c.pos||[]).filter(x=>/^(Distrato|Cancelou|Estorno|Cancelamento)/.test(String(x[0]))&&String(x[1]).slice(0,10)===c.enc).pop();
+    P(0,ce&&/^Estorno/.test(ce[0])?'💸':'✂️',c.enc?(ce?String(ce[0]).replace('Distrato (cancelamento)','Distrato assinado').replace('Estorno da compra','Estornou'):'Contrato encerrado'):'Acesso cancelado no Club',c.enc?'em '+c.enc.split('-').reverse().join('/'):'o Club mostra o acesso cancelado','enc','r');return A}
   const qi=c._q.find(q=>/^Encontros? individua/.test(q.r)),la=lcAl(c),mk=c._mk?'já tem encontro marcado em '+ddm(c._mk):'';
-  if(c.can)P(1,'🚫','Pediu cancelamento ou estornou','veja na ficha o que foi pedido','can','r');
+  // 🚫 16/12/2026: o selo diz o que aconteceu de verdade (antes "Pediu cancelamento ou estornou" aparecia até para quem só estava "Marcado como inativo" na planilha)
+  if(c.can){const cx=(c.pos||[]).filter(x=>/^(Pediu cancelamento|Pediu pausa|Bloqueado|Marcado como inativo|Desistiu de cancelar)/.test(String(x[0]))).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).pop();
+    if(cx&&!/^Desistiu/.test(cx[0])){const t=String(cx[0]),mo=(t.match(/·\s*(.+)$/)||String(cx[7]||'').match(/formulário\s*·\s*(.+)$/)||[])[1]||'',dd=String(cx[1]).slice(8,10)+'/'+String(cx[1]).slice(5,7);
+      if(/^Marcado como inativo/.test(t))P(3,'⏸️','Marcado como inativo na planilha','ATIVO? = NÃO desde '+dd+' · confira se ainda é cliente','can','a');
+      else P(1,/^Pediu pausa/.test(t)?'⏸️':/^Bloqueado/.test(t)?'⛔':'⚠️',t.split(' · ')[0]+(mo?' · '+mo:''),'em '+dd+' · veja no caminho','can','r')}}
   if(FK.sembv[1](c))P(c._mk?20:2,'🎉',c._mk?'Boas-vindas marcada para '+ddm(c._mk):'Marcar as boas-vindas',c._mk?`cliente há ${c._dc} dias · confirmar a presença`:`cliente há ${c._dc} dias e ainda sem boas-vindas`,'sembv',c._mk?'n':'a');
   if(FK.verm[1](c))P(3,'🔴','Saúde vermelha',String(c.an.risco||'a análise das reuniões marcou risco').slice(0,110),'verm','r');
   const fx=c.lc&&c.lc.exp?Math.floor((dDe(c.lc.exp)-HJ)/864e5):null,vd=c._venc!=null?c._venc:la.includes('vence30')?fx:null,ve=c.vg||(c.lc&&c.lc.exp)||'';
@@ -529,7 +536,7 @@ const GCS=['Amanda','Áurea'];
 // 📅 15/12/2026 (gestor: "começa pelo Hoje no topo"): o dia de quem abre o painel (segue o filtro de GC): encontros de hoje e de amanhã com a hora
 // e o que está pendente (cada linha aplica o filtro e leva até a lista). Cada nome abre a ficha; 💬 abre o WhatsApp do cliente.
 function hojeH(){const el=document.getElementById('pv-hoje');if(!el)return;
-  const am=dMais(1),DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],A=C.filter(c=>c.st==='ativo'&&!c.enc&&naGC(c));
+  const am=dMais(1),DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],A=C.filter(c=>c.st==='ativo'&&!fora(c)&&naGC(c));
   const agora=new Date(),hm=String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0'),ehHj=H0===isoD(Date.now());
   const dia=d=>{const L=[],vis=new Set();A.forEach(c=>(c.pos||[]).forEach(x=>{const s=String(x[1]||'');if(s.slice(0,10)!==d||!ehEnc(x))return;const hh=s.length>10?s.slice(11,16):'',k=c.k+'|'+hh;if(vis.has(k))return;vis.add(k);L.push({c,hh,tp:String(x[0]).replace(/^Club · /,'').replace(' (Zoom)',''),me:x[8]||''})}));return L.sort((a,b)=>(a.hh||'99').localeCompare(b.hh||'99'))};
   const nm=c=>`<button type="button" class="hj-n" data-nn="${esc(c.k)}">${esc(String(c.n||'').split(' ').slice(0,2).join(' '))}</button>`;
@@ -547,7 +554,7 @@ function hojeH(){const el=document.getElementById('pv-hoje');if(!el)return;
 // sem GC escolhida (Juliane, Admin): as GCs lado a lado com destaque de quem está sobrecarregada ou atrasada (tocar entra no ambiente dela);
 // com uma GC: a carteira dela e "O que fazer agora", em ordem de prioridade, com o motivo e os botões WhatsApp e Ficha.
 const SOBRE=1.25,ATRASO=.2;   // sobrecarregada: carteira 25% acima da média das GCs · atrasada: 20% da carteira esperando boas-vindas ou reunião (30+ dias)
-function gcAmb(L){const el=document.getElementById('pv-gcb'),A=C.filter(c=>c.st==='ativo'&&!c.enc);
+function gcAmb(L){const el=document.getElementById('pv-gcb'),A=C.filter(c=>c.st==='ativo'&&!fora(c));
   const met=X=>({n:X.length,e7:X.reduce((s,c)=>s+c._e7,0),e30:X.reduce((s,c)=>s+c._u30,0),a7:X.reduce((s,c)=>s+c._a7,0),bv:X.filter(FK.sembv[1]).length,s30:X.filter(FK.sem30[1]).length,vc:X.filter(FK.venc[1]).length,lc:X.filter(c=>lcAl(c).length).length});
   const av=(g,t)=>typeof avNome==='function'?avNome(g,t):esc(g);
   if(F.gc&&F.gc!=='—'){const X=A.filter(c=>c.gc===F.gc),m=met(X);
