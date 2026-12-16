@@ -16,7 +16,9 @@ const PV=(()=>{
     window[nm]=fim;
     // 🔌 16/12/2026 (gestor: "O Assumir não respondeu agora (sem conexão)"): se o <script> do robô não carrega (várias contas Google no navegador,
     // extensão que bloqueia script.google.com…), tenta de novo por fetch SEM os cookies do Google (credentials:'omit'); o robô responde do mesmo jeito
-    sc.onerror=()=>{try{fetch(URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload)),{credentials:'omit',cache:'no-store'}).then(r=>r.text()).then(t=>{const i=t.indexOf('('),j=t.lastIndexOf(')');fim(JSON.parse(t.slice(i+1,j)))}).catch(()=>fim({success:false,error:'sem conexão'}))}catch(e){fim({success:false,error:'sem conexão'})}};const tm=setTimeout(()=>fim({success:false,error:'o sistema demorou para responder'}),60000);
+    sc.onerror=()=>{let st='';try{fetch(URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload)),{credentials:'omit',cache:'no-store'}).then(r=>{st='HTTP '+r.status;return r.text()}).then(t=>{const i=t.indexOf('('),j=t.lastIndexOf(')');try{fim(JSON.parse(t.slice(i+1,j)))}catch(e){
+        // 🩺 16/12/2026: o motivo vai no aviso (o Google devolveu uma página de erro no lugar da resposta)
+        const tt=String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,90);fim({success:false,error:'sem conexão · '+st+(tt?' · '+tt:'')})}}).catch(e=>fim({success:false,error:'sem conexão · '+(st||'bloqueado no navegador ou na rede')+' · '+String((e&&e.message)||e).slice(0,60)}))}catch(e){fim({success:false,error:'sem conexão'})}};const tm=setTimeout(()=>fim({success:false,error:'o sistema demorou para responder'}),60000);
     sc.src=URL+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(payload));document.head.appendChild(sc)}
   // 09/12/2026: o que grava no robô (assumir, transferir, liberar, aprovar, metas) descarta a leitura da lista que estava no caminho (era de antes da mudança)
   const grava=(payload,cb)=>jsonp(payload,d=>{vez++;voa=0;cb(d)});
