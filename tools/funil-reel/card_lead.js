@@ -366,7 +366,7 @@ function reEditar(r,depois){document.getElementById('reed')?.remove();const m=do
       else{await gasPost({action:'updateCell',cpf:'',nome,campo:c,valor:c==='nome'?v.trim():v,dataRef:dRef,gid:RE_GID});if(c==='nome')nome=v.trim()}}
     const val=k=>{const x=mud.find(y=>y[0]===k);return x?x[1]:undefined},nv={t:r.t,nm:val('nome')??r.nm,dt:val('data')??r.dt,s:val('statusReuniao')??r.s,c:val('closer')??r.c,q:val('sdr')??r.q,p:val('produto')??r.p,
       vl:val('valor')!==undefined?reNum(val('valor')):(r.vl||0),fp:val('forma_de_pagamento')??r.fp,og:val('origem')??r.og,ob:val('observacao')??r.ob};
-    fecha();VV.mexeu=Date.now();try{if(window.aoMudarReuniao)window.aoMudarReuniao(nv,{t:r.t,dt:r.dt});else{dmAviso('✅ Gravado na planilha');setTimeout(()=>dmAviso(''),3000)}}catch(e){}if(depois)try{depois(nv)}catch(e){}};
+    fecha();VV.mexeu=Date.now();try{window.__vendasMudou()}catch(e){}try{if(window.aoMudarReuniao)window.aoMudarReuniao(nv,{t:r.t,dt:r.dt});else{dmAviso('✅ Gravado na planilha');setTimeout(()=>dmAviso(''),3000)}}catch(e){}if(depois)try{depois(nv)}catch(e){}};
   if(!document.getElementById('reed-css')){const c=document.createElement('style');c.id='reed-css';c.textContent=`#reed{position:fixed;inset:0;z-index:9990;background:rgba(3,6,5,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px}
 .ree{width:min(760px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#0e1513;border:1px solid rgba(236,239,234,.18);border-radius:22px;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6);font:14px Inter,sans-serif;color:#eef4f2}
 .ree-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}.ree-h>div{flex:1}.ree-h b{display:block;font-size:18px}.ree-h small{color:#93a39e}
@@ -578,10 +578,17 @@ async function vendasVivo(hist){for(const a of VV.abas){const ac=typeof AbortCon
 // (2) a assinatura usa a reunião inteira (nome, horário, observação… também atualizam); (3) leitura logo depois de uma mudança feita aqui (✏️ Editar, status pelo dash)
 // espera 4 min: a planilha publicada demora a mostrar e trazia o valor antigo de volta; (4) a volta para a aba lê de novo se a última TENTATIVA tem mais de 3 min;
 // (5) o card de reunião que não tem telefone (a.t vazio) também guarda a gravação; erro aparece no console em vez de sumir
+// 🔄 18/12/2026 (gestor: "tem que estar igual nos dois, muda em um muda no outro"): o dash principal e os painéis gravam na MESMA aba Vendas;
+// quem grava avisa as outras abas abertas no mesmo navegador (BroadcastChannel 'dash-vendas') e elas releem a planilha em ~8 s e de novo em ~25 s
+// (o robô leva alguns segundos para gravar). Em outros computadores a releitura normal continua (painéis 1 min, dash 2 min).
+window.__abaId=window.__abaId||Math.random().toString(36).slice(2);
+window.__vendasMudou=window.__vendasMudou||(()=>{try{new BroadcastChannel('dash-vendas').postMessage({em:Date.now(),aba:window.__abaId})}catch(e){}});
+if(!window.__vendasOuve){window.__vendasOuve=1;try{new BroadcastChannel('dash-vendas').onmessage=ev=>{if(ev&&ev.data&&ev.data.aba===window.__abaId)return;[8000,25000].forEach(ms=>setTimeout(()=>{try{window.dispatchEvent(new Event('vendas-mudou'))}catch(e){}},ms))}}catch(e){}}
 function vvLigar(arr,mk,depois,hist){const g=x=>(x&&x.a&&typeof x.a==='object'?x.a:x),cada=async()=>{if(VV.busy||document.hidden||window.__pvPausa)return;if(Date.now()-(VV.mexeu||0)<240000)return;VV.busy=1;VV.tent=Date.now();try{const L=await vendasVivo(hist);if(!L||L.length<arr.length*.9)return;
     if(Date.now()-(VV.mexeu||0)<240000)return;
     const gr={};arr.forEach(x=>{const h=g(x);if(h&&h.g&&h.t)gr[h.t+'|'+h.dt]=h.g});const sig=JSON.stringify(L);if(sig===VV.sig)return;
     const novo=L.map(o=>{if(o.t&&gr[o.t+'|'+o.dt])o.g=gr[o.t+'|'+o.dt];return mk(o)});arr.length=0;novo.forEach(x=>arr.push(x));VV.sig=sig;VV.ult=Date.now();try{depois()}catch(e){console.error(e)}}catch(e){console.error('vvLigar',e)}finally{VV.busy=0}};
+  window.addEventListener('vendas-mudou',()=>{VV.mexeu=0;VV.tent=0;cada()});
   setTimeout(cada,15000);setInterval(cada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(VV.tent||0)>60000)cada()})}   // 09/12/2026 (pedido: "atualização rápida, sem limite"): planilha a cada 1 min (a planilha publicada não tem limite de leitura; só com a aba visível)
 // 📝 09/12/2026 (pedido do gestor: "quero que o SDR possa colocar atividade que fez no lead — se ligou, se mandou mensagem etc — e fique salvo;
 // que agende para entrar em contato; tudo que um CRM deve conter" + "quero poder enviar o link ou enviar pelo whatsapp"):

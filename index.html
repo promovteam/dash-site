@@ -17859,6 +17859,8 @@ var META_ROBO_URL = 'https://script.google.com/macros/s/AKfycbxNPDQ2fIx-ZQms-IDI
 })();
 function sendToGAS(data) {
   if (data && (String(data.nome || '').indexOf('📍 ILD SP · venda ') === 0)) return Promise.resolve(false);   // linha virtual do ILD SP: nunca vai para a planilha
+  // 🔄 18/12/2026 (gestor: "tem que estar igual nos dois, muda em um muda no outro"): gravou na aba Vendas → avisa os painéis abertos neste navegador
+  try { if (data && /^(updateCell|moveRowByDate|addRow|deleteRow)$/.test(String(data.action || '')) && (!data.gid || String(data.gid) === String(V2_GID))) new BroadcastChannel('dash-vendas').postMessage({ em: Date.now(), aba: (window.__abaId = window.__abaId || Math.random().toString(36).slice(2)) }); } catch (eBC) {}
   return new Promise(function(resolve) {
     var uid = 'gas_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
     var iframe = document.createElement('iframe');
@@ -23900,6 +23902,8 @@ setInterval(function() {
   try { carregarV2(); } catch (e) {}
 }, 120000);
 _cadaTanto(carregarPag, 300000);
+// 🔄 18/12/2026: um painel (Pré-venda, Workshop, Leads, Pós) gravou na aba Vendas → o dash relê em ~8 s e ~25 s (o robô leva alguns segundos para gravar)
+try { new BroadcastChannel('dash-vendas').addEventListener('message', function(ev) { if (ev && ev.data && ev.data.aba && ev.data.aba === window.__abaId) return; [8000, 25000].forEach(function(ms) { setTimeout(function() { try { carregarV2(); } catch (e) {} }, ms); }); }); } catch (eBC2) {}
 setTimeout(carregarBloqueios, 2500);
 _cadaTanto(carregarBloqueios, 600000);   // v186: 5 → 10 min (quem registra bloqueio recarrega na hora)
 // código todo carregado: tira a tela de espera (a de login aparece por cima se precisar)
