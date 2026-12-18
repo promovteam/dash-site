@@ -144,6 +144,15 @@ body {
 .g-value.money { background:linear-gradient(90deg,#fff 30%, var(--tint,#f6a350) 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 .g-sub { font-size:.73rem; color:var(--muted); font-weight:600; margin-top:6px; }
 /* PV no Loom (03/10/2026): comparar com o mesmo ponto do mês passado, por dias úteis — dentro dos próprios cards */
+.v2-cc { margin-top:10px; padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); }
+.v2-cc-t { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.v2-cc-t span { font-size:.6rem; letter-spacing:1.2px; text-transform:uppercase; font-weight:800; color:var(--muted); }
+.v2-cc-t span small { text-transform:none; letter-spacing:0; font-weight:600; }
+.v2-cc-t b { font-size:1.15rem; font-weight:800; }
+.v2-cc-bar { position:relative; height:6px; margin:7px 0 6px; border-radius:6px; background:rgba(255,255,255,.08); }
+.v2-cc-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
+.v2-cc-bar u { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:rgba(255,255,255,.45); text-decoration:none; }
+.v2-cc-s { display:flex; justify-content:space-between; gap:8px; font-size:.68rem; color:var(--muted); font-weight:700; }
 .v2-cmp { margin-top:10px; padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); }
 .v2-cmp-t, .v2-mini-t { display:block; font-size:.6rem; letter-spacing:1.2px; text-transform:uppercase; font-weight:800; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .v2-cmp-v { display:flex; align-items:center; gap:8px; margin-top:4px; white-space:nowrap; }
@@ -3111,7 +3120,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-15-2302';
+var VERSAO_DASH = '2026-12-18-1215';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -6112,7 +6121,19 @@ function renderV2() {
     + '<div class="g-value money">' + v2moeda(mc.vdV) + '</div>'
     + '<div class="g-sub"><b>' + mc.vd + ' vida' + (mc.vd !== 1 ? 's' : '') + '</b> confirmada' + (mc.vd !== 1 ? 's' : '') + ' · Ticket <b>' + v2moeda0(mc.vd ? mc.vdV / mc.vd : 0) + '</b></div>'
     + (PA ? '<div class="v2-cmp" title="' + PA.tit + '"><span class="v2-cmp-t">📅 ' + PA.mesC + ' no ' + PA.rot + '</span><div class="v2-cmp-v"><b>' + v2moeda0(PA.ca.vdV) + '</b><small>' + PA.ca.vd + ' vida' + (PA.ca.vd === 1 ? '' : 's') + '</small>' + v2vs(PA.cg.vdV, PA.ca.vdV) + '</div></div>' : '')
-    + ''
+    // 💵 Cash collected — Bruno 18/12/2026: vendido ÷ faturamento; saudável ≥ 80%, atenção 70–80%, alerta < 70%
+    + (function() {
+        if (!mc.fat) return '';
+        var cc = mc.vdV / mc.fat, p = cc * 100;
+        var cor = p >= 80 ? '#3ddc97' : (p >= 70 ? '#f6c350' : '#ff6b6b');
+        var st = p >= 80 ? '🟢 Saudável' : (p >= 70 ? '🟡 Atenção' : '🔴 Alerta');
+        var ccA = (PA && PA.ca.fat) ? PA.ca.vdV / PA.ca.fat : null;
+        return '<div class="v2-cc" title="Cash collected = Vendido ÷ Faturamento total. Referência saudável: 80% ou mais. Entre 70% e 80%: atenção. Abaixo de 70%: alerta.">'
+          + '<div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:' + cor + ';">' + p.toFixed(1).replace('.', ',') + '%</b></div>'
+          + '<div class="v2-cc-bar"><i style="width:' + Math.min(100, p).toFixed(1) + '%;background:' + cor + ';"></i><u style="left:70%"></u><u style="left:80%"></u></div>'
+          + '<div class="v2-cc-s"><span style="color:' + cor + ';">' + st + '</span><span>meta ≥ 80%' + (ccA != null ? ' · ' + PA.mes + ': ' + Math.round(ccA * 100) + '%' : '') + '</span></div>'
+          + '</div>';
+      })()
     + '<div class="hint">Clique para ver clientes</div></div>';
   h += '<div class="glass click" style="--halo:rgba(110,168,255,.18);--tint:#6ea8ff;" onclick="abrirA(\'bloq\')">'
     + '<div class="g-label">' + _sm('🔒 Bloqueio + Entrada', '🔒 Seus bloqueios + entradas') + '</div>'
@@ -6303,6 +6324,12 @@ function renderV2() {
     try { var MMp = rlMetaMes(); if (!MMp) return null; var c = (tp === 'closer' ? MMp.M.closer : MMp.M.sdr)[rlPn(nome)]; return c && c.GG ? c : null; } catch (eMp2) { return null; }
   }
   var _topGG = 0; try { var _MMq = rlMetaMes(); if (_MMq) Object.keys(_MMq.M.closer || {}).forEach(function(k) { _topGG = Math.max(_topGG, _MMq.M.closer[k].GG || 0); }); } catch (eTg) {}
+  // 💵 $ coletado (cash collected) por closer — Bruno 18/12/2026: vendido ÷ faturamento; ≥ 80% saudável, 70–80% atenção, < 70% alerta
+  function _rkCC(p) {
+    if (!p.feV) return '';
+    var x = p.vdV / p.feV * 100, c = x >= 80 ? 'ok' : (x >= 70 ? 'at' : 'al');
+    return ' <span class="rk-cc ' + c + '" title="$ coletado (cash collected) = Vendido ' + v2mil(p.vdV) + ' ÷ Faturamento ' + v2mil(p.feV) + '. Saudável: 80% ou mais · atenção: 70% a 80% · alerta: abaixo de 70%.">' + (c === 'ok' ? '🟢' : c === 'at' ? '🟡' : '🔴') + ' ' + Math.round(x) + '% coletado</span>';
+  }
   function blocoRanking(titulo, ico, lista, tipo) {
     var hh = '<div class="panel" style="margin-bottom:22px;"><h3>' + ico + ' ' + titulo + '</h3>';
     if (!lista.length) return hh + '<div style="color:var(--muted);font-size:.8rem;padding:12px 0;">Sem resultados neste mês.</div></div>';
@@ -6356,7 +6383,7 @@ function renderV2() {
         + '<div class="rk-top">'
         + '<span class="rk-valor"><small>' + (tipo === 'closer' ? 'VENDIDO' : 'REUNIÕES') + '</small><b>' + num + '</b><i>' + rotulo + '</i></span>'
         + _rkAvatar(p.nome)
-        + '<span class="rk-nome">' + _rkNome(p.nome) + (tipo === 'closer' && p.est ? ' <span class="rk-est" title="Reembolsos (status Estorno) de vendas deste closer no período: ' + p.est + ' venda' + (p.est === 1 ? '' : 's') + ' · ' + v2mil(p.estV) + '">⚠️ ' + p.est + ' reembolso' + (p.est === 1 ? '' : 's') + ' / ' + v2mil(p.estV) + '</span>' : '') + '</span>'
+        + '<span class="rk-nome">' + _rkNome(p.nome) + (tipo === 'closer' && p.est ? ' <span class="rk-est" title="Reembolsos (status Estorno) de vendas deste closer no período: ' + p.est + ' venda' + (p.est === 1 ? '' : 's') + ' · ' + v2mil(p.estV) + '">⚠️ ' + p.est + ' reembolso' + (p.est === 1 ? '' : 's') + ' / ' + v2mil(p.estV) + '</span>' : '') + (tipo === 'closer' ? _rkCC(p) : '') + '</span>'
         + '<span class="rk-right">' + linhas + '</span>'
         + '<span class="rk-pos">' + (medalhas[i] || '') + '</span>'
         + '</div>';
@@ -6378,7 +6405,7 @@ function renderV2() {
       hh += '<div style="display:flex;justify-content:space-between;font-size:.62rem;margin-top:8px;">'
         + '<span style="color:#f6a350;font-weight:800;">Meta de cada um: M · G · GG do Plano (a parte dele na M, G e GG do time)</span><span style="color:#ffd166;font-weight:800;">risco amarelo = onde deveria estar hoje pelos dias úteis</span>'
         + '</div>';
-      hh += '<div class="hint" style="margin-top:8px;">💰 conta só "Vendido" · 🔒 possíveis = bloqueio de oferta + entrada · 📈 projeção segue o ritmo do mês</div>';
+      hh += '<div class="hint" style="margin-top:8px;">💰 conta só "Vendido" · 🔒 possíveis = bloqueio de oferta + entrada · 📈 projeção segue o ritmo do mês · 💵 % coletado = vendido ÷ faturamento (🟢 80%+ · 🟡 70–80% · 🔴 abaixo de 70%)</div>';
     } else {
       hh += '<div class="hint" style="margin-top:8px;">👆 Clique num SDR para abrir o funil e calcular o pagamento · 🥇 ordem pelo valor vendido · 💰 faturamento = fechamentos das reuniões do SDR · 📈 projeção segue o ritmo do mês</div>';
     }
@@ -28446,6 +28473,10 @@ body:has(#vsf-btn) .main { padding-bottom:84px; }
   .tl-wrap.um-dia.trocou > .tl-col { animation:none; }
 }
 .pl-mini .pl-est { border:1px solid rgba(255,107,107,.55) !important; font-weight:800; }
+.rk-cc { display:inline-flex; align-items:center; gap:4px; margin-left:10px; padding:3px 10px; border-radius:999px; font-size:.7rem; font-weight:800; text-transform:none; white-space:nowrap; vertical-align:middle; }
+.rk-cc.ok { background:rgba(61,220,151,.14); border:1px solid rgba(61,220,151,.5); color:#3ddc97; }
+.rk-cc.at { background:rgba(246,195,80,.16); border:1px solid rgba(246,195,80,.6); color:#f6c350; }
+.rk-cc.al { background:rgba(255,107,107,.16); border:1px solid rgba(255,107,107,.6); color:#ff8a8a; }
 .rk-est { display:inline-flex; align-items:center; gap:4px; margin-left:10px; padding:3px 10px; border-radius:999px; background:rgba(255,107,107,.16); border:1px solid rgba(255,107,107,.55); color:#ff8a8a; font-size:.7rem; font-weight:800; letter-spacing:.02em; text-transform:none; white-space:nowrap; vertical-align:middle; animation:rkEstPulse 2.4s ease-in-out infinite; }
 @keyframes rkEstPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,107,107,0); } 50% { box-shadow:0 0 12px 1px rgba(255,107,107,.35); } }
 @media (prefers-reduced-motion:reduce) { .rk-est { animation:none; } }
