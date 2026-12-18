@@ -152,6 +152,8 @@ body {
 .v2-cc-bar { position:relative; height:6px; margin:7px 0 6px; border-radius:6px; background:rgba(255,255,255,.08); }
 .v2-cc-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
 .v2-cc-bar u { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:rgba(255,255,255,.45); text-decoration:none; }
+.v2-cc-v { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,.08); font-size:.7rem; color:var(--muted); font-weight:700; }
+.v2-cc-v b { color:var(--text,#fff); }
 .v2-cc-s { display:flex; justify-content:space-between; gap:8px; font-size:.68rem; color:var(--muted); font-weight:700; }
 .v2-cmp { margin-top:10px; padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); }
 .v2-cmp-t, .v2-mini-t { display:block; font-size:.6rem; letter-spacing:1.2px; text-transform:uppercase; font-weight:800; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -3120,7 +3122,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-18-1215';
+var VERSAO_DASH = '2026-12-18-1330';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -3562,12 +3564,13 @@ function v2AceitarCortada() {
 function v2calc(rows) {
   var agS = 0, fut = 0, re = 0, fe = 0, vd = 0, ns = 0;
   var fat = 0, vdV = 0, blQ = 0, blV = 0, enQ = 0, enV = 0;
+  var _cxOk = !!(PAG && PAG.carregado), cx = 0, cxSf = 0, cxSfV = 0, cxPar = 0;   // 💵 cash collected (18/12/2026)
   rows.forEach(function(r) {
     var sn = r.sn;
     if (isFut(sn)) fut++;
     if (isAgSt(sn)) agS++;
     if (isRe(sn)) re++;
-    if (isFe(sn)) { fe++; fat += r.valor; }
+    if (isFe(sn)) { fe++; fat += r.valor; if (_cxOk) { var _c = v2CaixaLinha(r); cx += _c.cash; if (!_c.form) { cxSf++; cxSfV += r.valor; } if (_c.tipo === 'boleto' || _c.tipo === 'recorrente' || _c.tipo === 'indef') cxPar += r.valor; } }
     if (sn === 'vendido') { vd++; vdV += r.valor; }
     if (sn === 'no show') ns++;
     if (sn.indexOf('bloqueio') !== -1) { blQ++; blV += r.valor; }
@@ -3576,6 +3579,7 @@ function v2calc(rows) {
   return {
     agS: agS, fut: fut, ag: agS + fut, re: re, fe: fe, vd: vd, ns: ns,
     fat: fat, vdV: vdV, blQ: blQ, blV: blV, enQ: enQ, enV: enV,
+    cx: _cxOk ? cx : null, cxSf: cxSf, cxSfV: cxSfV, cxPar: cxPar,
     txRe: (re + ns) ? re / (re + ns) : 0, txFe: re ? fe / re : 0, txNs: (re + ns) ? ns / (re + ns) : 0,   // 24/11/2026: sobre as realizadas (apareceu + faltou), como o funil
     ticket: fe ? fat / fe : 0
   };
@@ -3702,7 +3706,7 @@ function rankearPor(campo, rows) {
     // card não batia com o da janela — pedido do Bruno 19/08/2026.
     if (_fsRealizada(r.sn)) m[k].re++;
     if (r.sn === 'no show') m[k].ns++;
-    if (isFe(r.sn)) m[k].feV += r.valor;
+    if (isFe(r.sn)) { m[k].feV += r.valor; if (PAG && PAG.carregado) { m[k].cx = (m[k].cx || 0) + v2CaixaLinha(r).cash; m[k].cxOk = true; } }
   });
   return Object.keys(m).map(function(k){ return m[k]; })
     .filter(function(x){ return x.vd || x.ps || x.re || x.ns; })
@@ -5951,45 +5955,62 @@ function v2row(r) {
 }
 
 // ---------- render principal ----------
-// 💵 CASH COLLECT (Bruno 29/08/2026): quanto de cada venda JA ENTROU no caixa.
-// A vista, PIX e cartao parcelado (passou tudo) = valor total.
-// Boleto e cartao recorrente = entrada + 1a parcela (le o detalhe da observacao,
-// inclusive escrito a mao: "10x de R$ 3 mil no boleto", "10 x R$ 500"...).
-// Sem detalhe anotado = conta so o que da para provar (decisao do Bruno).
-function pagCashCollect(p, obsVendas) {
-  var total = p.valor || 0;
-  var obs = String(p.obs || '');
-  var texto = v2norm(obs + ' ' + (p.forma || ''));
-  var ehRec = texto.indexOf('recorrente') !== -1;
-  var ehBol = texto.indexOf('boleto') !== -1;
-  if (!ehRec && !ehBol) return total;
-  function din(s, mil) {
-    s = String(s || '').replace(/[^\d.,]/g, '');
-    if (!s) return 0;
-    if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
-    var v = parseFloat(s) || 0;
-    return mil ? v * 1000 : v;
+// 💵 CASH COLLECTED — o que ENTROU no caixa em cada venda (Bruno 29/08/2026; regra refeita em 18/12/2026:
+// "vendas em boleto ou cartão recorrente não são consideradas como cash collected... avaliar no preenchimento da venda
+// se foi pago a primeira parcela ou se foi dada uma entrada e fazer o cálculo proporcional").
+// Lê o formulário de pagamento da venda:
+//   · À vista, PIX, cartão parcelado (valor total) e entrada + cartão parcelado = valor total (entra tudo);
+//   · Boleto ou cartão recorrente = só a entrada; sem entrada, só a 1ª parcela. Se o vencimento anotado ("boleto: dd/mm/aaaa")
+//     ainda não chegou, nada entrou. O resto fica "em aberto" para os próximos meses;
+//   · Sem forma de pagamento escrita = conta igual ao boleto (só o que dá para provar).
+function _cxDin(s, mil) {
+  s = String(s || '').replace(/[^\d.,]/g, '');
+  if (!s) return 0;
+  if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  var v = parseFloat(s) || 0;
+  return mil ? v * 1000 : v;
+}
+function _cxParcela(t) {
+  var re = /(\d{1,2})\s*x\s*(?:de\s*)?(?:r\$\s*)?(\d[\d.,]*)\s*(mil)?/gi, m;
+  while ((m = re.exec(t)) !== null) { var v = _cxDin(m[2], m[3]); if (v > 10) return { n: +m[1], v: v }; }
+  return null;
+}
+function pagCashCollect(p) {
+  var total = p.valor || 0, obs = String(p.obs || ''), forma = String(p.forma || ''), tx = v2norm(forma + ' ' + obs);
+  var rec = tx.indexOf('recorrente') !== -1, bol = tx.indexOf('boleto') !== -1;
+  var tipo = rec ? 'recorrente' : bol ? 'boleto' : (/a vista|pix/.test(v2norm(forma)) || /cartao|credito/.test(tx)) ? 'total' : 'indef';
+  if (tipo === 'total') return { cash: total, aberto: 0, tipo: tipo };
+  var mE = obs.match(/entrada(?:\s+de)?\s*(?:r\$\s*)?(\d[\d.,]*)\s*(mil)?/i), ent = mE ? _cxDin(mE[1], mE[2]) : 0;
+  if (total && ent >= total) ent = 0;
+  var pc = _cxParcela(obs);
+  var cash = ent > 0 ? ent : (pc ? pc.v : 0);
+  var mD = obs.match(/boleto:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+  if (mD) { var hj = new Date(); hj.setHours(23, 59, 59, 0); if (new Date(+mD[3], +mD[2] - 1, +mD[1]) > hj) cash = 0; }
+  if (total) cash = Math.min(total, cash);
+  return { cash: cash, aberto: Math.max(0, total - cash), tipo: tipo };
+}
+// formulário de pagamento de uma linha da planilha de vendas: o vínculo feito à mão, ou o mesmo celular com a data mais perto (até 60 dias)
+var _cxIdx = { ref: null, m: {} };
+function _cxFormDe(r) {
+  var v = pagVinculado(r); if (v) return v;
+  var t8 = ldTel8(r.telefone || ''); if (!t8) return null;
+  if (_cxIdx.ref !== PAG.rows) { _cxIdx = { ref: PAG.rows, m: {} }; (PAG.rows || []).forEach(function(x) { var t = ldTel8(x.celular || ''); if (t) (_cxIdx.m[t] = _cxIdx.m[t] || []).push(x); }); }
+  var best = null, bd = 1e15;
+  (_cxIdx.m[t8] || []).forEach(function(x) { var d = (x.date && r.date) ? Math.abs(x.date - r.date) : 1e14; if (d < bd) { bd = d; best = x; } });
+  return (best && bd <= 60 * 864e5) ? best : null;
+}
+// quanto de uma linha de fechamento (Vendido / Bloqueio / Entrada) já entrou no caixa — proporcional ao valor da linha
+function v2CaixaLinha(r) {
+  var f = _cxFormDe(r);
+  if (f) {
+    var c = pagCashCollect(f), k = (f.valor > 0 && r.valor > 0) ? r.valor / f.valor : 1;
+    return { cash: Math.min(r.valor || 0, c.cash * k), tipo: c.tipo, form: true };
   }
-  function achaParcela(t) {
-    var re = /(\d{1,2})\s*x[^0-9]{0,20}?([\d.][\d.,]*)\s*(mil)?/gi, m;
-    while ((m = re.exec(t)) !== null) {
-      var v = din(m[2], m[3]);
-      if (v > 10) return v;
-    }
-    return 0;
-  }
-  var mEnt = obs.match(/entrada[^0-9]{0,12}([\d.,]+)\s*(mil)?/i);
-  var entrada = mEnt ? din(mEnt[1], mEnt[2]) : 0;
-  var parcela = achaParcela(obs);
-  // sem detalhe? olha tambem a observacao da aba Vendas (ex.: "deu 1.000,00 de bloqueio")
-  var extra = String(obsVendas || '');
-  if (!entrada && extra) {
-    var mBq = extra.match(/([\d.][\d.,]*)\s*(mil)?\s*(?:de\s*)?(?:bloqueio|sinal|entrada)/i);
-    if (mBq) entrada = din(mBq[1], mBq[2]);
-  }
-  if (!parcela && extra) parcela = achaParcela(extra);
-  var cash = entrada + parcela;
-  return total ? Math.min(total, cash) : cash;
+  // sem formulário: só o valor escrito na observação ("deu 1.000 de bloqueio", "entrada 2000")
+  var o = String(r.obs || '');
+  var m = o.match(/(\d[\d.,]*)\s*(mil)?\s*(?:de\s*)?(?:bloqueio|sinal|entrada)/i) || o.match(/(?:bloqueio|sinal|entrada)(?:\s+de)?\s*(?:r\$\s*)?(\d[\d.,]*)\s*(mil)?/i);
+  return { cash: m ? Math.min(r.valor || 0, _cxDin(m[1], m[2])) : 0, tipo: 'semform', form: false };
 }
 // as vendas registradas dentro do MESMO periodo filtrado do dash
 function pagPeriodo() {
@@ -6121,17 +6142,22 @@ function renderV2() {
     + '<div class="g-value money">' + v2moeda(mc.vdV) + '</div>'
     + '<div class="g-sub"><b>' + mc.vd + ' vida' + (mc.vd !== 1 ? 's' : '') + '</b> confirmada' + (mc.vd !== 1 ? 's' : '') + ' · Ticket <b>' + v2moeda0(mc.vd ? mc.vdV / mc.vd : 0) + '</b></div>'
     + (PA ? '<div class="v2-cmp" title="' + PA.tit + '"><span class="v2-cmp-t">📅 ' + PA.mesC + ' no ' + PA.rot + '</span><div class="v2-cmp-v"><b>' + v2moeda0(PA.ca.vdV) + '</b><small>' + PA.ca.vd + ' vida' + (PA.ca.vd === 1 ? '' : 's') + '</small>' + v2vs(PA.cg.vdV, PA.ca.vdV) + '</div></div>' : '')
-    // 💵 Cash collected — Bruno 18/12/2026: vendido ÷ faturamento; saudável ≥ 80%, atenção 70–80%, alerta < 70%
+    // 💵 $ coletado (cash collected) — Bruno 18/12/2026: o que ENTROU no caixa ÷ faturamento; saudável ≥ 80%, atenção 70–80%, alerta < 70%.
+    // Boleto e cartão recorrente só contam a entrada ou a 1ª parcela (ver pagCashCollect)
     + (function() {
         if (!mc.fat) return '';
-        var cc = mc.vdV / mc.fat, p = cc * 100;
+        if (mc.cx == null) return '<div class="v2-cc"><div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:var(--muted);font-size:.8rem;">carregando…</b></div></div>';
+        var p = mc.cx / mc.fat * 100, ab = Math.max(0, mc.fat - mc.cx);
         var cor = p >= 80 ? '#3ddc97' : (p >= 70 ? '#f6c350' : '#ff6b6b');
         var st = p >= 80 ? '🟢 Saudável' : (p >= 70 ? '🟡 Atenção' : '🔴 Alerta');
-        var ccA = (PA && PA.ca.fat) ? PA.ca.vdV / PA.ca.fat : null;
-        return '<div class="v2-cc" title="Cash collected = Vendido ÷ Faturamento total. Referência saudável: 80% ou mais. Entre 70% e 80%: atenção. Abaixo de 70%: alerta.">'
-          + '<div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:' + cor + ';">' + p.toFixed(1).replace('.', ',') + '%</b></div>'
+        var ccA = (PA && PA.ca.fat && PA.ca.cx != null) ? PA.ca.cx / PA.ca.fat : null;
+        var tt = 'Cash collected = o que já entrou no caixa ÷ faturamento total. À vista, PIX e cartão parcelado entram inteiros; boleto e cartão recorrente contam só a entrada (ou a 1ª parcela, se não teve entrada). Bloqueio só conta o valor anotado. Saudável: 80% ou mais · atenção: 70% a 80% · alerta: abaixo de 70%.'
+          + (mc.cxSf ? ' ' + mc.cxSf + ' fechamento' + (mc.cxSf === 1 ? '' : 's') + ' sem formulário de pagamento (' + v2moeda0(mc.cxSfV) + ') — só entra o valor anotado na observação.' : '');
+        return '<div class="v2-cc" title="' + tt + '">'
+          + '<div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:' + cor + ';">' + (Math.floor(p * 10) / 10).toFixed(1).replace('.', ',') + '%</b></div>'
           + '<div class="v2-cc-bar"><i style="width:' + Math.min(100, p).toFixed(1) + '%;background:' + cor + ';"></i><u style="left:70%"></u><u style="left:80%"></u></div>'
           + '<div class="v2-cc-s"><span style="color:' + cor + ';">' + st + '</span><span>meta ≥ 80%' + (ccA != null ? ' · ' + PA.mes + ': ' + Math.round(ccA * 100) + '%' : '') + '</span></div>'
+          + '<div class="v2-cc-v"><span>✅ no caixa <b>' + v2moeda0(mc.cx) + '</b></span><span>⏳ em aberto <b>' + v2moeda0(ab) + '</b></span></div>'
           + '</div>';
       })()
     + '<div class="hint">Clique para ver clientes</div></div>';
@@ -6324,11 +6350,11 @@ function renderV2() {
     try { var MMp = rlMetaMes(); if (!MMp) return null; var c = (tp === 'closer' ? MMp.M.closer : MMp.M.sdr)[rlPn(nome)]; return c && c.GG ? c : null; } catch (eMp2) { return null; }
   }
   var _topGG = 0; try { var _MMq = rlMetaMes(); if (_MMq) Object.keys(_MMq.M.closer || {}).forEach(function(k) { _topGG = Math.max(_topGG, _MMq.M.closer[k].GG || 0); }); } catch (eTg) {}
-  // 💵 $ coletado (cash collected) por closer — Bruno 18/12/2026: vendido ÷ faturamento; ≥ 80% saudável, 70–80% atenção, < 70% alerta
+  // 💵 $ coletado (cash collected) por closer — Bruno 18/12/2026: o que entrou no caixa ÷ faturamento; ≥ 80% saudável, 70–80% atenção, < 70% alerta
   function _rkCC(p) {
-    if (!p.feV) return '';
-    var x = p.vdV / p.feV * 100, c = x >= 80 ? 'ok' : (x >= 70 ? 'at' : 'al');
-    return ' <span class="rk-cc ' + c + '" title="$ coletado (cash collected) = Vendido ' + v2mil(p.vdV) + ' ÷ Faturamento ' + v2mil(p.feV) + '. Saudável: 80% ou mais · atenção: 70% a 80% · alerta: abaixo de 70%.">' + (c === 'ok' ? '🟢' : c === 'at' ? '🟡' : '🔴') + ' ' + Math.round(x) + '% coletado</span>';
+    if (!p.feV || !p.cxOk) return '';
+    var x = p.cx / p.feV * 100, c = x >= 80 ? 'ok' : (x >= 70 ? 'at' : 'al');
+    return ' <span class="rk-cc ' + c + '" title="$ coletado (cash collected) = entrou no caixa ' + v2mil(p.cx) + ' ÷ faturamento ' + v2mil(p.feV) + ' · em aberto ' + v2mil(Math.max(0, p.feV - p.cx)) + '. Boleto e cartão recorrente contam só a entrada ou a 1ª parcela. Saudável: 80% ou mais · atenção: 70% a 80% · alerta: abaixo de 70%.">' + (c === 'ok' ? '🟢' : c === 'at' ? '🟡' : '🔴') + ' ' + Math.floor(x) + '% coletado</span>';
   }
   function blocoRanking(titulo, ico, lista, tipo) {
     var hh = '<div class="panel" style="margin-bottom:22px;"><h3>' + ico + ' ' + titulo + '</h3>';
@@ -6405,7 +6431,7 @@ function renderV2() {
       hh += '<div style="display:flex;justify-content:space-between;font-size:.62rem;margin-top:8px;">'
         + '<span style="color:#f6a350;font-weight:800;">Meta de cada um: M · G · GG do Plano (a parte dele na M, G e GG do time)</span><span style="color:#ffd166;font-weight:800;">risco amarelo = onde deveria estar hoje pelos dias úteis</span>'
         + '</div>';
-      hh += '<div class="hint" style="margin-top:8px;">💰 conta só "Vendido" · 🔒 possíveis = bloqueio de oferta + entrada · 📈 projeção segue o ritmo do mês · 💵 % coletado = vendido ÷ faturamento (🟢 80%+ · 🟡 70–80% · 🔴 abaixo de 70%)</div>';
+      hh += '<div class="hint" style="margin-top:8px;">💰 conta só "Vendido" · 🔒 possíveis = bloqueio de oferta + entrada · 📈 projeção segue o ritmo do mês · 💵 % coletado = o que entrou no caixa ÷ faturamento; boleto e recorrente contam só entrada ou 1ª parcela (🟢 80%+ · 🟡 70–80% · 🔴 abaixo de 70%)</div>';
     } else {
       hh += '<div class="hint" style="margin-top:8px;">👆 Clique num SDR para abrir o funil e calcular o pagamento · 🥇 ordem pelo valor vendido · 💰 faturamento = fechamentos das reuniões do SDR · 📈 projeção segue o ritmo do mês</div>';
     }
