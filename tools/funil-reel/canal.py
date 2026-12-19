@@ -1155,6 +1155,23 @@ def abordagem(F, pessoas, senha, at):
     # 02/12/2026: Abordagem e Acompanhamento viraram um painel só (🙋 Time, funil-acompanhamento/). A aba "Leads e prazos" é esta página,
     # no endereço antigo (funil-abordagem/): aberta sozinha, ela mesma leva para o Time (#leads); dentro do Time, abre na aba
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-abordagem', 'index.html'), senha, template='template_abordagem.html')
+    # 🔥 19/12/2026 (gestor: "crie algo com base nesse [modelo Brasa] com tudo que temos hoje, depois decidimos se migramos"): funil-v2/ =
+    # a mesma Pré-venda (mesmos dados e botões) com o alto no modelo Brasa (v2_brasa.html). O template é montado aqui a cada build, a partir
+    # do template_abordagem.html, para a v2 nunca ficar para trás. Não troca nem esconde nada nos painéis de sempre.
+    try:
+        tv = open(os.path.join(B.AQUI, 'template_abordagem.html'), encoding='utf-8').read()
+        ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
+        css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]; htm = ex.split('<!--HTML-->')[1].split('<!--JS-->')[0]; js = ex.split('<!--JS-->')[1]
+        l2 = tv.split('\n')[1]
+        if l2.startswith('<script>(function(){var emb=false'): tv = tv.replace(l2 + '\n', '', 1)   # a v2 não leva para o Time sozinha
+        assert tv.count('/*__DESIGN__*/') == 1 and tv.count('<section class="sec" id="nv-sec" hidden>') == 1
+        tv = tv.replace('/*__DESIGN__*/', '/*__DESIGN__*/\n' + css, 1).replace('<section class="sec" id="nv-sec" hidden>', htm + '<section class="sec" id="nv-sec" hidden>', 1)
+        i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
+        tv = re.sub(r'<title>[^<]*</title>', '<title>Pré-venda · Brasa (v2)</title>', tv, count=1)
+        open(os.path.join(B.AQUI, 'template_v2.html'), 'w', encoding='utf-8').write(tv)
+        B.escrever(D, os.path.join(RAIZ, 'funil-v2', 'prevenda', 'index.html'), senha, template='template_v2.html')
+        print('Pré-venda v2 (Brasa): funil-v2/prevenda/ gerada')
+    except Exception as e: print('aviso: funil-v2 não gerada (%s)' % e)
     red = os.path.join(RAIZ, 'funil-meus-leads', 'index.html')   # endereço de passagem de 02/12: leva para o Time
     html = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Time</title>'
             '<script>var h=location.hash.replace(/^#/,"");location.replace("../funil-acompanhamento/#leads"+(h?"-"+h:""))</script></head><body></body></html>')
