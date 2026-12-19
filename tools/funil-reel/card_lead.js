@@ -529,7 +529,7 @@ if(!window.__fl2){window.__fl2=1;document.addEventListener('click',e=>{const b=e
   const s=document.createElement('style');s.textContent=`.fl2{margin:12px 0}.fl2-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.fl2-d{font-size:12.5px;color:var(--text2,#9aa4b2);margin-left:4px}
 .fl2-cam{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 2px;font-size:12.5px}.fl2-cam span{padding:3px 10px;border-radius:999px;background:rgba(143,176,224,.12);border:1px solid rgba(143,176,224,.3);color:#a9c8ff}.fl2-cam i{font-style:normal;color:var(--text2,#9aa4b2)}
 .fl2-tabs{display:flex;gap:4px;margin:14px 0 4px;padding:4px;border-radius:14px;background:linear-gradient(rgba(255,255,255,.04),rgba(255,255,255,.04)),var(--panel,#0d1412);border:1px solid var(--border,rgba(255,255,255,.1));position:sticky;top:-20px;z-index:3}   /* ⚡ 11/12/2026: fundo opaco no lugar do desfoque (refeito a cada quadro ao rolar a ficha) */
-.fl2-tabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;overscroll-behavior-x:contain}.fl2-tabs::-webkit-scrollbar{display:none}.fl2-tabs button{flex:1 0 auto;border:0;background:none;color:var(--text2,#9aa4b2);font:600 13px Inter,sans-serif;padding:8px 6px;border-radius:10px;cursor:pointer;white-space:nowrap}.fl2-tabs button[aria-selected="true"]{background:#ECEFEA;color:#111513}
+.fl2-tabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;overscroll-behavior-x:contain}.fl2-tabs::-webkit-scrollbar{display:none}.fl2-tabs button{flex:1 0 auto;border:0;background:none;color:var(--text2,#9aa4b2);font:600 13px Inter,sans-serif;padding:8px 6px;border-radius:10px;cursor:pointer;white-space:nowrap}.fl2-tabs button[aria-selected="true"]{background:#ECEFEA;color:#050505}
 .pf-vz{color:var(--text2,#9aa4b2);font-size:13.5px;margin:12px 2px}[data-flp]{animation:dz-fade .15s ease-out both}
 @media(pointer:coarse){.fl2-tabs button{min-height:40px}}   /* 09/12/2026: abas no tamanho do dedo */`;document.head.appendChild(s)}
 // 🎨 05/12/2026: a legenda das cores da origem (a mesma em todo lugar que tem card)
@@ -642,7 +642,7 @@ function atvHist(L){const A=PV.ativDe(L),eu=PV.eu();if(!A.length)return '<h5>�
     return `<div class="cm-e" style="--c:${cor}"><i>${ic}</i><div><b>${esc(x.tp)}${x.rs?' · '+esc(x.rs):''}</b><small>${avNome(x.q,16)} · ${esc(atvDt(ms))} (${atvHa(ms)})</small>${x.tx?`<p class="atv-tx">${esc(x.tx)}</p>`:''}${ag?`<div class="atv-pl">${ag}</div>`:''}${x.loc?`<small class="atv-loc">${esc(PV.FILA_TX)}</small>`:''}</div></div>`}).join('')}</div>`}
 function atvCss(){if(document.getElementById('atv-css'))return;const s=document.createElement('style');s.id='atv-css';s.textContent=`.atv{display:flex;flex-direction:column;gap:12px;margin:12px 0}.atv-bx{border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:10px 14px 12px;background:rgba(255,255,255,.02)}
 .atv h5{margin:4px 0 8px;font:700 12.5px Inter,sans-serif;color:var(--text2,#9aa4b2)}.atv-c{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.atv-rs{padding-top:2px}
-.atc{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:7px 11px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}.atc.on{background:#ECEFEA;border-color:transparent;color:#111513}
+.atc{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:7px 11px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}.atc.on{background:#ECEFEA;border-color:transparent;color:#050505}
 .atv textarea,.atv input[type=datetime-local]{width:100%;box-sizing:border-box;background:#0a100e;border:1px solid rgba(255,255,255,.14);color:inherit;border-radius:10px;padding:9px 10px;font:14px/1.4 Inter,sans-serif;color-scheme:dark;resize:vertical}.atv input[type=datetime-local]{width:auto;flex:1 1 190px;min-height:36px;padding:6px 10px}
 .atv-ag{margin-top:8px}.atv-ag>span,.atv-fc{display:block;font:600 13px Inter,sans-serif;margin:0 0 6px}.atv-fc{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--text2,#9aa4b2)}.atv-fc input{width:18px;height:18px;accent-color:var(--g,var(--ok,#3FBF7F));appearance:auto;-webkit-appearance:checkbox;margin:0}.atv-s{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.atv-s small{color:var(--text2,#9aa4b2)}
 .atv-env summary{cursor:pointer;font:700 14px Inter,sans-serif;padding:4px 0;list-style:none}.atv-env summary::-webkit-details-marker{display:none}.atv-env summary small{font-weight:400;color:var(--text2,#9aa4b2)}.atv-env[open] summary{margin-bottom:8px}.atv-env textarea{margin-bottom:8px}.atv-nt{display:block;color:var(--text2,#9aa4b2);font-size:12px;white-space:normal}
@@ -791,7 +791,7 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
     // entre parênteses sai da etiqueta (o nome inteiro continua no <title> do anel e no título da lista)
     const num=F3N(x),nfs=num.length>6?19:23,nmA=cW-22;let nfs2=11.5,rotC=String(x.rot||'');if(larg(rotC,11.5,600)>nmA){nfs2=10.5;if(larg(rotC,10.5,600)>nmA&&/\s*\([^)]*\)\s*$/.test(rotC))rotC=rotC.replace(/\s*\([^)]*\)\s*$/,'');if(larg(rotC,11.5,600)<=nmA)nfs2=11.5}const nome=corta(rotC,nfs2,600,nmA);
     let c=`<rect x="${cX}" y="${f2(cy+3)}" width="${cW}" height="${ch}" rx="12" fill="#000" opacity=".22"/><rect x="${cX-1}" y="${f2(cy+6)}" width="${cW+2}" height="${ch}" rx="13" fill="#000" opacity=".12"/>
-      <rect class="lado" x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="#1A211E" fill-opacity=".86" stroke="rgba(255,255,255,.14)"/>
+      <rect class="lado" x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="#0E0E10" fill-opacity=".86" stroke="rgba(255,255,255,.14)"/>
       <rect x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="url(#${id}K)"/><rect x="${cX}" y="${f2(cy)}" width="${cW}" height="${ch}" rx="11" fill="url(#${id}t${i})"/>
       <path d="M${cX+11} ${f2(cy+.8)}H${cX+cW-11}" stroke="#fff" stroke-opacity=".16"/>
       <path d="M${cX+11.5} ${f2(cy+1.5)}A10 10 0 0 0 ${cX+1.5} ${f2(cy+11.5)}V${f2(cy+ch-11.5)}A10 10 0 0 0 ${cX+11.5} ${f2(cy+ch-1.5)}" fill="none" stroke="${co}" stroke-width="3" stroke-linecap="round"/>
@@ -862,7 +862,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
   const G=[];let notasCmp=[];
   cam.forEach((x,i)=>{const prev=x.prev!=null?x.prev:(i?cam[i-1].n:0),pc=x.pc!=null?x.pc:(i&&prev&&x.n<=prev?F3PC(x.n/prev*100):null);
     const co=F3C(i,n),pt=tot?Math.max(0,Math.min(1,(Number(x.n)||0)/tot)):0,desc=x.desc!=null?x.desc:((typeof FUN_DESC!=='undefined'&&FUN_DESC[x.k])||'');
-    const w1=Ts(i),w2=Bs(i),y=Y(i),r1=ry(w1),r2=ry(w2),base=co,tc=lum(co)>.3?'#111513':'#fff',d=c=>mix(base,'#000',c),l=c=>mix(base,'#fff',c);
+    const w1=Ts(i),w2=Bs(i),y=Y(i),r1=ry(w1),r2=ry(w2),base=co,tc=lum(co)>.3?'#050505':'#fff',d=c=>mix(base,'#000',c),l=c=>mix(base,'#fff',c);
     defs+=`<linearGradient id="${id}f${i}" x1="0" x2="1">${[[0,d(.58)],[.2,d(.14)],[.42,l(.2)],[.6,base],[.86,d(.32)],[1,d(.62)]].map(([a,c])=>`<stop offset="${a}" stop-color="${c}"/>`).join('')}</linearGradient>
       <linearGradient id="${id}r${i}" x1="0" x2="1"><stop offset="0" stop-color="${d(.15)}"/><stop offset=".45" stop-color="${l(.5)}"/><stop offset="1" stop-color="${d(.2)}"/></linearGradient>
       <radialGradient id="${id}i${i}" cx=".5" cy=".72" r=".62"><stop offset="0" stop-color="#010302"/><stop offset=".7" stop-color="${d(.82)}"/><stop offset="1" stop-color="${d(.45)}"/></radialGradient>`;
@@ -879,7 +879,7 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
     g+=`<text x="${cx}" y="${fy+17}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="${tc}" stroke="${sk}" stroke-opacity=".35" stroke-width="2.4" paint-order="stroke">${esc(String(x.rot))}</text>
       <text x="${cx}" y="${fy+(cmp?46:47)}" text-anchor="middle" font-size="${fs}" font-weight="800" letter-spacing="-.4" fill="${tc}" stroke="${sk}" stroke-opacity=".4" stroke-width="3.2" paint-order="stroke" data-frn="${Number(x.n)||0}">${num}</text>`;
     if(!x.mt)g+=`<rect x="${bx}" y="${by}" width="${bw}" height="6" rx="3" fill="${on?'rgba(255,255,255,.16)':'rgba(0,0,0,.18)'}"/>
-      <rect class="f3d-bar" x="${bx}" y="${by}" width="${fw}" height="6" rx="3" fill="${on?'#ECEFEA':'#111513'}" fill-opacity="${on?.9:.75}"/>
+      <rect class="f3d-bar" x="${bx}" y="${by}" width="${fw}" height="6" rx="3" fill="${on?'#ECEFEA':'#050505'}" fill-opacity="${on?.9:.75}"/>
       <text x="${bx+bw+8}" y="${by+6}" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="${tc}" fill-opacity=".85">${pct(pt)}</text>`;
     if(cmp){if(pc!=null)g+=pilula(cx+num.length*fs*.3+8,fy+37,'→'+pc+'%',tc,on?'rgba(255,255,255,.16)':'rgba(0,0,0,.16)','',11.5);
       if(x.nota)notasCmp.push([i,x])}
