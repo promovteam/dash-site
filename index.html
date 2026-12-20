@@ -23959,14 +23959,22 @@ if (!MODO_CLINT) setTimeout(carregarVisaoGeral, 6000);   // deixa planilhas e ag
 // internet e memória à toa. Agora, escondido, o painel descansa; ao voltar,
 // atualiza na hora o que ficou para trás.
 var _pendenteAoVoltar = false;
+// 🛑 20/12/2026 (equipe · back-end): dentro da moldura v2, com outra área na tela, o dash também descansa (a moldura marca a cena com data-oculta)
+function _foraDeVista() { try { if (window.__pvPausa) return true; var fe = window.frameElement; return !!(fe && fe.closest('[data-oculta]')); } catch (e) { return false; } }
 function _cadaTanto(fn, ms) {
   setInterval(function() {
-    if (document.hidden) { _pendenteAoVoltar = true; return; }
+    if (document.hidden || _foraDeVista()) { _pendenteAoVoltar = true; return; }
     try { fn(); } catch (e) {}
   }, ms);
 }
 document.addEventListener('visibilitychange', function() {
   if (document.hidden || !_pendenteAoVoltar) return;
+  _pendenteAoVoltar = false;
+  try { carregarV2(); carregarLeads(); carregarClintPainel(); } catch (e) {}
+});
+// 20/12/2026: na v2, ao voltar para a área Dash, atualiza na hora o que ficou para trás (a moldura dispara pv-vis)
+window.addEventListener('pv-vis', function() {
+  if (!_pendenteAoVoltar) return;
   _pendenteAoVoltar = false;
   try { carregarV2(); carregarLeads(); carregarClintPainel(); } catch (e) {}
 });
@@ -23988,7 +23996,7 @@ setTimeout(carregarAgenda, 800);
 // marcações continuam vindo de 2 em 2 minutos mesmo com a janela escondida (atrás de outra, minimizada ou com a tela apagada)
 setInterval(function() {
   var pl = document.getElementById('s-placar'), placarNaTela = !!(pl && pl.classList.contains('active')) || (typeof PLACAR !== 'undefined' && !!PLACAR.tv);
-  if (document.hidden && !placarNaTela) { _pendenteAoVoltar = true; return; }
+  if ((document.hidden || _foraDeVista()) && !placarNaTela) { _pendenteAoVoltar = true; return; }
   try { carregarV2(); } catch (e) {}
 }, 120000);
 _cadaTanto(carregarPag, 300000);

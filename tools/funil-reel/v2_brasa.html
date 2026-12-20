@@ -29,13 +29,18 @@
 #bz .bz-mais{margin-top:6px;min-height:40px;border:0;border-radius:12px;background:var(--sf2);color:var(--tx2);font:700 13px var(--f-tx);padding:0 14px;cursor:pointer}
 #bz-cl{display:flex;justify-content:center;margin:8px 0 18px}
 #bz-cl button{min-height:44px;border:0;border-radius:999px;background:var(--sf2);color:var(--tx);font:700 14px var(--f-tx);padding:0 18px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--ln2)}
-html.bz-so #nv-sec{position:absolute!important;left:-99999px!important;top:0!important;width:1100px}
+html.bz-so #nv-sec{position:absolute!important;left:-99999px!important;top:0!important;width:1100px;visibility:hidden!important}   /* 20/12/2026: fora do Tab e do leitor de tela; o clique por código continua */
 @media (max-width:700px){#bz .bz-col-dono,#bz .bz-col-sc{display:none}#bz .bz-kp{grid-template-columns:repeat(3,1fr);gap:8px}#bz .bz-kpi{padding:10px}#bz .bz-kpi b{font-size:26px}#bz .bz-kpi small{font-size:11px}}
 @media (min-width:1000px){#ficha.fundo{background:rgba(0,0,0,.35)}#ficha .fcx{margin-left:auto;margin-right:0;max-width:520px;height:100%;border-radius:0}}
 #bz .pi{width:18px;height:18px;vertical-align:-3px;flex:none}#bz .bz-k .pi{width:14px;height:14px;margin-right:4px;vertical-align:-2px}
 #bz .bz-bp .pi,#bz .bz-bs .pi{margin-right:6px}
 #bz number-flow{font-variant-numeric:tabular-nums;--number-flow-char-height:1em}
 #bz .bz-kpi b{display:block}
+/* 20/12/2026 (gestor: "crie um personagem… com animação e motion"): o Rumo (lib/personagem.js) só na caixa do "Fazer agora" VAZIA —
+   descansando quando não há ninguém esperando; carregando só até chegar a 1ª leitura ao vivo. Nunca ao lado de lead, número ou ficha. */
+#bz .bz-vzr{display:flex;align-items:center;gap:16px}#bz .bz-vzr>div:last-child{min-width:0}
+#bz .bz-rumo{width:80px;height:80px;flex:none}
+@media (max-width:700px){#bz .bz-rumo{width:60px;height:60px}}
 @media (prefers-reduced-motion:reduce){#bz *{animation:none!important;transition:none!important}}
 <!--HTML-->
   <section id="bz" hidden>
@@ -54,6 +59,15 @@ html.bz-so #nv-sec{position:absolute!important;left:-99999px!important;top:0!imp
   const ini=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
   const espT=m=>m<1?'agora':m<60?Math.round(m)+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d';
   let N=12,ultK='',lig=true;
+  // 20/12/2026 · Rumo, o mascote Promov (funil-v2/lib/personagem.js, carregado só aqui, sem segurar nada)
+  // "1ª leitura" = a 1ª resposta do ao vivo (buscarVivo.sg). Sem base ao vivo configurada, não há o que esperar.
+  const leu=()=>{if(RU.fim)return true;try{return !(M.sb&&M.sb.url)||typeof buscarVivo==='undefined'||buscarVivo.sg!==undefined}catch(e){return true}};
+  const RU={st:null,c:null,pede:0,fim:0};   // fim: 30 s sem resposta do ao vivo → deixa de dizer "buscando"
+  function rumoJs(f){if(window.PromovMascote)return f();if(RU.pede)return;RU.pede=1;const sc=document.createElement('script');sc.async=true;
+    try{sc.src=new URL('lib/personagem.js',document.baseURI).href}catch(e){sc.src='lib/personagem.js'}sc.onload=()=>{ultK='';desenha()};document.head.appendChild(sc)}
+  function rumo(st){const el=$('bz-rumo');if(!el)return;rumoJs(()=>{if(!el.isConnected)return;
+      try{if(RU.c)RU.c.parar(true)}catch(e){}RU.st=st;try{RU.c=PromovMascote.mostrar(el,st,st==='carregando'?{limite:30000,depois:'parado'}:{})}catch(e){RU.c=null}});
+    if(st==='carregando'&&!RU.t){let n=0;RU.t=setInterval(()=>{if(leu()||++n>30){if(n>30)RU.fim=1;clearInterval(RU.t);RU.t=0;try{RU.c&&RU.st==='carregando'&&RU.c.parar()}catch(e){}ultK='';desenha()}},1000)}}   // chegou a 1ª leitura: parar() e redesenha (vira "descansando" se continuar vazio)
   function lista(){const F=window._fxL||{};if(F.qc&&F.qc.length&&document.querySelector('#nv [data-qca]'))return {g:'qc',L:F.qc,bt:'data-qca'};return {g:'nv',L:F.nv||[],bt:'data-nva'}}
   function clicaCard(g,ix){const c=document.querySelector('#nv .cd[data-fx="'+g+':'+ix+'"]');if(!c)return false;const alvo=c.querySelector('.cd-nm,h3,b')||c;alvo.dispatchEvent(new MouseEvent('click',{bubbles:true}));return true}
   function desenha(){
@@ -65,11 +79,17 @@ html.bz-so #nv-sec{position:absolute!important;left:-99999px!important;top:0!imp
     const mins=x=>Math.max(0,(ag-(x.ts||((x.p&&x.p.fts)||0)*1000))/6e4);
     const NR={A:0,B:1,C:2,D:3},R=L.map((x,ix)=>({x,ix,p:x.p||{},m:mins(x)})).sort((a,b)=>((NR[String(a.p.no||'').toUpperCase()]??4)-(NR[String(b.p.no||'').toUpperCase()]??4))||(a.m-b.m));   // nota A primeiro; na mesma nota, quem chegou mais recente (responder rápido converte mais)
     const A=R[0];
-    $('bz-ag').innerHTML=!A?`<div class="bz-k">Fila em dia</div><h2>Ninguém esperando agora.</h2><p>Quando um lead novo chegar, ele aparece aqui com o motivo e o botão para assumir.</p>`
+    const ag0=$('bz-ag'),lido=leu(),vz=A?'':(lido?'1':'0');
+    if(A||ag0.dataset.vz!==vz||!$('bz-rumo')||!$('bz-rumo').firstChild){   // caixa vazia já desenhada no mesmo estado: não refaz (o Rumo não recomeça a cada minuto)
+    if(!A&&RU.c){try{RU.c.parar(true)}catch(e){}RU.c=null;RU.st=null}
+    ag0.dataset.vz=vz;
+    ag0.innerHTML=!A?(lido?`<div class="bz-vzr"><div class="bz-rumo" id="bz-rumo"></div><div><div class="bz-k">Fila em dia</div><h2>Ninguém esperando agora.</h2><p>Quando um lead novo chegar, ele aparece aqui com o motivo e o botão para assumir.</p></div></div>`
+        :`<div class="bz-vzr"><div class="bz-rumo" id="bz-rumo"></div><div><div class="bz-k">Buscando</div><h2>Buscando os leads de hoje…</h2><p>Em instantes eles aparecem aqui, com o motivo e o botão para assumir.</p></div></div>`)
       :`<div class="bz-k">${window.PICO?PICO('zap'):''}Fazer agora${A.p.org?' · '+esc2(A.p.org):''}${A.p.no?' · nota '+esc2(A.p.no):''}</div>
         <h2>${esc2(String(A.p.n||'Lead').split(' ')[0])} chegou há <em>${espT(A.m)}</em>.</h2>
         <p>${A.p.ad?'Veio do anúncio “'+esc2(String(A.p.ad).slice(0,60))+'”. ':''}${A.p.inv?'Investimento: '+esc2(A.p.inv)+'. ':''}${A.m<15?'Quem responde em até 15 min marca muito mais.':'Já passou dos 15 min: quanto antes, melhor.'}</p>
-        <div class="bz-bts">${document.querySelector('#nv ['+bt+'="'+A.ix+'"]')?`<button type="button" class="bz-bp" data-bza="${A.ix}" data-bzk="${esc2(A.p.u||A.p.n||'')}">${window.PICO?PICO('user-check'):''}Assumir ${esc2(String(A.p.n||'').split(' ')[0])}</button>`:''}<button type="button" class="bz-bs" data-bzf="${A.ix}">${window.PICO?PICO('arrow-right'):''}Ver ficha</button></div>`;
+        <div class="bz-bts">${document.querySelector('#nv ['+bt+'="'+A.ix+'"]')?`<button type="button" class="bz-bp" data-bza="${A.ix}" data-bzk="${esc2(A.p.u||A.p.n||'')}">${window.PICO?PICO('user-check'):''}Assumir ${esc2(String(A.p.n||'').split(' ')[0])}</button>`:''}<button type="button" class="bz-bs" data-bzf="${A.ix}" data-bzk="${esc2(A.p.u||A.p.n||'')}">${window.PICO?PICO('arrow-right'):''}Ver ficha</button></div>`;
+    if(!A)rumo(lido?'dormindo':'carregando');else{RU.c=null;RU.st=null}}
     const nA=R.filter(r=>String(r.p.no||'').toUpperCase()==='A').length,n15=R.filter(r=>r.m>15).length;
     {const kp=$('bz-kp');if(!kp.dataset.ok){kp.dataset.ok=1;kp.innerHTML=[['Esperam resposta','users'],['Nota A','flame'],['Há mais de 15 min','clock']].map(([t,ic],i)=>`<div class="bz-kpi"><small>${window.PICO?PICO(ic):''} ${t}</small><b><number-flow data-i="${i}"></number-flow></b></div>`).join('')}
      [R.length,nA,n15].forEach((v,i)=>{const e=kp.querySelector('number-flow[data-i="'+i+'"]');if(!e)return;try{if(typeof e.update==='function'){e.locales='pt-BR';e.update(v)}else e.textContent=v}catch(x){e.textContent=v}})}
@@ -77,18 +97,18 @@ html.bz-so #nv-sec{position:absolute!important;left:-99999px!important;top:0!imp
     const linha=r=>`<td><div style="display:flex;align-items:center;gap:10px"><div class="bz-av" style="--oc:${OC(r.p.org)}">${esc2(ini(r.p.n))}</div><div><b>${esc2(r.p.n||(r.p.u?'@'+r.p.u:'Lead'))}</b>${r.p.inv?'<br><small style="color:var(--tx3)">'+esc2(r.p.inv)+'</small>':''}</div></div></td><td><span class="bz-nt ${esc2(String(r.p.no||'').toUpperCase())}">${esc2(String(r.p.no||'—').toUpperCase())}</span></td><td class="bz-num bz-col-sc">${r.p.sc!=null&&r.p.sc!==''?esc2(r.p.sc):'—'}</td><td><span class="bz-esp ${r.m>5?'v':''}">${espT(r.m)}</span></td><td class="bz-col-dono" style="color:var(--tx3)">${esc2(r.p.org||'—')}</td><td style="text-align:right">${document.querySelector('#nv ['+bt+'="'+r.ix+'"]')?`<button type="button" class="bz-bs" style="min-height:40px" data-bza="${r.ix}" data-bzk="${esc2(r.p.u||r.p.n||'')}">${window.PICO?PICO('user-check'):''}Assumir</button>`:''}</td>`;
     if(R.length){let tb=$('bz-tbody');if(!tb){$('bz-tb').innerHTML=`<table><thead><tr><th>Lead</th><th>Nota</th><th class="bz-col-sc">Score</th><th>Espera</th><th class="bz-col-dono">Origem</th><th></th></tr></thead><tbody id="bz-tbody"></tbody></table><div id="bz-mais"></div>`;tb=$('bz-tbody');try{window.PromovLib&&PromovLib.autoAnimate(tb,{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})}catch(x){}}
       const vis=R.slice(0,N),ch=new Set(vis.map(r=>String(r.p.u||r.p.n||r.ix)));[...tb.children].forEach(tr=>{if(!ch.has(tr.dataset.ch))tr.remove()});
-      vis.forEach((r,i)=>{const c=String(r.p.u||r.p.n||r.ix);let tr=tb.querySelector('tr[data-ch="'+CSS.escape(c)+'"]');const h=linha(r);if(!tr){tr=document.createElement('tr');tr.className='bz-l';tr.dataset.ch=c}tr.dataset.bzf=r.ix;if(tr.dataset.h!==h){tr.innerHTML=h;tr.dataset.h=h}if(tb.children[i]!==tr)tb.insertBefore(tr,tb.children[i]||null)});
+      vis.forEach((r,i)=>{const c=String(r.p.u||r.p.n||r.ix);let tr=tb.querySelector('tr[data-ch="'+CSS.escape(c)+'"]');const h=linha(r);if(!tr){tr=document.createElement('tr');tr.className='bz-l';tr.dataset.ch=c}tr.dataset.bzf=r.ix;tr.dataset.bzk=String(r.p.u||r.p.n||'');if(tr.dataset.h!==h){tr.innerHTML=h;tr.dataset.h=h}if(tb.children[i]!==tr)tb.insertBefore(tr,tb.children[i]||null)});
       $('bz-mais').innerHTML=R.length>N?`<button type="button" class="bz-mais" data-bzm="1">Mostrar mais (${R.length-N} restantes)</button>`:'';return}
     $('bz-tb').innerHTML=!R.length?`<div class="bz-vz"><b>Tudo em dia</b>Nenhum lead esperando. Próximo: confira os seus leads e a agenda.</div>`
-      :`<table><thead><tr><th>Lead</th><th>Nota</th><th class="bz-col-sc">Score</th><th>Espera</th><th class="bz-col-dono">Origem</th><th></th></tr></thead><tbody>${R.slice(0,N).map(r=>`<tr class="bz-l" data-bzf="${r.ix}"><td><div style="display:flex;align-items:center;gap:10px"><div class="bz-av" style="--oc:${OC(r.p.org)}">${esc2(ini(r.p.n))}</div><div><b>${esc2(r.p.n||(r.p.u?'@'+r.p.u:'Lead'))}</b>${r.p.inv?'<br><small style="color:var(--tx3)">'+esc2(r.p.inv)+'</small>':''}</div></div></td><td><span class="bz-nt ${esc2(String(r.p.no||'').toUpperCase())}">${esc2(String(r.p.no||'—').toUpperCase())}</span></td><td class="bz-num bz-col-sc">${r.p.sc!=null&&r.p.sc!==''?esc2(r.p.sc):'—'}</td><td><span class="bz-esp ${r.m>5?'v':''}">${espT(r.m)}</span></td><td class="bz-col-dono" style="color:var(--tx3)">${esc2(r.p.org||'—')}</td><td style="text-align:right">${document.querySelector('#nv ['+bt+'="'+r.ix+'"]')?`<button type="button" class="bz-bs" style="min-height:40px" data-bza="${r.ix}">Assumir</button>`:''}</td></tr>`).join('')}</tbody></table>${R.length>N?`<button type="button" class="bz-mais" data-bzm="1">Mostrar mais (${R.length-N} restantes)</button>`:''}`;
+      :`<table><thead><tr><th>Lead</th><th>Nota</th><th class="bz-col-sc">Score</th><th>Espera</th><th class="bz-col-dono">Origem</th><th></th></tr></thead><tbody>${R.slice(0,N).map(r=>`<tr class="bz-l" data-bzf="${r.ix}" data-bzk="${esc2(r.p.u||r.p.n||'')}"><td><div style="display:flex;align-items:center;gap:10px"><div class="bz-av" style="--oc:${OC(r.p.org)}">${esc2(ini(r.p.n))}</div><div><b>${esc2(r.p.n||(r.p.u?'@'+r.p.u:'Lead'))}</b>${r.p.inv?'<br><small style="color:var(--tx3)">'+esc2(r.p.inv)+'</small>':''}</div></div></td><td><span class="bz-nt ${esc2(String(r.p.no||'').toUpperCase())}">${esc2(String(r.p.no||'—').toUpperCase())}</span></td><td class="bz-num bz-col-sc">${r.p.sc!=null&&r.p.sc!==''?esc2(r.p.sc):'—'}</td><td><span class="bz-esp ${r.m>5?'v':''}">${espT(r.m)}</span></td><td class="bz-col-dono" style="color:var(--tx3)">${esc2(r.p.org||'—')}</td><td style="text-align:right">${document.querySelector('#nv ['+bt+'="'+r.ix+'"]')?`<button type="button" class="bz-bs" style="min-height:40px" data-bza="${r.ix}">Assumir</button>`:''}</td></tr>`).join('')}</tbody></table>${R.length>N?`<button type="button" class="bz-mais" data-bzm="1">Mostrar mais (${R.length-N} restantes)</button>`:''}`;
   }
   document.addEventListener('click',ev=>{
     // acha o lead pela chave (a fila pode ter mudado)
-    const a=ev.target.closest('[data-bza]');if(a){ev.stopPropagation();const {bt,L}=lista(),k=a.dataset.bzk,ix=k?L.findIndex(x=>x.p&&(x.p.u||x.p.n)===k):+a.dataset.bza;if(ix<0){ultK='';desenha();return}const b=document.querySelector('#nv ['+bt+'="'+ix+'"]');if(b){b.click();a.textContent='✓ Seu';a.disabled=true;ultK='';setTimeout(desenha,600)}return}
-    const f=ev.target.closest('[data-bzf]');if(f&&f.closest('#bz')){const {g}=lista();clicaCard(g,f.dataset.bzf);return}
+    const a=ev.target.closest('[data-bza]');if(a){ev.stopPropagation();const {bt,L}=lista(),k=a.dataset.bzk,ix=k?L.findIndex(x=>x.p&&(x.p.u||x.p.n)===k):+a.dataset.bza;if(ix<0){a.textContent='Já saiu da fila';a.disabled=true;ultK='';setTimeout(desenha,900);return}const b=document.querySelector('#nv ['+bt+'="'+ix+'"]');if(b){b.click();a.textContent='✓ Seu';a.disabled=true;ultK='';setTimeout(desenha,600)}return}   // 20/12/2026: lead que saiu da fila avisa antes de redesenhar
+    const f=ev.target.closest('[data-bzf]');if(f&&f.closest('#bz')){const {g,L}=lista(),k=f.dataset.bzk,ix=k?L.findIndex(x=>x.p&&(x.p.u||x.p.n)===k):+f.dataset.bzf;if(ix<0){ultK='';desenha();return}clicaCard(g,ix);return}   // 20/12/2026: ficha pela chave do lead, não pela posição
     if(ev.target.closest('[data-bzm]')){N+=12;ultK='';desenha();return}
     if(ev.target.id==='bz-clb'){lig=!lig;document.documentElement.classList.toggle('bz-so',lig);ev.target.textContent=lig?'Ver o painel completo (filtros, fila e tudo de hoje)':'Esconder o painel completo';if(!lig)document.getElementById('nv-sec').scrollIntoView({behavior:'smooth',block:'start'})}
   },true);
-  const nv=document.getElementById('nv-sec');if(nv){new MutationObserver(()=>{ultK='';desenha()}).observe(nv,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})}
+  const nv=document.getElementById('nv-sec');if(nv){let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;ultK='';desenha()})}).observe(nv,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})}   // 20/12/2026: um redesenho por quadro (antes era um por mudança); ultK zerado porque a chave não vê dono/estado do card
   setInterval(desenha,30000);setTimeout(desenha,800);
 })();
