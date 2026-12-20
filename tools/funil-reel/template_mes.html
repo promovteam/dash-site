@@ -287,7 +287,7 @@ html.v2o .v2-fl a{color:var(--info,#93C5FD);font-weight:700}
 <script>
 {
 const D=JSON.parse(document.getElementById('dados').textContent),M=D.meta||{},fmt=n=>Number(n||0).toLocaleString('pt-BR');
-const V2N=/[?&]v2=1/.test(location.search);   // 20/12/2026 (reorganização): Comentários e Social selling novos só com ?v2=1 (contrato-moldura.md §1)
+const V2N=/[?&]v2=1/.test(location.search);if(V2N)window.EVO_V2=1;   // 20/12/2026 (reorganização): Comentários e Social selling novos só com ?v2=1 (contrato-moldura.md §1)
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ET=['com','pal','ini','comp','mql','ht','marc','apar','vend','real'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const NOME={com:'Comentaram',pal:'Pediram a análise',ini:'Iniciou o formulário',comp:'Formulário completo',mql:'MQL',ht:'Perfil HT',marc:'Marcada',real:'Com resultado',apar:'Compareceu',vend:'Entrou'};
@@ -297,6 +297,7 @@ const TIPO=t=>t==='VIDEO'?'Reel':t==='CAROUSEL_ALBUM'?'Carrossel':'Foto';
 // 🃏 card do lead (mesmo desenho no painel e na página do post): cabeçalho, situação, reunião (com valor e produto) e os botões de contato
 const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
 /*__CARD_LEAD__*/
+/*__FUNIL_DONO__*/
 
 // 📋 ficha completa (painel lateral) a partir das seções que cada página monta
 let fichaG=null;
@@ -745,6 +746,17 @@ if(V2N)try{
     const pre=()=>v2Ir('inicio',{origem:'comentarios'},'../funil-v2/prevenda/?solo=1');
     qcBloco({el,nc,hoje,sub:'comentaram num post e mandaram o formulário · meta: chamar em 5 min',chamar:{rot:'Chamar na Pré-venda',acao:pre},ver:{acao:pre}})};
   qcPinta();window.addEventListener('pv',qcPinta);setInterval(()=>{if(!document.hidden&&!window.__pvPausa)qcPinta()},60000);
+  // 🆕 20/12/2026 (painel do dono do funil · funil_dono.js): o bloco "Quem chegou" vira o topo do painel; reuniões = as da ORIGEM do funil na aba Vendas
+  //   (D.mcr Comentários / D.ssr Social selling, pela data da reunião); melhores posts do mês (≥ 20 leads). Só com ?v2=1.
+  const fdReus=A=>(A||[]).map(x=>{const st=String(x[7]||'').toLowerCase(),d=Date.parse((x[10]||'')+'T12:00:00-03:00');return /cancel/.test(st)||!d?null:{t8:x[1]||'',m:d,d,comp:!!(x[3]&2),ns:/no.?show|n[aã]o compareceu/.test(st),v:!!(x[3]&4),vl:+x[4]||0,q:'',nv:!!(x[3]&2)&&!(x[3]&4)&&/n[aã]o.?vend|n[aã]o comprou/.test(st)}}).filter(Boolean);
+  const fdMes=()=>{if(typeof fdPinta!=='function')return;const ok=PV.ok()||!!PV.erro(),mk=new Date(Date.now()-3*3600e3).toISOString().slice(0,7),ss=ehSS();
+    const cri=P.filter(p=>p&&p.c&&String(p.mes||'').slice(0,7)===mk).map(p=>({n:(String(p.leg||'').slice(0,48)||p.tipo||'post')+(p.data?' · '+String(p.data).slice(0,5):''),leads:(ss?p.c.pal:p.c.ini)||0,mql:ss?null:(p.c.mql||0),marc:p.c.marc||0,vend:p.c.vend||0,gasto:null}));
+    const base={sec,pvOk:ok,custo:false,cri,criT:'Posts que mais trouxeram reunião',criC:'Post',marcRot:'pelo dia da reunião',ns:null,verNc:()=>{QC.aba='nc';qcPinta()}};
+    if(ss){const L=G.filter(g=>!g.tst&&!g.jr&&g.p.some(([,b])=>(b>>IX.pal)&1)).map(todo).filter(ssOk).map(g=>{g._fdt=g.cts||Math.max(0,...g.p.filter(([,b])=>(b>>IX.pal)&1).map(([i])=>tsPost(i)));return g}).filter(g=>g._fdt);
+      return fdPinta(Object.assign(base,{chave:'ss',tit:'Social selling',ss:1,L,t:g=>g._fdt,nc:g=>ok&&!g.e[MK]&&!PV.de(g),mql:null,rot:{leads:'Pediram a análise'},reus:fdReus(D.ssr),irPV:()=>abrir('ss_puxar'),semCusto:'Social selling é orgânico: sem gasto de mídia.'}))}
+    const L=G.filter(g=>g.fts&&!g.tst).map(todo);
+    fdPinta(Object.assign(base,{chave:'comentarios',tit:'Comentários diagnóstico',L,t:g=>g.fts,nc:g=>ok&&qcLivre(g),mql:g=>!!g.e[IX.mql],rot:{},reus:fdReus(D.mcr),irPV:()=>v2Ir('inicio',{origem:'comentarios'},'../funil-v2/prevenda/?solo=1'),semCusto:'Comentários é orgânico: sem gasto de mídia.'}))};
+  const fdM=()=>{try{fdMes()}catch(e){console.error('painel do dono',e)}};fdM();window.addEventListener('pv',fdM);setInterval(()=>{if(!document.hidden&&!window.__pvPausa)fdM()},60000);   // 20/12/2026 (painel do dono do funil)
 }catch(e){console.error('v2 (reorganização)',e)}   // V2N:FIM
 }
 </script>

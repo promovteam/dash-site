@@ -826,6 +826,12 @@ GURU_LINHAS = None   # 20/12/2026 (auditoria): compras da Guru lidas no carregar
 FG = None   # 📣💬 12/12/2026: as fontes lidas por carregar() (canal.extra_pagina)
 
 
+# 🆕 20/12/2026 (painel do dono do funil): quem administra cada funil e a meta do mês de cada um. VAZIO = "sem dono definido" / "sem meta definida" no painel.
+# O gestor preenche. Meta: {'leads': 300, 'mql': 120, 'reun': 40, 'vend': 8, 'fat': 80000} (qualquer parte; o que faltar não aparece).
+DONOS_FUNIL = {'anuncios': '', 'comentarios': '', 'mcp': '', 'ss': '', 'workshop': '', 'ild': '', 'bio': '', 'reel': '', 'organico': '', 'leads': ''}
+METAS_FUNIL = {'anuncios': {}, 'comentarios': {}, 'mcp': {}, 'ss': {}, 'workshop': {}, 'ild': {}, 'bio': {}, 'reel': {}, 'organico': {}, 'leads': {}}
+
+
 # 🏷️ 12/12/2026 (revisão de design, parte 1): cada página com o seu nome na aba do navegador (antes 4 páginas eram "Funil de canal")
 TITULOS = {'funil-anuncios': 'Anúncios · Painéis', 'funil-bio': 'Link na bio · Painéis', 'funil-leads': 'Todos os leads · Painéis', 'funil-mcp': 'MCP · Painéis',
            'funil-mes': 'Comentários · Painéis', 'funil-ss': 'Social selling · Painéis', 'funil-eventos': 'Workshop · Painéis'}
@@ -856,12 +862,15 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
         D = _C.extra_pagina(D, template, FG)
     except Exception as e:
         print('aviso: anúncios/posts da página fora (%s)' % e); D = {k: v for k, v in D.items() if not k.startswith('_')}
+    try: D = _C.dono_pagina(D, os.path.basename(os.path.dirname(os.path.abspath(saida))), template, FG)   # 🆕 20/12/2026 (painel do dono do funil): D.fd = dono, meta, feriados e a velocidade (Lead Center SDR) dos telefones da página
+    except Exception as e: print('aviso: painel do dono do funil (%s)' % e)
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     _pasta = os.path.basename(os.path.dirname(os.path.abspath(saida)))
     if _pasta in TITULOS: tpl = re.sub(r'<title>[^<]*</title>', '<title>%s</title>' % TITULOS[_pasta], tpl, count=1)
     _ads = open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read()   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read() + '\n' + _ads).replace('/*__ADS_UI__*/', _ads)   # 03/12/2026: o card do lead é um só (card_lead.js)
+    tpl = tpl.replace('/*__FUNIL_DONO__*/', open(os.path.join(AQUI, 'funil_dono.js'), encoding='utf-8').read())   # 🆕 20/12/2026 (painel do dono do funil): o mesmo painel nas páginas de funil (só roda com ?v2=1)
     _dz = open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read()
     # 🎨 12/12/2026 (opção A "Plantão vivo"): o bloco entre VIVO:INI e VIVO:FIM do design.css vai para o fim do 1º <style> de TODA página (depois do m3d.css),
     #   para valer por último; a entrada e a página do post (que só recebem os tokens) também o recebem

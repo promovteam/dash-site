@@ -534,7 +534,8 @@ def montar(senha, F=None):
              'p': r.get('Produto da última compra') or '', 'dc': iso(r.get('Data da última compra')), 'pr': (r.get('Programa (Jornada)') or '').strip(),
              'gc': gc(r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')), 'mt': (r.get('Mentor (mais recente)') or '').strip(),
              'mo': ', '.join(x for x in [(r.get('Outros mentores que atenderam') or '').strip()[:120]] + [str(v).strip() for v in (r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')) if v and not gc(v)] if x), 'at': (r.get('Ativo pela Jornada') or '').strip(),
-             'vg': iso(r.get('Vigência até (Jornada)')), 'cto': (r.get('Contrato (Jornada)') or '').strip()[:40], 'fp': (r.get('Forma de pagamento (Jornada)') or '').strip()[:40],
+             'rn': (r.get('Status da renovação') or r.get('Renovação (status)') or '').strip()[:40],   # 20/12/2026 (gestor: "aba de renovação e upgrade"): coluna ainda não existe na aba Uso; quando existir (a conversar · proposta · renovou · não renovou) o painel mostra
+             'vg': iso(r.get('Vigência até (Jornada)')),'cto': (r.get('Contrato (Jornada)') or '').strip()[:40], 'fp': (r.get('Forma de pagamento (Jornada)') or '').strip()[:40],
              'pp': num(r.get('% de presença nos entregáveis')), 'pc': num(r.get('Presenças em entregáveis (consumo)')), 'fc': num(r.get('Faltas em entregáveis (consumo)')),
              'zg': num(r.get('Encontros em grupo no Zoom (Spark, Growth, Legado; abr a dez/26)')), 'zu': iso(r.get('Último encontro em grupo no Zoom')),
              'fin': (r.get('Cadastro financeiro (programa · situação · parcelas)') or '').strip()[:120], 'gps': (r.get('No GPS Legado') or '').strip()[:20],

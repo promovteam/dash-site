@@ -369,13 +369,14 @@ html.v2r.sub1 #tipos{display:none}
 <script>
 {
 const D=JSON.parse(document.getElementById('dados').textContent),M=D.meta||{},fmt=n=>Number(n||0).toLocaleString('pt-BR');
-const V2=/[?&]v2=1(&|$)/.test(location.search);if(V2)document.documentElement.classList.add('v2r');   // 20/12/2026 (reorganização: classe própria v2r, a moldura já põe "v2" para a pele): só com ?v2=1 (moldura); sem ele o painel fica igual
+const V2=/[?&]v2=1(&|$)/.test(location.search);if(V2)document.documentElement.classList.add('v2r');if(V2)window.EVO_V2=1;   // 20/12/2026 (reorganização: classe própria v2r, a moldura já põe "v2" para a pele): só com ?v2=1 (moldura); sem ele o painel fica igual
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
 // 🃏 12/12/2026 (pedido: "quero que o card do lead fique igual em todo lugar"): o card (cardHtml), a ficha (fichaLead), o funil (funilRico) e o
 // Lead Center pelo telefone (lcPorTel) vêm do card_lead.js, como nos outros painéis. As cópias que existiam aqui saíram (eram iguais; reuInfo do card_lead.js
 // também aceita a lista de gravações). Não declare aqui nomes que já existem no card_lead.js (a página não abre: "Identifier has already been declared").
 /*__CARD_LEAD__*/
+/*__FUNIL_DONO__*/
 /*__META_UI__*/
 const ET=['ins','pag','pes','apl','marc','apar','vend','real','apg'],IX={};ET.forEach((k,i)=>IX[k]=i);
 const NOME={ins:'Na lista',pag:'Inscritos',pd1:'Presentes no 1º dia',pd2:'Presentes no dia do pitch',prs:'Presentes',pes:'Fizeram a pesquisa',apl:'Fizeram aplicação',marc:'Marcada',real:'Com resultado',apar:'Compareceu',vend:'Entrou',apg:'Pagaram aplicação'};
@@ -776,7 +777,18 @@ function ancEv(){if(!V2)return;const lim=Date.now()/1000-7*86400,U=new Map();G.f
   const ok=ancPvOk(),h=new Date();h.setHours(0,0,0,0);
   ancPinta({antes:document.getElementById('kpis'),L:[...U.values()],t:ancT,tempo:ancDia,late:g=>ancT(g)<h.getTime()/1000,nc:g=>ok&&ancNcE(g),nota:g=>/^[ABCD]$/.test(g.fx||'')?g.fx:'',org:S.tipo==='o'?'ws':S.tipo==='p'?'pres':'workshop',abre:ficha,pronto:ok,
     extra:'<p class="anc-x">Todos os grupos do evento (inclui quem não compareceu ou não comprou): <button type="button" id="anc-nc">Ninguém chamou ↓</button></p>',
-    st:g=>jaReu(g)?['📅 marcou reunião','ok']:!ok?['…','']:ancNcE(g)?['ainda não chamado','nao']:['✓ chamado','ok']})}
+    st:g=>jaReu(g)?['📅 marcou reunião','ok']:!ok?['…','']:ancNcE(g)?['ainda não chamado','nao']:['✓ chamado','ok']})
+  try{fdEv(ok)}catch(e){console.error('painel do dono',e)}}   // 🆕 20/12/2026 (painel do dono do funil)
+// 🆕 20/12/2026 (painel do dono do funil · funil_dono.js): o mesmo painel no Workshop (sub=workshop) e no Eventos/ILD (sub=ild), só com ?v2=1.
+// Reuniões = as da ORIGEM do evento já ligadas a cada inscrito (g.rv, a mais nova): sem a data em que foi marcada, a marcada conta pelo dia da reunião.
+function fdEv(ok){if(!V2||typeof fdPinta!=='function')return;const sec=document.getElementById('anc');if(!sec)return;
+  const L=G.filter(g=>!S.tipo||(ED[g.ed]||{}).tipo===S.tipo),RV=[],vis=new Set();
+  L.forEach(g=>{const r=g.rv,t=String(g.t8||'');if(!r||!r.dt||vis.has(t+'|'+r.dt))return;vis.add(t+'|'+r.dt);const s=String(r.s||'').toLowerCase();if(/cancel/.test(s))return;const d=Date.parse(r.dt+'T12:00:00-03:00');
+    RV.push({t8:t,m:d,d,comp:!!(r.a_ult!=null?r.a_ult:r.a),ns:/no.?show|n[aã]o compareceu/.test(s),v:!!r.v,vl:+r.vl||0,q:r.sd||'',nv:!!r.a_ult&&!r.v_ult&&/n[aã]o.?vend|n[aã]o comprou/.test(s)})});
+  fdPinta({chave:S.tipo==='p'?'ild':'workshop',tit:S.tipo==='p'?'Eventos/ILD':S.tipo==='o'?'Workshop':'Workshop e eventos',sec,L,t:ancT,nc:g=>ok&&ancNcE(g),pvOk:ok,
+    mql:g=>!!ancDm(g.ap),rot:{leads:'Inscritos',mql:'Aplicaram'},reus:RV,marcRot:'pelo dia da reunião',irPV:()=>ancIrPV(ANC.o&&ANC.o.org),verNc:()=>{ANC.ab='nc';ANC.u=1;ancPinta(ANC.o)},ns:null,cri:null,
+    criLk:()=>{const b=document.getElementById('adus-ir');if(b)b.click();else FD.ir('funis/anuncios',{origem:'workshop'},'../funil-anuncios/?v2=1&origem=workshop')},
+    custo:false,semCusto:'O investimento de cada edição está no bloco de investimento da página (por edição, não por dia).'})}
 function adusV2(){if(!V2)return;const el=document.getElementById('adus');if(!el)return;let k=document.getElementById('adus-lk');
   if(!el.innerHTML){if(k)k.hidden=true;return}
   if(!k){k=document.createElement('p');k.id='adus-lk';k.className='v2lk';el.parentNode.insertBefore(k,el);el.classList.add('v2fecha')}

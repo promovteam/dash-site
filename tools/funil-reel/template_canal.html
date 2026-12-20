@@ -343,13 +343,14 @@ html.v2r #adus.v2fecha{display:none}
 <script>
 {
 const D=JSON.parse(document.getElementById('dados').textContent),M=D.meta||{},fmt=n=>Number(n||0).toLocaleString('pt-BR');
-const V2=/[?&]v2=1(&|$)/.test(location.search);if(V2)document.documentElement.classList.add('v2r','c-'+String(M.canal||''));   // 20/12/2026 (reorganização): só com ?v2=1 (moldura); sem ele o painel fica igual
+const V2=/[?&]v2=1(&|$)/.test(location.search);if(V2)document.documentElement.classList.add('v2r','c-'+String(M.canal||''));if(V2)window.EVO_V2=1;   // 20/12/2026 (reorganização): só com ?v2=1 (moldura); sem ele o painel fica igual
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 🃏 card do lead (mesmo desenho no painel e na página do post): cabeçalho, situação, reunião (com valor e produto) e os botões de contato
 // ▶ anúncio tocando dentro do painel (o mesmo player do Facebook que o dash usa)
 const fbSrc=cr=>cr.vd?'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent('https://www.facebook.com/'+cr.pg+'/videos/'+cr.vd+'/')+'&show_text=false&autoplay=false&width=360':'https://www.facebook.com/plugins/post.php?href='+encodeURIComponent('https://www.facebook.com/'+cr.pg+'/posts/'+cr.ps)+'&show_text=false&width=360';
 const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
 /*__CARD_LEAD__*/
+/*__FUNIL_DONO__*/
 /*__META_UI__*/
 
 // 📋 ficha completa (painel lateral) a partir das seções que cada página monta
@@ -835,7 +836,19 @@ function ancCanal(){if(!V2)return;const lim=Date.now()/1000-7*86400,U=new Map();
   const pvOk=pvPronto(),nF=k=>nP(GV.filter(FILA[k].f).filter(g=>!SEM_DONO.has(k)||!PV.de(g))),fb=(k,ic,t)=>`<button type="button" data-fila="${k}">${ic} <b>${SEM_DONO.has(k)&&!pvOk?'…':fmt(nF(k))}</b> ${t}</button>`;
   const ex=`<p class="anc-x">No período (${esc(nomeP()||'todo')}): ${(TOD?[['quente','🔥','quentes sem reunião'],['s_nap','❌','não apareceram'],['s_ncp','🛑','não compraram']]:[['quente','🔥','quentes sem reunião'],['sdr','📞','na fila do SDR'],['nap','🔁','agendaram e não apareceram']]).map(x=>fb(...x)).join(' · ')}</p>`;
   ancPinta({antes:document.getElementById('kpis'),L:[...U.values()],t:g=>+g.fts||0,nc:g=>pvOk&&ancNc(g),nota:g=>/^[ABCD]$/.test(g.no||'')?g.no:'',org:SUB==='organico'?'sem|ind|out|nd':TOD?'':({ads:'pago'})[M.canal]||String(M.canal||''),abre:fichaDe,pronto:pvOk,extra:ex,
-    st:g=>g.e&&g.e[4]?['📅 marcou reunião','ok']:!pvOk?['…','']:ancNc(g)?['ainda não chamado','nao']:['✓ chamado','ok']})}
+    st:g=>g.e&&g.e[4]?['📅 marcou reunião','ok']:!pvOk?['…','']:ancNc(g)?['ainda não chamado','nao']:['✓ chamado','ok']})
+  try{fdCanal(pvOk)}catch(e){console.error('painel do dono',e)}}   // 🆕 20/12/2026 (painel do dono do funil)
+// 🆕 20/12/2026 (painel do dono do funil · funil_dono.js): o bloco "Leads deste funil" vira o topo do painel (dono, SDRs, ações, velocidade); depois dele
+// fila por SDR, volume × período anterior, custo, meta, criativos, motivos e ritmo. Só com ?v2=1. A fileira de KPIs sai (os mesmos números estão no funil).
+function fdCanal(pvOk){if(!V2||typeof fdPinta!=='function')return;const sec=document.getElementById('anc');if(!sec)return;
+  const ch=MCP?'mcp':M.canal==='ads'?'anuncios':M.canal==='bio'?'bio':SUB==='organico'?'organico':'leads',mk=new Date(Date.now()-3*3600e3).toISOString().slice(0,7);
+  document.documentElement.classList.add('fd-k');
+  const cri=M.canal==='ads'||(TOD&&!SUB)?Gs.filter(g=>g.mes===mk&&g.c&&!String(g.nome||'').startsWith('(')).map(g=>({n:g.nome,leads:g.c.ini||0,mql:g.c.mql||0,marc:g.c.marc||0,vend:g.c.vend||0,gasto:g.mt?+g.mt[0]||0:null})):null;
+  fdPinta({chave:ch,tit:{mcp:'SCP/MCP',anuncios:'Anúncios diagnóstico',bio:'Link na bio',organico:'Orgânico e indicação',leads:'Todos os leads'}[ch],sec,L:G.filter(g=>!g.so),t:g=>+g.fts||0,
+    ehLead:g=>!!(g.e&&g.e[0]),nc:g=>pvOk&&ancNc(g),pvOk,mql:g=>!!(g.e&&g.e[2]),rot:MCP?{leads:'Compraram o MCP'}:{},irPV:()=>ancIrPV(ANC.o&&ANC.o.org),
+    verNc:()=>{ANC.ab='nc';ANC.u=1;ancPinta(ANC.o)},ns:()=>{const b=document.querySelector('[data-fila="nap"],[data-fila="s_nap"]');if(b)b.click();else FD.ir('closer',null,'../funil-abordagem/?solo=1#venda')},
+    cri,criT:TOD?'Melhores origens deste funil':'Melhores criativos deste funil',criC:TOD?'Origem':'Anúncio',criLk:M.canal==='ads'?null:()=>{const b=document.getElementById('adus-ir');if(b)b.click();else FD.ir('funis/anuncios',MCP?{produto:'mcp'}:{},'../funil-anuncios/?v2=1')},
+    custo:!!(D.mt&&D.mt.t&&!SUB&&!BIO)||MCP&&!!(D.mt&&D.mt.t),semCusto:SUB?'Orgânico e indicação não tem gasto de mídia.':'Link na bio não tem anúncio: sem gasto de mídia.'})}
 // criativos: a casa é o Anúncios e criativos; aqui fica uma linha-link (o bloco continua à mão, recolhido, até o Anúncios ter o filtro por produto/origem)
 function adusV2(){if(!V2)return;const el=document.getElementById('adus');if(!el)return;let k=document.getElementById('adus-lk');
   if(el.hidden||!(MCP||TOD)){if(k)k.hidden=true;el.classList.remove('v2fecha');return}

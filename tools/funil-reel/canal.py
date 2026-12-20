@@ -1428,3 +1428,92 @@ def hub(F, mes, senha, resumo):
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')
     print('entrada: %s' % ('atualizada' if novo else 'sem mudança'))
+
+
+# 🆕 20/12/2026 (painel do dono do funil · gestor aprovou): D['fd'] de cada página de funil (funil_dono.js, só com ?v2=1 no painel). Sem robô e sem API nova:
+#   dono e meta (build.DONOS_FUNIL / METAS_FUNIL, o gestor preenche), feriados (dias úteis) e a velocidade a partir da aba "Lead Center SDR (base)" (a mesma
+#   que o dash lê em csdCarregar e conta em _csdContas: negócio criado, 1ª mensagem de pessoa, follow-ups, nova tentativa, lead esperando a equipe), só dos
+#   telefones que aparecem na página e dos últimos 40 dias. Junta pelo telefone (8 últimos números), nunca pela etiqueta de origem.
+FD_PASTAS = {'funil-anuncios': ('anuncios',), 'funil-mcp': ('mcp',), 'funil-bio': ('bio',), 'funil-leads': ('leads', 'organico'), 'funil-mes': ('comentarios',),
+             'funil-ss': ('ss',), 'funil-eventos': ('workshop', 'ild'), 'funil-reel': ('reel',)}
+LC_SDR_ABA = 'Lead Center SDR (base)'
+
+
+def _lc_seg(v):
+    """Hora de uma célula da aba do Lead Center em segundos (0 = vazio): milissegundos (como o dash lê), segundos ou "dd/mm/aaaa hh:mm"."""
+    s = str(v if v is not None else '').strip()
+    if not s: return 0
+    if re.fullmatch(r'[\d.,\s]+', s):
+        d = re.sub(r'[.,\s]', '', re.sub(r'[.,]0+$', '', s))
+        if len(d) == 13: return int(d) // 1000   # milissegundos
+        if len(d) == 10: return int(d)
+        return 0
+    if re.search(r'\d[eE][+-]?\d', s):   # notação científica: perde minutos; melhor sem do que errado
+        return 0
+    dt = B.data_vendas(s)
+    return int(dt.timestamp()) if dt else 0
+
+
+def lc_sdr(F):
+    """As linhas da aba "Lead Center SDR (base)" (uma leitura por build, guardada em F). None = aba não lida (o painel mostra "—" com a dica)."""
+    if F is not None and '_lcsdr' in F: return F['_lcsdr']
+    linhas = None
+    try:
+        L = B.aba(LC_SDR_ABA, 'Negócio')
+        if L is not None:
+            linhas = []
+            for r in L:
+                t8 = B.tel8(r.get('Telefone'))
+                cr = _lc_seg(r.get('Criado em'))
+                if not t8 or not cr: continue
+                try: nfu = len(__import__('json').loads(r.get('Follow-ups') or '[]'))
+                except Exception: nfu = 0
+                linhas.append({'t8': t8, 'cr': cr, 'em': _lc_seg(r.get('1º contato em')), 'por': str(r.get('1º contato por') or r.get('Responsável') or '').strip()[:40],
+                               'nfu': nfu, 'nova': 1 if _lc_seg(r.get('Nova tentativa em')) else 0, 'sr': _lc_seg(r.get('Lead sem resposta desde')),
+                               'ja': 1 if str(r.get('Já conversava') or '').strip() in ('1', '1.0', 'TRUE', 'true', 'Sim', 'sim') else 0,
+                               'ab': 1 if str(r.get('Situação') or '').strip().upper() == 'OPEN' else 0, 're': _lc_seg(r.get('Respondeu em')),
+                               'at': str(r.get('Atualizado em') or '').strip()})
+            print('painel do dono: aba "%s" com %d negócios' % (LC_SDR_ABA, len(linhas)))
+        else: print('aviso: painel do dono: aba "%s" não encontrada (velocidade fica "—")' % LC_SDR_ABA)
+    except Exception as e: print('aviso: painel do dono: aba "%s" não lida (%s)' % (LC_SDR_ABA, e))
+    if F is not None: F['_lcsdr'] = linhas
+    return linhas
+
+
+def _fd_t8s(D):
+    """Os telefones (8 últimos números) das pessoas da página: ct.w (canal, Comentários) ou t8 (Workshop)."""
+    t8s = set()
+    for p in D.get('pessoas') or []:
+        if not isinstance(p, dict): continue
+        ct = p.get('ct') if isinstance(p.get('ct'), dict) else {}
+        w = B.digitos(p.get('t8') or ct.get('w') or '')
+        if len(w) >= 8 and B.tel_ok(w[-8:]): t8s.add(w[-8:])
+    return t8s
+
+
+def fd_lc(linhas, t8s, agora=None):
+    """{'n': [quem], 'r': {t8: [criado, 1º contato, índice de quem, follow-ups, nova tentativa, sem resposta desde, já conversava, aberto, respondeu]}, 'lido': hora}
+    — o negócio mais novo de cada telefone da página criado nos últimos 40 dias (segundos)."""
+    agora = agora or datetime.now(B.BRT).timestamp()
+    lim, R, nomes, ix, lido = agora - 40 * 86400, {}, [], {}, 0
+    for x in linhas or []:
+        if x['t8'] not in t8s or x['cr'] < lim: continue
+        lido = max(lido, _lc_seg(x['at']))
+        a = R.get(x['t8'])
+        if a and a[0] >= x['cr']: continue
+        p = x['por']
+        if p and p not in ix: ix[p] = len(nomes); nomes.append(p)
+        R[x['t8']] = [x['cr'], x['em'], ix.get(p, -1), x['nfu'], x['nova'], x['sr'], x['ja'], x['ab'], x['re']]
+    return {'n': nomes, 'r': R, 'lido': datetime.fromtimestamp(lido, B.BRT).strftime('%d/%m %H:%M') if lido else ''}
+
+
+def dono_pagina(D, pasta, template, F):
+    ks = FD_PASTAS.get(pasta)
+    if not ks or template not in ('template_canal.html', 'template_mes.html', 'template_eventos.html'): return D
+    hoje = datetime.now(B.BRT).date()
+    fd = {'dono': {k: str(B.DONOS_FUNIL.get(k) or '') for k in ks}, 'meta': {k: dict(B.METAS_FUNIL.get(k) or {}) for k in ks},
+          'fer': sorted(d for d in FERIADOS_BR if (hoje - timedelta(days=75)).isoformat() <= d <= (hoje + timedelta(days=40)).isoformat())}
+    linhas = lc_sdr(F)
+    fd['lc'] = fd_lc(linhas, _fd_t8s(D)) if linhas is not None else None
+    D['fd'] = fd
+    return D
