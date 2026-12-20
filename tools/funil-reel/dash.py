@@ -219,7 +219,8 @@ def etapas(L, V, agora, fu, hoje, ag7):
     vd = [x for x in pr if x['st'] == 'vend']
     mesa = {k: [n(lambda x, k=k: x['st'] == k), round(sum(x['vl'] for x in pr if x['st'] == k), 2)] for k in ('ent', 'blq')}
     comp = n(lambda x: x['st'] in ET_COMP); f = round(sum(x['vl'] for x in vd), 2)
-    c = {'l': {'n': len(pes), 'ant': len(pes_p), 'dia': dl, 'x': {'hj': hoje['cheg'], 'hj_o': hoje['cheg_o']}},
+    c = {'l': {'n': len(pes), 'ant': len(pes_p), 'dia': dl, 'x': {'hj': hoje['cheg'], 'hj_o': hoje['cheg_o'], 'nq': sum(1 for p in pes.values() if not p['q']),
+                                                                  'so': sum(1 for p in pes.values() if ORIG_LEAD.get(p['o']) == 'Sem origem')}},   # F4: não MQL e sem origem no card Leads
          'mql': {'n': sum(1 for p in pes.values() if p['q']), 'ant': sum(1 for p in pes_p.values() if p['q']), 'dia': dq, 'x': {'c_mql': fu['mql'], 'c_marc': fu['marc']}},
          'marc': {'n': n(lambda x: x['st'] in ET_AG), 'ah': n(lambda x: x['st'] in ET_AG and x['d'] <= ate), 'ant': ant['marc'], 'dia': D['marc'],
                   'x': {'fut': n(lambda x: x['st'] == 'ag'), 'hj': hoje['marc'], 'hj_o': hoje['marc_o'], 'ag7': ag7}},
