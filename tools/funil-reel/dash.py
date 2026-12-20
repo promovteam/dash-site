@@ -1,0 +1,453 @@
+"""📊 20/12/2026 (Dash novo): o Dash da v2 (funil-v2/dash/), fase 1 — "como vai o mês e o que eu faço agora".
+
+Gestor: "Redesenhe um dash novo que é o dash principal novo só para esse [a v2], sem mexer no principal." O index.html (dash antigo) não muda.
+Os números saem das MESMAS fontes e regras do build (build.carregar: aba Vendas e formulários; regras.preparar/status/AG/COMP/REAL/mql;
+canal.resultado_mes, METAS_ESCADA e FERIADOS_BR). Nada aqui chama o robô nem lê planilha nova: só o F que o build já leu.
+
+Definições únicas (analise/REGRAS-CORRECAO.md e decisoes.md):
+- vendido / faturamento = só status Vendido, pela DATA DA REUNIÃO; valor parcelado = contrato inteiro (build.valor_ler);
+- Entrada e Bloqueio de oferta = "na mesa", em linha própria, nunca somados;
+- reunião marcada = regras.AG (sem cancelada); "marcadas hoje" conta pelo Carimbo agendamento; "reuniões de hoje", pela data da reunião;
+- compareceu = regras.COMP; % só com n ≥ 20 (NMIN); denominador 0 = None ("—");
+- dias úteis = seg–sex fora de canal.FERIADOS_BR (Carnaval e Corpus Christi CONTAM como dia útil: não estão na lista);
+- ritmo = úteis antes de hoje + fração do expediente de hoje (9h–18h); previsão encolhida para o histórico (analise/estatistica.md);
+- fuso America/Sao_Paulo (build.BRT).
+"""
+import calendar, math, os, re
+from datetime import datetime, timedelta
+
+import build as B
+import regras as RG
+import canal as C
+
+NMIN = 20            # amostra mínima para mostrar % (estatistica.md, regra 1)
+EXP = (9, 18)        # expediente: a fração do dia útil de hoje
+JANELA_HIST = 90     # dias das taxas históricas (comparecimento, conversão, ticket)
+NIVEIS = ('nenhum', 'time', 'venda', 'gestao', 'dono')
+# Quem vê o quê no Dash novo: o gestor respondeu "depende". A tabela fica vazia (ninguém decidido de antemão): sem entrada, a pessoa vê o nível
+# PADRAO, que é o que todos do time já veem hoje no dash antigo. Exceção por pessoa vence o papel (build.PAPEIS). Ex.: {'closer': 'time', 'Admin': 'dono'}
+PERM_DASH = {}
+PADRAO = 'gestao'
+
+
+def dias_uteis(ano, mes, fer=None):
+    """Datas (AAAA-MM-DD) de seg a sex do mês fora da lista de feriados (a mesma do Hub: canal.FERIADOS_BR)."""
+    fer = C.FERIADOS_BR if fer is None else fer
+    out = []
+    for d in range(1, calendar.monthrange(ano, mes)[1] + 1):
+        x = datetime(ano, mes, d)
+        s = x.strftime('%Y-%m-%d')
+        if x.weekday() < 5 and s not in fer: out.append(s)
+    return out
+
+
+def frac_dia(agora):
+    """Quanto do expediente de hoje já passou (0 antes das 9h, 1 depois das 18h)."""
+    h = agora.hour + agora.minute / 60
+    return min(1.0, max(0.0, (h - EXP[0]) / (EXP[1] - EXP[0])))
+
+
+def u_passado(uteis, agora):
+    """Dias úteis já gastos: os de antes de hoje + a fração de hoje (se hoje for útil). A mesma conta vai para o JS (relógio)."""
+    hj = agora.strftime('%Y-%m-%d')
+    return sum(1 for d in uteis if d < hj) + (frac_dia(agora) if hj in uteis else 0.0)
+
+
+def ritmo(meta, feito, up, ut):
+    """Onde deveria estar agora e quanto falta por dia útil. cor: ok ≥ 1,00 · late 0,85–1,00 · risco < 0,85 (None = cedo/sem meta)."""
+    esp = meta * up / ut if ut else 0.0
+    rz = feito / esp if esp > 0 else None
+    rest = max(0.0, ut - up)
+    falta = max(0.0, meta - feito)
+    return {'esp': round(esp, 2), 'rz': None if rz is None else round(rz, 4),
+            'cor': None if rz is None else 'ok' if rz >= 1 else 'late' if rz >= .85 else 'risco',
+            'falta': round(falta, 2), 'dia': round(falta / rest, 2) if rest > 0 else None}
+
+
+def previsao(feito_f, feito_v, up, ut, rh_f, rh_v, tk):
+    """estatistica.md: r_est = peso·r_obs + (1−peso)·r_hist, peso = U_p/(U_p+5); prev = feito + r_est·U_rest;
+    faixa ≈ 90% = ±1,64·√(vendas esperadas no resto)·ticket mediano. Antes do 5º dia útil: cedo=True (o número usa só o histórico).
+    Não conta reuniões futuras duas vezes (só o ritmo por dia útil; a agenda entra na meta de trás para frente)."""
+    rest = max(0.0, ut - up)
+    if up <= 0:
+        rf, rv, peso = rh_f or 0.0, rh_v or 0.0, 0.0
+    else:
+        peso = up / (up + 5.0)
+        rf = peso * (feito_f / up) + (1 - peso) * (rh_f if rh_f is not None else feito_f / up)
+        rv = peso * (feito_v / up) + (1 - peso) * (rh_v if rh_v is not None else feito_v / up)
+    if up < 5 and rh_f is not None: rf, rv = rh_f, (rh_v or 0.0)
+    prev = feito_f + rf * rest
+    d = 1.64 * math.sqrt(max(0.0, rv * rest)) * (tk or 0.0)
+    return {'prev': round(prev, 2), 'lo': round(max(feito_f, prev - d), 2), 'hi': round(prev + d, 2), 'r': round(rf, 2), 'peso': round(peso, 3),
+            'cedo': up < 5}
+
+
+def meta_reversa(meta, feito, tk, t_comp, t_conv, rest):
+    """Meta de trás para frente: vendas → comparecimentos → reuniões → reuniões por dia útil. Só com taxas de amostra ≥ NMIN (senão None)."""
+    falta = max(0.0, meta - feito)
+    if falta <= 0: return {'falta': 0, 'v': 0, 'comp': 0, 'reu': 0, 'dia': 0}
+    if not tk or not t_comp or not t_conv: return {'falta': round(falta, 2), 'v': None, 'comp': None, 'reu': None, 'dia': None}
+    v = math.ceil(falta / tk); cp = math.ceil(v / t_conv); ru = math.ceil(cp / t_comp)
+    return {'falta': round(falta, 2), 'v': v, 'comp': cp, 'reu': ru, 'dia': round(ru / rest, 1) if rest > 0 else None}
+
+
+def encolhida(k, n, p, a=10):
+    """Taxa ajustada pelo volume (estatistica.md R3): (k + a·p_time)/(n + a)."""
+    return (k + a * p) / (n + a) if (n + a) > 0 else None
+
+
+def taxa(k, n):
+    """k/n só com n ≥ NMIN; abaixo ou com n = 0: None (a tela mostra "cedo para dizer" ou "—")."""
+    return k / n if n >= NMIN and n > 0 else None
+
+
+def mediana(xs):
+    xs = sorted(x for x in xs if x is not None)
+    if not xs: return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
+def nome_curto(t):
+    """Primeiro nome + inicial do sobrenome (a tela nunca mostra nome completo, telefone nem @ do lead)."""
+    p = [w for w in re.split(r'\s+', str(t or '').strip()) if w]
+    if not p: return 'Lead'
+    return (p[0][:18] + (' ' + p[-1][0].upper() + '.' if len(p) > 1 and p[-1][:1].isalpha() else '')).strip()
+
+
+def _hora(txt):
+    """Hora escrita na coluna Data (hh:mm), se houver; sem hora = '' (a hora da agenda vem do Google Agenda, que só o Time lê ao vivo)."""
+    m = re.search(r'(\d{1,2}):(\d{2})', str(txt or ''))
+    return '%02d:%s' % (int(m[1]), m[2]) if m and int(m[1]) < 24 else ''
+
+
+def _cod(sn, t, hoje0):
+    """Status da linha → código curto da tela."""
+    if sn == 'vendido': return 'vend'
+    if sn in ('entrada', 'bloqueio de oferta'): return 'mesa'
+    if sn == 'nao vendido': return 'nv'
+    if sn == 'no show': return 'ns'
+    if sn == 'estorno': return 'est'
+    if sn in RG.AG: return 'pass' if t is not None and t < hoje0 else 'ag'
+    return 'out'
+
+
+def _mes_ant(i0):
+    p = (i0 - timedelta(days=1)).replace(day=1)
+    return p
+
+
+# ── F2 · 20/12/2026 (gestor: "os cards devem ser das etapas Leads, MQL, Marcada, Com resultado, Compareceu, Vendido; tem que ter o no-show etc. como no atual") ──
+ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pres': 'Imersão / ILD', 'pp': 'Call meet', 'ws': 'Workshop', 'ss': 'Social selling', 'ind': 'Indicação', 'out': 'Outra'}
+ORIG_LEAD = {'pago': 'Anúncio', 'sem': 'Sem origem', 'bio': 'Bio (orgânico)', 'manychat': 'ManyChat'}
+ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a contagem do card é sempre a do mês inteiro
+
+
+def _cod_et(sn, t, hj0t):
+    """Status da linha → código da etapa (o JS decide a etapa pelo código: AG, REAL e COMP do regras.py)."""
+    if sn == 'vendido': return 'vend'
+    if sn == 'entrada': return 'ent'
+    if sn == 'bloqueio de oferta': return 'blq'
+    if sn == 'nao vendido': return 'nv'
+    if sn == 'no show': return 'ns'
+    if sn == 'estorno': return 'est'
+    if sn in RG.AG: return 'pass' if t < hj0t else 'ag'   # pass = o dia passou e ninguém lançou o resultado
+    if 'cancel' in sn or 'desmarc' in sn: return 'canc'
+    if sn.startswith('remarcad'): return 'rem'            # a 1ª remarcação (abre linha nova; não é reunião marcada)
+    return 'out'
+
+
+ET_AG = {'vend', 'ent', 'blq', 'nv', 'ns', 'est', 'pass', 'ag'}; ET_REAL = {'vend', 'ent', 'blq', 'nv', 'ns', 'est'}; ET_COMP = ET_REAL - {'ns'}
+
+
+def etapas(L, V, agora, fu, hoje, ag7):
+    """Os 6 cards de etapa e o interno de cada um. Leads e MQL = pessoas que chegaram no mês (formulário); Marcada, Com resultado, Compareceu e
+    Vendido = reuniões com a DATA DA REUNIÃO no mês (como os cards do dash antigo). "% da etapa anterior" só onde a etapa é parte da anterior;
+    MQL → Marcada usa a coorte (fu). Mês passado = até o mesmo dia útil, janelas iguais."""
+    hj0 = agora.replace(hour=0, minute=0, second=0, microsecond=0); hj0t = hj0.timestamp(); amanha = hj0t + 86400
+    i0 = hj0.replace(day=1); i0t = i0.timestamp(); fim = (i0 + timedelta(days=32)).replace(day=1).timestamp()
+    pi = _mes_ant(i0); pit = pi.timestamp()
+    U = dias_uteis(i0.year, i0.month); Up = dias_uteis(pi.year, pi.month)
+    n_du = sum(1 for d in U if d <= hj0.strftime('%Y-%m-%d'))
+    lim_p = ((datetime.strptime(Up[min(n_du, len(Up)) - 1], '%Y-%m-%d').replace(tzinfo=B.BRT) + timedelta(days=1)).timestamp() if n_du and Up else pit)
+    nd = calendar.monthrange(i0.year, i0.month)[1]
+    dia = lambda ts: max(0, min(nd - 1, datetime.fromtimestamp(ts, B.BRT).day - 1))
+    # ── pessoas (Leads e MQL) ──
+    por_t8 = {}
+    for v in V:
+        if v['t'] is not None and v['t8']: por_t8.setdefault(v['t8'], []).append(v)
+    pes, pes_p = {}, {}
+    for r in L:
+        ts = float(r.get('ts') or 0)
+        alvo = pes if i0t <= ts < amanha else pes_p if pit <= ts < lim_p else None
+        if alvo is None: continue
+        p = alvo.setdefault(r['_k'], {'ts': ts, 'q': False, 'n': r.get('nome'), 'o': r.get('_dono')})
+        if ts < p['ts']: p.update(ts=ts, n=r.get('nome') or p['n'], o=r.get('_dono') or p['o'])
+        if RG.mql(r.get('investimento')): p['q'] = True
+    pl, dl, dq = [], [0] * nd, [0] * nd
+    for k, p in pes.items():
+        d0 = datetime.fromtimestamp(p['ts'], B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        m = bool(p['q'] and B.tel_ok(k) and any(v['ag'] and v['t'] >= d0 for v in por_t8.get(k, [])))   # a mesma conta da coorte (fu['marc'])
+        dl[dia(p['ts'])] += 1
+        if p['q']: dq[dia(p['ts'])] += 1
+        pl.append({'n': nome_curto(p['n']), 'o': ORIG_LEAD.get(p['o'], str(p['o'] or 'Outra').capitalize()), 'd': datetime.fromtimestamp(p['ts'], B.BRT).strftime('%Y-%m-%d'),
+                   'q': int(p['q']), 'm': int(m), '_t': p['ts']})
+    pl.sort(key=lambda x: -x['_t'])
+    for x in pl: x.pop('_t')
+    # ── reuniões (Marcada → Vendido) ──
+    pr, ant = [], {'marc': 0, 'res': 0, 'comp': 0, 'vend': 0}
+    D = {k: [0] * nd for k in ('marc', 'res', 'comp', 'vend')}
+    for v in V:
+        t = v['t']
+        if t is None: continue
+        c = _cod_et(v['sn'], t, hj0t)
+        if pit <= t < lim_p:
+            ant['marc'] += c in ET_AG; ant['res'] += c in ET_REAL; ant['comp'] += c in ET_COMP; ant['vend'] += c == 'vend'
+        if not (i0t <= t < fim) or c == 'out': continue
+        row = v['v']; j = dia(t)
+        D['marc'][j] += c in ET_AG; D['res'][j] += c in ET_REAL; D['comp'][j] += c in ET_COMP; D['vend'][j] += c == 'vend'
+        mo = re.search(r'N[ãa]o fechou:\s*([^|#\n]+)', str(row.get('Observação') or ''), re.I)
+        rm = c == 'ns' and B.tel_ok(v['t8']) and any(w is not v and w['ag'] and w['t'] > t for w in por_t8.get(v['t8'], []))
+        og = (row.get('ORIGEM') or '').strip()
+        vl = v['vl'] if c == 'vend' else B.valor_ler(row.get('Valor'))[0] if c in ('ent', 'blq') else 0
+        pr.append({'n': nome_curto(row.get('Nome ') or row.get('Nome')), 'o': ORIG_REU[RG.orig_linha(og)] if og else 'Sem origem', 's': (B.sdr_nome(row.get('SDR')) or '')[:30],
+                   'c': (row.get('Closer') or '').strip()[:30], 'p': re.sub(r'\s+', ' ', (row.get('Produtos') or '').strip())[:40], 'd': datetime.fromtimestamp(t, B.BRT).strftime('%Y-%m-%d'),
+                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm))})
+    pr.sort(key=lambda x: (x['d'], x['n']), reverse=True)
+    n = lambda f: sum(1 for x in pr if f(x))
+    ate = hj0.strftime('%Y-%m-%d')
+    vd = [x for x in pr if x['st'] == 'vend']
+    mesa = {k: [n(lambda x, k=k: x['st'] == k), round(sum(x['vl'] for x in pr if x['st'] == k), 2)] for k in ('ent', 'blq')}
+    comp = n(lambda x: x['st'] in ET_COMP); f = round(sum(x['vl'] for x in vd), 2)
+    c = {'l': {'n': len(pes), 'ant': len(pes_p), 'dia': dl, 'x': {'hj': hoje['cheg'], 'hj_o': hoje['cheg_o']}},
+         'mql': {'n': sum(1 for p in pes.values() if p['q']), 'ant': sum(1 for p in pes_p.values() if p['q']), 'dia': dq, 'x': {'c_mql': fu['mql'], 'c_marc': fu['marc']}},
+         'marc': {'n': n(lambda x: x['st'] in ET_AG), 'ah': n(lambda x: x['st'] in ET_AG and x['d'] <= ate), 'ant': ant['marc'], 'dia': D['marc'],
+                  'x': {'fut': n(lambda x: x['st'] == 'ag'), 'hj': hoje['marc'], 'hj_o': hoje['marc_o'], 'ag7': ag7}},
+         'res': {'n': n(lambda x: x['st'] in ET_REAL), 'ant': ant['res'], 'dia': D['res'],
+                 'x': {'base': n(lambda x: x['st'] in ET_REAL or x['st'] == 'pass'), 'ns': n(lambda x: x['st'] == 'ns'), 'sem': n(lambda x: x['st'] == 'pass'),
+                       'canc': n(lambda x: x['st'] == 'canc'), 'rem': n(lambda x: x['st'] == 'rem')}},
+         'comp': {'n': comp, 'ant': ant['comp'], 'dia': D['comp'], 'x': {'falt': n(lambda x: x['st'] == 'ns')}},
+         'vend': {'n': len(vd), 'ant': ant['vend'], 'dia': D['vend'],
+                  'x': {'f': f, 'tk': mediana([x['vl'] for x in vd if x['vl']]), 'sim': len(vd) + mesa['ent'][0] + mesa['blq'][0], 'mesa': mesa,
+                        'por_reu': round(f / comp, 2) if comp else None, 'hj': hoje['vend']}}}
+    return {'c': c, 'nd': nd, 'pl': pl[:ET_MAX], 'pl_cort': max(0, len(pl) - ET_MAX), 'pr': pr,
+            'co': {k: fu[k] for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend')}}
+
+
+def montar(F, agora=None):
+    """O JSON do Dash (D['dash']). agora: para testes (padrão: agora em BRT). Só agregados e listas curtas (primeiro nome + inicial)."""
+    agora = agora or datetime.now(B.BRT)
+    R = RG.preparar(F)
+    hj0 = agora.replace(hour=0, minute=0, second=0, microsecond=0); hj0t = hj0.timestamp(); amanha = (hj0 + timedelta(days=1)).timestamp()
+    i0 = hj0.replace(day=1); i0t = i0.timestamp()
+    pi = _mes_ant(i0)
+    m = i0.strftime('%Y-%m')
+    U = dias_uteis(i0.year, i0.month); Up = dias_uteis(pi.year, pi.month)
+    up = u_passado(U, agora); ut = len(U)
+    hjs = hj0.strftime('%Y-%m-%d')
+    n_du = sum(1 for d in U if d <= hjs)   # dia útil N (hoje incluído se for útil)
+    mt = next(e for d0, e in C.METAS_ESCADA if m >= d0)
+    V = R['V']
+    # ── o mês (a mesma conta do Hub: canal.resultado_mes) ──
+    try: RM = C.resultado_mes(F)
+    except Exception as e: print('aviso: Dash · resultado do mês (%s)' % e); RM = None
+    vm = [v for v in V if v['t'] is not None and i0t <= v['t'] < amanha]
+    vend = [v for v in vm if v['sn'] == 'vendido']
+    f_mes = round(sum(v['vl'] or 0 for v in vend), 2); n_mes = len(vend)
+    if RM and RM.get('m') == m:   # o Dash e o Hub dão o mesmo número (o teste confere)
+        a = RM['a']; f_mes, n_mes = a['f'], a['v']
+    # ── vendido acumulado por dia útil (este mês e o passado) ──
+    def acum(dias, linhas):
+        out = []
+        for d in dias:
+            lim = (datetime.strptime(d, '%Y-%m-%d').replace(tzinfo=B.BRT) + timedelta(days=1)).timestamp()
+            out.append(round(sum(v['vl'] or 0 for v in linhas if v['t'] < lim), 2))
+        return out
+    cum = acum([d for d in U if d <= hjs], vend)
+    vend_p = [v for v in V if v['t'] is not None and pi.timestamp() <= v['t'] < i0t and v['sn'] == 'vendido']
+    cum_p = acum(Up, vend_p)
+    ant_ponto = cum_p[min(len(cum_p), max(1, n_du)) - 1] if cum_p and n_du else 0.0
+    # ── histórico: 3 meses anteriores (ritmo por dia útil, mediana) e 90 dias (taxas e ticket) ──
+    rf_h, rv_h = [], []
+    x = i0
+    for _ in range(3):
+        x = _mes_ant(x); fim = (x.replace(day=28) + timedelta(days=4)).replace(day=1)
+        du = dias_uteis(x.year, x.month)
+        vv = [v for v in V if v['t'] is not None and x.timestamp() <= v['t'] < fim.timestamp() and v['sn'] == 'vendido']
+        if du and vv: rf_h.append(sum(v['vl'] or 0 for v in vv) / len(du)); rv_h.append(len(vv) / len(du))
+    h0 = (hj0 - timedelta(days=JANELA_HIST)).timestamp()
+    v90 = [v for v in V if v['t'] is not None and h0 <= v['t'] < hj0t]
+    real90 = sum(1 for v in v90 if v['sn'] in RG.REAL); comp90 = sum(1 for v in v90 if v['sn'] in RG.COMP); vd90 = [v for v in v90 if v['sn'] == 'vendido']
+    tk90 = mediana([v['vl'] for v in vd90 if v['vl']])
+    t_comp = taxa(comp90, real90); t_conv = taxa(len(vd90), comp90)
+    tk_mes = mediana([v['vl'] for v in vend if v['vl']])
+    tk = tk90 or tk_mes
+    prev = previsao(f_mes, n_mes, up, ut, mediana(rf_h), mediana(rv_h), tk)
+    rest = max(0.0, ut - up)
+    metas = {k: {'v': val, 'rit': ritmo(val, f_mes, up, ut), 'rev': meta_reversa(val, f_mes, tk, t_comp, t_conv, rest)} for k, val in mt.items()}
+    # ── próximos 7 dias na agenda (reunião marcada, ainda sem resultado) ──
+    ag7 = sum(1 for v in V if v['t'] is not None and amanha <= v['t'] < amanha + 7 * 86400 and v['ag'] and v['sn'] not in RG.REAL)
+    # ── hoje × ontem até a mesma hora ──
+    seg = agora.timestamp() - hj0t; on0 = hj0t - 86400
+    L = [r for r in R['L'] if r['_k'] not in R['teste']]
+    cheg = len({r['_k'] for r in L if hj0t <= float(r.get('ts') or 0) < agora.timestamp()})
+    cheg_o = len({r['_k'] for r in L if on0 <= float(r.get('ts') or 0) < on0 + seg})
+    def carimbo(v):
+        d = B.data_vendas(v['v'].get('Carimbo agendamento'))
+        return d.timestamp() if d else None
+    marc_h = marc_o = 0
+    for v in V:
+        if not v['ag']: continue
+        c = carimbo(v)
+        if c is None: continue
+        if hj0t <= c < amanha: marc_h += 1
+        elif on0 <= c < on0 + seg: marc_o += 1
+    vh = [v for v in V if v['t'] == hj0t]   # reunião de hoje (preparar zera a hora; resultado lançado com data futura conta hoje)
+    reu_h = {'n': sum(1 for v in vh if v['ag']), 'comp': sum(1 for v in vh if v['sn'] in RG.COMP), 'ns': sum(1 for v in vh if v['sn'] == 'no show'),
+             'pend': sum(1 for v in vh if v['ag'] and v['sn'] not in RG.REAL)}
+    vd_h = [v for v in vh if v['sn'] == 'vendido']
+    hoje = {'cheg': cheg, 'cheg_o': cheg_o, 'marc': marc_h, 'marc_o': marc_o, 'reu': reu_h, 'vend': len(vd_h), 'vend_f': round(sum(v['vl'] or 0 for v in vd_h), 2),
+            'mesa': sum(1 for v in vh if v['sn'] in ('entrada', 'bloqueio de oferta')), 'ate': agora.strftime('%H:%M')}
+    # ── agenda do dia (só leitura) ──
+    ag = []
+    for v in vh:
+        if not v['ag'] and v['sn'] not in RG.REAL: continue
+        row = v['v']
+        ag.append({'h': _hora(row.get('Data')), 'cl': (row.get('Closer') or '').strip()[:30], 'ld': nome_curto(row.get('Nome ') or row.get('Nome')),
+                   'pr': (row.get('Produtos') or '').strip()[:30], 'st': _cod(v['sn'], v['t'], hj0t), 'vl': round(v['vl'] or 0, 2) if v['sn'] == 'vendido' else 0})
+    ag.sort(key=lambda x: (x['h'] or '99', x['cl']))
+    # ── funil inteiro do mês (coorte: leads que chegaram no mês; cada etapa ⊂ a anterior) ──
+    pes = {}
+    for r in L:
+        ts = float(r.get('ts') or 0)
+        if not (i0t <= ts < amanha): continue
+        p = pes.setdefault(r['_k'], {'ts': ts, 'mql': False})
+        p['ts'] = min(p['ts'], ts)
+        if RG.mql(r.get('investimento')): p['mql'] = True
+    por_t8 = {}
+    for v in V:
+        if v['t'] is not None and v['t8']: por_t8.setdefault(v['t8'], []).append(v)
+    ORD = {'vendido': 5}
+    fu = {'l': len(pes), 'mql': 0, 'marc': 0, 'acont': 0, 'comp': 0, 'vend': 0, 'fut': 0, 'ns': 0}
+    for k, p in pes.items():
+        if p['mql']: fu['mql'] += 1
+        else: continue   # coorte: só segue quem é MQL (cada etapa é parte da anterior)
+        if not B.tel_ok(k): continue
+        dia0 = datetime.fromtimestamp(p['ts'], B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        rs = [v for v in por_t8.get(k, []) if v['ag'] and v['t'] >= dia0]
+        if not rs: continue
+        fu['marc'] += 1
+        sc = max((ORD.get(v['sn'], 4 if v['sn'] in RG.COMP else 3 if v['sn'] in RG.REAL else 2 if v['t'] < hj0t else 1) for v in rs))
+        if sc >= 2: fu['acont'] += 1
+        else: fu['fut'] += 1
+        if sc >= 4: fu['comp'] += 1
+        if sc == 5: fu['vend'] += 1
+        if sc == 3: fu['ns'] += 1
+    # ── placar do mês: closers (vendido, pela data da reunião) e SDRs (marcadas, pelo dia em que marcou) ──
+    cl = {}
+    for v in vm:
+        q = (v['v'].get('Closer') or '').strip()
+        if not q or not v['ag']: continue
+        o = cl.setdefault(q, {'f': 0.0, 'v': 0, 'comp': 0, 'reu': 0})
+        o['reu'] += 1
+        if v['sn'] in RG.COMP: o['comp'] += 1
+        if v['sn'] == 'vendido': o['v'] += 1; o['f'] += v['vl'] or 0
+    sd = {}
+    for v in V:
+        if not v['ag']: continue
+        c = carimbo(v); q = B.sdr_nome(v['v'].get('SDR'))
+        if not q or c is None or not (i0t <= c < amanha): continue
+        o = sd.setdefault(q, {'marc': 0, 'acont': 0, 'comp': 0})
+        o['marc'] += 1
+        if v['sn'] in RG.REAL: o['acont'] += 1
+        if v['sn'] in RG.COMP: o['comp'] += 1
+    t_cl = sum(o['comp'] for o in cl.values()); p_cl = (sum(o['f'] for o in cl.values()) / t_cl) if t_cl else 0.0
+    for o in cl.values():
+        o['f'] = round(o['f'], 2)
+        o['efi'] = round(encolhida(o['f'], o['comp'], p_cl), 2) if o['comp'] >= NMIN else None   # R$ por reunião com o lead presente, ajustado
+    t_sa = sum(o['acont'] for o in sd.values()); p_sd = (sum(o['comp'] for o in sd.values()) / t_sa) if t_sa else 0.0
+    for o in sd.values():
+        o['efi'] = round(encolhida(o['comp'], o['acont'], p_sd), 4) if o['acont'] >= NMIN else None   # comparecimento das reuniões que marcou, ajustado
+    placar = {'cl': sorted([[q] + [o[k] for k in ('f', 'v', 'comp', 'reu', 'efi')] for q, o in cl.items()], key=lambda x: (-x[1], -x[2], x[0])),
+              'sdr': sorted([[q] + [o[k] for k in ('marc', 'acont', 'comp', 'efi')] for q, o in sd.items()], key=lambda x: (-x[1], -x[3], x[0]))}
+    # ── dinheiro ──
+    mesa = {'ent': [0, 0.0], 'blq': [0, 0.0]}
+    for v in vm:
+        k = 'ent' if v['sn'] == 'entrada' else 'blq' if v['sn'] == 'bloqueio de oferta' else None
+        if k: mesa[k][0] += 1; mesa[k][1] = round(mesa[k][1] + B.valor_ler(v['v'].get('Valor'))[0], 2)
+    prod = {}
+    for v in vend:
+        k = re.sub(r'\s+', ' ', (v['v'].get('Produtos') or '').strip())[:40] or 'Sem produto'
+        o = prod.setdefault(k, [0.0, 0]); o[0] += v['vl'] or 0; o[1] += 1
+    prod = sorted([[k, round(a, 2), n] for k, (a, n) in prod.items()], key=lambda x: -x[1])
+    if len(prod) > 6: prod = prod[:5] + [['Outros', round(sum(x[1] for x in prod[5:]), 2), sum(x[2] for x in prod[5:])]]
+    apar = sum(1 for v in vm if v['sn'] in RG.COMP)
+    pa = RM['p'] if RM else None
+    din = {'f': f_mes, 'v': n_mes, 'tk_med': tk_mes, 'tk_media': round(f_mes / n_mes, 2) if n_mes else None, 'apar': apar,
+           'por_reu': round(f_mes / apar, 2) if apar else None, 'por_reu_p': round(pa['f'] / pa['apar'], 2) if pa and pa.get('apar') else None,
+           'mesa': mesa, 'prod': prod, 'cc': None}   # cc (coletado ÷ vendido): o build não lê a aba de pagamentos (fica para a F4)
+    # ── fazer agora (o que dá para saber no build; o resto mora ao vivo na Pré-venda e no Time) ──
+    sem_res = [v for v in V if v['t'] is not None and hj0t - 14 * 86400 <= v['t'] < hj0t and v['ag'] and v['sn'] not in RG.REAL]
+    sem_org = sum(1 for v in vm if v['ag'] and not (v['v'].get('ORIGEM') or '').strip())
+    vd_ruim = sum(1 for v in vend if not B.valor_ler(v['v'].get('Valor'))[1] or not v['vl'])
+    vd_sp = sum(1 for v in vend if not (v['v'].get('Produtos') or '').strip())
+    al = {'sem_res': len(sem_res), 'sem_res_ont': sum(1 for v in sem_res if v['t'] >= on0), 'sem_org': sem_org, 'vd_ruim': vd_ruim, 'vd_sp': vd_sp,
+          'qd': len((getattr(B, 'QD', None) or {}).get('avisos') or [])}
+    fer = sorted(d for d in C.FERIADOS_BR if d[:7] == m)
+    return {'m': m, 'pm': pi.strftime('%Y-%m'), 'hoje': hjs, 'at': agora.strftime('%H:%M'), 'atd': agora.strftime('%d/%m'),
+            'du': {'U': U, 'ut': ut, 'up': round(up, 3), 'n': n_du, 'fer': fer, 'sem_ano': str(i0.year) not in {d[:4] for d in C.FERIADOS_BR}},
+            'mes': {'f': f_mes, 'v': n_mes, 'cum': cum, 'cum_p': cum_p, 'ant': round(ant_ponto, 2),
+                    'rm': ({k: RM['a'].get(k) for k in ('l', 'mql', 'marc', 'apar', 'real', 'ns', 'v', 'f')} if RM else None)},
+            'mt': metas, 'hist': {'rf': mediana(rf_h), 'rv': mediana(rv_h), 'tk': tk, 'comp': t_comp, 'conv': t_conv, 'n_real': real90, 'n_comp': comp90},
+            'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al,
+            'et': etapas(L, V, agora, fu, hoje, ag7)}   # F2: os 6 cards de etapa e o interno de cada um
+
+
+def nivel_de(nome):
+    """Nível da pessoa no Dash: exceção por pessoa > papel (build.PAPEIS) > PADRAO."""
+    if nome in PERM_DASH: return PERM_DASH[nome]
+    for p in (B.PAPEIS.get(nome) or []):
+        if p in PERM_DASH: return PERM_DASH[p]
+    return PADRAO
+
+
+def filtrar(DD, nivel):
+    """Tira do JSON o que o nível não vê (o dado nem chega à página; esconder só na tela não basta).
+    time: sem R$ nenhum (mês em % da meta, placar em quantidades, sem Dinheiro)."""
+    import copy
+    if nivel not in NIVEIS or nivel == 'nenhum': return None
+    D = copy.deepcopy(DD); D['nivel'] = nivel
+    if nivel == 'time':
+        f = D['mes']['f']; mm = D['mt'].get('M', {}).get('v') or 0
+        D['mes'] = {'pct': round(f / mm, 4) if mm else None, 'v': D['mes']['v'], 'ant_pct': round(D['mes']['ant'] / mm, 4) if mm else None}
+        D['mt'] = {k: {'rz': o['rit']['rz'], 'cor': o['rit']['cor']} for k, o in D['mt'].items()}
+        D['prev'] = {'pct': round(D['prev']['prev'] / mm, 4) if mm else None, 'cedo': D['prev']['cedo']}
+        D['hist'] = {}; D['din'] = None
+        D['hj'] = dict(D['hj'], vend_f=None)
+        D['agenda'] = [dict(a, vl=0) for a in D['agenda']]
+        D['placar'] = {'cl': [[x[0], None, x[2], x[3], x[4], None] for x in D['placar']['cl']], 'sdr': D['placar']['sdr']}
+        if D.get('et'):   # F2: nas etapas, o nível time vê as quantidades e não vê R$ (nem na lista)
+            x = D['et']['c']['vend']['x']; x.update(f=None, tk=None, por_reu=None, mesa={k: [v[0], None] for k, v in x['mesa'].items()})
+            for r in D['et']['pr']: r['vl'] = 0
+    return D
+
+
+def compor_template():
+    """template_dash.html + o CSS do "Chame agora"/KPIs da Pré-venda v2 (v2_brasa.html, parte <!--CSS-->), para o Dash usar as MESMAS classes
+    (#bz .bz-ag, .bz-kp, .bz-kpi, .bz-bp, .bz-bs). Montado a cada build, como canal.abordagem monta o template_v2.html."""
+    tv = open(os.path.join(B.AQUI, 'template_dash.html'), encoding='utf-8').read()
+    ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
+    css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]
+    assert tv.count('/*__BRASA__*/') == 1
+    return tv.replace('/*__BRASA__*/', css, 1)
+
+
+def publicar(F, senha):
+    """Escreve funil-v2/dash/index.html criptografado (mesma trava e mesmos usuários das outras páginas da v2)."""
+    DD = montar(F)
+    open(os.path.join(B.AQUI, 'template_dash_v2.html'), 'w', encoding='utf-8').write(compor_template())
+    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time()}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time)
+    # F1: um cofre só (a tabela PERM_DASH está vazia: todos no PADRAO). Com níveis diferentes, um escrever() por nível, cada um com so=[pessoas].
+    novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-v2', 'dash', 'index.html'), senha, template='template_dash_v2.html')
+    print('Dash novo (v2): funil-v2/dash/ %s' % ('atualizado' if novo else 'sem mudança'))
+    return D

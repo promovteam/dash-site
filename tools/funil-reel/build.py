@@ -938,6 +938,9 @@ def main():
             import pos; pos.montar(senha, F)
         except Exception as e: print('aviso: painel do pós-venda não gerado (%s)' % e)
         canal.hub(F, a.mes, senha, {'posts': rp, 'ads': r_ads, 'bio': r_bio, 'todos': r_todos, 'eventos': r_ev, 'mcp': r_mcp})
+        try:   # 📊 20/12/2026 (Dash novo): funil-v2/dash/, o Dash da v2 (mesmas fontes e regras; o index.html antigo não muda)
+            import dash; dash.publicar(F, senha)
+        except Exception as e: print('aviso: Dash novo não gerado (%s)' % e)
 
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
