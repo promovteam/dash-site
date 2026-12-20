@@ -818,6 +818,7 @@ function f3dVidro(cam,o,id){const n=cam.length,esc=t=>String(t??'').replace(/[&<
   notas.forEach(([i,x])=>{let tx=`💰 ${x.rot}: ${x.nota}`;tx=corta(tx,11.5,800,W-24);C[i]+=ouro(W/2,H+12,tx,'mid');H+=30});
   return `<svg class="f3d" data-f3d="1" viewBox="0 0 ${W} ${f2(H+(notas.length?6:0))}" role="img" aria-label="${esc(o.titulo||'Funil')}" style="max-width:520px"><defs>${defs}</defs><g class="f3d-deco" aria-hidden="true">${glow}${deco}</g>${G.slice().reverse().join('')}${C.map(c=>c+'</g>').join('')}</svg>`}
 function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.getElementById(alvo):alvo;if(!el)return;
+  if(V2CV())return funilConv(el,cam,o);   // 🔥 20/12/2026 (gestor escolheu F2 "Conversão por etapa"): dentro da v2 o funil vira barras de conversão; fora da v2 segue o 3D abaixo, igual
   const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),F=n=>Number(n||0).toLocaleString('pt-BR');
   const rgb=h=>{h=String(h||'#3FBF7F').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255]};
   const mix=(a,b,t)=>{const A=rgb(a),B=rgb(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
@@ -913,6 +914,71 @@ function funilRico(alvo,cam,o){o=o||{};const el=typeof alvo==='string'?document.
   // 12/12/2026 (revisão de design, parte 1): os números do funil aparecem já com o valor (antes contavam de 0 até o número em 0,65 s: o número chegava atrasado)
   if(window.IntersectionObserver&&sv){if(el._f3dIO)el._f3dIO.disconnect();el._f3dIO=new IntersectionObserver(E=>E.forEach(e=>sv.classList.toggle('f3d-pausa',!e.isIntersecting)));el._f3dIO.observe(sv)}
   if(!funilRico._rs){funilRico._rs=1;let tw=innerWidth<640;addEventListener('resize',()=>{const nw=innerWidth<640;if(nw!==tw){tw=nw;try{window.dispatchEvent(new Event('funil-tela'))}catch(e){}}})}}
+
+// ═══ 🔥 20/12/2026 (gestor escolheu nos modelos: ranking = "R1 Pódio" e funil = "F2 Conversão por etapa"). Valem SÓ dentro da v2 (html.v2):
+// funilRico chama funilConv; o ranking da TV (template_abordagem/template_v2 · ranking) chama rkPodioV2. Fora da v2 os desenhos antigos ficam iguais.
+// Movimento: as barras crescem uma vez (transform, até 600 ms), os números já aparecem prontos, nada fica rodando; "reduzir movimento" desliga.
+function V2CV(){try{return document.documentElement.classList.contains('v2')}catch(e){return false}}
+function v2Esc(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
+function v2Ic(n,c){try{return window.PICO?window.PICO(n,c||''):''}catch(e){return ''}}
+function v2RM(){try{return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}}
+// F2 · mesma API do funilRico: cam=[{k,rot,n,nt,desc,pc,pcTxt,prev,nota,cst,mt}], o={titulo,attr(x),nc}. Cada etapa é .seg com os mesmos data-* do anel 3D
+// (o mesmo clique/Enter abre a lista); o title guarda o texto da dica (<title> do 3D) e mais "quantos ficaram".
+// Barra cheia = chegou (% sobre o 1º passo que não é da Meta); listrado = ficou na etapa anterior; a etapa com a menor % de passagem = maior perda (vermelho).
+function funilConv(el,cam,o){o=o||{};const esc=v2Esc,F=n=>Number(n||0).toLocaleString('pt-BR');
+  const pct=v=>{v*=100;return (v>=10||v===0?String(Math.round(v)):v>=.1?String(Math.round(v*10)/10):'<0,1').replace('.',',')+'%'};
+  const n=cam.length,b0=cam.find(x=>!x.mt),tot=b0?Number(b0.n)||0:0;
+  const R=cam.map((x,i)=>{const v=Number(x.n)||0,ant=i?cam[i-1]:null,prev=x.prev!=null?Number(x.prev)||0:(ant?Number(ant.n)||0:null);
+    const pc=x.pc!=null?x.pc:(i&&prev&&v<=prev?F3PC(v/prev*100):null);
+    const perde=!x.mt&&i>0&&prev>0&&v<=prev&&(x.prev!=null||!(ant&&ant.mt));   // do anúncio (Impressões → Cliques) não conta como "perda" do funil
+    return {x,i,v,prev,pc,lost:perde?prev-v:null,taxa:perde?v/prev:null}});
+  let mx=-1;R.forEach(r=>{if(r.lost>0&&(mx<0||r.taxa<R[mx].taxa))mx=r.i});
+  const desc=x=>x.desc!=null?x.desc:((typeof FUN_DESC!=='undefined'&&FUN_DESC[x.k])||'');
+  const ult=R.slice().reverse().find(r=>!r.x.mt),fim=tot&&ult&&ult.x!==b0?pct(ult.v/tot):'';
+  const anim=!el.__cvVisto&&!v2RM();el.__cvVisto=1;   // cresce só na 1ª vez neste lugar (o painel redesenha a cada leitura)
+  const lin=R.map(r=>{const {x,i,v,pc,lost}=r,max=i===mx,ds=desc(x);
+    const tit=`${x.rot}: ${x.nt!=null?x.nt:F(v)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${lost>0?' · '+F(lost)+' ficaram':''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${ds?' · '+ds:''}`;
+    const w=tot&&!x.mt?Math.max(v>0?.6:0,Math.min(100,v/tot*100)):0,wl=lost>0&&tot?Math.max(.6,Math.min(100-w,lost/tot*100)):0;
+    const co=x.mt?'var(--tx3)':(i===n-1&&n>2?'var(--ok)':`var(--st-${Math.min(8,i+1)})`);
+    return `<div class="seg cv-l${x.mt||o.nc?' nc':''}${max?' cv-max':''}" ${F3AT(o,x,esc)} title="${esc(tit)}" style="--i:${i};--c:${co}">`
+      +`<span class="cv-n"><b>${esc(x.rot)}</b>${!x.mt&&tot&&x!==b0?`<small>${pct(v/tot)} do início</small>`:''}${ds?`<em>${esc(ds)}</em>`:''}</span>`
+      +`<span class="cv-v"><b>${esc(F3N(x))}</b>${x.cst!=null?`<small>${esc(F3RC(x.cst))} cada</small>`:''}${x.mt?'<small>passo da Meta</small>':''}</span>`
+      +(x.mt?'':`<span class="cv-t" aria-hidden="true"><i class="cv-b" style="width:${w.toFixed(2)}%"></i>${wl>0?`<i class="cv-p" style="width:${wl.toFixed(2)}%"></i>`:''}</span>`)
+      +(pc!=null||lost>0||x.nota?`<span class="cv-s">${pc!=null?`<span class="cv-pc">${max?(v2Ic('trending-down','destaque')||'↓ '):''}${pc}% seguiram${max?' · maior perda':''} <small>${esc(x.pcTxt||'do passo anterior')}</small></span>`:''}${lost>0?`<span class="cv-f">−${F(lost)} ficaram</span>`:''}${x.nota?`<span class="cv-nt">${esc(x.nota)}</span>`:''}</span>`:'')
+      +'</div>'}).join('');
+  el.innerHTML=`<div class="f3d cv2${anim?' cv-anim':''}" role="group" aria-label="${esc(o.titulo||'Funil')}">`
+    +`<div class="cv-h"><b>${esc(o.titulo||'Funil')}</b>${fim?`<span><b>${fim}</b> do 1º passo ao último</span>`:''}</div><div class="cv-ls">${lin}</div>`
+    +`<div class="cv-leg" aria-hidden="true"><span><i class="cv-k1"></i>chegou</span><span><i class="cv-k2"></i>ficou na etapa anterior</span>${mx>=0?'<span><i class="cv-k3"></i>maior perda</span>':''}${!o.nc&&cam.some(x=>!x.mt)?'<span>toque numa etapa para ver os leads</span>':''}</div></div>`}
+// R1 · pódio de um time (SDRs ou closers, como hoje: um de cada vez na TV). o={tit,perTxt,per,T:[[ic,nome,fmt]],COL:[[k,rot]],L:[[pessoa,valor]] já em ordem,
+// val(bi,k,q), max(bi,k), tot(bi,k), meta(q)->{m}|null (só quando a meta é do mesmo período), eu, av(q,tam), fc(fmt,v), vazio}.
+// Em cima: os 3 primeiros no pódio (2-1-3) e o resto em lista com "faltam X" para a meta. Embaixo: o placar inteiro de antes (4 números × hoje/semana/mês + Time).
+function rkPodioV2(o){const esc=v2Esc,T=o.T,COL=o.COL,L=o.L,per=o.per,f0=T[0][2],eu=o.eu;
+  const av=o.av||((q,t)=>`<span class="rk2-ini" style="width:${t}px;height:${t}px">${esc(String(q).split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`);
+  const fc=o.fc||((f,v)=>String(f(v))),pic=e=>{try{return (window.PICO&&PICO.deEmoji&&PICO.deEmoji(e))||''}catch(x){return ''}};
+  const MT={},bate=[];L.forEach(([q,v])=>{const m=o.meta&&o.meta(q);if(m&&m.m>0){MT[q]=m;if(v>=m.m&&bate.length<3)bate.push(q)}});   // o Rumo: no máximo 3, só quem bateu
+  const rumo=q=>bate.includes(q)?`<span class="rk2-rumo" data-rumo="${esc(q)}" title="Bateu a meta" aria-label="Bateu a meta"></span>`:'';
+  const mtx=(q,v)=>{const m=MT[q];if(!m)return '';return v>=m.m?`<span class="rk2-ok">bateu a meta de ${esc(fc(f0,m.m))}</span>`:`faltam <b>${esc(fc(f0,m.m-v))}</b> para a meta de ${esc(fc(f0,m.m))}`};
+  const voce=q=>q===eu?' <small class="rk2-eu">(você)</small>':'';
+  const P3=L.slice(0,3).filter(x=>x[1]>0),o3=[P3[1],P3[0],P3[2]].filter(Boolean),H=[92,66,48];
+  const pod=P3.length?`<div class="rk2-pod n${P3.length}">${o3.map(([q,v])=>{const i=P3.findIndex(x=>x[0]===q);return `<div class="rk2-pd p${i+1}${q===eu?' eu':''}">`
+      +`<div class="rk2-a">${av(q,i?52:64)}</div><div class="rk2-nm"><span>${esc(String(q).split(' ')[0])}</span>${q===eu?'<small class="rk2-eu">você</small>':''}${rumo(q)}</div>`
+      +`<div class="rk2-vl"><b>${esc(f0(v))}</b></div><div class="rk2-mt">${mtx(q,v)||'&nbsp;'}</div>`
+      +`<div class="rk2-base" style="--h:${H[i]}px;--d:${[0,80,160][i]}ms"><span>${i+1}º</span></div></div>`}).join('')}</div>`
+    :`<p class="rk2-vz">${esc(o.vazio||'Ninguém pontuou ainda')}</p>`;
+  const rest=L.slice(P3.length),lst=rest.length?`<ol class="rk2-l">${rest.map(([q,v],j)=>`<li class="${q===eu?'eu':''}"><span class="rk2-ps">${P3.length+j+1}º</span>${av(q,32)}`
+      +`<span class="rk2-q"><b><span>${esc(q)}</span>${voce(q)}${rumo(q)}</b>${mtx(q,v)?`<small>${mtx(q,v)}</small>`:''}</span><span class="rk2-v">${esc(f0(v))}</span></li>`).join('')}</ol>`:'';
+  const sub=t=>(/\(/.test(t)?t.match(/\((.*)\)/)[1]:''),nm=t=>t.replace(/\s*\(.*\)/,'');
+  const cel=(f,x,cls)=>`<td class="${cls}${x?'':' z'}">${esc(x?fc(f,x):'–')}</td>`;
+  const tab=`<div class="rk2-tw"><table class="rk2-tb"><thead><tr><th rowspan="2" class="rk2-th0">Pessoa</th>${T.map(([ic,t],bi)=>`<th colspan="${COL.length}" class="g${bi?'':' prin'}"${sub(t)?` title="${esc(sub(t))}"`:''}>${pic(ic)}${esc(nm(t))}</th>`).join('')}</tr>`
+    +`<tr>${T.map(()=>COL.map(([k,r])=>`<th class="${k===per?'on':''}">${esc(r)}</th>`).join('')).join('')}</tr></thead><tbody>`
+    +L.map(([q],i)=>`<tr class="${q===eu?'eu':''}"><th scope="row"><span class="rk2-pp">${i+1}º</span>${av(q,24)}<span class="rk2-pn">${esc(q)}</span>${voce(q)}</th>${T.map(([ic,t,f],bi)=>COL.map(([k])=>{const x=+o.val(bi,k,q)||0;return cel(f,x,(k===per?'on':'')+(x>0&&x===o.max(bi,k)?' lid':''))}).join('')).join('')}</tr>`).join('')
+    +(o.tot?`<tr class="tot"><th scope="row"><span class="rk2-pp">Σ</span><span class="rk2-pn">Time <small>total de todos</small></span></th>${T.map(([ic,t,f],bi)=>COL.map(([k])=>cel(f,+o.tot(bi,k)||0,k===per?'on':'')).join('')).join('')}</tr>`:'')
+    +`</tbody></table></div>`;
+  return `<div class="rk2${o.anim===false||v2RM()?'':' rk2-anim'}"><section class="rk2-c rk2-pc"><header class="rk2-h"><span class="rk2-k">${v2Ic('trophy')}Pódio</span><b>${esc(nm(T[0][1]))}</b><span>${esc(o.perTxt||'')}</span></header>${pod}${lst}</section>`
+    +`<section class="rk2-c rk2-tc"><header class="rk2-h"><span class="rk2-k">Placar</span><b>${esc(o.tit||'Todos os números')}</b><span>hoje · semana · mês; em destaque, o maior de cada coluna</span></header>${tab}</section></div>`}
+// o Rumo (personagem.js) comemorando, pequeno, ao lado de quem bateu a meta: pula uma vez por pessoa (depois aparece parado), "reduzir movimento" = parado
+function rkRumoV2(raiz){if(!raiz||!window.PromovMascote)return;const vis=window.__rk2Pulou||(window.__rk2Pulou=new Set());
+  raiz.querySelectorAll('[data-rumo]').forEach(el=>{const k=el.dataset.rumo||'';try{PromovMascote.mostrar(el,'comemorando',{mini:true,semMovimento:vis.has(k)||v2RM()});vis.add(k)}catch(e){}})}
 
 // 🎯 11/12/2026 (pedido: "cadê a nota"): faixa com a nota do lead + Closer Score da reunião, mostrada na janela do vídeo (abordagem.js gravacao)
 window._gvNota=i=>{const x=(window._gvR||[])[i];if(!x)return '';const [r,fx,sc]=x;pfCss();
