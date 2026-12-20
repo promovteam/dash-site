@@ -137,6 +137,103 @@ def _mes_ant(i0):
     return p
 
 
+# ── F2 · 20/12/2026 (gestor: "os cards devem ser das etapas Leads, MQL, Marcada, Com resultado, Compareceu, Vendido; tem que ter o no-show etc. como no atual") ──
+ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pres': 'Imersão / ILD', 'pp': 'Call meet', 'ws': 'Workshop', 'ss': 'Social selling', 'ind': 'Indicação', 'out': 'Outra'}
+ORIG_LEAD = {'pago': 'Anúncio', 'sem': 'Sem origem', 'bio': 'Bio (orgânico)', 'manychat': 'ManyChat'}
+ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a contagem do card é sempre a do mês inteiro
+
+
+def _cod_et(sn, t, hj0t):
+    """Status da linha → código da etapa (o JS decide a etapa pelo código: AG, REAL e COMP do regras.py)."""
+    if sn == 'vendido': return 'vend'
+    if sn == 'entrada': return 'ent'
+    if sn == 'bloqueio de oferta': return 'blq'
+    if sn == 'nao vendido': return 'nv'
+    if sn == 'no show': return 'ns'
+    if sn == 'estorno': return 'est'
+    if sn in RG.AG: return 'pass' if t < hj0t else 'ag'   # pass = o dia passou e ninguém lançou o resultado
+    if 'cancel' in sn or 'desmarc' in sn: return 'canc'
+    if sn.startswith('remarcad'): return 'rem'            # a 1ª remarcação (abre linha nova; não é reunião marcada)
+    return 'out'
+
+
+ET_AG = {'vend', 'ent', 'blq', 'nv', 'ns', 'est', 'pass', 'ag'}; ET_REAL = {'vend', 'ent', 'blq', 'nv', 'ns', 'est'}; ET_COMP = ET_REAL - {'ns'}
+
+
+def etapas(L, V, agora, fu, hoje, ag7):
+    """Os 6 cards de etapa e o interno de cada um. Leads e MQL = pessoas que chegaram no mês (formulário); Marcada, Com resultado, Compareceu e
+    Vendido = reuniões com a DATA DA REUNIÃO no mês (como os cards do dash antigo). "% da etapa anterior" só onde a etapa é parte da anterior;
+    MQL → Marcada usa a coorte (fu). Mês passado = até o mesmo dia útil, janelas iguais."""
+    hj0 = agora.replace(hour=0, minute=0, second=0, microsecond=0); hj0t = hj0.timestamp(); amanha = hj0t + 86400
+    i0 = hj0.replace(day=1); i0t = i0.timestamp(); fim = (i0 + timedelta(days=32)).replace(day=1).timestamp()
+    pi = _mes_ant(i0); pit = pi.timestamp()
+    U = dias_uteis(i0.year, i0.month); Up = dias_uteis(pi.year, pi.month)
+    n_du = sum(1 for d in U if d <= hj0.strftime('%Y-%m-%d'))
+    lim_p = ((datetime.strptime(Up[min(n_du, len(Up)) - 1], '%Y-%m-%d').replace(tzinfo=B.BRT) + timedelta(days=1)).timestamp() if n_du and Up else pit)
+    nd = calendar.monthrange(i0.year, i0.month)[1]
+    dia = lambda ts: max(0, min(nd - 1, datetime.fromtimestamp(ts, B.BRT).day - 1))
+    # ── pessoas (Leads e MQL) ──
+    por_t8 = {}
+    for v in V:
+        if v['t'] is not None and v['t8']: por_t8.setdefault(v['t8'], []).append(v)
+    pes, pes_p = {}, {}
+    for r in L:
+        ts = float(r.get('ts') or 0)
+        alvo = pes if i0t <= ts < amanha else pes_p if pit <= ts < lim_p else None
+        if alvo is None: continue
+        p = alvo.setdefault(r['_k'], {'ts': ts, 'q': False, 'n': r.get('nome'), 'o': r.get('_dono')})
+        if ts < p['ts']: p.update(ts=ts, n=r.get('nome') or p['n'], o=r.get('_dono') or p['o'])
+        if RG.mql(r.get('investimento')): p['q'] = True
+    pl, dl, dq = [], [0] * nd, [0] * nd
+    for k, p in pes.items():
+        d0 = datetime.fromtimestamp(p['ts'], B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        m = bool(p['q'] and B.tel_ok(k) and any(v['ag'] and v['t'] >= d0 for v in por_t8.get(k, [])))   # a mesma conta da coorte (fu['marc'])
+        dl[dia(p['ts'])] += 1
+        if p['q']: dq[dia(p['ts'])] += 1
+        pl.append({'n': nome_curto(p['n']), 'o': ORIG_LEAD.get(p['o'], str(p['o'] or 'Outra').capitalize()), 'd': datetime.fromtimestamp(p['ts'], B.BRT).strftime('%Y-%m-%d'),
+                   'q': int(p['q']), 'm': int(m), '_t': p['ts']})
+    pl.sort(key=lambda x: -x['_t'])
+    for x in pl: x.pop('_t')
+    # ── reuniões (Marcada → Vendido) ──
+    pr, ant = [], {'marc': 0, 'res': 0, 'comp': 0, 'vend': 0}
+    D = {k: [0] * nd for k in ('marc', 'res', 'comp', 'vend')}
+    for v in V:
+        t = v['t']
+        if t is None: continue
+        c = _cod_et(v['sn'], t, hj0t)
+        if pit <= t < lim_p:
+            ant['marc'] += c in ET_AG; ant['res'] += c in ET_REAL; ant['comp'] += c in ET_COMP; ant['vend'] += c == 'vend'
+        if not (i0t <= t < fim) or c == 'out': continue
+        row = v['v']; j = dia(t)
+        D['marc'][j] += c in ET_AG; D['res'][j] += c in ET_REAL; D['comp'][j] += c in ET_COMP; D['vend'][j] += c == 'vend'
+        mo = re.search(r'N[ãa]o fechou:\s*([^|#\n]+)', str(row.get('Observação') or ''), re.I)
+        rm = c == 'ns' and B.tel_ok(v['t8']) and any(w is not v and w['ag'] and w['t'] > t for w in por_t8.get(v['t8'], []))
+        og = (row.get('ORIGEM') or '').strip()
+        vl = v['vl'] if c == 'vend' else B.valor_ler(row.get('Valor'))[0] if c in ('ent', 'blq') else 0
+        pr.append({'n': nome_curto(row.get('Nome ') or row.get('Nome')), 'o': ORIG_REU[RG.orig_linha(og)] if og else 'Sem origem', 's': (B.sdr_nome(row.get('SDR')) or '')[:30],
+                   'c': (row.get('Closer') or '').strip()[:30], 'p': re.sub(r'\s+', ' ', (row.get('Produtos') or '').strip())[:40], 'd': datetime.fromtimestamp(t, B.BRT).strftime('%Y-%m-%d'),
+                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm))})
+    pr.sort(key=lambda x: (x['d'], x['n']), reverse=True)
+    n = lambda f: sum(1 for x in pr if f(x))
+    ate = hj0.strftime('%Y-%m-%d')
+    vd = [x for x in pr if x['st'] == 'vend']
+    mesa = {k: [n(lambda x, k=k: x['st'] == k), round(sum(x['vl'] for x in pr if x['st'] == k), 2)] for k in ('ent', 'blq')}
+    comp = n(lambda x: x['st'] in ET_COMP); f = round(sum(x['vl'] for x in vd), 2)
+    c = {'l': {'n': len(pes), 'ant': len(pes_p), 'dia': dl, 'x': {'hj': hoje['cheg'], 'hj_o': hoje['cheg_o']}},
+         'mql': {'n': sum(1 for p in pes.values() if p['q']), 'ant': sum(1 for p in pes_p.values() if p['q']), 'dia': dq, 'x': {'c_mql': fu['mql'], 'c_marc': fu['marc']}},
+         'marc': {'n': n(lambda x: x['st'] in ET_AG), 'ah': n(lambda x: x['st'] in ET_AG and x['d'] <= ate), 'ant': ant['marc'], 'dia': D['marc'],
+                  'x': {'fut': n(lambda x: x['st'] == 'ag'), 'hj': hoje['marc'], 'hj_o': hoje['marc_o'], 'ag7': ag7}},
+         'res': {'n': n(lambda x: x['st'] in ET_REAL), 'ant': ant['res'], 'dia': D['res'],
+                 'x': {'base': n(lambda x: x['st'] in ET_REAL or x['st'] == 'pass'), 'ns': n(lambda x: x['st'] == 'ns'), 'sem': n(lambda x: x['st'] == 'pass'),
+                       'canc': n(lambda x: x['st'] == 'canc'), 'rem': n(lambda x: x['st'] == 'rem')}},
+         'comp': {'n': comp, 'ant': ant['comp'], 'dia': D['comp'], 'x': {'falt': n(lambda x: x['st'] == 'ns')}},
+         'vend': {'n': len(vd), 'ant': ant['vend'], 'dia': D['vend'],
+                  'x': {'f': f, 'tk': mediana([x['vl'] for x in vd if x['vl']]), 'sim': len(vd) + mesa['ent'][0] + mesa['blq'][0], 'mesa': mesa,
+                        'por_reu': round(f / comp, 2) if comp else None, 'hj': hoje['vend']}}}
+    return {'c': c, 'nd': nd, 'pl': pl[:ET_MAX], 'pl_cort': max(0, len(pl) - ET_MAX), 'pr': pr,
+            'co': {k: fu[k] for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend')}}
+
+
 def montar(F, agora=None):
     """O JSON do Dash (D['dash']). agora: para testes (padrão: agora em BRT). Só agregados e listas curtas (primeiro nome + inicial)."""
     agora = agora or datetime.now(B.BRT)
@@ -302,7 +399,8 @@ def montar(F, agora=None):
             'mes': {'f': f_mes, 'v': n_mes, 'cum': cum, 'cum_p': cum_p, 'ant': round(ant_ponto, 2),
                     'rm': ({k: RM['a'].get(k) for k in ('l', 'mql', 'marc', 'apar', 'real', 'ns', 'v', 'f')} if RM else None)},
             'mt': metas, 'hist': {'rf': mediana(rf_h), 'rv': mediana(rv_h), 'tk': tk, 'comp': t_comp, 'conv': t_conv, 'n_real': real90, 'n_comp': comp90},
-            'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al}
+            'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al,
+            'et': etapas(L, V, agora, fu, hoje, ag7)}   # F2: os 6 cards de etapa e o interno de cada um
 
 
 def nivel_de(nome):
@@ -328,6 +426,9 @@ def filtrar(DD, nivel):
         D['hj'] = dict(D['hj'], vend_f=None)
         D['agenda'] = [dict(a, vl=0) for a in D['agenda']]
         D['placar'] = {'cl': [[x[0], None, x[2], x[3], x[4], None] for x in D['placar']['cl']], 'sdr': D['placar']['sdr']}
+        if D.get('et'):   # F2: nas etapas, o nível time vê as quantidades e não vê R$ (nem na lista)
+            x = D['et']['c']['vend']['x']; x.update(f=None, tk=None, por_reu=None, mesa={k: [v[0], None] for k, v in x['mesa'].items()})
+            for r in D['et']['pr']: r['vl'] = 0
     return D
 
 
