@@ -698,7 +698,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     # Fora da v2 nada muda (os painéis de sempre continuam escuros).
     # ⚡ 20/12/2026 (equipe · front-end): os scripts da v2 entram UMA vez; a troca de tema (evento storage) só troca o data-tema, sem injetar a pele de novo
     tpl = ('<script>(function(){var v2=false;try{v2=/\\/funil-v2\\//.test(location.pathname)||(window.top!==window&&/\\/funil-v2\\//.test(window.top.location.pathname))}catch(e){}'
-           'if(v2){document.documentElement.classList.add("v2");var bs=location.pathname.replace(/funil[^\\/]*\\/.*$/,"");["promov-lib.js","icones.js","v2-pele.js"].forEach(function(f){var x=document.createElement("script");x.src=bs+"funil-v2/lib/"+f;x.async=false;document.head.appendChild(x)});'
+           'if(v2){document.documentElement.classList.add("v2");var bs=location.pathname.replace(/funil[^\\/]*\\/.*$/,"");["promov-lib.js","icones.js","v2-pele.js","personagem.js"].forEach(function(f){var x=document.createElement("script");x.src=bs+"funil-v2/lib/"+f;x.async=false;document.head.appendChild(x)});'
            'var lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300&display=swap";document.head.appendChild(lk)}'   # 🔥 20/12/2026 (Lote 1): peso 300 da Inter Tight só na v2 (o link dos templates fica igual fora dela)
            'function t(){var v="";if(v2)try{v=localStorage.getItem("v2-tema")||""}catch(e){}if(v==="claro")document.documentElement.setAttribute("data-tema","claro");else document.documentElement.removeAttribute("data-tema")}'
            't();if(v2)addEventListener("storage",function(e){if(e.key==="v2-tema")t()})})()</script>\n') + tpl
