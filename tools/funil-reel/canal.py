@@ -1168,6 +1168,7 @@ def abordagem(F, pessoas, senha, at):
         tv = tv.replace('/*__DESIGN__*/', '/*__DESIGN__*/\n' + css, 1).replace('<section class="sec" id="nv-sec" hidden>', htm + '<section class="sec" id="nv-sec" hidden>', 1)
         i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
         tv = re.sub(r'<title>[^<]*</title>', '<title>Pré-venda · Brasa (v2)</title>', tv, count=1)
+        tv = tv.replace('<title>', '<base href="../"><title>', 1)   # a página fica em funil-v2/prevenda/: os links ../funil-x/ precisam partir de um nível acima (equipe · front-end)
         open(os.path.join(B.AQUI, 'template_v2.html'), 'w', encoding='utf-8').write(tv)
         B.escrever(D, os.path.join(RAIZ, 'funil-v2', 'prevenda', 'index.html'), senha, template='template_v2.html')
         print('Pré-venda v2 (Brasa): funil-v2/prevenda/ gerada')

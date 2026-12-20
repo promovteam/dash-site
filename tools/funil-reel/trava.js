@@ -50,7 +50,7 @@ sel.innerHTML='<option value="">Quem é você?</option>'+(C.u||[]).map(u=>`<opti
 // 09/12/2026 (bug2): abre uma vez só (o "Abrindo como…" e o Entrar tocado no meio, ou dois toques no Entrar, rodavam o iniciar duas vezes: relógios e avisos em dobro)
 let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
   // 08/12/2026 ("a tela não é adaptável"): dentro do painel do Time a página não põe o seu "👤 nome · Sair" (o Time já tem um), para não ficar duplicado em cima do conteúdo
-  let dentro=false;try{dentro=window.top!==window&&/\/funil-acompanhamento\//.test(window.top.location.pathname)}catch(e){}
+  let dentro=false;try{dentro=window.parent!==window&&/\/funil-acompanhamento\//.test(window.parent.location.pathname)}catch(e){}
   const s=document.createElement('div');s.className='eu';if(dentro)s.style.display='none';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
   s.innerHTML='👤 '+nome.replace(/[<>&"]/g,'')+(ps.length>1?' · '+ps.map(p=>({sdr:'SDR',ss:'social selling',closer:'closer'})[p]||p).join(' + '):'')+' · <button type="button" class="eu-sair">Sair</button>';
   // 🎯 12/12/2026 (revisão de design, parte 1, item 4): o "👤 nome · Sair" não fica mais solto por cima da página (cobria valores no celular e o "Abrir na TV"):

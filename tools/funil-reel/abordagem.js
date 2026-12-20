@@ -368,6 +368,7 @@ const PV=(()=>{
   // ⚡ 11/12/2026 (pedido: "às vezes trava"): voltar para a aba fazia TODOS os painéis do Time (também os pausados, escondidos) lerem o robô e redesenharem juntos; agora só o que está à vista
   const deVolta=()=>{if(window.__pvPausa||document.hidden)return;carregar()};
   window.addEventListener("focus",deVolta);
+  window.addEventListener("pv-vis",deVolta);   // 🛑 20/12/2026 v2: a moldura avisa quando esta área volta a aparecer (lê na hora)
   document.addEventListener('visibilitychange',deVolta);
   const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
   // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;

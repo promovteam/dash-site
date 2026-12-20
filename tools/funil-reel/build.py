@@ -697,7 +697,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     # 🌗 19/12/2026 (gestor: "coloque modo claro e escuro"): na v2 (moldura Brasa, funil-v2/) o tema escolhido lá vale para o painel aberto dentro dela.
     # Fora da v2 nada muda (os painéis de sempre continuam escuros).
     tpl = ('<script>(function(){function t(){var v="";try{var v2=/\\/funil-v2\\//.test(location.pathname)||(window.top!==window&&/\\/funil-v2\\//.test(window.top.location.pathname));'
-           'if(v2){document.documentElement.classList.add("v2");v=localStorage.getItem("v2-tema")||""}}catch(e){}if(v==="claro")document.documentElement.setAttribute("data-tema","claro");else document.documentElement.removeAttribute("data-tema")}'
+           'if(v2){document.documentElement.classList.add("v2");v=localStorage.getItem("v2-tema")||"";var bs=location.pathname.replace(/funil[^\\/]*\\/.*$/,"");["promov-lib.js","icones.js","v2-pele.js"].forEach(function(f){var x=document.createElement("script");x.src=bs+"funil-v2/lib/"+f;x.async=false;document.head.appendChild(x)})}}catch(e){}if(v==="claro")document.documentElement.setAttribute("data-tema","claro");else document.documentElement.removeAttribute("data-tema")}'
            't();addEventListener("storage",function(e){if(e.key==="v2-tema")t()})})()</script>\n') + tpl
     tpl = tpl.replace('/*__META_UI__*/', open(os.path.join(AQUI, 'meta_ui.js'), encoding='utf-8').read())   # 💸 12/12/2026: bloco do investimento na Meta (meta_ui.js, MTA)
     # 🧊 11/12/2026 (pedido: "animações 3d em todo o dash"): camada 3D (m3d.css no <head>, m3d.js no fim) em todas as páginas do funil
