@@ -926,29 +926,30 @@ function v2RM(){try{return !!(window.matchMedia&&matchMedia('(prefers-reduced-mo
 // (o mesmo clique/Enter abre a lista); o title guarda o texto da dica (<title> do 3D) e mais "quantos ficaram".
 // Barra cheia = chegou (% sobre o 1º passo que não é da Meta); listrado = ficou na etapa anterior; a etapa com a menor % de passagem = maior perda (vermelho).
 function funilConv(el,cam,o){o=o||{};const esc=v2Esc,F=n=>Number(n||0).toLocaleString('pt-BR');
-  const pct=v=>{v*=100;return (v>=10||v===0?String(Math.round(v)):v>=.1?String(Math.round(v*10)/10):'<0,1').replace('.',',')+'%'};
-  const n=cam.length,b0=cam.find(x=>!x.mt),tot=b0?Number(b0.n)||0:0;
+  const pct=v=>{v*=100;return (v>=10||v===0?String(Math.round(v)):v>=.1?String(Math.round(v*10)/10):String(Number(v.toPrecision(2)))).replace('.',',')+'%'};
+  const n=cam.length,b0=cam[0],tot=b0?Number(b0.n)||0:0,bf=cam.find(x=>!x.mt),totF=bf?Number(bf.n)||0:0;   // 🔧 20/12/2026 (gestor: "não deveria ser do funil todo?"): base = 1º passo do funil inteiro (Impressões, quando há)
+  const LW=v=>tot>1&&v>0?Math.max(.6,Math.min(100,Math.log10(Math.max(1,v))/Math.log10(tot)*100)):0;   // escala comprimida (log): Impressões e compras cabem na mesma régua
   const R=cam.map((x,i)=>{const v=Number(x.n)||0,ant=i?cam[i-1]:null,prev=x.prev!=null?Number(x.prev)||0:(ant?Number(ant.n)||0:null);
     const pc=x.pc!=null?x.pc:(i&&prev&&v<=prev?F3PC(v/prev*100):null);
     const perde=!x.mt&&i>0&&prev>0&&v<=prev&&(x.prev!=null||!(ant&&ant.mt));   // do anúncio (Impressões → Cliques) não conta como "perda" do funil
     return {x,i,v,prev,pc,lost:perde?prev-v:null,taxa:perde?v/prev:null}});
   let mx=-1;R.forEach(r=>{if(r.lost>0&&(mx<0||r.taxa<R[mx].taxa))mx=r.i});
   const desc=x=>x.desc!=null?x.desc:((typeof FUN_DESC!=='undefined'&&FUN_DESC[x.k])||'');
-  const ult=R.slice().reverse().find(r=>!r.x.mt),fim=tot&&ult&&ult.x!==b0?pct(ult.v/tot):'';
+  const ult=R[R.length-1],fim=tot&&ult&&ult.x!==b0?pct(ult.v/tot):'',fimF=totF&&ult&&bf&&ult.x!==bf&&bf!==b0?pct(ult.v/totF):'';
   const anim=!el.__cvVisto&&!v2RM();el.__cvVisto=1;   // cresce só na 1ª vez neste lugar (o painel redesenha a cada leitura)
   const lin=R.map(r=>{const {x,i,v,pc,lost}=r,max=i===mx,ds=desc(x);
     const tit=`${x.rot}: ${x.nt!=null?x.nt:F(v)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${lost>0?' · '+F(lost)+' ficaram':''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${ds?' · '+ds:''}`;
-    const w=tot&&!x.mt?Math.max(v>0?.6:0,Math.min(100,v/tot*100)):0,wl=lost>0&&tot?Math.max(.6,Math.min(100-w,lost/tot*100)):0;
+    const w=LW(v),wl=lost>0&&tot?Math.max(.6,Math.min(100-w,LW(r.prev)-w)):0;
     const co=x.mt?'var(--tx3)':(i===n-1&&n>2?'var(--ok)':`var(--st-${Math.min(8,i+1)})`);
     return `<div class="seg cv-l${x.mt||o.nc?' nc':''}${max?' cv-max':''}" ${F3AT(o,x,esc)} title="${esc(tit)}" style="--i:${i};--c:${co}">`
-      +`<span class="cv-n"><b>${esc(x.rot)}</b>${!x.mt&&tot&&x!==b0?`<small>${pct(v/tot)} do início</small>`:''}${ds?`<em>${esc(ds)}</em>`:''}</span>`
+      +`<span class="cv-n"><b>${esc(x.rot)}</b>${tot&&x!==b0?`<small>${pct(v/tot)} do início</small>`:''}${ds?`<em>${esc(ds)}</em>`:''}</span>`
       +`<span class="cv-v"><b>${esc(F3N(x))}</b>${x.cst!=null?`<small>${esc(F3RC(x.cst))} cada</small>`:''}${x.mt?'<small>passo da Meta</small>':''}</span>`
-      +(x.mt?'':`<span class="cv-t" aria-hidden="true"><i class="cv-b" style="width:${w.toFixed(2)}%"></i>${wl>0?`<i class="cv-p" style="width:${wl.toFixed(2)}%"></i>`:''}</span>`)
+      +(`<span class="cv-t" aria-hidden="true"><i class="cv-b" style="width:${w.toFixed(2)}%"></i>${wl>0?`<i class="cv-p" style="width:${wl.toFixed(2)}%"></i>`:''}</span>`)
       +(pc!=null||lost>0||x.nota?`<span class="cv-s">${pc!=null?`<span class="cv-pc">${max?(v2Ic('trending-down','destaque')||'↓ '):''}${pc}% seguiram${max?' · maior perda':''} <small>${esc(x.pcTxt||'do passo anterior')}</small></span>`:''}${lost>0?`<span class="cv-f">−${F(lost)} ficaram</span>`:''}${x.nota?`<span class="cv-nt">${esc(x.nota)}</span>`:''}</span>`:'')
       +'</div>'}).join('');
   el.innerHTML=`<div class="f3d cv2${anim?' cv-anim':''}" role="group" aria-label="${esc(o.titulo||'Funil')}">`
-    +`<div class="cv-h"><b>${esc(o.titulo||'Funil')}</b>${fim?`<span><b>${fim}</b> do 1º passo ao último</span>`:''}</div><div class="cv-ls">${lin}</div>`
-    +`<div class="cv-leg" aria-hidden="true"><span><i class="cv-k1"></i>chegou</span><span><i class="cv-k2"></i>ficou na etapa anterior</span>${mx>=0?'<span><i class="cv-k3"></i>maior perda</span>':''}${!o.nc&&cam.some(x=>!x.mt)?'<span>toque numa etapa para ver os leads</span>':''}</div></div>`}
+    +`<div class="cv-h"><b>${esc(o.titulo||'Funil')}</b>${fim?`<span><b>${fim}</b> do 1º passo ao último${fimF?` · <b>${fimF}</b> desde ${esc(String(bf.rot).toLowerCase())}`:''}</span>`:''}</div><div class="cv-ls">${lin}</div>`
+    +`<div class="cv-leg" aria-hidden="true"><span><i class="cv-k1"></i>chegou</span>${tot>=1000?'<span>barras em escala comprimida, para caber do 1º passo ao último</span>':''}<span><i class="cv-k2"></i>ficou na etapa anterior</span>${mx>=0?'<span><i class="cv-k3"></i>maior perda</span>':''}${!o.nc&&cam.some(x=>!x.mt)?'<span>toque numa etapa para ver os leads</span>':''}</div></div>`}
 // R1 · pódio de um time (SDRs ou closers, como hoje: um de cada vez na TV). o={tit,perTxt,per,T:[[ic,nome,fmt]],COL:[[k,rot]],L:[[pessoa,valor]] já em ordem,
 // val(bi,k,q), max(bi,k), tot(bi,k), meta(q)->{m}|null (só quando a meta é do mesmo período), eu, av(q,tam), fc(fmt,v), vazio}.
 // Em cima: os 3 primeiros no pódio (2-1-3) e o resto em lista com "faltam X" para a meta. Embaixo: o placar inteiro de antes (4 números × hoje/semana/mês + Time).
