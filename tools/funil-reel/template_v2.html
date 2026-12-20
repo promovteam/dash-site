@@ -1,7 +1,7 @@
 <base href="../"><title>Promov · Pré-venda</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300..600&family=Inter:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: lista de ação da pré-venda, com cara de peça de marketing
    IDEA o funil de vendas metálico: pessoas caem no topo, viram dinheiro na ponta
@@ -1075,6 +1075,112 @@ function nsDe(eu){const pn=s=>String(s||'').toLowerCase().split(' ')[0],lim=new 
 // É aqui que a SDR acha e assume os leads novos. A lista vem do build (de hora em hora); o dono e as mensagens vêm do robô, ao vivo.
 const SN={f:'hoje',n:12};
 const NVP=[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias']];
+// 🔎 FILTROS-V2:INI · 20/12/2026 (gestor aprovou o modelo A dos filtros: "Visões prontas + Mostrando") em "Chegaram e ninguém chamou".
+// SÓ na v2 (html.v2): nvMonta() reagrupa os MESMOS nós de hoje (#nv-f, #nv-busca, #nv-av, .selt) numa barra; fora da v2 nada disso roda
+// e o painel fica exatamente como antes. Os botões usam os mesmos data-nv* e o mesmo estado SN. Nota, Lead Center, Origem e Investimento
+// aceitam mais de um valor ("A|B") só na v2; um valor só é a lista de um, então o filtro de fora da v2 continua igual.
+const V2NV=(()=>{try{return document.documentElement.classList.contains('v2')}catch(e){return false}})();
+const NVK=['no','ia','mq','lc','esc','or','inv'];                       // grupos, na ordem de uso (Nota e IA primeiro: "sempre à vista", gestor 15/12)
+const NVV=[['agora','Chame agora',{no:'A|B',lc:'a|n'},1],['todos','Todos',{}],['ab','Nota A e B',{no:'A|B'}],
+  ['esc','Escreveram',{esc:'s'}],['ia','IA qualificou',{ia:'s'}],['mql','Podem investir',{mq:'s'}]];
+const nvIn=(v,x)=>!v||String(v).split('|').includes(x);
+const nvTg=(cur,v)=>{if(!v)return '';const a=String(cur||'').split('|').filter(Boolean),i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);return a.join('|')};
+const nvEsc=p=>{const r=PV.respC(PV.cid(p));return !!(r&&r[0])};      // o mesmo critério da etiqueta "💬 escreveu no Lead Center, ninguém respondeu"
+const nvIgual=(a,b)=>NVK.every(k=>String(a[k]||'').split('|').filter(Boolean).sort().join('|')===String(b[k]||'').split('|').filter(Boolean).sort().join('|'));
+// guarda o último filtro de cada pessoa NESTE aparelho (por painel); ler/gravar sempre dentro de try
+const nvLS=()=>'pvFiltros:'+(PV.eu()||'?')+':nv';
+function nvLe(){if(!V2NV||SN._lido===nvLS())return;SN._lido=nvLS();try{const o=JSON.parse(localStorage.getItem(nvLS())||'null');if(o&&typeof o==='object')['f','de','ate',...NVK].forEach(k=>{if(typeof o[k]==='string')SN[k]=o[k]})}catch(e){}}
+function nvGuarda(){if(!V2NV)return;try{const o={};['f','de','ate',...NVK].forEach(k=>{if(SN[k])o[k]=SN[k]});localStorage.setItem(nvLS(),JSON.stringify(o))}catch(e){}}
+
+// 🔔 o botão de avisos e sons (abre o #nv-av de sempre: aviso do lead A, alerta dos qualificados, toque dos outros leads, ▶ Ouvir)
+function nvSino(){const somOn=(()=>{try{return dcLigado()||nlLigado()}catch(e){return false}})(),a=document.getElementById('nv-av');
+  return `<button type="button" class="pvf-ctl ico" data-nvav="1" aria-label="Avisos e sons" aria-expanded="${!!(a&&a.classList.contains('pvf-aberto'))}" title="Avisos e sons">🔔${somOn?'<i class="pvf-on" aria-hidden="true"></i>':''}</button>`}
+// monta a barra UMA vez, só na v2, movendo os nós que já existem (ids e listeners continuam os mesmos)
+function nvMonta(){if(!V2NV||document.getElementById('nv-bar'))return;const s=document.getElementById('nv-sec'),f=document.getElementById('nv-f'),bq=document.getElementById('nv-busca'),av=document.getElementById('nv-av'),qt=document.getElementById('qc-top');if(!s||!f||!bq||!av||!qt)return;
+  const sl=s.querySelector('.selt[data-selc="nv"]'),bar=document.createElement('div');bar.className='pvf';bar.id='nv-bar';
+  bar.innerHTML='<div class="pvf-l1" id="nv-vis" role="tablist" aria-label="Visões prontas"></div><div class="pvf-l2"></div><div class="pvf-anc"><div id="nv-pop"></div></div><div class="pvf-most" id="nv-most" aria-live="polite"></div>';
+  const l2=bar.querySelector('.pvf-l2'),lb=document.createElement('label');
+  f.className='pvf-seg grp';f.style.cssText='';f.setAttribute('role','group');f.setAttribute('aria-label','Quando chegou');l2.appendChild(f);
+  lb.className='pvf-busca';bq.style.cssText='';lb.appendChild(bq);lb.insertAdjacentHTML('beforeend','<kbd>/</kbd>');l2.appendChild(lb);
+  l2.insertAdjacentHTML('beforeend','<span class="pvf-fb" id="nv-fb"></span>');if(sl)l2.appendChild(sl);
+  av.classList.add('pvf-av');bar.querySelector('.pvf-anc').appendChild(av);qt.after(bar)}
+// desenha a barra; chamada de dentro de novos() (ver filtros.md, passo 3) com as funções que já existem lá
+function nvBarra(o){const {L0,base,L,nb,nvNo,nvInv,nvOr,passa}=o,eu=PV.eu(),m=matchMedia('(max-width:640px)').matches;
+  const fac=(k,fn,v)=>base.filter(p=>passa(p,k)&&fn(p)===v).length;
+  const vc=f=>base.filter(p=>passa(p,null,f)).length;
+  const op=(at,k,v,t,n,cor)=>{const on=k==='ia'||k==='mq'||k==='esc'?SN[k]===v:String(SN[k]||'').split('|').includes(v);
+    return `<button type="button" class="pvf-op${n||on?'':' zero'}" data-${at}="${esc(v)}" aria-pressed="${on}">${cor?`<i class="pvf-dot" style="--c:${cor}"></i>`:''}${t} <small>${fmt(n)}</small></button>`};
+  const gr=(t,h,larga,extra)=>`<div class="pvf-g${larga?' larga':''}" role="group" aria-label="${t}"><div class="pvf-gt">${t}${extra||''}</div><div class="pvf-ops">${h}</div></div>`;
+  const cnt=(k,fn)=>v=>fac(k,fn,v);
+  const iaF=p=>iaQ(p)?'s':'n',mqF=p=>ehMql(p)?'s':'n',lcF=p=>hcSt(p)||'?',esF=p=>nvEsc(p)?'s':'';
+  const ns=['A','B','C','D','—'].filter(n=>L0.some(p=>nvNo(p)===n)),og={},iv={};L0.forEach(p=>{og[nvOr(p)]=(og[nvOr(p)]||0)+1;iv[nvInv(p)]=(iv[nvInv(p)]||0)+1});
+  const os=Object.keys(og).sort((a,b)=>og[b]-og[a]),is=Object.keys(iv).sort((a,b)=>iv[b]-iv[a]),lcs=[['a','🤖 Só mensagem automática'],['n','⚪ Sem conversa'],['?','⏳ Conferindo']].filter(([k])=>k!=='?'||L0.some(p=>lcF(p)==='?'));
+  const nAt=NVK.filter(k=>SN[k]).length,va=NVV.find(v=>nvIgual(v[2],SN));
+  // 1. visões prontas (anel de urgência só quando o número é real)
+  const tarde=base.filter(p=>passa(p,null,NVV[0][2])&&(Date.now()-p.fts*1000)>5*6e4).length;
+  const vis=NVV.map(([k,t,f,urg],i)=>{const n=vc(f);return `<button type="button" role="tab" class="pvf-vt${urg&&n?' urg':''}" data-nvvis="${k}" aria-selected="${va&&va[0]===k}" title="${i+1} no teclado${urg&&n&&tarde?' · '+tarde+' passaram dos 5 min':''}">${t} <small>${fmt(n)}</small></button>`}).join('')
+    +(va?'':`<span class="pvf-vt pers">Personalizado</span>`);
+  // 2. ferramentas: período (os mesmos data-nvf), busca (#nv-busca fica no HTML), Filtros, avisos
+  const per=NVP.map(([k,t])=>`<button type="button" data-nvf="${k}" aria-pressed="${SN.f===k}">${t} <small>${novosDe(k).length}</small></button>`).join('')
+    +`<button type="button" data-nvf="per" aria-pressed="${SN.f==='per'}">📅 Personalizado${SN.f==='per'?' <small>'+novosDe('per').length+'</small>':''}</button>`;
+  const dat=SN.f==='per'?`<span class="pdat"><label>de <input type="date" data-nvd0="de" value="${SN.de||''}"></label><label>até <input type="date" data-nvd0="ate" value="${SN.ate||''}"></label></span>`:'';
+  const fb=`<button type="button" class="pvf-ctl" data-nvfo="1" aria-expanded="${!!SN.fo}" aria-controls="nv-pop">🔎 <span class="pvf-tx">Filtros</span>${nAt?` <b class="pvf-bdg">${nAt}</b>`:''}<kbd>F</kbd></button>`
+    +`<button type="button" class="pvf-ctl ico so-cel" data-nvbq="1" aria-label="Buscar">🔍</button>`
+    +nvSino();
+  // 3. painel Filtros (popover no computador, folha de baixo no celular); números já contam os outros filtros
+  const corO=o=>typeof corOrigem==='function'?corOrigem(o):'';
+  const pop=!SN.fo?'':`<div class="pvf-vel" data-nvfo="1"></div><div class="pvf-pop" role="dialog" aria-label="Filtros"><div class="pvf-ph"><b>Filtros</b><span>${fmt(L.length)} de ${fmt(L0.length)} leads</span><button type="button" class="pvf-ctl ico so-cel" data-nvfo="1" aria-label="Fechar">✕</button></div>`
+    +(m?gr('Visão',NVV.map(([k,t,f])=>`<button type="button" class="pvf-op" data-nvvis="${k}" aria-pressed="${!!(va&&va[0]===k)}">${t} <small>${fmt(vc(f))}</small></button>`).join(''),1)+gr('Chegou',per.replace(/<button type="button" data-nvf/g,'<button type="button" class="pvf-op" data-nvf')+dat,1):'')
+    +`<div class="pvf-gs">`
+    +gr('Nota do lead',`<button type="button" class="pvf-op" data-nvno="" aria-pressed="${!SN.no}">Todas</button>`+ns.map(n=>op('nvno','no',n,n==='—'?'Sem nota':n,cnt('no',nvNo)(n))).join(''))
+    +gr('Análise da IA',op('nvia','ia','s','Qualificado pela IA',cnt('ia',iaF)('s'))+op('nvia','ia','n','Ainda não qualificado',cnt('ia',iaF)('n')))
+    +gr('Verba (MQL)',op('nvmq','mq','s','Pode investir',cnt('mq',mqF)('s'))+op('nvmq','mq','n','Não pode investir',cnt('mq',mqF)('n')))
+    +gr('Conversa no Lead Center',lcs.map(([k,t])=>op('nvlc','lc',k,t,cnt('lc',lcF)(k))).join(''))
+    +gr('Resposta',op('nvesc','esc','s','💬 Escreveu e ninguém respondeu',cnt('esc',esF)('s')),0,' <em>novo</em>')
+    +gr('Origem',os.map(k=>op('nvor','or',k,esc(k),cnt('or',nvOr)(k),corO(k))).join(''),1,' <span>· a cor do card</span>')
+    +gr('Faixa de investimento',is.map(k=>op('nvinv','inv',k,esc(k),cnt('inv',nvInv)(k))).join(''),1)
+    +`</div><div class="pvf-pf"><button type="button" class="pvf-lk" data-nvlimpa="1">Limpar tudo</button><span class="pvf-kb"><kbd>Esc</kbd> fecha · <kbd>L</kbd> limpa</span><button type="button" class="pvf-prim" data-nvfo="1">Ver ${fmt(L.length)} ${L.length===1?'lead':'leads'}</button></div></div>`;
+  // 4. "Mostrando" com um ✕ por grupo
+  const NOME={no:'Nota',ia:'IA',mq:'Verba',lc:'Lead Center',esc:'Resposta',or:'Origem',inv:'Faixa'};
+  const ROT={ia:{s:'Qualificado',n:'Ainda não'},mq:{s:'Pode investir',n:'Não pode'},lc:{a:'Só automática',n:'Sem conversa','?':'Conferindo'},esc:{s:'Escreveu'},no:{'—':'Sem nota'}};
+  const chips=NVK.filter(k=>SN[k]).map(k=>`<button type="button" class="pvf-rm" data-nvx="${k}" aria-label="Tirar o filtro ${NOME[k]}"><span>${NOME[k]}:</span> ${esc(String(SN[k]).split('|').map(v=>(ROT[k]&&ROT[k][v])||v).join(', '))} ✕</button>`).join('')
+    +(nb?`<button type="button" class="pvf-rm" data-nvx="busca" aria-label="Apagar a busca"><span>Busca:</span> “${esc((document.getElementById('nv-busca')||{}).value||'')}” ✕</button>`:'');
+  const perT=SN.f==='hoje'?'chegaram hoje':SN.f==='ontem'?'chegaram ontem':SN.f==='7'?'nos últimos 7 dias':'no período escolhido';
+  const most=`<span class="pvf-mt">${chips?`Mostrando <b>${fmt(L.length)}</b> de ${fmt(L0.length)}`:`Mostrando todos os <b>${fmt(L0.length)}</b>`} · ${perT}</span>${chips}${chips?'<button type="button" class="pvf-lk" data-nvlimpa="1">Limpar tudo</button>':''}`;
+  // no celular a linha 1 vira um botão "Visão ▾" (abre a mesma folha)
+  const vbtn=`<button type="button" class="pvf-ctl cresce so-cel" data-nvfo="1" aria-expanded="${!!SN.fo}">${va?va[1]:'Personalizado'} <small>${fmt(L.length)}</small> ▾</button>`;
+  const put=(id,h)=>{const e=document.getElementById(id);if(e&&e.__h!==h){e.innerHTML=h;e.__h=h}};
+  put('nv-vis',vis);put('nv-f',per+dat);put('nv-fb',vbtn+fb);put('nv-most',most);put('nv-pop',pop);
+  const bar=document.getElementById('nv-bar');if(bar){bar.classList.remove('pvf-fila');bar.classList.toggle('pvf-ativo',!!(chips));bar.classList.toggle('pvf-aberto',!!SN.fo)}
+  nvGuarda();
+  // vazio que ajuda: sugere o filtro a tirar e quantos leads voltam
+  if(!L.length&&(nAt||nb)){const sg=NVK.filter(k=>SN[k]).map(k=>{const S2=Object.assign({},SN,{[k]:''});return [k,base.filter(p=>passa(p,null,S2)).length]}).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    return `<div class="pvf-vz" role="status"><b>Nenhum lead com esses filtros</b><p>${sg.length?'Afrouxe um deles para ver mais:':'Troque o período ou apague a busca.'}</p><div>${sg.map(([k,n])=>`<button type="button" class="pvf-ctl" data-nvx="${k}">Tirar “${NOME[k]}” <small>volta${n===1?'':'m'} ${fmt(n)}</small></button>`).join('')}${SN.f!=='7'?`<button type="button" class="pvf-ctl" data-nvf="7">Ver 7 dias</button>`:''}</div></div>`}
+  return ''}
+function nvBarraLimpa(){if(!V2NV)return;['nv-vis','nv-most','nv-pop'].forEach(id=>{const e=document.getElementById(id);if(e){e.innerHTML='';e.__h=''}});const fb=document.getElementById('nv-fb'),h=nvSino();if(fb&&fb.__h!==h){fb.innerHTML=h;fb.__h=h}const f=document.getElementById('nv-f');if(f)f.__h='';SN.fo=false;const b=document.getElementById('nv-bar');if(b){b.classList.remove('pvf-ativo','pvf-aberto');b.classList.add('pvf-fila')}}   // na fila do SDR: só o 🔔 fica (o #nv-f é da fila)
+
+// cliques novos (os antigos continuam no listener de sempre); fica ANTES dele por usar captura
+document.addEventListener('click',ev=>{if(!V2NV)return;const b=ev.target.closest&&ev.target.closest('[data-nvvis],[data-nvx],[data-nvlimpa],[data-nvesc],[data-nvav],[data-nvbq]');if(!b)return;
+  if(b.dataset.nvvis){const v=NVV.find(x=>x[0]===b.dataset.nvvis);if(v){NVK.forEach(k=>SN[k]=v[2][k]||'');SN.n=12;if(matchMedia('(max-width:640px)').matches)SN.fo=false;novos()}}
+  else if(b.dataset.nvx){if(b.dataset.nvx==='busca'){const i=document.getElementById('nv-busca');if(i)i.value=''}else SN[b.dataset.nvx]='';SN.n=12;novos()}
+  else if(b.dataset.nvlimpa){NVK.forEach(k=>SN[k]='');const i=document.getElementById('nv-busca');if(i)i.value='';SN.n=12;novos()}
+  else if(b.dataset.nvesc!==undefined){SN.esc=SN.esc===b.dataset.nvesc?'':b.dataset.nvesc;SN.n=12;novos()}
+  else if(b.dataset.nvav){const a=document.getElementById('nv-av');a.classList.toggle('pvf-aberto');b.setAttribute('aria-expanded',String(a.classList.contains('pvf-aberto')))}
+  else if(b.dataset.nvbq){document.getElementById('nv-bar').classList.toggle('pvf-busca');const i=document.getElementById('nv-busca');if(i)i.focus()}
+  ev.stopImmediatePropagation()},true);
+// fechar ao tocar fora do painel; o avisos também
+document.addEventListener('click',ev=>{if(!V2NV)return;if(SN.fo&&!ev.target.closest('.pvf-pop,[data-nvfo],[data-nvf],.pvf-op,[data-nvd0]')){SN.fo=false;novos()}   // .pvf-pop sem #nv-pop: o botão tocado já saiu da página quando novos() redesenhou
+  const a=document.getElementById('nv-av');if(a&&a.classList.contains('pvf-aberto')&&!ev.target.closest('#nv-av,[data-nvav]'))a.classList.remove('pvf-aberto')});
+// teclado: / busca · F filtros · 1–6 visões · L limpa · Esc fecha (não age digitando nem com a ficha aberta)
+document.addEventListener('keydown',e=>{if(!V2NV)return;const sec=document.getElementById('nv-sec');if(!sec||sec.hidden||!sec.offsetParent||QC())return;
+  const t=(e.target.tagName||'').toLowerCase();if(e.key==='Escape'){const a=document.getElementById('nv-av');if(a&&a.classList.contains('pvf-aberto')){a.classList.remove('pvf-aberto');return}if(SN.fo){SN.fo=false;novos();return}}
+  if(t==='input'||t==='textarea'||t==='select'||(e.target&&e.target.isContentEditable)||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  const fi=document.getElementById('ficha'),ls=document.getElementById('lst');if((fi&&!fi.hidden)||(ls&&!ls.hidden))return;
+  if(e.key==='/'){e.preventDefault();const i=document.getElementById('nv-busca');if(i){document.getElementById('nv-bar').classList.add('pvf-busca');i.focus()}}
+  else if(e.key==='f'||e.key==='F'){e.preventDefault();SN.fo=!SN.fo;novos()}
+  else if(e.key==='l'||e.key==='L'){NVK.forEach(k=>SN[k]='');SN.n=12;novos()}
+  else if(/^[1-6]$/.test(e.key)){const v=NVV[+e.key-1];NVK.forEach(k=>SN[k]=v[2][k]||'');SN.n=12;novos()}});
+// 🔎 FILTROS-V2:FIM
 // 08/12/2026 (pedido: "para aprovar, abrir o lead"): nos pedidos, o nome abre a ficha completa antes de aprovar
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pdv]');if(!b)return;const x=(window._ped||[])[+b.dataset.pdv];if(!x)return;const p=leadDe(x);
   fichaAbrir({lead:p&&(p.u||PV.t8(p))?p:null,u:(p&&p.u)||((x.k||'').startsWith('@')?x.k.slice(1):''),nome:(p&&(p.n||(p.u?'@'+p.u:'')))||x.nm||'Lead',ct:p?p.ct:(x.t?{w:x.t}:null),reu:p?reuInfo(p.rv):null,badges:p&&p.no?[`<span class="t ${p.no}">${p.no}</span>`]:[],
@@ -1263,6 +1369,20 @@ function ranking(){const sec=document.getElementById('rk-sec'),eu=PV.eu(),mv=MV(
     const tot=`<div class="pl-r pl-tot"><span class="pl-pos">Σ</span><div class="pl-p"><div class="pl-a"><span class="pl-ti">👥</span></div><div><b>Time</b><small>total de todos</small></div></div>
       ${T.map(([ic,t,f],bi)=>`<div class="pl-m${bi===0?' prin':''}"><div class="pl-3">${COL.map(([k])=>{let v;if(/%/.test(String(f(1)))){const c=iC>=0?soma(iC,k):0;v=c?Math.round((iV>=0?soma(iV,k):0)/c*100):0}else v=soma(bi,k);return `<span class="${k===RK.per?'on':''}${v?'':' z'}"><i class="rkv">${fc(f,v)}</i></span>`}).join('')}</div></div>`).join('')}</div>`;
     return `<div class="pl" style="--nr:${L.length+1}">${cab}${lin}${tot}</div>`   /* 09/12/2026: --nr = linhas (pessoas + Time), para a altura de cada linha caber na tela */};
+  // 🔥 20/12/2026 (gestor escolheu nos modelos o "R1 Pódio"): SÓ dentro da v2 (html.v2) o ranking da TV vira pódio (3 primeiros) + lista com quanto falta para a meta
+  // + o mesmo placar de antes (4 números × hoje/semana/mês e a linha do Time). Mesmos dados (DD), mesma ordem e desempate do tvPlacar. Fora da v2, nada muda.
+  if(TV.on&&typeof V2CV==='function'&&V2CV()&&typeof rkPodioV2==='function'){
+    const COL=PER.map(([k,nm])=>[k,nm==='Dia'?'Hoje':nm]),mk=mv?'fat':'reu',PMp={hoje:'dia',semana:'semana',mes:'mes'},MT=(typeof PV.metas==='function'&&PV.metas())||{};
+    const fk=(f,v)=>{const x=String(f(v));return /^R\$/.test(x)&&v>=1000?'R$'+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e4?0:1})+'k':x};
+    const L=pes.map(q=>[q,DD[RK.per][0][q]||0,DD.mes[0][q]||0,...[1,2,3].map(i=>(DD[RK.per][i]||{})[q]||0)]).sort((a,b)=>b[1]-a[1]||b[3]-a[3]||b[4]-a[4]||b[5]-a[5]||a[0].localeCompare(b[0])).map(x=>[x[0],x[1]]);
+    const soma=(bi,k)=>pes.reduce((x,q)=>x+(+DD[k][bi][q]||0),0),iV=T.findIndex(t=>/^Vendas/.test(t[1])),iC=T.findIndex(t=>/^Compareceram/.test(t[1]));
+    const rd=document.getElementById('rkd'),rk2k=(mv?'c':'p')+RK.per,an=rd.__rk2k!==rk2k;rd.__rk2k=rk2k;   // o pódio sobe uma vez por tela (troca de time/período), não a cada leitura
+    rd.innerHTML=rkPodioV2({anim:an,tit:mv?'Closers':'Pré-venda',per:RK.per,perTxt:{hoje:'de hoje',semana:'da semana (desde segunda)',mes:'do mês (desde o dia 1)'}[RK.per],T,COL,L,eu,
+      val:(bi,k,q)=>DD[k][bi][q]||0,max:(bi,k)=>Math.max(0,...pes.map(q=>DD[k][bi][q]||0)),
+      tot:(bi,k)=>{if(/%/.test(String(T[bi][2](1)))){const c=iC>=0?soma(iC,k):0;return c?Math.round((iV>=0?soma(iV,k):0)/c*100):0}return soma(bi,k)},
+      meta:q=>{const m=MT[q];return m&&+m[mk]&&m.periodo===PMp[RK.per]?{m:+m[mk]}:null},
+      av:(q,t)=>avTime(q,t),fc:fk,vazio:'Ninguém pontuou '+(RK.per==='hoje'?'hoje':RK.per==='semana'?'nesta semana':'neste mês')+' ainda'});
+    tvDepois(mv);try{rkRumoV2(rd)}catch(e){}return}
   document.getElementById('rkd').innerHTML=TV.on?tvPlacar():`<div class="kb rkr">${T.map(box).join('')}</div>`;tvDepois(mv)}
 function tvHora(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function tvCab(tit){const sl=TV.sl();document.getElementById('tvh').innerHTML=`<div class="tvh-l"><h2>${tit}</h2></div><div class="tvh-r"><span class="tv-rel">${tvHora()}</span><span class="tv-dots">${TV.SL.map((x,i)=>`<i class="${i===TV.i?'on':''}"></i>`).join('')}</span></div>
@@ -1827,15 +1947,16 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga);else liga()})();
 
 function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.eu(),sec=document.getElementById('nv-sec');sec.hidden=!(eu==='Admin'||temPre(eu));if(sec.hidden)return;try{avisoA()}catch(e){}try{iaAviso()}catch(e){}
-  if(QC()){{const nbE=document.getElementById('nv-busca');if(nbE)nbE.style.display='none'}/* 🔧 16/12/2026 (teste dos painéis): na fila a busca é a #qc-busca (procura na base toda) */try{qcDesenha()}catch(e){console.error('fila',e)}return}qcLimpa();
+  if(QC()){{const nbE=document.getElementById('nv-busca');if(nbE)nbE.style.display='none'}/* 🔧 16/12/2026 (teste dos painéis): na fila a busca é a #qc-busca (procura na base toda) */try{nvMonta();nvBarraLimpa();qcDesenha()}catch(e){console.error('fila',e)}return}qcLimpa();nvMonta();nvLe();   // 🔎 20/12/2026 filtros v2 (só agem na v2)
   // 12/12/2026 (auditoria 2, item 4, aprovado): nota A primeiro, depois B, C e D; na mesma nota, quem espera há mais tempo. O "assuma antes de chamar" fica uma vez no alto.
   // 🔎 14/12/2026 (gestor: "coloque filtro de nota e disponibilidade de investimento"): chips de nota (A, B, C, D) e de investimento, com a contagem do período
   // 🔧 16/12/2026 (teste dos painéis): a busca (#nv-busca) filtra a lista inteira antes do "Mostrar mais": nome, @ (com ou sem @) e dígitos do telefone
   const nbE=document.getElementById('nv-busca');if(nbE)nbE.style.display='';const nb=sem0(nbE&&nbE.value),nbU=nb.replace(/^@+/,''),nbD=nb.replace(/\D/g,'');
   const nvCasa=p=>!nb||(!!nbU&&(sem0(p.n).includes(nb)||sem0(p.u).includes(nbU)))||(nbD.length>=3&&nbD.length===nb.replace(/[\s().+-]/g,'').length&&String((p.ct&&p.ct.w)||'').replace(/\D/g,'').includes(nbD));
   const L0=novosDe(SN.f).sort(nvOrd),nvNo=p=>String(p.no||'').toUpperCase()||'—',nvInv=p=>String(p.inv||'').trim()||'Sem resposta';
-  const nvOr=p=>String(p.org||'').trim()||'Sem origem',L=L0.filter(p=>(!SN.mq||(ehMql(p)?'s':'n')===SN.mq)&&(!SN.ia||(iaQ(p)?'s':'n')===SN.ia)&&(!SN.no||nvNo(p)===SN.no)&&(!SN.inv||nvInv(p)===SN.inv)&&(!SN.or||nvOr(p)===SN.or)&&(!SN.lc||(hcSt(p)||'?')===SN.lc)&&nvCasa(p)),agora=Date.now(),qd=ms=>{const m=Math.round((agora-ms)/6e4);return m<=0?'agora':m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
-  document.getElementById('nv-f').innerHTML=NVP.map(([k,t])=>`<button type="button" class="chip${SN.f===k?' on':''}" data-nvf="${k}">${t} <small>${novosDe(k).length}</small></button>`).join('')+`<button type="button" class="chip${SN.f==='per'?' on':''}" data-nvf="per">📅 Personalizado${SN.f==='per'?' <small>'+novosDe('per').length+'</small>':''}</button>`
+  const nvOr=p=>String(p.org||'').trim()||'Sem origem',nvPassa=(p,sem,S=SN)=>(sem==='mq'||!S.mq||(ehMql(p)?'s':'n')===S.mq)&&(sem==='ia'||!S.ia||(iaQ(p)?'s':'n')===S.ia)&&(sem==='no'||nvIn(S.no,nvNo(p)))&&(sem==='inv'||nvIn(S.inv,nvInv(p)))&&(sem==='or'||nvIn(S.or,nvOr(p)))&&(sem==='lc'||nvIn(S.lc,hcSt(p)||'?'))&&(sem==='esc'||!S.esc||nvEsc(p)),L=L0.filter(p=>nvPassa(p)&&nvCasa(p)),agora=Date.now(),qd=ms=>{const m=Math.round((agora-ms)/6e4);return m<=0?'agora':m<60?'há '+Math.max(1,m)+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.floor(m/1440)+(m<2880?' dia':' dias')};
+  const nvVz=V2NV?nvBarra({L0,base:L0.filter(nvCasa),L,nb,nvNo,nvInv,nvOr,passa:nvPassa}):'';   // 🔎 20/12/2026 filtros v2 (modelo A): só na v2
+  if(!V2NV)document.getElementById('nv-f').innerHTML=NVP.map(([k,t])=>`<button type="button" class="chip${SN.f===k?' on':''}" data-nvf="${k}">${t} <small>${novosDe(k).length}</small></button>`).join('')+`<button type="button" class="chip${SN.f==='per'?' on':''}" data-nvf="per">📅 Personalizado${SN.f==='per'?' <small>'+novosDe('per').length+'</small>':''}</button>`
     +(SN.f==='per'?`<span class="pdat"><label>de <input type="date" data-nvd0="de" value="${SN.de||''}"></label><label>até <input type="date" data-nvd0="ate" value="${SN.ate||''}"></label></span>`:'')
     // 🔎 15/12/2026 (gestor: "cade os filtros ??"): o botão Filtros (origem, nota, investimento) também na lista do Admin
     +(()=>{const cnt=f=>L0.filter(f).length,ns=['A','B','C','D','—'].filter(n=>cnt(p=>nvNo(p)===n)),iv={};L0.forEach(p=>{const k=nvInv(p);iv[k]=(iv[k]||0)+1});const is=Object.keys(iv).sort((a,b)=>iv[b]-iv[a]);
@@ -1847,7 +1968,7 @@ function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.e
        +`<div class="grp" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><span class="rot">💰 Investimento</span><button type="button" class="chip${!SN.inv?' on':''}" data-nvinv="">Todos</button>${is.map(k=>`<button type="button" class="chip${SN.inv===k?' on':''}" data-nvinv="${esc(k)}">${esc(k)} <small>${iv[k]}</small></button>`).join('')}</div>`)})();
   // 🔧 16/12/2026 (teste dos painéis): quem preencheu de novo e já está com alguém também aparece aqui (repreencheu); o texto avisa e o card leva a etiqueta 🔁
   const nRf=L.filter(p=>p._rf&&p._com).length;
-  document.getElementById('nv-sub').textContent=L.length?L.length+(L.length===1?' lead chegou e ninguém chamou':' leads chegaram e ninguém chamou')+(SN.no||SN.inv||SN.or||SN.ia||SN.mq||SN.lc||nb?' (com o filtro'+(nb?' e a busca':'')+')':'')+'. Os mais recentes primeiro. Sai da lista quem alguém assumir ou quem receber mensagem do time.'+(nRf?' '+(nRf===1?'1 preencheu':nRf+' preencheram')+' o formulário de novo e já '+(nRf===1?'está':'estão')+' com alguém (🔁): fale com quem está com ele antes de chamar.':''):nb?'Nenhum lead encontrado com “'+(nbE.value||'').trim()+'” neste período.':'Ninguém esperando: todos os leads deste período já têm alguém.';
+  document.getElementById('nv-sub').textContent=L.length?L.length+(L.length===1?' lead chegou e ninguém chamou':' leads chegaram e ninguém chamou')+(SN.no||SN.inv||SN.or||SN.ia||SN.mq||SN.lc||SN.esc||nb?' (com o filtro'+(nb?' e a busca':'')+')':'')+'. Os mais recentes primeiro. Sai da lista quem alguém assumir ou quem receber mensagem do time.'+(nRf?' '+(nRf===1?'1 preencheu':nRf+' preencheram')+' o formulário de novo e já '+(nRf===1?'está':'estão')+' com alguém (🔁): fale com quem está com ele antes de chamar.':''):nb?'Nenhum lead encontrado com “'+(nbE.value||'').trim()+'” neste período.':'Ninguém esperando: todos os leads deste período já têm alguém.';
   const X=L.slice(0,SN.n).map(p=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:p.fts*1000}));window._fxL=Object.assign(window._fxL||{},{nv:X});
   setH(document.getElementById('nv'),X.map((x,ix)=>{const p=x.p,r=PV.respC(PV.cid(p)),min=Math.max(0,(agora-x.ts)/6e4)/* 🔧 16/12/2026 (teste dos painéis): hora de chegada no futuro conta como agora */,t=[min<5?`<span class="t nv5">⚡ chegou ${qd(x.ts)} · responda em ${Math.max(1,Math.ceil(5-min))} min</span>`:min<60*24?`<span class="t nvx">⏱️ chegou ${qd(x.ts)} · passou dos 5 min</span>`:`<span class="t st-sem">🆕 chegou ${qd(x.ts)}</span>`];
     if(p._rf)t.unshift(`<span class="t nvx">🔁 preencheu de novo · o 1º foi em ${new Date(p._rf*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${p._com?' · já está com '+esc(String(p._com).split(' ')[0]):''}</span>`);   // 🔧 16/12/2026 (teste dos painéis): a mesma etiqueta da fila
@@ -1856,7 +1977,7 @@ function novos(){try{adSec()}catch(e){console.error('anúncios',e)}const eu=PV.e
       .replace('<article class="cd',(min<5?'<article class="cd nv5':'<article class="cd')+(/compra do mcp/i.test(p.org||'')?' ev-mcp':/aplica/i.test(p.org||'')?' ev-apl':''))
       .replace(/<button type="button" class="ab[^"]*" data-ch="[^"]*"[^>]*>[^<]*<\/button>/,eu==='Admin'?'':`<button type="button" class="ab ok prim" data-nva="${ix}">🙋 Assumir</button><button type="button" class="ab" data-nvd="${ix}" style="color:#ff8a8a" title="Número errado, fora do perfil… sai da lista">🚫 Desqualificar</button>`)
       .replace(p.u?/$^/:/<a class="ab" href="https:\/\/instagram\.com\/"[^>]*>Instagram<\/a><a class="ab dm" href="https:\/\/ig\.me\/m\/"[^>]*>Direct<\/a>/,'')}).join('')
-    +(!L.length&&nb?`<p class="vazio">Nenhum lead encontrado.</p>`:'')   // 🔧 16/12/2026 (teste dos painéis)
+    +(!L.length?(nvVz||(nb?`<p class="vazio">Nenhum lead encontrado.</p>`:'')):'')   // 🔧 16/12/2026 (teste dos painéis)
     +(L.length>SN.n?`<button type="button" class="chip" data-nvm="1" style="grid-column:1/-1;justify-self:center">Mostrar mais (${fmt(L.length-SN.n)} restantes)</button>`:''))}
 // 👋 09/12/2026 (pedido: "a Luana pediu conta; deixe os leads livres e coloque na página inicial um lugar 'leads da Luana' para puxar"):
 // os leads que no Lead Center ainda estão no nome dela e que ninguém do time pegou (sem dono no painel e sem compra). Faixa A primeiro.
@@ -2601,15 +2722,15 @@ document.addEventListener('click',ev=>{
   if(b.dataset.lva!==undefined){const x=((window._fxL||{}).lv||[])[+b.dataset.lva];if(x){PV.cliqueO(b,x.p);setTimeout(livres,1500)}return}
   if(b.dataset.bsa!==undefined){const x=((window._fxL||{}).bs||[])[+b.dataset.bsa];if(x)PV.cliqueO(b,x.p);return}
   if(b.dataset.nvfo!==undefined){SN.fo=!SN.fo;novos();return}
-  if(b.dataset.nvor!==undefined){SN.or=b.dataset.nvor;SN.n=12;novos();return}
-  if(b.dataset.nvno!==undefined){SN.no=b.dataset.nvno;SN.n=12;novos();return}
+  if(b.dataset.nvor!==undefined){SN.or=V2NV?nvTg(SN.or,b.dataset.nvor):b.dataset.nvor;SN.n=12;novos();return}
+  if(b.dataset.nvno!==undefined){SN.no=V2NV?nvTg(SN.no,b.dataset.nvno):b.dataset.nvno;SN.n=12;novos();return}
   if(b.dataset.pvtenta){b.disabled=true;b.textContent='Tentando…';try{PV.carregar()}catch(e){}return}   // 16/12/2026: o aviso mostra o motivo e tem "Tentar agora"
-  if(b.dataset.nvia!==undefined){SN.ia=b.dataset.nvia;SN.n=12;novos();return}
-  if(b.dataset.nvlc!==undefined){SN.lc=b.dataset.nvlc;SN.n=12;novos();return}
-  if(b.dataset.nvmq!==undefined){SN.mq=b.dataset.nvmq;SN.n=12;novos();return}
+  if(b.dataset.nvia!==undefined){SN.ia=V2NV&&SN.ia===b.dataset.nvia?'':b.dataset.nvia;SN.n=12;novos();return}
+  if(b.dataset.nvlc!==undefined){SN.lc=V2NV?nvTg(SN.lc,b.dataset.nvlc):b.dataset.nvlc;SN.n=12;novos();return}
+  if(b.dataset.nvmq!==undefined){SN.mq=V2NV&&SN.mq===b.dataset.nvmq?'':b.dataset.nvmq;SN.n=12;novos();return}
   if(b.dataset.qcmq!==undefined){QS.mq=b.dataset.qcmq;QS.n=24;novos();return}
   if(b.dataset.qcia!==undefined){QS.ia=b.dataset.qcia;QS.n=24;novos();return}
-  if(b.dataset.nvinv!==undefined){SN.inv=b.dataset.nvinv;SN.n=12;novos();return}
+  if(b.dataset.nvinv!==undefined){SN.inv=V2NV?nvTg(SN.inv,b.dataset.nvinv):b.dataset.nvinv;SN.n=12;novos();return}
   if(b.dataset.nvf!==undefined){SN.f=b.dataset.nvf;SN.n=12;if(SN.f==='per'&&!SN.de){const h=new Date();SN.ate=h.toLocaleDateString('sv-SE');SN.de=new Date(h.getTime()-6*864e5).toLocaleDateString('sv-SE')}novos();return}
   if(b.dataset.nvm!==undefined){SN.n+=24;novos();return}
   if(b.dataset.qcf!==undefined){QS.f=b.dataset.qcf;QS.n=24;novos();return}if(b.dataset.qco!==undefined){QS.o=b.dataset.qco;QS.n=24;novos();return}if(b.dataset.qcfo!==undefined){QS.fo=!QS.fo;novos();return}if(b.dataset.qcn!==undefined){QS.no=b.dataset.qcn;QS.n=24;novos();return}if(b.dataset.qci!==undefined){QS.inv=b.dataset.qci;QS.n=24;novos();return}if(b.dataset.qcm!==undefined){QS.n+=24;novos();return}
