@@ -404,7 +404,8 @@ def montar(F, senha):
              'tp': (r.get('Temperatura') or '').strip(), 'pr': pres, 'gz': 1 if B.norm(r.get('Grupo WhatsApp')) == 'sim' else 0,
              'mcp': (r.get('MCP comprado em') or '')[:5], 't8': t8 if B.tel_ok(t8) else '',
              'cli': datetime.fromtimestamp(cli, B.BRT).strftime('%d/%m/%y') if cli and E['d1t'] and cli < E['d1t'] else '',
-             'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else ''}
+             'mo': (r.get('Aplicação: motivo') or '').strip()[:300], 'hp': (r.get('Aplicação: horário') or '').strip()[:60], 'apgem': (r.get('Aplicação paga em') or '').strip()[:16], 'mv': 'aplicou antes; inscrito na edição seguinte' if fantasma else '',
+             'tsc': int(max(x.timestamp() for x in (pago, apl, data(r.get('Aplicação paga em'))) if x)) if (pago or apl or data(r.get('Aplicação paga em'))) else 0}   # 🆕 20/12/2026 (reorganização): carimbo (ingresso pago / aplicou / aplicação paga) para o "há N min" do bloco Leads deste funil (v2); 'tsc' e não 'ts' porque card_lead.js cdRec lê g.ts e mudaria a ordem do painel sem v2
         cx = CX.get(E['k'], {}).get(t8) if t8 else None
         # 🎁 / 🛒 12/12/2026: como entrou. Cortesia = inscrito sem ingresso pago e sem compra nenhuma na Central (st 'Aberta' = ingresso em aberto,
         # não é cortesia); Veio do MCP = comprou o MCP antes do ingresso (ou entrou sem ingresso e tem o MCP: a cortesia do MCP)

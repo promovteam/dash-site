@@ -81,6 +81,12 @@ def montar(F, mes, senha, n=3, so_ss=False):
             if r.get('jr'): g['jr'] = 1
             if r.get('tst'): g['tst'] = 1
             if r.get('fts', 0) > g.get('fts', 0): g['fts'] = r['fts']
+            if r.get('pal') and r.get('c'):   # 🆕 20/12/2026 (reorganização): hora do pedido (comentário com a palavra) para o "Quem chegou" do Social selling
+                try:
+                    a0 = int(str(mes_do(p))[:4]); m0 = int(str(mes_do(p))[5:7]); dd, mm = int(r['c'][:2]), int(r['c'][3:5])
+                    ts = datetime(a0 + (1 if mm < m0 else 0), mm, dd, int(r['c'][6:8] or 12), int(r['c'][9:11] or 0), tzinfo=B.BRT).timestamp()
+                    if g.get('cts', 0) < ts <= datetime.now(B.BRT).timestamp() + 3600: g['cts'] = int(ts)   # 20/12/2026 (reorganização): hora no futuro (ano errado) não entra
+                except Exception: pass
             vd = (l[12] if l and len(l) > 12 else None)
             if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', []), 'vl': vd.get('vl', 0), 'p': vd.get('p', ''), 'sd': vd.get('sd', ''), 'dt': vd.get('dt', ''), 'pm': vd.get('pm', 0)}
             pt = (r.get('pt') or {}).get('c', '')

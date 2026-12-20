@@ -568,6 +568,15 @@ def montar(F, canal, mes, n, senha):
         try: D['pst'] = pst_de(F, [p for p in out if p.get('u') and not p.get('so') and p.get('org') != NOME_FUNIL['pago']])
         except Exception as e: print('aviso: posts de origem no Todos (%s)' % e)
     if canal in FAM_CANAL: meta_dados(D, ms, canal)   # 💸 12/12/2026: gasto da Meta (Anúncios e Todos; o Link na bio não tem anúncio)
+    if canal == 'ads':   # 🆕 20/12/2026 (reorganização, pendências L5 2): criativos do MCP e do Workshop também no Anúncios, numa tabela À PARTE (D.axx, mesma forma do D.ax, [5] = 'mcp' | 'workshop'); o painel sem v2 não lê axx e fica igual
+        try:
+            axx = {}
+            for fams, tag in ((('mcp',), 'mcp'), (('ws', 'pres'), 'workshop')):
+                for n in sorted(ax_familia(fams, ms)):
+                    e = ax_um(n)
+                    if e and n not in axx: axx[n] = e[:5] + [tag] + e[6:]   # cópia: ax_um guarda a linha (cache)
+            if axx: D['axx'] = axx
+        except Exception as e: print('aviso: criativos do MCP/Workshop no Anúncios (%s)' % e)
     D['reus'], D['ev'] = reus_ev(F, D['pessoas'])
     # 🗓️ 12/12/2026 (gestor: "teve um dia que marcamos 20"): na evolução por Dia/Semana, Marcada conta pelo dia em que a reunião foi MARCADA
     # (coluna "Carimbo agendamento" da aba Vendas) e Com resultado/Compareceu/Entrou/Faturado pelo dia da reunião, como o dash. {dia: [marc, real, apar, vend, fat]}
@@ -1412,6 +1421,10 @@ def hub(F, mes, senha, resumo):
         if B.VALOR_RUIM: B.qd_aviso('%d texto(s) diferentes na coluna Valor que não deu para ler (contam R$ 0)' % len(B.VALOR_RUIM))
         resumo = dict(resumo, qd=[x for x in B.QD['avisos']][:30])
     except Exception as e: print('aviso: qualidade dos dados na entrada (%s)' % e)
+    try:   # 🆕 20/12/2026 (reorganização): "Quem chegou" da Visão geral dos Funis (v2): formulários dos últimos 8 dias; o "ninguém chamou" é refeito ao vivo na página (PV), como na Pré-venda
+        lim = datetime.now(B.BRT).timestamp() - 8 * 86400
+        resumo = dict(resumo, nc=[{k: p[k] for k in ('u', 'n', 'no', 'fts', 'org', 'ct', 'mcp', 'apl', 'e', 'rv') if p.get(k) not in (None, '', 0)} for p in (F.get('_um') or []) if not p.get('so') and (p.get('fts') or 0) >= lim])
+    except Exception as e: print('aviso: quem chegou na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')
     print('entrada: %s' % ('atualizada' if novo else 'sem mudança'))
