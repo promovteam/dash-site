@@ -438,8 +438,13 @@ def montar(senha, F=None):
     # 🗓️ 14/12/2026 (gestor: "cruze o Zoom com a Jornada, pois apagamos alguns do Zoom por espaço"): as abas de cada mês da Jornada de Sucesso marcam
     # "Participou"/"Não participou" nos encontros coletivos (Spark 1 e 2, Growth) e na implementação; JP[chave][AAAA-MM] = quantos ele participou
     JP = {}
-    MESES = ((1, 104422593), (2, 411464513), (3, 170136424), (4, 697959430), (5, 900194463), (6, 76542093), (7, 995698003), (8, 957476676),
-             (9, 1385409143), (10, 1812683071), (11, 1011214566), (12, 715190092))
+    # 🔴 20/12/2026 (auditoria, dados R5): cada aba com o SEU mês e ano (antes o ano 2026 era fixo e em 2027 a aba nova cairia em 2026).
+    #   Mês novo: pôr ('AAAA-MM', gid) aqui; o mês corrente sem aba vira aviso de qualidade (não grava presença no ano errado)
+    MESES = (('2026-01', 104422593), ('2026-02', 411464513), ('2026-03', 170136424), ('2026-04', 697959430), ('2026-05', 900194463), ('2026-06', 76542093),
+             ('2026-07', 995698003), ('2026-08', 957476676), ('2026-09', 1385409143), ('2026-10', 1812683071), ('2026-11', 1011214566), ('2026-12', 715190092))
+    if hj[:7] not in {m for m, _ in MESES}:
+        try: B.qd_aviso('Pós-venda: a aba da Jornada de Sucesso de %s/%s não está cadastrada (pos.py, MESES): presença nos coletivos deste mês fica de fora' % (hj[5:7], hj[:4]))
+        except Exception: print('aviso: Jornada sem a aba de %s' % hj[:7])
     for mi, gid in MESES:
         try:
             T = tab(gid, JORNADA)
@@ -449,8 +454,8 @@ def montar(senha, F=None):
                 k = casa(r.get(c0))
                 if not k: continue
                 n = sum(1 for c in cols if str(r.get(c) or '').strip().lower() == 'participou')
-                if n: JP.setdefault(k, {})['2026-%02d' % mi] = JP.get(k, {}).get('2026-%02d' % mi, 0) + n
-        except Exception as e: print('aviso: Jornada %d no pós-venda (%s)' % (mi, e))
+                if n: JP.setdefault(k, {})[mi] = JP.get(k, {}).get(mi, 0) + n   # 20/12/2026 (auditoria): mi = 'AAAA-MM' da aba
+        except Exception as e: print('aviso: Jornada %s no pós-venda (%s)' % (mi, e))
     # 📄 14/12/2026 (gestor: "puxe o Instagram e todos os documentos deste lead"): aba Entrada + Boas vindas (contrato, grupo, Drive, boas-vindas,
     # onboarding, estrategista, expiração) ligada pela chave; o @ do Instagram vem da mesma aba na planilha Jornada de Sucesso (pelo nome)
     EN, IGN = {}, {}
@@ -482,7 +487,7 @@ def montar(senha, F=None):
         for r in tab(ABA['compras']):
             # 15/12/2026 (gestor: "não está entrando a parte anterior"): o telefone vem da leitura como número ("5511….0"); o ".0" virava um
             # dígito a mais e os 8 últimos saíam errados — o caminho da pré-venda, o contato e as reuniões de venda não achavam o cliente
-            k = r.get('Chave do cliente'); tel = re.sub(r'\D', '', re.sub(r'\.0+$', '', str(r.get('Telefone') or '').strip()))
+            k = r.get('Chave do cliente'); tel = B.digitos(r.get('Telefone'))   # 20/12/2026 (auditoria): regra única (sem ".0" e sem notação científica)
             if k and len(tel) >= 8: TEL[k] = tel
             # 🚫 14/12/2026 (gestor: "se cancelou ou pediu cancelamento deve estar no caminho também"): a compra estornada entra no caminho com o dia
             if k and str(r.get('Status') or '').lower().startswith('estorn') and iso(r.get('Data')):
@@ -514,7 +519,7 @@ def montar(senha, F=None):
         LCR = clube.ler(senha, hj); LCT, LCI = clube.indices(LCR)
         print('Legado Club: %d gravações do Meet no índice' % clube.carregar_meet(senha))
     except Exception as e: print('aviso: Legado Club no pós-venda (%s)' % e)
-    C = []; NG = [0]
+    C = []; NG = [0]; NSIT = {}; LC_US = {}   # 20/12/2026 (auditoria): situações fora de ativo/estorno · aluno do Club já ligado a um cliente
     GRAV_US.clear(); PROV.clear()   # 🔧 16/12/2026: gravações usadas valem para a atualização toda (todos os clientes)
     NAUD = {k0: 0 for k0 in ('antes60', 'junto', 'inat_fora', 'canc_junto', 'pausado', 'anm', 'grav_dup', 'mentor')}
     for r in U:
@@ -522,7 +527,10 @@ def montar(senha, F=None):
         if not k: continue
         cl = CL.get(k) or {}
         rs = sorted(R.get(k, {}).values(), key=lambda x: x[1])
-        o = {'k': k, 'n': (r.get('Nome') or '').strip()[:80], 'st': 'ativo' if (r.get('Situação') or '').startswith('Cliente ativo') else 'estorno',
+        sit = B.norm(r.get('Situação'))   # 20/12/2026 (auditoria, dados R6): "estorno" só quando a Situação diz estorno/cancelado; vazia, pausado, inadimplente… = 'outro' (antes tudo virava estorno)
+        st_ = 'ativo' if sit.startswith('cliente ativo') else 'estorno' if re.search(r'estorn|cancel|reembols', sit) else 'outro'
+        if st_ == 'outro': NSIT[sit[:30] or '(vazia)'] = NSIT.get(sit[:30] or '(vazia)', 0) + 1
+        o = {'k': k, 'n': (r.get('Nome') or '').strip()[:80], 'st': st_,
              'p': r.get('Produto da última compra') or '', 'dc': iso(r.get('Data da última compra')), 'pr': (r.get('Programa (Jornada)') or '').strip(),
              'gc': gc(r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')), 'mt': (r.get('Mentor (mais recente)') or '').strip(),
              'mo': ', '.join(x for x in [(r.get('Outros mentores que atenderam') or '').strip()[:120]] + [str(v).strip() for v in (r.get('CS / gerente de contas'), r.get('Gerente de contas (Jornada)')) if v and not gc(v)] if x), 'at': (r.get('Ativo pela Jornada') or '').strip(),
@@ -639,7 +647,12 @@ def montar(senha, F=None):
                 # o telefone da aba Compras vem incompleto na leitura; a chave do cliente (telefone primeiro) tem os dígitos certos
                 t8c = next((t for t in (re.sub(r'\D', '', str(k))[-8:], TEL.get(k, '')[-8:]) if len(t) == 8 and t in LCT), ''); hc = clube.ig(o.get('u'))
                 sc = (len(t8c) == 8 and LCT.get(t8c)) or (hc and LCI.get(hc)) or None
-                if sc: NLC[1] += 1 if LCT.get(t8c) == sc else 0
+                # 20/12/2026 (auditoria, venda-pos 11): um aluno do Club fica com UM cliente só; um 2º cliente (2ª cadeira, cadastro duplicado, telefone
+                #   ou @ parecido) só liga se o 1º nome bater com o do aluno (antes os alertas contavam 2 vezes e um CANCELLED tirava os dois dos ativos)
+                if sc and sc in LC_US and LC_US[sc] != k:
+                    _m = LCR[sc].get('m') or {}; nm_lc = _tk(_m.get('nome') or _m.get('name') or (_m.get('usuario') or _m.get('user') or {}).get('nome') or '')   # sem nome no Club: não liga o 2º
+                    if not (nm_lc and _tk(o.get('n'))[:1] == nm_lc[:1]): sc = None; NAUD['lc_dup'] = NAUD.get('lc_dup', 0) + 1
+                if sc: LC_US.setdefault(sc, k); NLC[1] += 1 if LCT.get(t8c) == sc else 0
             except Exception as e: print('aviso: Legado Club no cliente (%s)' % type(e).__name__)
         # 🔧 16/12/2026 (auditoria dos caminhos): o resumo do Club sai antes (situação, início, vencimento, última atividade e encontros em que esteve),
         # para decidir faltas, encerramento e "Vigência da ficha terminou"; os passos "Club · …" continuam entrando mais abaixo (clube.aplicar)
@@ -872,6 +885,9 @@ def montar(senha, F=None):
     try: NAUD['mentor'] = mentores_nome_completo(C)
     except Exception as e: print('aviso: nomes dos mentores (%s)' % type(e).__name__)
     print('Pós-venda (auditoria): %s' % ', '.join('%s=%d' % kv for kv in NAUD.items()))
+    if NSIT:   # 🧪 20/12/2026 (auditoria, dados S16): situação que não é "cliente ativo" nem estorno/cancelamento
+        try: B.qd_aviso('Pós-venda: %d cliente(s) com Situação fora de ativo/estorno (%s): não contam como ativos nem como estorno' % (sum(NSIT.values()), ', '.join('"%s" %d' % kv for kv in sorted(NSIT.items(), key=lambda x: -x[1])[:4])))
+        except Exception: pass
     if LCR: print('Pós-venda: Legado Club ligado a %d clientes (%d pelo telefone, %d pelo @) de %d alunos no Club' % (NLC[0], NLC[1], NLC[0] - NLC[1], len(LCR)))
     if LCR: print('Pós-venda: %d encontros do Club ganharam o vídeo (Meet e Zoom); %d alertas de 30 dias parado tirados porque o Pós tem reunião recente' % (clube.N.get('videos', 0), len(NLC) - 2))
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',

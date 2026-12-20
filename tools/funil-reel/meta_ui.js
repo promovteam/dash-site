@@ -41,8 +41,8 @@ var MTA = (function() {
   // noFunil: impressões e cliques já estão no funil (12/12/2026, pedido do gestor: "As impressões devem estar no funil, não separado"): saem daqui
   function kpisMeta(z, cs, noFunil) {
     return (noFunil ? '' : kpi('Impressões', K(z.i), 'vezes que os anúncios apareceram', 'l', N(z.i)) + kpi('Cliques', K(z.c), 'todos os cliques nos anúncios', 'l', N(z.c)))
-      + kpi('CTR', z.i ? PC(z.c, z.i, 2) : '—', 'cliques ÷ impressões', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')
-      + kpi('CPC', z.c ? RC(z.g / z.c) : '—', 'investido ÷ cliques', 'l')
+      + kpi('CTR (todos os cliques)', z.i ? PC(z.c, z.i, 2) : '—', 'todos os cliques ÷ impressões (não é o CTR do link do Gerenciador)', 'l') + kpi('CPM', z.i ? RC(z.g / z.i * 1000) : '—', 'investido a cada mil impressões', 'l')   // 20/12/2026 (auditoria, meta-ads 8): o robô manda todos os cliques, não os cliques no link
+      + kpi('CPC (todos os cliques)', z.c ? RC(z.g / z.c) : '—', 'investido ÷ todos os cliques (curtida, perfil, "ver mais", link…)', 'l')
       // 🔧 16/12/2026 (teste dos painéis): c[3] = outro investido para esta divisão (Custo por reunião: só os meses que têm reunião lançada)
       + (cs || []).map(function(c) { var g = c[3] != null ? c[3] : z.g; return kpi(c[0], !z.parc && g && c[1] ? RC(g / c[1]) : '—', z.parc ? semFb(z) : c[2], 'l'); }).join('');
   }

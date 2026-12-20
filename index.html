@@ -2761,7 +2761,7 @@ function verMeta(k){
     + '<div class="g-stat"><b style="color:' + p.cor + ';">' + p.vendas + '</b><span>Vendas no total</span></div>'
     + '<div class="g-stat"><b>' + p.dia.ag + '</b><span>Agendadas / dia</span></div>'
     + '<div class="g-stat"><b>' + p.dia.re + '</b><span>Lead apareceu / dia</span></div>'
-    + '<div class="g-stat"><b>' + p.dia.fat + '</b><span>Faturamento / dia</span></div>'
+    + '<div class="g-stat"><b>' + p.dia.fat + '</b><span>Vendido / dia</span></div>'   // 20/12/2026 (auditoria): era "Faturamento / dia" (faturamento = só Vendido)
     + '</div>'
     + '<div class="mp-sub">Conta com o histórico: ticket médio R$ 20,5 mil · 81,5% de realização · 36,4% de fechamento</div>'
     + '</div>';
@@ -3319,12 +3319,34 @@ function v2norm(t) {
   _v2normMemo.set(s, r);
   return r;
 }
-function v2valor(v) {
-  if (typeof v === 'number') return v;
-  if (!v) return 0;
-  var s = String(v).trim();
-  if (/^\d+\.?\d*$/.test(s)) return parseFloat(s) || 0;
-  return parseFloat(s.replace(/[R$\s]/g, '').replace(/\./g, '').replace(',', '.')) || 0;
+// 20/12/2026 (auditoria): regra única do valor com parcelas — "12x de R$ 997" = 11.964 (contrato) · "R$ 5.000 + 12x 500" = 11.000 · "R$ 12.000 (6x)" = 12.000.
+// Texto que não dá para entender vira 0 e entra no aviso de qualidade de dados (V2_VALOR_RUIM), sem chutar.
+var V2_VALOR_RUIM = [];   // 20/12/2026 (auditoria): textos da coluna Valor que não deu para ler
+function _v2num(t) {   // 20/12/2026 (auditoria): um número em formato BR (1.997,50), americano (1,997.50) ou simples
+  t = String(t || '').trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) || /^\d+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return parseFloat(t.replace(/,/g, ''));
+  if (/^\d+\.\d{1,2}$/.test(t)) return parseFloat(t);
+  return NaN;
+}
+function v2valorLer(v) {   // 20/12/2026 (auditoria): devolve { v: número, ok: entendeu o texto? }
+  if (typeof v === 'number') return { v: isFinite(v) ? v : 0, ok: isFinite(v) };
+  var s = String(v == null ? '' : v).trim();
+  if (!s || /^[-–—]+$|^n\/?a$/i.test(s)) return { v: 0, ok: true };
+  var semPar = s.replace(/\([^)]*\)/g, ' ').replace(/r\$/ig, ' ').replace(/\breais\b/ig, ' ').trim();
+  var partes = semPar.split('+'), tot = 0, ok = partes.length > 0;
+  partes.forEach(function(p) {
+    p = p.trim(); if (!ok) return;
+    var m = p.match(/^(\d{1,3})\s*[xX]\s*(?:de\s*)?([\d.,]+)$/);
+    if (m) { var pa = _v2num(m[2]); if (isNaN(pa)) ok = false; else tot += parseInt(m[1], 10) * pa; return; }
+    var n = _v2num(p.replace(/(^|\s)[a-zà-úç]+(?=\s|$)/gi, ' ').trim()); if (isNaN(n)) ok = false; else tot += n;   // 20/12/2026 (auditoria): palavra solta ("à vista", "pix") não atrapalha
+  });
+  return ok ? { v: Math.round(tot * 100) / 100, ok: true } : { v: 0, ok: false };
+}
+function v2valor(v) {   // 20/12/2026 (auditoria): usa a regra única acima (antes "12x de R$ 497" virava 12)
+  var r = v2valorLer(v);
+  if (!r.ok) { var t = String(v).slice(0, 60); if (V2_VALOR_RUIM.indexOf(t) === -1 && V2_VALOR_RUIM.length < 200) V2_VALOR_RUIM.push(t); }
+  return r.v;
 }
 function v2moeda(v) {
   return 'R$ ' + (v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -3337,6 +3359,23 @@ function v2mil(v) {
   return 'R$ ' + Math.round(v/1000).toLocaleString('pt-BR') + ' mil';
 }
 function v2pct(x) { return (x * 100).toFixed(1).replace('.', ',') + '%'; }
+// 20/12/2026 (auditoria): fuso único — "agora" no relógio de Brasília (America/Sao_Paulo), mesmo com o aparelho em outro fuso.
+// Devolve um Date cujos campos locais (getDate/getHours…) são os de Brasília: dá para comparar direto com as datas da planilha.
+var _brtFmt = null;
+function agoraBRT() {
+  try {
+    _brtFmt = _brtFmt || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    var p = {}; _brtFmt.formatToParts(new Date()).forEach(function(x) { p[x.type] = x.value; });
+    return new Date(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
+  } catch (e) { return new Date(); }
+}
+// 20/12/2026 (auditoria): regras de amostra (estatistica.md) — % só com n ≥ 20; ▲▼ só com base ≥ 10; denominador 0 → "—"
+var AMOSTRA_MIN = 20, BASE_MIN_VAR = 10;
+function v2pctN(a, b, casas) {   // 20/12/2026 (auditoria): % com a regra da amostra mínima
+  if (!b) return '—';
+  if (b < AMOSTRA_MIN) return 'cedo para dizer · ' + b + ' de ' + AMOSTRA_MIN;
+  return (a / b * 100).toFixed(b >= 1000 ? (casas == null ? 1 : casas) : 0).replace('.', ',') + '%';
+}
 
 var AG_SET = ['no show','remarcada 2 reuniao','nao vendido','bloqueio de oferta','entrada','vendido','estorno'];
 var RE_SET = ['nao vendido','bloqueio de oferta','entrada','vendido','estorno'];   // 24/11/2026: remarcada não conta como apareceu
@@ -3426,8 +3465,9 @@ window.__gvizV2 = function(resp, doGuardado) {
     function idxDe() {
       var alvos = Array.prototype.slice.call(arguments);
       for (var a = 0; a < alvos.length; a++) {
+        for (var i0 = 0; i0 < heads.length; i0++) if (heads[i0] === alvos[a]) return i0;   // 20/12/2026 (auditoria): nome exato primeiro
         for (var i = 0; i < heads.length; i++) {
-          if (heads[i] === alvos[a] || heads[i].indexOf(alvos[a]) !== -1) return i;
+          if (heads[i].indexOf(alvos[a]) !== -1) return i;
         }
       }
       return -1;
@@ -3448,7 +3488,7 @@ window.__gvizV2 = function(resp, doGuardado) {
     var iOri = idxDe('origem', 'fonte', 'canal');
     var iForma = idxDe('forma');
     var iObs = idxDe('observacao', 'obs');
-    var iCar = idxDe('carimbo');
+    var iCar = idxDe('carimbo_agendamento', 'carimbo'); if (iCar >= 0 && /venda/.test(heads[iCar])) iCar = idxDe('carimbo_agendamento');   // 20/12/2026 (auditoria): nunca pegar o carimbo da venda
     var iCarV = idxDe('carimbo_venda');   // quando a linha virou Vendido (o placar conta a venda por essa data)
     var iId = idxDe('id');
 
@@ -3460,6 +3500,7 @@ window.__gvizV2 = function(resp, doGuardado) {
       return '';
     }
     var rows = [];
+    V2_VALOR_RUIM = [];   // 20/12/2026 (auditoria): recomeça a lista de valores ilegíveis a cada leitura
     table.rows.forEach(function(r) {
       var st = cel(r, iSt).trim();
       var dataS = cel(r, iData).trim();
@@ -3588,28 +3629,30 @@ function v2AceitarCortada() {
 var CC_INICIO = new Date(2026, 1, 1).getTime();
 function ccTemRegistro(r) { return !!(r && r.date && r.date.getTime() >= CC_INICIO); }
 function v2calc(rows) {
-  var agS = 0, fut = 0, re = 0, fe = 0, vd = 0, ns = 0;
-  var fat = 0, vdV = 0, blQ = 0, blV = 0, enQ = 0, enV = 0;
+  var agS = 0, fut = 0, re = 0, fe = 0, vd = 0, ns = 0, est = 0;   // 20/12/2026 (auditoria): + est (estornos) para o fechamento
+  var fat = 0, fech = 0, vdV = 0, blQ = 0, blV = 0, enQ = 0, enV = 0;   // 20/12/2026 (auditoria): fat = SÓ Vendido; fech = vendido + bloqueio + entrada
   var _cxOk = !!(PAG && PAG.carregado), cx = 0, cxV = 0, cxSf = 0, cxSfV = 0, cxPar = 0;   // 💵 cash collected (18/12/2026) · cxV = vendido que entra na conta
   rows.forEach(function(r) {
     var sn = r.sn;
     if (isFut(sn)) fut++;
     if (isAgSt(sn)) agS++;
     if (isRe(sn)) re++;
-    if (isFe(sn)) { fe++; fat += r.valor; }
+    if (isFe(sn)) { fe++; fech += r.valor; }   // 20/12/2026 (auditoria): fechado na reunião (não é faturamento)
+    if (sn === 'estorno') est++;   // 20/12/2026 (auditoria)
     // 💵 cash collected só sobre as vendas confirmadas (Vendido) — Bruno 18/12/2026: bloqueio ainda não é venda, não entra na conta
     if (sn === 'vendido' && _cxOk && ccTemRegistro(r)) { cxV += r.valor; var _c = v2CaixaLinha(r); cx += _c.cash; if (!_c.form) { cxSf++; cxSfV += r.valor; } if (_c.tipo === 'boleto' || _c.tipo === 'recorrente' || _c.tipo === 'indef') cxPar += r.valor; }
-    if (sn === 'vendido') { vd++; vdV += r.valor; }
+    if (sn === 'vendido') { vd++; vdV += r.valor; fat += r.valor; }   // 20/12/2026 (auditoria): faturamento = só Vendido (decisão do gestor)
     if (sn === 'no show') ns++;
     if (sn.indexOf('bloqueio') !== -1) { blQ++; blV += r.valor; }
     if (sn === 'entrada') { enQ++; enV += r.valor; }
   });
   return {
-    agS: agS, fut: fut, ag: agS + fut, re: re, fe: fe, vd: vd, ns: ns,
-    fat: fat, vdV: vdV, blQ: blQ, blV: blV, enQ: enQ, enV: enV,
+    agS: agS, fut: fut, ag: agS + fut, re: re, fe: fe, vd: vd, ns: ns, est: est,
+    fat: fat, fech: fech, vdV: vdV, blQ: blQ, blV: blV, enQ: enQ, enV: enV,   // 20/12/2026 (auditoria): fat = só Vendido · fech = vendido + bloqueio + entrada
     cx: _cxOk ? cx : null, cxV: cxV, cxSf: cxSf, cxSfV: cxSfV, cxPar: cxPar,
-    txRe: (re + ns) ? re / (re + ns) : 0, txFe: re ? fe / re : 0, txNs: (re + ns) ? ns / (re + ns) : 0,   // 24/11/2026: sobre as realizadas (apareceu + faltou), como o funil
-    ticket: fe ? fat / fe : 0
+    txRe: (re + ns) ? re / (re + ns) : 0, txFe: re ? (fe + est) / re : 0, txNs: (re + ns) ? ns / (re + ns) : 0,   // 24/11/2026: sobre as realizadas (apareceu + faltou), como o funil · 20/12/2026 (auditoria): fechamento com estorno em cima e embaixo (= "Disse sim")
+    txVd: re ? vd / re : 0,   // 20/12/2026 (auditoria): vendido ÷ quem apareceu (base do plano da meta)
+    ticket: vd ? vdV / vd : 0   // 20/12/2026 (auditoria): ticket do Vendido
   };
 }
 // ===== FILTROS GLOBAIS (gaveta ⚙) =====
@@ -3752,7 +3795,7 @@ function v2mesAtual() {
     var p = FILTRO.mes.split('-');
     base = V2.rows.filter(function(r){ return r.date && r.date.getFullYear() === +p[0] && r.date.getMonth() === +p[1]; });
   } else {
-    var h = new Date();
+    var h = agoraBRT();   // 20/12/2026 (auditoria): mês de Brasília
     base = V2.rows.filter(function(r){ return r.date && r.date.getFullYear() === h.getFullYear() && r.date.getMonth() === h.getMonth(); });
   }
   return v2fRows(base);
@@ -4260,18 +4303,43 @@ function montarFiltros() {
     });
   }
 }
-function v2proj(fat) {
+// 20/12/2026 (auditoria): ritmo do mês por dias úteis (seg–sex sem feriados) + a fração do dia de hoje (expediente 9h–18h), no relógio de Brasília
+function v2ritmoMes(ref) {
+  var h = ref || agoraBRT(), ano = h.getFullYear(), mes = h.getMonth(), hoje = h.getDate();
+  var tot = new Date(ano, mes + 1, 0).getDate(), uT = 0, uC = 0;
+  for (var d = 1; d <= tot; d++) if (ehDiaUtil(new Date(ano, mes, d))) { uT++; if (d < hoje) uC++; }
+  var hojeU = ehDiaUtil(new Date(ano, mes, hoje)), frac = hojeU ? Math.max(0, Math.min(1, (h.getHours() + h.getMinutes() / 60 - 9) / 9)) : 0;
+  var restam = uT - uC - (hojeU && frac >= 1 ? 1 : 0);   // 20/12/2026 (auditoria): hoje ainda conta como dia que resta enquanto o expediente não acabou (igual ao Hub)
+  return { uT: uT, uC: uC, frac: frac, uPf: uC + frac, n: uC + (hojeU ? 1 : 0), restam: Math.max(0, restam) };
+}
+// 20/12/2026 (auditoria): ritmo histórico por dia útil (mediana dos 3 meses anteriores) de uma soma sobre as linhas — encolhe a previsão no começo do mês
+function v2ritmoHist(fnValor) {
+  try {
+    var h = agoraBRT(), xs = [];
+    for (var k = 1; k <= 3; k++) {
+      var ini = new Date(h.getFullYear(), h.getMonth() - k, 1), fim = new Date(h.getFullYear(), h.getMonth() - k + 1, 0, 23, 59, 59);
+      var uT = 0; for (var d = 1; d <= fim.getDate(); d++) if (ehDiaUtil(new Date(ini.getFullYear(), ini.getMonth(), d))) uT++;
+      var rs = v2fRows(V2.rows.filter(function(r) { return r.date && r.date >= ini && r.date <= fim; }));
+      if (!rs.length || !uT) continue;
+      xs.push(rs.reduce(function(s, r) { return s + (fnValor(r) || 0); }, 0) / uT);
+    }
+    if (!xs.length) return null;
+    xs.sort(function(a, b) { return a - b; });
+    return xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+  } catch (e) { return null; }
+}
+function v2proj(fat, rHist) {
   // projeção só faz sentido olhando o MÊS ATUAL: com mês passado ou período
   // personalizado filtrado, não mostra projeção nenhuma (pedido do Bruno 03/08)
   if (FILTRO.mes !== 'atual' || FILTRO.de || FILTRO.ate) return null;
-  var h = new Date(), ano = h.getFullYear(), mes = h.getMonth();
-  var tot = new Date(ano, mes + 1, 0).getDate();
-  var uP = 0, uT = 0;
-  for (var d = 1; d <= tot; d++) {
-    if (ehDiaUtil(new Date(ano, mes, d))) { uT++; if (d <= h.getDate()) uP++; }   // dia útil = segunda a sexta, sem feriados
-  }
-  if (!uP || fat <= 0) return null;
-  return { proj: fat / uP * uT, media: fat / uP, restam: uT - uP, uP: uP, uT: uT };
+  var R = v2ritmoMes(), uPf = R.uPf;   // 20/12/2026 (auditoria): dias úteis completos + fração de hoje (antes o dia de hoje contava inteiro às 9h)
+  var temHist = rHist != null && isFinite(rHist);
+  if (uPf <= 0 && !temHist) return null;
+  if (fat <= 0 && !temHist) return null;
+  var rObs = uPf > 0 ? fat / uPf : 0, peso = temHist ? uPf / (uPf + 5) : 1;   // 20/12/2026 (auditoria): no começo do mês puxa para o histórico (estatistica.md)
+  var rEst = temHist ? peso * rObs + (1 - peso) * rHist : rObs;
+  var proj = fat + rEst * Math.max(0, R.uT - uPf);
+  return { proj: proj, media: rEst, restam: R.restam, uP: R.n, uPf: uPf, uT: R.uT, cedo: uPf < 5, fat: fat };
 }
 
 // ---------- visual: helpers ----------
@@ -6081,13 +6149,13 @@ function metasDoMes(d) {
 var METAS_ESCADA = { P: 0.5, M: 0.65, G: 0.8, GG: 1 };   // cada degrau como parte do milhão (serve para dividir a meta de cada pessoa)
 // "dias úteis não contam sábado, domingo e feriados" — feriados nacionais + os de Goiânia ("somos de Goiânia": 24/05 Nossa Senhora
 // Auxiliadora e 24/10 aniversário da cidade). Carnaval e Corpus Christi são ponto facultativo: contam como dia útil.
-var FERIADOS_BR = ['2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-05-24', '2026-09-07', '2026-10-12', '2026-10-24', '2026-11-02', '2026-11-15', '2026-11-20', '2026-12-25',
+var FERIADOS_BR = [/* 20/12/2026 (auditoria): gestor confirmou — Carnaval e Corpus Christi contam como dia útil (fora desta lista) */ '2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-05-24', '2026-09-07', '2026-10-12', '2026-10-24', '2026-11-02', '2026-11-15', '2026-11-20', '2026-12-25',
                    '2027-01-01', '2027-03-26', '2027-04-21', '2027-05-01', '2027-05-24', '2027-09-07', '2027-10-12', '2027-10-24', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-25'];
 function _diaChave(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function ehDiaUtil(d) { var w = d.getDay(); return w !== 0 && w !== 6 && FERIADOS_BR.indexOf(_diaChave(d)) === -1; }
 function v2pontoAnterior() {
   if (FILTRO.mes !== 'atual' || FILTRO.de || FILTRO.ate) return null;
-  var h = new Date(), ano = h.getFullYear(), mes = h.getMonth(), n = 0;
+  var h = agoraBRT(), ano = h.getFullYear(), mes = h.getMonth(), n = 0;   // 20/12/2026 (auditoria): relógio de Brasília
   var util = ehDiaUtil;   // segunda a sexta, sem feriados
   for (var d = 1; d <= h.getDate(); d++) if (util(new Date(ano, mes, d))) n++;
   n = Math.max(n, 1);
@@ -6113,6 +6181,7 @@ function v2pontoAnterior() {
 function v2vs(agora, antes) {
   if (antes == null) return '';
   if (!antes) return agora ? '<span class="v2-vs up">▲ novo</span>' : '<span class="v2-vs eq">= igual</span>';
+  if (antes < BASE_MIN_VAR && Math.abs(agora - antes) < 1000) { var dA = Math.round(agora - antes); return dA ? '<span class="v2-vs ' + (dA > 0 ? 'up' : 'dn') + '" title="base pequena: diferença em número, não em %">' + (dA > 0 ? '+' : '−') + Math.abs(dA) + '</span>' : '<span class="v2-vs eq">= igual</span>'; }   // 20/12/2026 (auditoria): ▲▼ em % só com base ≥ 10
   var p = Math.round((agora - antes) / antes * 100);
   if (!p) return '<span class="v2-vs eq">= igual</span>';
   return '<span class="v2-vs ' + (p > 0 ? 'up' : 'dn') + '">' + (p > 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%</span>';
@@ -6128,9 +6197,9 @@ function renderV2() {
     var _ap = _n(isComp), _vdN = [PA.cg.vd, PA.ca.vd];
     // Bruno 05/10/2026: "essas comparações devem ser feitas com base no vendido e nos leads que apareceram"
     var _vi = function(n) { return n + ' vida' + (n === 1 ? '' : 's'); };
-    var _tx = [_ap[0] ? _vdN[0] / _ap[0] : null, _ap[1] ? _vdN[1] / _ap[1] : null];
+    var _tx = [_ap[0] >= AMOSTRA_MIN ? _vdN[0] / _ap[0] : null, _ap[1] >= AMOSTRA_MIN ? _vdN[1] / _ap[1] : null];   // 20/12/2026 (auditoria): taxa só com 20+ que apareceram
     var _pp = function(a, b) { if (a == null || b == null) return ''; var d = Math.round((a - b) * 100); return d ? '<span class="v2-vs ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + ' pts</span>' : '<span class="v2-vs eq">= igual</span>'; };
-    var _pc = function(x) { return x == null ? '—' : Math.round(x * 100) + '%'; };
+    var _pc = function(x) { return x == null ? '—' : Math.round(x * 100) + '%'; };   // 20/12/2026 (auditoria): "—" = menos de 20 que apareceram
     faixaDU = '<div class="v2-du" title="' + PA.tit + '">'
       + '<div class="v2-du-t"><small>Dia útil</small><b>' + PA.n + ' <span>de ' + PA.uT + '</span></b></div>'
       + '<div class="v2-du-m"><div class="v2-du-bar"><i style="width:' + Math.min(100, PA.n / PA.uT * 100).toFixed(1) + '%;"></i></div><span>Hoje é o <b>' + PA.n + 'º dia útil de ' + PA.mesHojeC + '</b> (segunda a sexta, sem feriados). Tudo aqui compara com <b>' + PA.mesC + ' até o ' + PA.n + 'º dia útil (' + PA.diaN + ')</b>.</span></div>'
@@ -6141,38 +6210,37 @@ function renderV2() {
   }
   var mc = v2calc(mesRows);
   var hc = v2calc(v2fRows(V2.rows));
-  var pj = v2proj(mc.fat);
+  var pj = v2proj(mc.fat, v2ritmoHist(function(r) { return r.sn === 'vendido' ? r.valor : 0; }));   // 20/12/2026 (auditoria): previsão do VENDIDO, por dia útil, encolhida para o histórico no começo do mês
   var h = '';
   // 🏁 placar do dia no topo da Visao Geral, em versao DISCRETA (uma linha fina) — Bruno 02/09/2026:
   // "tire da pagina inicial... ou deixe menos destacado no topo"
   try { if (typeof plMiniTopo === 'function') h += plMiniTopo(true); } catch (eMp) {}
   h += faixaDU;
+  if (V2_VALOR_RUIM.length) h += '<div class="hint" style="margin:0 0 12px;padding:8px 12px;border-radius:10px;background:rgba(246,163,80,.1);border:1px solid rgba(246,163,80,.45);color:#f6a350;" title="' + V2_VALOR_RUIM.slice(0, 12).map(function(t) { return String(t).replace(/[<>"&]/g, ''); }).join(' | ') + '">⚠️ Qualidade dos dados: <b>' + V2_VALOR_RUIM.length + '</b> valor' + (V2_VALOR_RUIM.length === 1 ? '' : 'es') + ' da coluna Valor não deu para ler e conta' + (V2_VALOR_RUIM.length === 1 ? '' : 'm') + ' como R$ 0. Regra: "12x de R$ 997" = R$ 11.964 · "R$ 5.000 + 12x 500" = R$ 11.000 · "R$ 12.000 (6x)" = R$ 12.000. Passe o mouse para ver quais.</div>';   // 20/12/2026 (auditoria): aviso de qualidade de dados
 
   // === HERO ROW ===
   h += '<div class="hero-row">';
-  h += '<div class="glass click" style="--halo:rgba(246,163,80,.2);--tint:#f6a350;" onclick="abrirA(\'fat\')">';
-  if (pj) {
-    h += '<div class="proj"><span class="proj-lbl">📈 Projeção do mês</span>'
-      + '<span class="proj-val">' + v2moeda0(pj.proj) + '</span>'
-      + '<span class="proj-sub">faltam ' + pj.restam + ' dias úteis · ' + v2moeda0(pj.media) + '/dia</span></div>';
-  }
-  h += '<div class="g-label">' + _sm('💰 Faturamento Total', '💰 Seu faturamento') + '</div>'
-    + '<div class="g-value money">' + v2moeda(mc.fat) + '</div>'
-    + '<div class="g-sub"><b>' + mc.fe + ' fechamentos</b> · Ticket médio <b>' + v2moeda0(mc.ticket) + '</b></div>'
-    + (PA ? '<div class="v2-cmp" title="' + PA.tit + '"><span class="v2-cmp-t">📅 ' + PA.mesC + ' no ' + PA.rot + '</span><div class="v2-cmp-v"><b>' + v2moeda0(PA.ca.fat) + '</b><small>' + PA.ca.fe + ' fech.</small>' + v2vs(PA.cg.fat, PA.ca.fat) + '</div></div>' : '')
+  h += '<div class="glass click" style="--halo:rgba(246,163,80,.2);--tint:#f6a350;" onclick="abrirA(\'fat\')">';   // 20/12/2026 (auditoria): este cartão é o FECHADO na reunião; faturamento = só Vendido (cartão ao lado)
+  h += '<div class="g-label">' + _sm('🤝 Fechado na reunião', '🤝 Seus fechamentos') + '</div>'
+    + '<div class="g-value money">' + v2moeda(mc.fech) + '</div>'
+    + '<div class="g-sub"><b>' + mc.fe + ' fechamentos</b> · vendido + bloqueio + entrada · <b>não é faturamento</b></div>'
+    + (PA ? '<div class="v2-cmp" title="' + PA.tit + '"><span class="v2-cmp-t">📅 ' + PA.mesC + ' no ' + PA.rot + '</span><div class="v2-cmp-v"><b>' + v2moeda0(PA.ca.fech) + '</b><small>' + PA.ca.fe + ' fech.</small>' + v2vs(PA.cg.fech, PA.ca.fech) + '</div></div>' : '')
     + '<div class="g-stats">'
     + '<div class="g-stat"><b style="color:#3ddc97;">' + v2pct(mc.txRe) + '</b><span>Comparecimento</span></div>'
-    + '<div class="g-stat"><b style="color:#f6a350;">' + v2pct(mc.txFe) + '</b><span>Fechamento</span></div>'
+    + '<div class="g-stat"><b style="color:#f6a350;">' + v2pct(mc.txFe) + '</b><span>Fechamento</span></div>'   // 20/12/2026 (auditoria): (fechou + estorno) ÷ apareceu, igual ao "Disse sim"
     + '<div class="g-stat"><b style="color:#ff6b6b;">' + v2pct(mc.txNs) + '</b><span>No-show</span></div>'
     + '</div></div>';
-  // projeção do vendido: ritmo de novas vendas + entradas na mesa + bloqueios na taxa histórica de conversão
-  var taxaBloq = (hc.vd + hc.blQ) ? hc.vd / (hc.vd + hc.blQ) : 0.5;
-  var projVd = pj ? mc.vdV * (pj.uT / pj.uP) + mc.enV + mc.blV * taxaBloq : null;
+  // 20/12/2026 (auditoria): previsão do mês = SÓ Vendido (realizado + ritmo por dias úteis/histórico). Bloqueio e entrada não entram (regra do gestor);
+  // aparecem numa linha neutra à parte, sem somar.
+  var projVd = pj ? pj.proj : null;   // 20/12/2026 (auditoria): sem a parcela de bloqueio/entrada
+  var _abertoQ = mc.blQ + mc.enQ, _abertoV = mc.blV + mc.enV;   // 20/12/2026 (auditoria): em aberto, só informativo
   h += '<div class="glass click" style="--halo:rgba(61,220,151,.18);--tint:#3ddc97;" onclick="abrirA(\'vendido\')">'
     + (projVd !== null
-      ? '<div class="proj" title="Conta: vendido no ritmo atual até o fim do mês + entradas na mesa + bloqueios × ' + Math.round(taxaBloq * 100) + '% (taxa histórica de bloqueio que paga)">'
-        + '<span class="proj-lbl">📈 Projeção do vendido</span>'
-        + '<span class="proj-val" style="color:#3ddc97;">' + v2moeda0(projVd) + '</span></div>'
+      ? '<div class="proj" title="Só Vendido: o vendido até agora + o ritmo por dia útil até o fim do mês (' + pj.uP + ' de ' + pj.uT + ' dias úteis, contando a parte do dia de hoje' + (pj.cedo ? '; no começo do mês o ritmo puxa para a mediana dos 3 meses anteriores' : '') + '). Bloqueio e entrada não entram.">'   // 20/12/2026 (auditoria)
+        + '<span class="proj-lbl">📈 Projeção do vendido' + (pj.cedo ? ' · cedo' : '') + '</span>'
+        + '<span class="proj-val" style="color:#3ddc97;">' + v2moeda0(projVd) + '</span>'
+        + '<span class="proj-sub">só Vendido · faltam ' + pj.restam + ' dias úteis</span>'
+        + (_abertoQ ? '<span class="proj-sub" style="color:var(--text2);">Em aberto: ' + _abertoQ + ' bloqueio' + (_abertoQ === 1 ? '' : 's') + '/entrada' + (_abertoQ === 1 ? '' : 's') + ' · ' + v2moeda0(_abertoV) + ' (não contam no faturamento)</span>' : '') + '</div>'   // 20/12/2026 (auditoria): linha neutra, fora da conta
       : '')
     + '<div class="g-label">' + _sm('✅ Vendido', '✅ Suas vendas') + '</div>'
     + '<div class="g-value money">' + v2moeda(mc.vdV) + '</div>'
@@ -6181,7 +6249,7 @@ function renderV2() {
     // 💵 $ coletado (cash collected) — Bruno 18/12/2026: o que ENTROU no caixa ÷ VENDIDO (bloqueio e entrada ficam fora até virarem venda); faixas em CC_FAIXA (saudável ≥ 65%, atenção 55–65%, alerta < 55%).
     // Boleto e cartão recorrente só contam a entrada ou a 1ª parcela (ver pagCashCollect)
     + (function() {
-        if (!mc.fat) return '';
+        if (!mc.vdV) return '';   // 20/12/2026 (auditoria): fat agora é só Vendido
         if (mc.cx == null) return '<div class="v2-cc"><div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:var(--muted);font-size:.8rem;">carregando…</b></div></div>';
         if (mc.vdV && !mc.cxV) return '<div class="v2-cc" title="O formulário de pagamento começou em fevereiro de 2026: antes disso não há registro de como os clientes pagaram."><div class="v2-cc-t"><span>💵 $ Coletado <small>(cash collected)</small></span><b style="color:var(--muted);font-size:.8rem;">sem registro</b></div><div class="v2-cc-s"><span>formulário de pagamento só a partir de fev/2026</span></div></div>';
         var p = mc.cxV ? mc.cx / mc.cxV * 100 : 0, ab = Math.max(0, mc.cxV - mc.cx);
@@ -6208,11 +6276,12 @@ function renderV2() {
   h += '</div>';
 
   // === 5 MINI-CARDS COM BARRINHAS ===
+  var _rowsF = v2fRows(V2.rows);   // 20/12/2026 (auditoria): as barrinhas seguem os filtros (produto, closer, origem…) como os números
   function spark(fn, tint) {
-    var hoje = new Date(), vals = [];
+    var hoje = agoraBRT(), vals = [];   // 20/12/2026 (auditoria): relógio de Brasília
     for (var i = 5; i >= 0; i--) {
       var d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i);
-      vals.push(V2.rows.filter(function(r){ return fn(r.sn) && soMeuLinha(r) && r.date && r.date.getFullYear() === d.getFullYear() && r.date.getMonth() === d.getMonth() && r.date.getDate() === d.getDate(); }).length);
+      vals.push(_rowsF.filter(function(r){ return fn(r.sn) && r.date && r.date.getFullYear() === d.getFullYear() && r.date.getMonth() === d.getMonth() && r.date.getDate() === d.getDate(); }).length);
     }
     var mx = Math.max.apply(null, vals) || 1;
     var s = '<div class="spark">';
@@ -6240,34 +6309,35 @@ function renderV2() {
   }
   // FUNIL: Agendadas (só as que já aconteceram) → Realizadas → Compareceram → Fecharam → Pagaram
   // As futuras (status "Reunião agendada") ficam fora da conta e aparecem no card Agendadas como aviso.
-  var fAg   = mesRows.length; // TODAS as reuniões, incluindo as futuras
+  var _naoCanc = function(r) { var s = (typeof r === 'string' ? r : r && r.sn) || ''; return isAgSt(s) || isFut(s); };   // 20/12/2026 (verificação): marcada = mesma regra dos painéis (regras.AG: sem cancelada e sem a 1ª remarcação, que abre linha nova)   // 20/12/2026 (auditoria): reunião marcada = linha com data que NÃO é cancelada
+  var fAg   = mesRows.filter(_naoCanc).length; // todas as reuniões não canceladas, incluindo as futuras · 20/12/2026 (auditoria)
   var fFut  = mesRows.filter(function(r){ return isFut(r.sn); }).length;
   var fReal = mesRows.filter(function(r){ return isReal(r.sn); }).length;
   var fComp = mesRows.filter(function(r){ return isComp(r.sn); }).length;
   var fFech = mesRows.filter(function(r){ return isFechouReuniao(r.sn); }).length;
   var fPag  = mesRows.filter(function(r){ return r.sn === 'vendido'; }).length;
-  function pconv(a, b){ return b ? Math.round(a / b * 100) + '%' : '—'; }
+  function pconv(a, b){ return !b ? '—' : b < AMOSTRA_MIN ? 'cedo (' + b + ' de ' + AMOSTRA_MIN + ')' : Math.round(a / b * 100) + '%'; }   // 20/12/2026 (auditoria): amostra mínima 20 · denominador 0 = "—"
   try { if (op800Ativo() && !(typeof SOMEU !== 'undefined' && SOMEU.on)) h += op800Html(false); } catch (eO8) {}   // 🎯 Operação 800 (20/10/2026)
   h += '<div class="kpis">';
   // 03/10/2026 (Bruno: "a pessoa não achar que realizada é que a reunião aconteceu"): nomes que dizem o que cada número conta
   // 03/10/2026 (Bruno: "deixa assim, só muda a segunda" / "ou realizada mesmo"): o 2º cartão volta a ser Realizadas (com "inclui faltas")
   var fFalt = mesRows.filter(function(r){ return r.sn === 'no show'; }).length;
-  h += mini(_sm('Marcadas', 'Suas marcadas'), fAg, '#f6a350', 'rgba(246,163,80,.14)', 'agendadas', function(){ return true; }, '', '🔜 ' + fFut + ' futuras',
-    'Todas as reuniões <b>marcadas</b> para o mês, inclusive as que ainda vão acontecer (🔜 futuras).');
-  h += mini(_sm('Com resultado', 'Suas realizadas'), fReal, '#ffd166', 'rgba(255,209,102,.14)', 'realizadas', isReal, '↳ ' + pconv(fReal, fAg) + ' das marcadas · inclui faltas', '',
+  h += mini(_sm('Marcadas', 'Suas marcadas'), fAg, '#f6a350', 'rgba(246,163,80,.14)', 'agendadas', _naoCanc, 'pelo dia da reunião', '🔜 ' + fFut + ' futuras',
+    'Reuniões com <b>data da reunião</b> no mês (contadas pelo dia da reunião, não pelo dia em que foram marcadas), inclusive as que ainda vão acontecer (🔜 futuras). Canceladas e desmarcadas ficam fora.');   // 20/12/2026 (auditoria)
+  h += mini(_sm('Com resultado', 'Com resultado (suas)'), fReal, '#ffd166', 'rgba(255,209,102,.14)', 'realizadas', isReal, '↳ ' + pconv(fReal, fAg - fFut) + ' das marcadas até hoje · inclui faltas', '',   // 20/12/2026 (auditoria): sem as futuras na base
     'Reuniões cujo dia já chegou e que já têm o <b>resultado lançado</b>. Conta também quem <b>faltou</b> (no-show): realizada não quer dizer que o lead apareceu.');
   h += mini(_sm('Lead apareceu', 'Lead apareceu (suas)'), fComp, '#6ea8ff', 'rgba(110,168,255,.14)', 'compareceram', isComp, '↳ ' + pconv(fComp, fReal) + ' das realizadas' + (fFalt ? ' · ' + fFalt + (fFalt === 1 ? ' faltou' : ' faltaram') : ''), '',
     'O lead <b>entrou na reunião</b>: vendido, não vendido, entrada, bloqueio ou estorno. Quem faltou (no-show) não entra.');
   h += mini(_sm('Disse sim na reunião', 'Disse sim (suas)'), fFech, '#b98aff', 'rgba(185,138,255,.14)', 'fechamento', isFechouReuniao, '↳ ' + pconv(fFech, fComp) + ' de quem apareceu', '',
     'O lead <b>fechou na reunião</b>: vendido, entrada ou bloqueio. Quem estornou depois continua contando aqui.');
-  h += mini(_sm('Pagou tudo', 'Pagou tudo (suas)'), fPag, '#3ddc97', 'rgba(61,220,151,.14)', 'pagaram', function(sn){ return sn === 'vendido'; }, '↳ 100% pago · ' + pconv(fPag, fFech) + ' de quem disse sim', '',
-    'Só quem já <b>pagou 100%</b> (status Vendido). Entrada e bloqueio ficam fora até pagar tudo. No canto: a conversão de quem apareceu (pagou tudo ÷ lead apareceu).',
-    [ '<b>' + pconv(fPag, fComp) + '</b><small>de quem apareceu</small>', 'Pagou tudo ÷ lead apareceu: ' + fPag + ' de ' + fComp ]);
+  h += mini(_sm('Vendido', 'Vendido (suas)'), fPag, '#3ddc97', 'rgba(61,220,151,.14)', 'pagaram', function(sn){ return sn === 'vendido'; }, '↳ venda confirmada · ' + pconv(fPag, fFech) + ' de quem disse sim', '',
+    'Status <b>Vendido</b>: venda confirmada (pode ter parcelas em aberto — veja o $ coletado). Entrada e bloqueio ficam fora até virarem Vendido. No canto: a conversão de quem apareceu (vendido ÷ lead apareceu).',
+    [ '<b>' + pconv(fPag, fComp) + '</b><small>de quem apareceu</small>', 'Vendido ÷ lead apareceu: ' + fPag + ' de ' + fComp ]);   // 20/12/2026 (auditoria): era "Pagou tudo · 100% pago"
   // 29/11/2026 (pedido: "acrescenta o vendido / reunião" com o pacing do mês anterior no mesmo período)
   // 29/11/2026 (pedido: "deve informar principalmente a média do valor vendido em reunião"): R$ vendido ÷ reuniões em que o lead apareceu
   h += (function () {
     function nComp(rows) { return rows.filter(function (r) { return isComp(r.sn); }).length; }
-    var med = fComp ? mc.vdV / fComp : null, tx = fComp ? Math.round(fPag / fComp * 100) : null;
+    var med = fComp ? mc.vdV / fComp : null, tx = fComp >= AMOSTRA_MIN ? Math.round(fPag / fComp * 100) : null;   // 20/12/2026 (auditoria): % só com 20+
     var vs = '';
     if (PA) {
       var ca = nComp(PA.agora), cb = nComp(PA.antes);
@@ -6275,10 +6345,10 @@ function renderV2() {
       vs = '<div class="v2-mini-vs" title="' + PA.tit + '"><span class="v2-mini-t">' + PA.mes + ' no ' + PA.rot + '</span><div class="v2-mini-v"><b>' + (mb == null ? '—' : v2moeda0(mb)) + '</b>'
         + (ma == null || mb == null ? '' : v2vs(ma, mb)) + '</div></div>';
     }
-    var hoje = new Date(), vals = [];
+    var hoje = agoraBRT(), vals = [];   // 20/12/2026 (auditoria): relógio de Brasília
     for (var i = 5; i >= 0; i--) {
       var d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i);
-      var rs = V2.rows.filter(function (r) { return soMeuLinha(r) && r.date && r.date.getFullYear() === d.getFullYear() && r.date.getMonth() === d.getMonth() && r.date.getDate() === d.getDate(); });
+      var rs = _rowsF.filter(function (r) { return r.date && r.date.getFullYear() === d.getFullYear() && r.date.getMonth() === d.getMonth() && r.date.getDate() === d.getDate(); });
       var c = nComp(rs), v = rs.filter(function (r) { return r.sn === 'vendido'; }).reduce(function (a, r) { return a + (Number(r.valor) || 0); }, 0);
       vals.push(c ? v / c : 0);
     }
@@ -6295,49 +6365,56 @@ function renderV2() {
   h += '</div>';
 
   // === METAS ===
+  // 20/12/2026 (auditoria): cada mês usa a escada que valia nele (metasDoMes); com "todos", "ano" ou intervalo de datas o bloco de metas some
+  var _metasSoMes = !(FILTRO.de || FILTRO.ate || FILTRO.mes === 'todos' || FILTRO.mes === 'ano');
+  var _mtRef = FILTRO.mes === 'atual' || !/^\d{4}-\d{1,2}$/.test(String(FILTRO.mes)) ? agoraBRT() : new Date(+String(FILTRO.mes).split('-')[0], +String(FILTRO.mes).split('-')[1], 1);   // 20/12/2026 (auditoria): FILTRO.mes = "AAAA-m" com o mês começando em 0
+  var MT = metasDoMes(_mtRef);
   var METAS_V2 = [
-    { k:'p', nome:'Meta P', valor:METAS_TIME.P, cor:'#ff6b6b', grad:'linear-gradient(90deg,#ff6b6b,#ff9a8a)' },   // 04/10/2026 (Bruno): P 500 · M 650 · G 800 · GG 1 mi
-    { k:'m', nome:'Meta M', valor:METAS_TIME.M, cor:'#f6a350', grad:'linear-gradient(90deg,#f6a350,#ffd166)' },
-    { k:'g', nome:'Meta G', valor:METAS_TIME.G, cor:'#3ddc97', grad:'linear-gradient(90deg,#3ddc97,#8ef0c6)' },
-    { k:'gg', nome:'Meta GG', valor:METAS_TIME.GG, cor:'#b98aff', grad:'linear-gradient(90deg,#b98aff,#d9c2ff)' }   // 03/10/2026 (Bruno): GG 1 milhão
-  ];
+    { k:'p', nome:'Meta P', valor:MT.P, cor:'#ff6b6b', grad:'linear-gradient(90deg,#ff6b6b,#ff9a8a)' },   // 04/10/2026 (Bruno): P 500 · M 650 · G 800 · GG 1 mi · 20/12/2026 (auditoria): escada do mês
+    { k:'m', nome:'Meta M', valor:MT.M, cor:'#f6a350', grad:'linear-gradient(90deg,#f6a350,#ffd166)' },
+    { k:'g', nome:'Meta G', valor:MT.G, cor:'#3ddc97', grad:'linear-gradient(90deg,#3ddc97,#8ef0c6)' },
+    { k:'gg', nome:'Meta GG', valor:MT.GG, cor:'#b98aff', grad:'linear-gradient(90deg,#b98aff,#d9c2ff)' }   // 03/10/2026 (Bruno): GG 1 milhão
+  ].filter(function(x) { return x.valor > 0; });   // 20/12/2026 (auditoria): até set/2026 não havia GG
   window.METAS_PLANO = {};
-  var restam = pj ? pj.restam : 1;
+  var restam = pj ? Math.max(1, pj.restam) : 1;   // 20/12/2026 (auditoria): hoje conta enquanto o expediente não acabou
   METAS_V2.forEach(function(mt) {
     var falta = Math.max(mt.valor - mc.vdV, 0); // mesma lógica do ranking: conta só o vendido
     var vendas = Math.ceil(falta / (hc.ticket || 1));
-    var realiz = Math.ceil(vendas / (hc.txFe || .365));
+    var realiz = Math.ceil(vendas / (hc.txVd || .2));   // 20/12/2026 (auditoria): vendas de VENDIDO ÷ (vendido ÷ apareceu) — antes usava o fechamento com bloqueio e entrada
     var agend = Math.ceil(realiz / (hc.txRe || .74));
     window.METAS_PLANO[mt.k] = {
       nome: mt.nome, cor: mt.cor, alvo: v2mil(mt.valor), falta: v2mil(falta), restam: restam,
       vendas: vendas, realizadas: realiz, agendadas: agend,
       dia: { ag: (agend/restam).toFixed(1).replace('.', ','), re: (realiz/restam).toFixed(1).replace('.', ','),
              fe: (vendas/restam).toFixed(1).replace('.', ','), fat: v2moeda0(falta/restam) },
-      hist: 'ticket médio ' + v2moeda0(hc.ticket) + ' · ' + v2pct(hc.txRe) + ' de comparecimento · ' + v2pct(hc.txFe) + ' de fechamento'
+      hist: 'ticket médio do vendido ' + v2moeda0(hc.ticket) + ' · ' + v2pct(hc.txRe) + ' de comparecimento · ' + v2pct(hc.txVd) + ' de quem apareceu vira Vendido'   // 20/12/2026 (auditoria)
     };
   });
   var _hAntesMetas = h.length;   // 👤 só o meu: as metas são da empresa — somem enquanto a pessoa vê só o dela
   h += '<div class="glass" style="--halo:rgba(61,220,151,.1);padding:20px 22px;margin-bottom:22px;">';
   h += '<div class="g-label" style="margin-bottom:12px;">🎯 Metas do mês</div>';
   if (pj) {
-    var fator = pj.proj / (mc.fat || 1);
+    // 20/12/2026 (auditoria): R$ = previsão do VENDIDO (as barras medem o vendido). As contagens escalam só o que já aconteceu e as
+    // reuniões futuras que já estão na agenda entram uma vez só: o resto do mês é o maior entre "o que já está marcado" e "o ritmo".
+    var _fL = pj.uPf > 0 ? pj.uT / pj.uPf : 0, _resto = Math.max(0, pj.uT - pj.uPf);
+    var _agProj = mc.agS + Math.max(mc.fut, pj.uPf > 0 ? mc.agS / pj.uPf * _resto : 0);
     h += '<div class="ritmo"><span class="ritmo-titulo">📈 No ritmo atual, o mês termina em:</span>'
-      + '<span class="ritmo-item"><b style="color:var(--accent);">' + v2mil(pj.proj) + '</b> faturados</span>'
-      + '<span class="ritmo-item"><b>' + Math.round(mc.ag * fator) + '</b> agendadas</span>'
-      + '<span class="ritmo-item"><b>' + Math.round(mc.re * fator) + '</b> com o lead presente</span>'
-      + '<span class="ritmo-item"><b>' + Math.round(mc.fe * fator) + '</b> fechamentos</span>'
-      + '<span class="ritmo-sub">' + pj.uP + ' de ' + pj.uT + ' dias úteis · ritmo de ' + v2moeda0(pj.media) + '/dia</span></div>';
+      + '<span class="ritmo-item"><b style="color:var(--accent);">' + v2mil(pj.proj) + '</b> vendidos</span>'
+      + '<span class="ritmo-item" title="' + mc.agS + ' já com resultado + o resto do mês (o maior entre as ' + mc.fut + ' já na agenda e o ritmo)"><b>' + Math.round(_agProj) + '</b> agendadas</span>'
+      + '<span class="ritmo-item"><b>' + Math.round(mc.re * _fL) + '</b> com o lead presente</span>'
+      + '<span class="ritmo-item"><b>' + Math.round(mc.fe * _fL) + '</b> fechamentos</span>'
+      + '<span class="ritmo-sub">' + pj.uP + ' de ' + pj.uT + ' dias úteis (com a parte de hoje) · ritmo de ' + v2moeda0(pj.media) + ' vendidos/dia útil' + (pj.cedo ? ' · cedo: puxado pela mediana dos 3 meses anteriores' : '') + '</span></div>';
   }
   h += '<div class="metas-grid">';
   // mesma lógica do ranking: verde = só Vendido; cinza = bloqueio + entrada (na mesa, sem somar)
   var mesaV = mc.blV + mc.enV;
   METAS_V2.forEach(function(mt, iM) {
     var pct = Math.min(mc.vdV / mt.valor * 100, 100);
-    var projPct = pj ? Math.min(mc.vdV * (pj.uT / pj.uP) / mt.valor * 100, 100) : null;
+    var projPct = pj ? Math.min(pj.proj / mt.valor * 100, 100) : null;   // 20/12/2026 (auditoria): a mesma previsão da frase de cima
     var falta = Math.max(mt.valor - mc.vdV, 0);
     var pctMesa = Math.min((mc.vdV + mesaV) / mt.valor * 100, 100) - pct;
     // pelos dias úteis: onde deveria estar hoje e quanto falta por dia útil
-    var espHoje = pj ? mt.valor * pj.uP / pj.uT : null, okHoje = espHoje !== null && mc.vdV >= espHoje, porDiaU = pj ? falta / Math.max(1, pj.restam) : null;
+    var espHoje = pj ? mt.valor * pj.uPf / pj.uT : null, okHoje = espHoje !== null && mc.vdV >= espHoje, porDiaU = pj ? falta / Math.max(1, pj.restam) : null;   // 20/12/2026 (auditoria): esperado com a fração do dia de hoje
     h += '<div class="meta" id="meta-' + mt.k + '" onclick="verMeta(\'' + mt.k + '\')">'
       + '<div class="meta-head"><span class="meta-nome" style="color:' + mt.cor + ';">' + mt.nome + '</span><b>' + v2mil(mt.valor) + '</b></div>'
       + '<div class="rk-tubo" style="margin:5px 0 3px;">'
@@ -6357,11 +6434,12 @@ function renderV2() {
   });
   h += '</div><div class="hint" style="margin-top:12px;">Verde = vendido de verdade · cinza = na mesa (bloqueio + entrada) · risco branco = onde o ritmo leva · <b style="color:#ffd166;">risco amarelo = onde deveria estar hoje pelos dias úteis</b> · clique numa meta para ver o plano</div><div id="meta-plano"></div></div>';
   if (SOMEU.on) h = h.slice(0, _hAntesMetas) + '<div class="hint" style="margin:0 0 22px;">🎯 As metas do mês são do time todo — aparecem em <a href="#" onclick="event.preventDefault();soMeuAlternar();">Ver tudo</a>.</div>';
+  else if (!_metasSoMes) h = h.slice(0, _hAntesMetas) + '<div class="hint" style="margin:0 0 22px;">🎯 As metas são de um mês: escolha um mês no filtro para ver o vendido contra a meta daquele mês.</div>';   // 20/12/2026 (auditoria): ano/todos/intervalo não comparam com a meta de um mês
   /* 13/11/2026: Funil do Diagnóstico e Funil do Workshop tirados da Visão Geral a pedido do Bruno */   // 🔻 19/10/2026: abaixo das metas
 
   // === RESULTADOS DO MÊS: closers em cima, SDRs embaixo ===
   var METAS_RK = [{ k:'P', v:150000, cor:'#ff6b6b' }, { k:'M', v:250000, cor:'#f6a350' }, { k:'G', v:350000, cor:'#3ddc97' }];
-  var fatorProj = pj ? (pj.uT / pj.uP) : null;
+  var fatorProj = pj && pj.uPf >= 5 ? (pj.uT / pj.uPf) : null;   // 20/12/2026 (auditoria): projeção por pessoa só a partir do 5º dia útil (e com 3+ vendas, abaixo)
   function _rkAvatar(nome) {
     // 27/09/2026 (Bruno: "coloque nos resultados também"): as fotos do time (TIME_FOTOS) entram aqui
     var fotoT = ''; try { fotoT = timeFoto(nome); } catch (eF) {}
@@ -6381,7 +6459,7 @@ function renderV2() {
   var _rkAntes = { closer: {}, sdr: {} }, _rkSem = { closer: {}, sdr: {} };
   if (PA) ['closer', 'sdr'].forEach(function(c) { rankearPor(c, PA.antes).forEach(function(x){ _rkAntes[c][x.nome] = x; }); rankearPor(c, PA.agora).forEach(function(x){ _rkSem[c][x.nome] = x; }); });
   // meta pessoal do Plano (M · G · GG), só no mês atual; pelos dias úteis: a parte da M que já deveria estar feita hoje
-  var _du = pj ? { f: pj.uP / pj.uT, txt: pj.uP + ' de ' + pj.uT + ' dias úteis', restam: pj.restam } : null;
+  var _du = pj ? { f: pj.uPf / pj.uT, txt: pj.uP + ' de ' + pj.uT + ' dias úteis', restam: Math.max(1, pj.restam) } : null;   // 20/12/2026 (auditoria): fração do dia de hoje no esperado
   function _metaPess(tp, nome) {
     if (!pj) return null;
     try { var MMp = rlMetaMes(); if (!MMp) return null; var c = (tp === 'closer' ? MMp.M.closer : MMp.M.sdr)[rlPn(nome)]; return c && c.GG ? c : null; } catch (eMp2) { return null; }
@@ -6407,24 +6485,24 @@ function renderV2() {
         else { num = 'R$ ' + Math.round(p.vdV / 1000); rotulo = 'MIL VENDIDOS'; }
         var _mp = _metaPess('closer', p.nome), _max = _mp ? _mp.GG * 1.04 : (_topGG ? _topGG * 1.04 : METAS_RK[2].v);
         pct = Math.min(p.vdV / _max * 100, 100);
-        projTxt = fatorProj ? '📈 projeção: ' + v2mil(p.vdV * fatorProj) : '';
+        projTxt = !pj ? '' : (fatorProj && p.vd >= 3) ? '📈 projeção: ' + v2mil(p.vdV * fatorProj) : '📈 cedo para projetar';   // 20/12/2026 (auditoria): uP ≥ 5 e 3+ vendas
         linhas = '<span class="vd">💰 ' + p.vd + ' vendida' + (p.vd === 1 ? '' : 's') + '</span>'
           + '<span class="ps">🔒 +' + p.ps + ' possíve' + (p.ps === 1 ? 'l' : 'is') + ' · ' + v2mil(p.psV) + '</span>'
           + (projTxt ? '<span class="ps" style="color:#f6a350;">' + projTxt + '</span>' : '')
           + (PA ? (function(){ var a = _rkAntes.closer[p.nome], g = _rkSem.closer[p.nome]; return '<span class="vs" title="' + PA.tit + '">📅 ' + PA.rot + ' de ' + PA.mes + ': ' + v2mil(a ? a.vdV : 0) + ' ' + v2vs(g ? g.vdV : 0, a ? a.vdV : 0) + '</span>'; })() : '');
       } else {
-        num = String(p.re); rotulo = 'REALIZADAS';
+        num = String(p.re); rotulo = 'APARECERAM';   // 20/12/2026 (auditoria): conta só quem apareceu (sem no-show)
         var _mp = _metaPess('sdr', p.nome), _max = _mp ? _mp.GG * 1.04 : 0;
         pct = _mp ? Math.min(p.re / _max * 100, 100) : (topV > 0 ? Math.min((p.vdV || 0) / topV * 100, 100) : Math.min(p.re / topRe * 100, 100));
-        projTxt = fatorProj ? '📈 projeção: ' + Math.round(p.re * fatorProj) + ' com o lead presente' : '';
+        projTxt = !pj ? '' : (fatorProj && p.re >= 3) ? '📈 projeção: ' + Math.round(p.re * fatorProj) + ' com o lead presente' : '📈 cedo para projetar';   // 20/12/2026 (auditoria)
         // o que o SDR VENDEU de verdade (só status Vendido). O bloqueio e a entrada
         // continuam na linha de "possíveis" — ainda não é venda (Bruno 19/08/2026)
         linhas = '<span class="vd">💰 ' + p.vd + ' vendida' + (p.vd === 1 ? '' : 's') + ' · ' + v2mil(p.vdV) + '</span>'
           + '<span class="ps">🔒 +' + p.ps + ' possíve' + (p.ps === 1 ? 'l' : 'is') + ' · ' + v2mil(p.psV) + '</span>'
-          + (p.re ? '<span class="ps">🎯 ' + Math.round(p.vd / p.re * 100) + '% das reuniões viraram venda</span>' : '')
+          + (p.re >= AMOSTRA_MIN ? '<span class="ps">🎯 ' + Math.round(p.vd / p.re * 100) + '% das reuniões viraram venda</span>' : p.re ? '<span class="ps">🎯 cedo para dizer · ' + p.re + ' de ' + AMOSTRA_MIN + '</span>' : '')   // 20/12/2026 (auditoria): amostra mínima
           + (p.ns ? '<span class="ps" style="color:#ff6b6b;">🤦 ' + p.ns + ' no-show</span>' : '')
           + (projTxt ? '<span class="ps" style="color:#f6a350;">' + projTxt + '</span>' : '')
-          + (PA ? (function(){ var a = _rkAntes.sdr[p.nome], g = _rkSem.sdr[p.nome]; return '<span class="vs" title="' + PA.tit + '">📅 ' + PA.rot + ' de ' + PA.mes + ': ' + (a ? a.re : 0) + ' realizadas ' + v2vs(g ? g.re : 0, a ? a.re : 0) + '</span>'; })() : '');
+          + (PA ? (function(){ var a = _rkAntes.sdr[p.nome], g = _rkSem.sdr[p.nome]; return '<span class="vs" title="' + PA.tit + '">📅 ' + PA.rot + ' de ' + PA.mes + ': ' + (a ? a.re : 0) + ' apareceram ' + v2vs(g ? g.re : 0, a ? a.re : 0) + '</span>'; })() : '');
       }
       // pelos dias úteis: deveria ter até hoje (a parte da M) e quanto falta por dia útil para a M
       var _real = tipo === 'closer' ? p.vdV : p.re, _fmt = tipo === 'closer' ? v2mil : function(v) { return Math.round(v) + ''; };
@@ -6470,7 +6548,7 @@ function renderV2() {
         + '</div>';
       hh += '<div class="hint" style="margin-top:8px;">💰 conta só "Vendido" · 🔒 possíveis = bloqueio de oferta + entrada · 📈 projeção segue o ritmo do mês · 💵 % coletado = o que entrou no caixa ÷ vendido; boleto e recorrente contam só entrada ou 1ª parcela (🟢 ' + CC_FAIXA.ok + '%+ · 🟡 ' + CC_FAIXA.at + '–' + CC_FAIXA.ok + '% · 🔴 abaixo de ' + CC_FAIXA.at + '%)</div>';
     } else {
-      hh += '<div class="hint" style="margin-top:8px;">👆 Clique num SDR para abrir o funil e calcular o pagamento · 🥇 ordem pelo valor vendido · 💰 faturamento = fechamentos das reuniões do SDR · 📈 projeção segue o ritmo do mês</div>';
+      hh += '<div class="hint" style="margin-top:8px;">🥇 ordem pelo valor vendido · 💰 = só "Vendido" das reuniões do SDR (bloqueio e entrada ficam em 🔒 possíveis) · APARECERAM = o lead entrou na reunião (sem no-show) · 📈 projeção segue o ritmo por dia útil, a partir do 5º dia útil</div>';   // 20/12/2026 (auditoria)
     }
     return hh + '</div>';
   }
@@ -6631,7 +6709,7 @@ function verMeta(k) {
     + '<div class="g-stat"><b style="color:' + p.cor + ';">' + p.vendas + '</b><span>Vendas no total</span></div>'
     + '<div class="g-stat"><b>' + p.dia.ag + '</b><span>Agendadas / dia</span></div>'
     + '<div class="g-stat"><b>' + p.dia.re + '</b><span>Lead apareceu / dia</span></div>'
-    + '<div class="g-stat"><b>' + p.dia.fat + '</b><span>Faturamento / dia</span></div>'
+    + '<div class="g-stat"><b>' + p.dia.fat + '</b><span>Vendido / dia</span></div>'   // 20/12/2026 (auditoria): era "Faturamento / dia" (faturamento = só Vendido)
     + '</div><div class="mp-sub">Conta com o histórico: ' + p.hist + '</div></div>';
 }
 
@@ -6686,7 +6764,7 @@ function _orgListaMostrar(filtro, ate) {
 function abrirA(tipo) {
   var mesRows = v2mesAtual();
   var cfg = {
-    fat: { t:'Faturamento Total', ico:'💰', bg:'rgba(246,163,80,.15)', f:function(r){ return isFe(r.sn); } },
+    fat: { t:'Fechado na reunião (vendido + bloqueio + entrada)', ico:'🤝', bg:'rgba(246,163,80,.15)', f:function(r){ return isFe(r.sn); } },   // 20/12/2026 (auditoria): não é faturamento
     vendido: { t:'Vendido', ico:'✅', bg:'rgba(61,220,151,.15)', f:function(r){ return r.sn === 'vendido'; } },
     bloq: { t:'Bloqueio + Entrada', ico:'🔒', bg:'rgba(110,168,255,.15)', f:function(r){ return r.sn.indexOf('bloqueio') !== -1 || r.sn === 'entrada'; } }
   }[tipo] || { t:'Clientes', ico:'📋', bg:'rgba(246,163,80,.15)', f:function(){ return true; } };
@@ -6789,12 +6867,12 @@ function filtrarListaModal(txt, listaId) {
 function abrirB(tipo) {
   var mesRows = v2mesAtual();
   var cfg = {
-    agendadas: { t:'Marcadas', ico:'📅', f:function(){ return true; } },
+    agendadas: { t:'Marcadas (pelo dia da reunião)', ico:'📅', f:function(r){ return isAgSt(r.sn) || isFut(r.sn); } },   // 20/12/2026 (verificação): mesma regra dos painéis   // 20/12/2026 (auditoria): sem canceladas, igual ao cartão
     futuras: { t:'Reuniões futuras marcadas', ico:'🔜', f:function(r){ return isFut(r.sn); } },
     compareceram: { t:'Lead apareceu', ico:'🤝', f:function(r){ return isComp(r.sn); } },
     realizadas: { t:'Realizadas (inclui faltas)', ico:'✅', f:function(r){ return isReal(r.sn); } },
     fechamento: { t:'Disse sim na reunião', ico:'🏆', f:function(r){ return isFechouReuniao(r.sn); } },
-    pagaram: { t:'Pagou tudo (100% pago)', ico:'💰', f:function(r){ return r.sn === 'vendido'; } },
+    pagaram: { t:'Vendido (venda confirmada)', ico:'💰', f:function(r){ return r.sn === 'vendido'; } },   // 20/12/2026 (auditoria)
     vendidos: { t:'Vendidos', ico:'💰', f:function(r){ return r.sn === 'vendido'; } },
     noshow: { t:'No-show', ico:'👻', f:function(r){ return r.sn === 'no show'; } }
   }[tipo] || { t:'Reuniões', ico:'📋', f:function(){ return true; } };
@@ -7690,7 +7768,7 @@ function tcRespostaHtml() {
   var soma = 0, n = 0;
   pr.forEach(function(p){ if (p.dono !== '(sem dono)') { soma += p.minutos * p.qtd; n += p.qtd; } });
   var media = n ? Math.round(soma / n) : null;
-  var cor = function(m){ return m <= 15 ? '#3ddc97' : m <= 60 ? '#6ea8ff' : m <= 240 ? '#f6a350' : '#ff6b6b'; };
+  var cor = function(m){ return m <= 5 ? '#3ddc97' : m <= 60 ? '#6ea8ff' : m <= 240 ? '#f6a350' : '#ff6b6b'; };   // 20/12/2026 (auditoria): verde só dentro da meta de 5 min
   var h = '<div class="g-label" style="margin:12px 0 6px;">⚡ Tempo de resposta ao lead <span class="hint" style="font-weight:600;">· do primeiro “oi” do lead até a primeira resposta da pessoa, nas conversas recentes do Lead Center</span></div>';
   h += '<table class="tc-tab"><tr><th>Atendente</th><th>Responde em</th><th>Conversas</th></tr>';
   pr.forEach(function(p) {
@@ -9367,8 +9445,9 @@ function ldData(v) {
   if (!v) return null;
   // formulário novo grava em UTC ("...T21:30:00.000Z"): converte para a hora do Brasil (Bruno 06/09/2026:
   // "não está mostrando os leads que chegou" — os leads da noite caíam no dia seguinte)
-  var m = v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z)?/);
-  if (m) return m[7] ? new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6])) : new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
+  var m = v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|\+00(?::?00)?)?/);   // 20/12/2026 (auditoria): "+00" também é UTC (como no build)
+  if (m && m[7]) { var _u = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]) - 3 * 3600e3); return new Date(_u.getUTCFullYear(), _u.getUTCMonth(), _u.getUTCDate(), _u.getUTCHours(), _u.getUTCMinutes(), _u.getUTCSeconds()); }   // 20/12/2026 (auditoria): UTC → relógio de Brasília (UTC−3), qualquer que seja o fuso do aparelho
+  if (m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
   m = v.match(/^(\d{4})-(\d{2})-(\d{2})/);        // só a data
   if (m) return new Date(+m[1], +m[2]-1, +m[3]);
   m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?/); // DD/MM/AAAA
@@ -13925,7 +14004,7 @@ function ldPeriodo() {
     return LD.rows.filter(function(l){ return (!ini || l.date >= ini) && (!fim || l.date < fim); });
   }
   if (LD_RANGE) return { rows: filtra(new Date(LD_RANGE.ini), new Date(LD_RANGE.fim)), aviso: '', label: LD_RANGE.label, ini: LD_RANGE.ini, fim: LD_RANGE.fim };
-  var hoje = ldDia(new Date());
+  var hoje = ldDia(agoraBRT());   // 20/12/2026 (auditoria): "hoje" de Brasília
   var ini = null, fim = null, aviso = '', label = 'Todos os leads';
   if (LD_PER === 'hoje') { ini = hoje; label = 'Hoje · ' + hoje.toLocaleDateString('pt-BR'); }
   else if (LD_PER === 'ontem') { ini = new Date(hoje.getTime() - 864e5); fim = hoje; label = 'Ontem · ' + ini.toLocaleDateString('pt-BR'); }
@@ -15781,7 +15860,7 @@ function _renderLeadsCorpo(agora) {
   var ET = [
     { k:'tot', nome:'Leads que chegaram', ico:'📥', cor:'#6ea8ff', sub:'todos que preencheram a pesquisa', q: rows.length, base: 0 },
     { k:'mql', nome:'MQL — declarou investimento', ico:'🎯', cor:'#f6a350', sub:'qualquer valor declarado (dentro deles estão os de perfil HT)', q: mql.length, base: rows.length },
-    { k:'ag',  nome:'Agendaram reunião', ico:'📅', cor:'#ffd166', sub:'telefone encontrado na aba Vendas', q: ag.length, base: mql.length },
+    { k:'ag',  nome:'Agendaram reunião', ico:'📅', cor:'#ffd166', sub:'telefone encontrado na aba Vendas (MQL ou não)', q: ag.length, base: rows.length, baseTxt: 'dos leads que chegaram' },   // 20/12/2026 (auditoria): quem agendou não é só MQL — a base certa são todos os que chegaram
     { k:'re',  nome:'Lead apareceu na reunião', ico:'✅', cor:'#b98aff', sub:'vendido + não vendido + bloqueio + entrada + estorno', q: re.length, base: ag.length },
     { k:'vd',  nome:'Vendido', ico:'💰', cor:'#3ddc97', sub:'fechou de verdade', q: vd.length, base: re.length }
   ];
@@ -16075,9 +16154,9 @@ function _renderLeadsCorpo(agora) {
         })()
     +   montarAtalhoDono()
     + '</div>'
-    + (per.aviso ? '<div class="hint" style="margin:8px 0;color:#f6a350;">' + per.aviso + '</div>' : '');
+    + (per.aviso ? '<div class="hint" style="margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.55);color:#ff6b6b;font-weight:800;">' + per.aviso + ' · os números do funil abaixo são desse período, não de hoje</div>' : '');   // 20/12/2026 (auditoria): aviso em vermelho
   // 🔻 12/12/2026 (pedido do gestor: "mude todos os funis"): o funil de leads é o funil 3D dos painéis (dashF3D); clique numa etapa = a mesma lista de antes
-  h += dashF3D(ET.map(function(e) { return { k: e.k, rot: e.nome, desc: e.sub, n: e.q, pc: e.base ? e.q / e.base * 100 : null, pcTxt: 'da etapa anterior',
+  h += dashF3D(ET.map(function(e) { var _pq = e.base && e.base < AMOSTRA_MIN; return { k: e.k, rot: e.nome, desc: e.sub, n: e.q, pc: e.base && !_pq ? e.q / e.base * 100 : null, pcTxt: _pq ? e.base + ' de ' + AMOSTRA_MIN + ' na etapa de cima' : (e.baseTxt || 'da etapa anterior'), pcT: _pq ? 'cedo para dizer' : undefined,   // 20/12/2026 (auditoria): base certa + amostra mínima
     on: 'onclick="' + (e.k.indexOf('ac') === 0 ? 'verAconteceu(\'' + e.k.slice(2).toLowerCase() + '\')' : 'abrirEtapaLeads(\'' + e.k + '\')') + '"' }; }), { titulo: 'Funil de leads' });
   h += '<div class="hint" style="margin-top:8px;">Clique numa etapa para ver os leads · agendou/realizou/vendido = telefone do lead casado com a aba Vendas</div>';
   // ⚠️ O funil acima segue os leads QUE CHEGARAM no período. As reuniões e vendas
@@ -23971,12 +24050,14 @@ document.addEventListener('visibilitychange', function() {
   if (document.hidden || !_pendenteAoVoltar) return;
   _pendenteAoVoltar = false;
   try { carregarV2(); carregarLeads(); carregarClintPainel(); } catch (e) {}
+  try { carregarPag(); if (typeof AG !== 'undefined' && AG.weekStart) carregarAgenda(); } catch (e2) {}   // 20/12/2026 (auditoria): o $ coletado e a agenda também voltam atualizados
 });
 // 20/12/2026: na v2, ao voltar para a área Dash, atualiza na hora o que ficou para trás (a moldura dispara pv-vis)
 window.addEventListener('pv-vis', function() {
   if (!_pendenteAoVoltar) return;
   _pendenteAoVoltar = false;
   try { carregarV2(); carregarLeads(); carregarClintPainel(); } catch (e) {}
+  try { carregarPag(); if (typeof AG !== 'undefined' && AG.weekStart) carregarAgenda(); } catch (e2) {}   // 20/12/2026 (auditoria): o $ coletado e a agenda também voltam atualizados
 });
 _cadaTanto(function(){ if (_visaoCarregada) carregarComentarios(); }, 180000);
 // avisos do closer (reunião nova na agenda dele): confere a cada 2 minutos
@@ -23996,7 +24077,8 @@ setTimeout(carregarAgenda, 800);
 // marcações continuam vindo de 2 em 2 minutos mesmo com a janela escondida (atrás de outra, minimizada ou com a tela apagada)
 setInterval(function() {
   var pl = document.getElementById('s-placar'), placarNaTela = !!(pl && pl.classList.contains('active')) || (typeof PLACAR !== 'undefined' && !!PLACAR.tv);
-  if ((document.hidden || _foraDeVista()) && !placarNaTela) { _pendenteAoVoltar = true; return; }
+  if (_foraDeVista() && !(typeof PLACAR !== 'undefined' && PLACAR.tv)) { _pendenteAoVoltar = true; return; }   // 20/12/2026 (auditoria): escondido na moldura v2 descansa (só o modo TV continua)
+  if (document.hidden && !placarNaTela) { _pendenteAoVoltar = true; return; }
   try { carregarV2(); } catch (e) {}
 }, 120000);
 _cadaTanto(carregarPag, 300000);
@@ -24276,13 +24358,13 @@ function plPessoa(n) {
 }
 function plIni(n) { return v2ini(n); }
 function plPeriodo(per) {
-  var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  var hoje = agoraBRT(); hoje.setHours(0, 0, 0, 0);   // 20/12/2026 (auditoria): "hoje" de Brasília
   var ini = hoje, fim = new Date(hoje.getTime() + 864e5), rot = 'Hoje · ' + hoje.toLocaleDateString('pt-BR');
   if (per === 'ontem') { ini = new Date(hoje.getTime() - 864e5); fim = hoje; rot = 'Ontem · ' + ini.toLocaleDateString('pt-BR'); }
   else if (per === 'semana') {   // semana ATUAL, de segunda a sabado (Bruno 02/09/2026)
     ini = ldIniSemana(hoje); fim = new Date(ini.getTime() + 7 * 864e5);
-    var sab = new Date(ini.getTime() + 5 * 864e5);
-    rot = 'Semana · seg ' + ini.toLocaleDateString('pt-BR').slice(0, 5) + ' a sáb ' + sab.toLocaleDateString('pt-BR').slice(0, 5);
+    var sab = new Date(ini.getTime() + 6 * 864e5);
+    rot = 'Semana · seg ' + ini.toLocaleDateString('pt-BR').slice(0, 5) + ' a dom ' + sab.toLocaleDateString('pt-BR').slice(0, 5);   // 20/12/2026 (auditoria): a conta vai até domingo — o rótulo agora diz isso
   }
   else if (per === 'mes') { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1); rot = LD_MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(); }
   else if (per === 'datas' && PLACAR.de && PLACAR.ate) {   // periodo escolhido no calendario (de/ate, os dois dias inteiros)
@@ -24457,7 +24539,7 @@ function plCalcular(p) {
   var cNome = function(n){ var ck = closerChaveDe(n); return (ck && closerNomeDe(ck)) || n; };
   var cd = function(n){ n = plPessoa(n); if (!n || foraDoDash(n)) return null; n = cNome(n); var k = v2norm(n); if (!C[k]) C[k] = novo(n); return C[k]; };
   var no = function(t){ return t != null && t >= p.ini && t < p.fim; };
-  var ano = new Date().getFullYear();
+  var _hojeBRT = agoraBRT(), ano = _hojeBRT.getFullYear();   // 20/12/2026 (auditoria): relógio de Brasília
   (V2.rows || []).forEach(function(r) {
     var dT = r.date ? r.date.getTime() : null;
     var s = sd(r.sdr), c = cd(r.closer);
@@ -24479,7 +24561,7 @@ function plCalcular(p) {
     var chaveV = t8v || ('n:' + v2nomeChave(r.nome));
     var vT = plDataVenda(r);
     // estorno / não vendido / no-show com formulário NÃO é venda (o formulário ficou, o dinheiro não)
-    var negativo = /estorno|nao vendido|no show|cancel/.test(r.sn);
+    var negativo = /estorno|nao vendido|no show|cancel|bloqueio|entrada/.test(r.sn);   // 20/12/2026 (auditoria): bloqueio e entrada não são venda (decisão do gestor), mesmo com formulário
     // 24/09/2026 (Bruno: "no placar deve contar apenas os que forem lançados no formulário de pagamento"):
     // "Vendido" na planilha SEM formulário não conta — fica na lista "sem formulário" do closer até lançarem
     var ehVenda = !negativo && !!fPag && (r.sn === 'vendido' || no(fPag.t));
@@ -24497,7 +24579,7 @@ function plCalcular(p) {
     var mNs = String(r.obs || '').match(/No-show em (\d{1,2})\/(\d{1,2})/g) || [];
     mNs.forEach(function(x) {
       var m = x.match(/(\d{1,2})\/(\d{1,2})/);
-      var t = new Date(ano, +m[2] - 1, +m[1]).getTime();
+      var t = new Date(ano, +m[2] - 1, +m[1]).getTime(); if (t > _hojeBRT.getTime() + 864e5) t = new Date(ano - 1, +m[2] - 1, +m[1]).getTime();   // 20/12/2026 (auditoria): data no futuro = ano passado (faltas de dezembro vistas em janeiro)
       if (no(t)) { tot.ns++; tot.l.ns.push(r); if (s) { s.ns++; s.l.ns.push(r); } if (c) { c.ns++; c.l.ns.push(r); } }
     });
   });
@@ -24727,7 +24809,7 @@ function plMiniTopo(discreto) {
   };
   var ordS = PLACAR.ordSdr, ordC = PLACAR.ordCl; PLACAR.ordSdr = 'marc'; PLACAR.ordCl = 'vdV';
   var top = '<div class="pl-mini-topo">'
-    + '<div class="mt-tit">🏁 Placar de hoje<small>' + p.rot.replace('Hoje · ', '') + ' · clique para abrir o placar completo</small></div>'
+    + '<div class="mt-tit">🏁 Placar de hoje<small>' + p.rot.replace('Hoje · ', '') + ' · marcadas = no dia em que marcou · vendido = pela data da venda, com formulário · clique para abrir o placar completo</small></div>'   // 20/12/2026 (auditoria): rótulo diz a regra
     + '<div class="mt-n">' + k('k1', '📅 MARCADAS', t.marc, '#f6a350') + k('k2', '✅ COMPARECEU', t.re, '#6ea8ff') + k('k3', '🤦 NO-SHOW', t.ns, t.ns ? '#ff6b6b' : '#3ddc97') + k('k4', '💰 VENDIDO', t.vd, '#3ddc97') + '</div>'
     + '<div class="mt-lider">' + lider(d.sdrs[0], 'sdr') + lider(d.closers[0], 'closer') + '</div>'
     + '<div class="mt-bt"><button class="pl-chip on" onclick="' + abrir + '">🏁 abrir placar</button><a class="pl-tv" href="' + location.pathname + '#painel=placar" target="_blank">⛶ modo TV</a></div>'
@@ -25504,7 +25586,7 @@ function renderPlacar() {
   if (PLACAR.per === 'hoje') { try { plDetectarNovidades(d); } catch (eN) {} }
   var agoraTxt = new Date().toLocaleTimeString('pt-BR').slice(0, 5);
   var chip = function(k, rot){ return '<button class="pl-chip' + (PLACAR.per === k ? ' on' : '') + '" onclick="plPer(\'' + k + '\')">' + rot + '</button>'; };
-  var h = '<div class="pl-topo"><h2 class="pl-h2">🏁 Placar <span style="color:#ffd166;">' + p.rot.replace(/</g, '&lt;') + '</span><small>atualizado às ' + agoraTxt + ' · marcadas pela hora da marcação · compareceu, no-show e vendido pela data da reunião</small></h2>'
+  var h = '<div class="pl-topo"><h2 class="pl-h2">🏁 Placar <span style="color:#ffd166;">' + p.rot.replace(/</g, '&lt;') + '</span><small>atualizado às ' + agoraTxt + ' · marcadas pelo dia em que foram marcadas · compareceu e no-show pela data da reunião · vendido pela data da venda, só com formulário de pagamento (bloqueio e entrada não contam) — por isso difere da Visão Geral, que conta pela data da reunião</small></h2>'   // 20/12/2026 (auditoria): o texto dizia "vendido pela data da reunião"
     + '<div class="pl-chips">' + chip('hoje', '📆 Hoje') + chip('ontem', 'Ontem') + chip('semana', 'Semana') + chip('mes', 'Mês')
     + '<button class="pl-chip' + (PLACAR.per === 'datas' ? ' on' : '') + '" id="pl-chip-datas" onclick="plAbrirDatas(this)">📅 ' + (PLACAR.per === 'datas' && PLACAR.de && PLACAR.ate ? PLACAR.de.slice(8, 10) + '/' + PLACAR.de.slice(5, 7) + ' – ' + PLACAR.ate.slice(8, 10) + '/' + PLACAR.ate.slice(5, 7) : 'Período…') + ' ▾</button></div>'
     + (PLACAR.tv ? '' : '<a class="pl-tv" href="' + location.pathname + '#painel=placar" target="_blank" title="Abre numa aba limpa, letra grande, atualizando sozinho — para deixar num monitor">⛶ modo TV</a>'
@@ -30843,7 +30925,8 @@ function rlSpark(vals, cor) {
   var pts = vals.map(function(v, i) { return (n === 1 ? w / 2 : i / (n - 1) * w).toFixed(1) + ',' + (h - 3 - v / mx * (h - 6)).toFixed(1); });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="M0,' + h + ' L' + pts.join(' L') + ' L' + w + ',' + h + ' Z" fill="' + cor + '"/><polyline points="' + pts.join(' ') + '" stroke="' + cor + '"/></svg>';
 }
-function rlNumAnim(v, fmt, extra) { return '<b class="rl-num" data-rl-v="' + (+v || 0) + '" data-rl-f="' + fmt + '"' + (extra || '') + '>' + rlFmt(0, fmt) + '</b>'; }
+function rlNumAnim(v, fmt, extra) { if (v === null) return '<b class="rl-num"' + (extra || '') + ' title="sem base para a conta">—</b>';   // 20/12/2026 (auditoria): denominador 0 = "—", nunca R$ 0 / 0%
+  return '<b class="rl-num" data-rl-v="' + (+v || 0) + '" data-rl-f="' + fmt + '"' + (extra || '') + '>' + rlFmt(0, fmt) + '</b>'; }
 function rlFmt(v, fmt) {
   if (fmt === 'moeda') return rlMoeda(v);
   if (fmt === 'mil') return rlMil(v);
@@ -31107,6 +31190,7 @@ function rlHero(p, A, B) {
     var h = new Date(), mes = new Date(p.ini), fimMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1), du = 0, dp = 0;
     for (var d = new Date(mes); d < fimMes; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) { if (ehDiaUtil(d)) { du++; if (d <= h) dp++; } }
     pr = dp ? A.fat / dp * du : 0;
+    if (h.getFullYear() === mes.getFullYear() && h.getMonth() === mes.getMonth()) { var _R = v2ritmoMes(); pr = _R.uPf > 0 ? A.fat + A.fat / _R.uPf * Math.max(0, _R.uT - _R.uPf) : 0; }   // 20/12/2026 (auditoria): mesma régua do dash — dias úteis + fração de hoje, em Brasília
   }
   var MT = metasDoMes(new Date(p.ini)), topo = MT.GG ? 'GG' : 'G';   // 06/10/2026: a escada que valia no mês do relatório
   var metaG = MT.G, metaM = MT.M, metaP = MT.P, metaGG = MT[topo];
@@ -31196,10 +31280,13 @@ function rlKpis(p, A, B, C) {
     // retorno = vendas de anúncio + vendas do workshop ÷ investimento do diagnóstico + workshop (antes: tudo ÷ tudo)
     if (C.gastoTipo) {
       var _invD = C.gastoTipo.diagnostico || 0;
-      lz.push(k('Custo por lead', C.leadsPagos ? _invD / C.leadsPagos : 0, 'moeda', null, '#6ea8ff', null, C.leadsPagos + ' leads de anúncio · só o investimento do diagnóstico', true, rlL('Leads de anúncio', A.pagoL, 'lead')));
+      // 20/12/2026 (auditoria): CPL oficial (o mesmo do Hub/painel Anúncios) = gasto das campanhas de lead quente (diagnóstico) ÷ PESSOAS distintas com formulário de anúncio no período
+      // (antes: diagnóstico inteiro, com SCP/distribuição, ÷ soma de leads por anúncio — a mesma pessoa em 2 anúncios contava 2)
+      var _invQ = 0; try { _invQ = metaGastoDiagOrigem(META.dados.anuncios).quente || 0; } catch (eQ) { _invQ = _invD; }
+      lz.push(k('Custo por lead', A.pago ? _invQ / A.pago : null, 'moeda', null, '#6ea8ff', null, A.pago + ' pessoas com formulário de anúncio · gasto do lead quente (diagnóstico)', true, rlL('Leads de anúncio', A.pagoL, 'lead')));   // 20/12/2026 (auditoria)
       lz.push(k('Retorno dos anúncios', RT.geral, 'dec', null, '#3ddc97', null, 'cada R$ 1 virou R$ ' + RT.geral.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' em vendas · diagnóstico ' + x1(RT.diag) + ' · workshop ' + x1(RT.ws) + (C.gastoTipo.imersao ? ' · imersão fora (sem vendas no dash)' : ''), false, rlL('Vendas de tráfego pago e do workshop', pagas.concat(wsVd))));
     } else {
-      lz.push(k('Custo por lead', C.leadsPagos ? C.gasto / C.leadsPagos : 0, 'moeda', null, '#6ea8ff', null, C.leadsPagos + ' leads de anúncio', true, rlL('Leads de anúncio', A.pagoL, 'lead')));
+      lz.push(k('Custo por lead', A.pago ? C.gasto / A.pago : null, 'moeda', null, '#6ea8ff', null, A.pago + ' pessoas com formulário de anúncio · investimento total (sem separação por campanha)', true, rlL('Leads de anúncio', A.pagoL, 'lead')));   // 20/12/2026 (auditoria): pessoas distintas
       lz.push(k('Retorno dos anúncios', C.gasto ? C.fatPago / C.gasto : 0, 'dec', null, '#3ddc97', null, 'cada R$ 1 investido virou R$ ' + (C.gasto ? (C.fatPago / C.gasto).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0') + ' em vendas', false, rlL('Vendas de tráfego pago', pagas)));
     }
   }
@@ -38573,7 +38660,7 @@ function _csdContas(ini, fim) {
         z.sem++; z.semEtapa[x.etapa || '—'] = (z.semEtapa[x.etapa || '—'] || 0) + 1;
         if (x.sit === 'OPEN') { z.agu1++; if (!z.agu1Old || x.cr < z.agu1Old) z.agu1Old = x.cr; }
       }
-      if (_csdNoHorario(x.cr)) { z.horario++; if (x.em) { var m = (x.em - x.cr) / 60000; z.t1.push(m); if (m <= 15) z.ate15++; } }
+      if (_csdNoHorario(x.cr)) { z.horario++; if (x.em) { var m = (x.em - x.cr) / 60000; z.t1.push(m); if (m <= 5) z.ate15++; } }   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
       if (x.semResp) { z.aguEq++; if (!z.aguEqOld || x.semResp < z.aguEqOld) z.aguEqOld = x.semResp; }
     });
   });
@@ -38626,7 +38713,7 @@ function csdCorpo(P, comLista) {
       + '<td>' + rkoN(z.agu1) + (z.agu1Old ? '<small>' + _csdHa(z.agu1Old) + '</small>' : '') + '</td><td>' + rkoN(z.aguEq) + (z.aguEqOld ? '<small>' + _csdHa(z.aguEqOld) + '</small>' : '') + '</td><td>' + rkoN(z.aguLead) + '</td><td>' + rkoN(z.fu) + '</td><td>' + rkoN(z.fuResp) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   var bz = function(z) { return bPor[z.nome] || (z === T ? Tb : null); };
   var cel = function(v, ant) { return '<td>' + v + (ant != null ? antes(ant) : '') + '</td>'; };
-  h += '<div class="rko-sec"><h3>Desempenho por responsável — ' + P.rot + '</h3><span class="rko-meta">a nota vai de 0 a 10</span></div><div class="panel csd-tab-w"><table class="csd-tab"><thead><tr><th>Responsável</th><th>Leads</th><th>Com mensagem</th><th>1º contato (mediana)</th><th>Em até 15 min</th><th>Responderam</th><th>Nova tentativa</th><th>Reuniões</th><th>Vendas</th><th>Nota</th></tr></thead><tbody>'
+  h += '<div class="rko-sec"><h3>Desempenho por responsável — ' + P.rot + '</h3><span class="rko-meta">a nota vai de 0 a 10</span></div><div class="panel csd-tab-w"><table class="csd-tab"><thead><tr><th>Responsável</th><th>Leads</th><th>Com mensagem</th><th>1º contato (mediana)</th><th>Em até 5 min</th><th>Responderam</th><th>Nova tentativa</th><th>Reuniões</th><th>Vendas</th><th>Nota</th></tr></thead><tbody>'   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
     + linhas.map(function(z) { var b = bz(z) || {};
       return '<tr' + (z === T ? ' class="time"' : '') + '><td><b>' + _csdEsc(z.nome) + '</b><small>' + fontes(z) + '</small></td>'
         + cel(rkoN(z.leads), b.leads != null ? rkoN(b.leads) : '—')
@@ -38645,7 +38732,7 @@ function csdCorpo(P, comLista) {
   h += '<details class="csd-como"><summary>Como cada número é contado</summary><p><b>Lead</b> é o negócio criado num funil comercial (SPARK / GROWTH, Sarah, Formulário Diagnóstico), um por contato no período, contado para quem fez o 1º contato (sem contato, para o responsável do negócio). A origem vem das etiquetas do contato. Quem já conversava com alguém da equipe nos 4 dias antes do negócio existir conta como lead, mas fica fora das medidas de contato.</p>'
     + '<p><b>Com mensagem</b> = o lead recebeu mensagem escrita por uma pessoa no Lead Center; IA, robô e disparo não contam. O <b>1º contato</b> é o tempo típico (mediana) entre o negócio ser criado e essa mensagem, para quem chegou de segunda a sexta, das 8 às 18 horas, fora feriados nacionais. <b>Responderam</b> = o lead escreveu depois do 1º contato. <b>Nova tentativa</b> = quem não respondeu em 24 horas recebeu outra mensagem pelo menos 2 horas depois; só entra quem recebeu o 1º contato há mais de 26 horas.</p>'
     + '<p><b>Esperando:</b> aguardando o 1º contato conta desde a criação do negócio; esperando a equipe = o lead escreveu por último e ninguém da empresa respondeu, nem a IA; sem resposta do lead = recebeu mensagem e nunca respondeu. <b>Follow-up</b> = mensagem de uma pessoa 2 horas ou mais depois da anterior, sem o lead ter escrito no meio; um por lead no período, para quem enviou.</p>'
-    + '<p><b>Reuniões</b> = negócios que entraram na etapa de reunião no período; <b>Vendas</b> = negócios ganhos (Customer Success / Vendido) no período. A <b>nota</b> vai de 0 a 10 e é a média de três: chamar em até 15 minutos, quantos leads respondem e nova tentativa com quem não respondeu (sem uma delas no período, a média usa as outras). Ligações não aparecem nos dados. O Robô do Lead Center relê a cada 10 minutos.</p></details>';
+    + '<p><b>Reuniões</b> = negócios que entraram na etapa de reunião no período; <b>Vendas</b> = negócios ganhos (Customer Success / Vendido) no período. A <b>nota</b> vai de 0 a 10 e é a média de três: chamar em até 5 minutos, quantos leads respondem e nova tentativa com quem não respondeu (sem uma delas no período, a média usa as outras). Ligações não aparecem nos dados. O Robô do Lead Center relê a cada 10 minutos.</p></details>';   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
   return h;
 }
 function plMiaSecoes(p) {
@@ -38661,7 +38748,7 @@ function plMiaSecoes(p) {
   if (CSD.aba === 'recuperacao') return cab + barra + csoRecuperacaoHtml(logado0) + '</div>';
   if (CSD.aba === 'performance') return cab + barra + csoPerformanceHtml() + '</div>';
   if (CSD.aba !== 'sdr') {
-    var oque = { operacao: 'valor ganho, negócios ganhos e ticket médio, taxa de conversão, tempo até a 1ª resposta, negócios criados, abertos e parados, perdidos, atendimentos e respondidos em até 15 min, reuniões agendadas e realizadas, gráficos por dia e a tabela por pessoa',
+    var oque = { operacao: 'valor ganho, negócios ganhos e ticket médio, taxa de conversão, tempo até a 1ª resposta, negócios criados, abertos e parados, perdidos, atendimentos e respondidos em até 5 min, reuniões agendadas e realizadas, gráficos por dia e a tabela por pessoa',   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
       performance: 'por atendente: conversas, mensagens enviadas, tempo para responder (mediana e 3 de cada 4), duração das conversas e conversas atendidas por dia',
       recuperacao: 'perdas do período (marcadas pela equipe × automáticas), quantas têm motivo, perdas por pessoa, principais motivos e a lista de quem não comprou com telefone pronto para disparo' }[CSD.aba];
     return cab + barra + '<div class="panel rko-vazio" style="text-align:left;line-height:1.6;"><b>Em construção</b> — esta aba vai mostrar ' + oque + ', com as mesmas regras da mia e os dados do Lead Center. Por enquanto, veja a aba <a href="#" onclick="event.preventDefault();csdAba(\'sdr\')">Desempenho SDR</a>.</div></div>';
@@ -38726,7 +38813,7 @@ function _plMiaSeta(a, b, menor) {
 function plMiaPill(pn) {
   var z = _PLMIA && _PLMIA.a[pn]; if (!z || z.nota == null) return '';
   var b = _PLMIA.b[pn], cls = z.nota >= 7 ? 'ok' : z.nota < 4 ? 'nao' : '';
-  return '<span class="mg-pill ' + cls + '" title="Nota de 0 a 10 (como a mia): média de chamar em até 15 min, quantos leads respondem e nova tentativa com quem não respondeu">NOTA '
+  return '<span class="mg-pill ' + cls + '" title="Nota de 0 a 10 (como a mia): média de chamar em até 5 min, quantos leads respondem e nova tentativa com quem não respondeu">NOTA '   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
     + String(z.nota).replace('.', ',') + '<small>0 a 10' + (b && b.nota != null ? ' · antes ' + String(b.nota).replace('.', ',') : '') + '</small></span>';
 }
 function plMiaLinhas(pn, rotP) {
@@ -38741,7 +38828,7 @@ function plMiaLinhas(pn, rotP) {
   var fontes = Object.keys(z.fontes).sort(function(x, y) { return z.fontes[y] - z.fontes[x]; }).map(function(k) { return _csdEsc(k) + ' ' + z.fontes[k]; }).join(' · ');
   return linha('Leads novos no Lead Center ' + rotP, (fontes ? fontes + ' · ' : '') + 'um por contato, para quem fez o 1º contato (como a mia)', '<b style="color:#6ea8ff;">' + z.leads + '</b>', '', b ? plPxAntes(z.leads, b.leads) : '')
     + linha('Com mensagem de uma pessoa', 'o lead recebeu mensagem escrita por alguém do time · IA, robô e disparo não contam', '<b style="color:#3ddc97;">' + pt(cM) + '</b>', z.contact + ' de ' + z.novos, antes(pt(cMb), cM, cMb))
-    + linha('1º contato', 'mediana entre o lead chegar e a 1ª mensagem · quem chegou seg–sex, 8h–18h', '<b style="color:#ffd166;">' + _csdTempo(z.t1Med) + '</b>', r15 != null ? r15 + '% em até 15 min' : 'ninguém chegou no horário comercial', antes(b ? _csdTempo(b.t1Med) : '—', z.t1Med, b ? b.t1Med : null, true))
+    + linha('1º contato', 'mediana entre o lead chegar e a 1ª mensagem · quem chegou seg–sex, 8h–18h', '<b style="color:#ffd166;">' + _csdTempo(z.t1Med) + '</b>', r15 != null ? r15 + '% em até 5 min' : 'ninguém chegou no horário comercial', antes(b ? _csdTempo(b.t1Med) : '—', z.t1Med, b ? b.t1Med : null, true))   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
     + linha('Responderam', 'o lead escreveu depois do 1º contato', '<b style="color:#6ea8ff;">' + pt(rR) + '</b>', z.resp + ' de ' + z.contact, antes(pt(rRb), rR, rRb))
     + linha('Nova tentativa', 'quem não respondeu em 24 h recebeu outra mensagem pelo menos 2 h depois', '<b style="color:#b98aff;">' + pt(rN) + '</b>', z.eleg ? z.insist + ' de ' + z.eleg : 'ninguém precisou ainda', antes(pt(rNb), rN, rNb))
     + linha('Follow-ups', 'mensagem 2 h ou mais depois da anterior, sem o lead escrever no meio', '<b style="color:#f6a350;">' + z.fu + '</b>', z.fuResp + ' responderam', b ? plPxAntes(z.fu, b.fu) : '')
@@ -38805,7 +38892,7 @@ function _csoAtend(P) {   // conversas em que o cliente escreveu no período (re
   CSO.at.forEach(function(a) {
     if (!a.cli || a.cli < P.ini || a.cli >= P.fim) return;
     var o = por[a.dono] || (por[a.dono] = { n: 0, resp: 0, emp: 0, ate15: 0, mins: [] });
-    [o, T].forEach(function(z) { z.n++; if (a.resp && a.resp < a.cli) z.emp++; if (a.resp && a.resp >= a.cli) { z.resp++; var m = (a.resp - a.cli) / 60000; z.mins.push(m); if (m <= 15) z.ate15++; } });
+    [o, T].forEach(function(z) { z.n++; if (a.resp && a.resp < a.cli) z.emp++; if (a.resp && a.resp >= a.cli) { z.resp++; var m = (a.resp - a.cli) / 60000; z.mins.push(m); if (m <= 5) z.ate15++; } });   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
   });
   return { por: por, T: T };
 }
@@ -38828,7 +38915,7 @@ function csoOperacaoHtml() {
     + _csoCard(rkoN(ab), 'abertos', rkoN(p14) + ' parados há 14+ dias')
     + _csoCard(rkoN(per), 'perdidos', '&nbsp;')
     + _csoCard(rkoN(T.n), 'atendimentos recebidos', rkoN(T.n - T.resp) + ' sem resposta')
-    + _csoCard(T.n ? (T.ate15 / T.n * 100).toFixed(1).replace('.', ',') + '%' : '—', 'respondidos em até 15 min', rkoN(T.emp) + ' conversas iniciadas pela empresa ficam fora')
+    + _csoCard(T.n ? (T.ate15 / T.n * 100).toFixed(1).replace('.', ',') + '%' : '—', 'respondidos em até 5 min', rkoN(T.emp) + ' conversas iniciadas pela empresa ficam fora')   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
     + _csoCard(reun ? rkoN(reun.re) : '—', 'reuniões realizadas', reun ? rkoN(reun.marc) + ' agendadas no mesmo período (planilha de vendas)' : '&nbsp;')
     + '</div>';
   var dias = []; for (var t = P.ini; t < P.fim; t += 864e5) dias.push(_csdDia(t + 12 * CSD_H));
@@ -38841,7 +38928,7 @@ function csoOperacaoHtml() {
   Object.keys(At.por).forEach(function(n) { g(n); });
   var lista = Object.keys(G).map(function(k) { return G[k]; }).sort(function(a, b) { return b.gan - a.gan || b.cri - a.cri; });
   h += '<div class="rko-sec"><h3>Performance do time</h3><span class="rko-meta">ganhos pela data da venda, creditados a quem fechou · negócios criados e atendimentos recebidos no período</span></div>'
-    + '<div class="panel csd-tab-w"><table class="csd-tab"><thead><tr><th>Responsável</th><th>Negócios</th><th>Ganhos</th><th>Conversão</th><th>Valor no CRM</th><th>Atendimentos</th><th>1ª resposta</th><th>Até 15 min</th></tr></thead><tbody>'
+    + '<div class="panel csd-tab-w"><table class="csd-tab"><thead><tr><th>Responsável</th><th>Negócios</th><th>Ganhos</th><th>Conversão</th><th>Valor no CRM</th><th>Atendimentos</th><th>1ª resposta</th><th>Até 5 min</th></tr></thead><tbody>'   // 20/12/2026 (auditoria): meta de 1ª resposta = 5 min (padrão do sistema)
     + lista.map(function(z) { var a = At.por[z.nome] || { n: 0, resp: 0, ate15: 0, mins: [] };
       return '<tr><td><b>' + _csdEsc(z.nome) + '</b></td><td>' + rkoN(z.cri) + '</td><td>' + rkoN(z.gan) + '</td><td>' + (z.cri ? Math.round(z.gan / z.cri * 1000) / 10 + '%' : '—') + '</td><td>' + _csoReais(z.val) + '</td>'
         + '<td>' + rkoN(a.n) + '<small>' + rkoN(a.n - a.resp) + ' sem resposta</small></td><td>' + _csdTempo(_csdMediana(a.mins)) + '</td><td>' + (a.n ? Math.round(a.ate15 / a.n * 1000) / 10 + '%' : '—') + '</td></tr>'; }).join('')
@@ -45103,7 +45190,7 @@ function trfSiteCarregar(forcar) {
   };
   var linha = function(r, v3) { var tel = String(r.whatsapp || '').replace(/\D/g, ''), og = String(r.origem || '');
     return { t: new Date(r.created_at).getTime(), t8: ldTel8(tel), tel: tel, nome: String(r.nome || '').trim(), pag: String(r.origem_form || '').replace('diagnostico-', ''), camp: r.utm_campaign || '', cont: r.utm_content || '', src: _trfSrc(r.utm_source),
-      comp: r.pesquisa_completa === true ? 1 : 0, inv: r.investimento || '', fx: v3 && /^[ABCD]$/.test(r.lead_faixa || '') ? r.lead_faixa : '', sc: v3 ? (+r.lead_score || 0) : 0, o: /^\s*https?:/i.test(og) ? 't' : /org/i.test(og) ? 'o' : /^vsl/i.test(og) ? 'v' : 't' }; };
+      comp: r.pesquisa_completa === true ? 1 : 0, inv: r.investimento || '', fx: v3 && /^[ABCD]$/.test(r.lead_faixa || '') ? r.lead_faixa : '', sc: v3 ? (+r.lead_score || 0) : 0, o: /^\s*https?:/i.test(og) ? 't' : /org/i.test(og) ? 'o' : /^vsl/i.test(og) ? 'v' : (!og.trim() && !r.utm_campaign && !r.utm_content) ? 's' : 't' }; };   // 20/12/2026 (auditoria): origem vazia e sem UTM = "Sem origem" (não é pago)
   // qual = 'v3' (tabela nova, até 60 páginas) ou 'ant' (tabela antiga, até 10 páginas)
   var tabela = function(qual, caminho, ultima) {
     var res = {}, pedidas = 0, prox = 0, acabou = false, avisou = false, v3 = qual === 'v3';
@@ -45174,7 +45261,7 @@ function _trfJuntarLD(S) {
     S.t0site = t0; S.nAnt = ant.length; S.leads = ant.concat(S.leads); S.leads.sort(function(a, b) { return a.t - b.t; }); S._ld = 1;
   } catch (e) { S._ld = 1; }
 }
-function _trfDonoDe(x) { return x.o !== 'o' ? 'pago' : (x.src || 'sem'); }   // pago | manychat | bio | sem
+function _trfDonoDe(x) { return x.o === 's' ? 'sem' : x.o !== 'o' ? 'pago' : (x.src || 'sem'); }   // pago | manychat | bio | sem · 20/12/2026 (auditoria): "Sem origem" não entra no pago
 function _trfDonoLeads(S, fim) {   // de qual funil é cada pessoa: o do formulário mais recente até o fim do período (S.leads já vem em ordem de data)
   var nV = (typeof V2 !== 'undefined' && V2.rows) ? V2.rows.length : 0;
   if (!S || !S.leads) return {}; if (S._dono && S._donoFim === fim && S._donoN === S.leads.length && S._donoV === nV) return S._dono;
@@ -45506,12 +45593,13 @@ function _trfFnBlocos(PS, val, gasto, D, clique) {
     if (semDado) conv = null;
     var apTxt = (D.aparte && D.aparte[k]) || '', semLig = !!apTxt; if (semLig) conv = null;
     var pcP = D.pct && D.pct[k]; if (pcP && !semDado) conv = pcP[0];
-    var x = { k: k, rot: p[1], desc: p[2], n: v, nf: semDado ? (D.semDado && D.semDado[k] ? '—' : '…') : _trfN(v), pc: null, sb: /^(imp|cli|vw|pf|vis|cmt|com)$/.test(k) ? 1 : 0,
+    var x = { k: k, rot: p[1], desc: p[2], n: v, nf: semDado ? (D.semDado && D.semDado[k] ? '—' : '…') : _trfN(v), pc: null, sb: 0,   /* 20/12/2026 (auditoria): "% do início" sobre o 1º passo mostrado (impressões), como os painéis */
       cst: cst == null ? null : (cst >= 10 ? _trfRs(cst) : 'R$ ' + cst.toFixed(2).replace('.', ',')), on: ck ? 'onclick="' + ck + '"' : '' };
     if (semDado) x.nt = x.nf;
     if (D.semDado && D.semDado[k]) { x.pcT = 'falta registrar'; x.pcTc = 'falta'; x.pcTxt = D.semDado[k]; }
     else if (semLig) { x.pcT = apTxt.charAt(0) === '~' ? 'número parcial' : 'contagem à parte'; x.pcTc = apTxt.charAt(0) === '~' ? 'parcial' : 'à parte'; x.pcTxt = apTxt.replace(/^~/, ''); }
     else if (conv != null && conv > 100) { x.pcT = '↑ maior que o de cima'; x.pcTc = '↑ maior'; x.pcTxt = 'não é parte dele · veja a nota'; x.tt = (MAIOR[k] || 'Este passo conta gente que não passou pelo passo de cima.'); }
+    else if (conv != null && !pcP && ant < AMOSTRA_MIN) { x.pcT = 'cedo para dizer'; x.pcTc = 'cedo'; x.pcTxt = ant + ' de ' + AMOSTRA_MIN + ' no passo de cima'; }   // 20/12/2026 (auditoria): % só com 20+ na base
     else if (conv != null) { x.pc = conv; x.pcTxt = pcP ? pcP[1] : 'do passo anterior'; }
     cam.push(x);
     if (!semDado && !(D.naoBase && D.naoBase[k])) ant = v;
@@ -48383,7 +48471,7 @@ var ANU = {
     { id:'LO', n:'Leads do orgânico', c:C(24), d:ANU.LO, top:1800, f:'n', da:'6 2', g:'l' },
     { id:'LP', n:'Leads do tráfego pago', c:C(25), d:ANU.LP, top:1800, f:'n', da:'6 2', g:'l' },
     // 26/11/2026 (Bruno): custos — tráfego ÷ leads e ÷ vendas (ao vivo)
-    { id:'CPLP', n:'Custo por lead · pago', c:C(26), d:ANU.CPLP, top:30000, f:'r', da:'2 3', g:'t' },
+    { id:'CPLP', n:'CPL · diagnóstico todo', c:C(26), d:ANU.CPLP, top:30000, f:'r', da:'2 3', g:'t' },   // 20/12/2026 (auditoria): nome diz a conta (≠ CPL oficial do Relatório/Hub = lead quente ÷ pessoas)
     { id:'CPLG', n:'Custo por lead · global', c:C(27), d:ANU.CPLG, top:30000, f:'r', da:'2 3', g:'t' },
     { id:'CPV', n:'Custo de tráfego por venda', c:C(28), d:ANU.CPV, top:30000, f:'r', da:'2 3', g:'t' },
     { id:'FTOT', n:'Faturamento total (vendido)', c:C(33), d:ANU.FTOT, top:600000, f:'r', da:'', g:'d' },   // 27/11/2026: soma do "Vendido" do mês, ao vivo
@@ -48602,7 +48690,7 @@ var ANU_LEG = [
   ['Diagnóstico', [['FD', 'Faturamento'], ['RDG', 'Reuniões'], ['FRD', 'Fat./reunião'], ['CVD', 'Conversão %']]],
   ['Workshop', [['WK', 'Ingressos'], ['RWS', 'Reuniões'], ['FWS', 'Faturamento']]],
   ['Tráfego', [['TDG', 'Diagnóstico'], ['TWS', 'Workshop'], ['TIM', 'Impulsionamento']]],
-  ['Custos', [['CPLP', 'CPL pago'], ['CPLG', 'CPL global'], ['CPV', 'Custo/venda'], ['CPVD', 'Custo/venda diag.'], ['CPSS', 'Custo/venda Spark Sem.'], ['CPML', 'Custo/venda MLD'], ['CPGR', 'Custo/venda Growth']]],
+  ['Custos', [['CPLP', 'CPL diag. todo'], ['CPLG', 'CPL global'], ['CPV', 'Custo/venda'], ['CPVD', 'Custo/venda diag.'], ['CPSS', 'Custo/venda Spark Sem.'], ['CPML', 'Custo/venda MLD'], ['CPGR', 'Custo/venda Growth']]],   // 20/12/2026 (auditoria): nome diz a conta (≠ CPL oficial do Relatório/Hub = lead quente ÷ pessoas)
   ['Geral', [['FTOT', 'Faturamento'], ['TM', 'Ticket médio'], ['FR', 'Fat./reunião'], ['RE', 'Reuniões']]]
 ];
 // =====================================================================================================
@@ -48753,7 +48841,7 @@ function anuCamSeries(){
     add('traf', 'cpv', 'Custo/venda', div(gasto, o.vd), 't', 'r', C(28), '2 3');
     prods.forEach(function(p){ add('traf', 'cp' + p[0], 'Custo/venda ' + p[1], div(gasto, o.q[p[0]]), 't', 'r', C(p[2]), '2 3'); });
     if (f === 'diag') {
-      add('traf', 'cplp', 'CPL pago', div(ANU.TDG, ANU.LP), 't', 'r', C(26), '2 3');
+      add('traf', 'cplp', 'CPL · diagnóstico todo', div(ANU.TDG, ANU.LP), 't', 'r', C(26), '2 3');   // 20/12/2026 (auditoria): nome diz a conta (≠ CPL oficial do Relatório/Hub = lead quente ÷ pessoas)
       add('traf', 'cplg', 'CPL global', div(function(i){ return ANU.TDG[i] == null ? null : ANU.TDG[i] + (ANU.TIM[i] || 0); }, function(i){ return ANU.LO[i] == null || ANU.LP[i] == null ? null : ANU.LO[i] + ANU.LP[i]; }), 't', 'r', C(27), '2 3');
     }
     if (f === 'ws') add('traf', 'cpi', 'Custo/ingresso', div(ANU.TWS, ANU.WK), 't', 'r', C(27), '2 3');
@@ -48922,7 +49010,7 @@ function anuMetricas(){
       var r2 = anuRazao(a, b, [ANU.TDG, TIM0], LG);
       var r3 = anuRazao(a, b, [ANU.TDG, TWS0, TIM0], ANU.VTOT), r3a = ant ? anuRazao(pa, a - 1, [ANU.TDG, TWS0, TIM0], ANU.VTOT) : null;
       var r4 = anuRazao(a, b, [ANU.TDG, TIM0], ANU.VDG), r4a = ant ? anuRazao(pa, a - 1, [ANU.TDG, TIM0], ANU.VDG) : null;
-      return kp('Custo por lead · pago', r1 ? anuR(r1.v) : '–', r1 ? rkoN0(r1.d) + ' leads do pago' + dl(r1.v, r1a && r1a.v, true) : '')
+      return kp('CPL · diagnóstico todo', r1 ? anuR(r1.v) : '–', r1 ? rkoN0(r1.d) + ' leads do pago · gasto de todas as campanhas do diagnóstico' + dl(r1.v, r1a && r1a.v, true) : '')   // 20/12/2026 (auditoria): nome diz a conta (≠ CPL oficial do Relatório/Hub = lead quente ÷ pessoas)
         + kp('Custo por lead · global', r2 ? anuR(r2.v) : '–', r2 ? rkoN0(r2.d) + ' leads (pago + orgânico)' : '')
         + kp('Custo de tráfego por venda', r3 ? anuR(r3.v) : '–', r3 ? rkoN0(r3.d) + ' vendas (todas)' + dl(r3.v, r3a && r3a.v, true) : '', 1)
         + kp('Custo por venda · diagnóstico', r4 ? anuR(r4.v) : '–', r4 ? rkoN0(r4.d) + ' vendas do diagnóstico' + dl(r4.v, r4a && r4a.v, true) : '', 1)

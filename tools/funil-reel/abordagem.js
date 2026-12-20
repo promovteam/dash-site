@@ -59,6 +59,7 @@ const PV=(()=>{
   // ⚡ 08/12/2026 (pedido: "dá para ir mais rápido?"): a última resposta do robô fica guardada no aparelho; ao abrir, a página usa ela na hora
   // e troca pela nova quando o robô responde (o robô leva vários segundos)
   const CK=a=>'pvCache:'+a.n;
+  function pvVelho(em){try{let e=document.getElementById('pv-velho');if(!em){if(e)e.remove();return}if(!e){e=document.createElement('div');e.id='pv-velho';e.setAttribute('role','status');e.style.cssText='position:fixed;top:8px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 32px);z-index:89;background:#2a2410;color:#ffe7a6;border:1px solid #E0C068;font:600 13px/1.3 Inter,system-ui,sans-serif;padding:6px 12px;border-radius:999px';document.body.appendChild(e)}const h=new Date(em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});e.textContent='⏳ Donos e conversas de '+h+' (cópia guardada neste aparelho) · atualizando…'}catch(x){}}   // 20/12/2026 (auditoria): enquanto o robô não responde, avisa que os donos são da cópia velha
   // ⚡ 11/12/2026 (pedido: "às vezes trava"): a cópia da lista no aparelho é gravada no máximo 1x por minuto, quando a página está parada
   // (gravar ~300 KB no localStorage a cada 20 s, junto com o redesenho, era uma das travadas); ao sair da aba grava na hora
   let ckT=0,ckD=null,ckU=0;const ckGrava=()=>{clearTimeout(ckT);ckT=0;if(!ckD)return;const [a,d]=ckD;ckD=null;ckU=Date.now();try{localStorage.setItem(CK(a),JSON.stringify({em:ckU,d:{lista:d.lista,resp:d.resp,desq:d.desq,pedidos:d.pedidos,lc:d.lc,metas:d.metas,ativ:d.ativ}}))}catch(e){}};
@@ -153,14 +154,14 @@ const PV=(()=>{
   const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
   let voa=0,voaT=0;
   function carregar(){const a=acesso();if(!a)return;
-    if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<12*3600e3){aplica(c.d);window.__pvCache=c.em;avisa()}}catch(e){}}
+    if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<2*3600e3){aplica(c.d);window.__pvCache=c.em;pvVelho(c.em);avisa()}}catch(e){}}   // 20/12/2026 (auditoria): cópia do robô só até 2 h (era 12 h) e com aviso do horário dela
     // 09/12/2026 (auditoria): um pedido por vez (o relógio de 20 s, o foco e a volta para a aba pediam juntos; com o robô lento, cada pedido novo
     // jogava fora o anterior e a lista podia nunca chegar). Depois de salvar (grava), a leitura que já estava no caminho é descartada: ela vinha de antes
     // da mudança e desfazia na tela o Assumir/Transferir por até 20 s.
     if(voa&&Date.now()-voaT<65000)return;const v=++vez;voa=v;voaT=Date.now();
     // 29/11/2026: a conferência de 20 em 20 s só redesenha a página quando algo mudou (antes refazia tudo, a lista aberta pulava e o celular travava)
     jsonp({action:'pvAbordagens',n:a.n,s:a.s},d=>{if(voa===v)voa=0;if(v!==vez)return;const ass=d.success?JSON.stringify([d.lista,d.resp,d.desq,d.pedidos,d.lc,d.metas,d.ativ,Math.floor(Date.now()/600000)]):'',igual=ok&&!!ass&&ass===carregar.ult;
-      if(d.success){carregar.ult=ass;aplica(d);window.__pvCache=0;if(!igual)ckPoe(a,d);setTimeout(atEnvia,300)}else if(!ok)erro=d.error||'erro';if(!igual)avisa();
+      if(d.success){carregar.ult=ass;aplica(d);window.__pvCache=0;pvVelho(0);if(!igual)ckPoe(a,d);setTimeout(atEnvia,300)}else if(!ok)erro=d.error||'erro';if(!igual)avisa();
       // 🔁 16/12/2026 (gestor mandou o aviso "não respondeu (sem conexão)"): sem resposta, tenta de novo sozinho até 3 vezes (3 s, 6 s) antes de avisar
       // 🔧 16/12/2026 (teste dos painéis): a 1ª carga que falha tenta de novo em 3 s e em 8 s mesmo sem clique pendente (antes só com pend); depois fica o relógio de 20 s
       if(d.success)carregar.fal=0;if(!ok&&(carregar.fal=(carregar.fal||0)+1)<3){setTimeout(()=>{if(!ok&&!voa)carregar()},carregar.fal===1?3000:8000);if(pend)return}

@@ -20,13 +20,49 @@ BRT = timezone(timedelta(hours=-3))
 PALAVRAS = ['diagn', 'dignostic', 'diganostic', 'dianostic', 'analis', 'analiz', 'analys', 'anlis']
 REAL = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'no show', 'estorno'}
 COMP = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'estorno'}
+APROVADOS = ('approved', 'complete', 'completed', 'paid')   # 20/12/2026 (auditoria): status de compra aprovada na Guru (um conjunto só: caminho, MCP e contagem)
+
+
+def _num_txt(t):   # um número em formato BR (1.997,50), americano (1,997.50) ou simples; None se não for número · 20/12/2026 (auditoria)
+    t = str(t or '').strip()
+    if re.fullmatch(r'\d{1,3}(\.\d{3})+(,\d+)?', t) or re.fullmatch(r'\d+(,\d+)?', t): return float(t.replace('.', '').replace(',', '.'))
+    if re.fullmatch(r'\d{1,3}(,\d{3})+(\.\d+)?', t): return float(t.replace(',', ''))
+    if re.fullmatch(r'\d+\.\d{1,2}', t): return float(t)
+    return None
+
+
+def valor_ler(v):
+    """20/12/2026 (auditoria): a regra única do valor com parcelas, a mesma do dash (index.html v2valorLer): "12x de R$ 997" = 11.964 (o contrato),
+    "R$ 5.000 + 12x 500" = 11.000, "R$ 12.000 (6x)" = 12.000 (parênteses são comentário). Devolve (valor, entendeu?); texto que não dá para
+    entender vale 0 e entra no aviso de qualidade de dados (não chuta)."""
+    if isinstance(v, bool): return (0.0, False)
+    if isinstance(v, (int, float)): return (round(float(v), 2), True) if v == v and abs(v) != float('inf') else (0.0, False)
+    s = str(v if v is not None else '').strip()
+    if not s or re.fullmatch(r'[-–—]+|n/?a', s, re.I): return (0.0, True)
+    sp = re.sub(r'\breais\b', ' ', re.sub(r'r\$', ' ', re.sub(r'\([^)]*\)', ' ', s), flags=re.I), flags=re.I).strip()
+    tot, ok = 0.0, True
+    for p in sp.split('+'):
+        p = p.strip()
+        m = re.fullmatch(r'(\d{1,3})\s*[xX]\s*(?:de\s*)?([\d.,]+)', p)
+        if m:
+            pa = _num_txt(m[2])
+            if pa is None: ok = False; break
+            tot += int(m[1]) * pa; continue
+        n = _num_txt(re.sub(r'(^|\s)[a-zà-úç]+(?=\s|$)', ' ', p, flags=re.I).strip())   # palavra solta ("à vista", "pix") não atrapalha
+        if n is None: ok = False; break
+        tot += n
+    return (round(tot, 2), True) if ok else (0.0, False)
+
+
+VALOR_RUIM = []   # 20/12/2026 (auditoria): textos da coluna Valor que não deu para ler (só a contagem vai para a página)
 
 
 def valor_br(v):
-    t = re.sub(r'[^\d,.-]', '', str(v or ''))
-    if ',' in t or re.fullmatch(r'-?\d{1,3}(\.\d{3})+', t): t = t.replace('.', '').replace(',', '.')   # 09/12/2026: "R$ 9.412" (milhar sem centavos) dava 9,41
-    try: return round(float(t), 2)
-    except Exception: return 0
+    r, ok = valor_ler(v)
+    if not ok:
+        t = str(v)[:60]
+        if t not in VALOR_RUIM and len(VALOR_RUIM) < 200: VALOR_RUIM.append(t)
+    return r
 
 
 def norm(t):
@@ -43,7 +79,11 @@ def aba(nome, cab0):
     linhas = list(csv.DictReader(io.StringIO(txt)))
     if not linhas or list(linhas[0].keys())[0].strip() != cab0:
         return None
+    CABS[nome] = [str(k or '').strip() for k in linhas[0].keys()]   # 20/12/2026 (auditoria): cabeçalho lido (teste S2 das colunas obrigatórias)
     return linhas
+
+
+CABS = {}   # 20/12/2026 (auditoria): {aba: [colunas]} das abas lidas nesta rodada
 
 
 def iso(t): return _iso_c(t if isinstance(t, (str, int, float, type(None))) else str(t))   # 10/12/2026: memorizado (o build com todos os meses chamava 140 mil vezes por post)
@@ -68,8 +108,14 @@ def _sb(caminho, paginas=60):
         with urllib.request.urlopen(req, timeout=90) as r:
             pg = json.loads(r.read().decode('utf-8'))
         rows += pg; i += 1
-        if len(pg) < 1000 or i >= paginas: break
+        if len(pg) < 1000: break
+        if i >= paginas:   # 20/12/2026 (auditoria, dados F11): bateu no limite de páginas com a última cheia = a leitura foi cortada
+            (qd_aviso if _SAN['feito'] else qd_erro)('base do site (%s) cortada em %d linhas: aumentar o limite de páginas' % (caminho.split('?')[0], len(rows)))
+            break
     return rows
+
+
+_SAN = {'feito': False}
 
 
 def site_linhas(rows, antiga=False):
@@ -77,7 +123,7 @@ def site_linhas(rows, antiga=False):
     for r in rows:
         dt = datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
         r['ts'] = dt.timestamp(); r['quando'] = dt.astimezone(BRT).strftime('%d/%m %H:%M')
-        r['tel'] = re.sub(r'\D', '', str(r.pop('whatsapp', '') or '')); r['t8'] = r['tel'][-8:]
+        r['tel'] = digitos(r.pop('whatsapp', '') or ''); r['t8'] = r['tel'][-8:]   # 20/12/2026 (auditoria): sem ".0" e sem notação científica
         if antiga:
             r['renda'] = r.pop('fonte_renda', '') or ''; r['lead_faixa'] = ''; r['lead_score'] = None
             r['etapa_formulario'] = 5 if r.get('investimento') else 0; r['atuacao'] = ''; r['modelo_negocio'] = ''
@@ -92,7 +138,7 @@ def base_site(desde):
 def base_antiga(desde):
     """Tabela antiga da base do site (diagnostico, desde jul/2026). Inteira, como o dash lê (as duas tabelas juntas)."""
     cols = 'created_at,nome,whatsapp,instagram,origem,origem_form,utm_source,utm_campaign,utm_content,pesquisa_completa,investimento,fonte_renda,objetivos,seguidores'
-    return site_linhas(_sb('/diagnostico?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ')), 10), antiga=True)
+    return site_linhas(_sb('/diagnostico?select=%s&created_at=gte.%s&order=created_at.asc' % (cols, desde.strftime('%Y-%m-%dT%H:%M:%SZ')), 30), antiga=True)   # 20/12/2026 (auditoria): 10 páginas cortava em 10 mil sem aviso
 
 
 def ld_data(v):
@@ -120,6 +166,7 @@ def planilha_ler():
             with urllib.request.urlopen(url, timeout=240) as r:
                 linhas = list(csv.DictReader(io.StringIO(r.read().decode('utf-8'))))
             if linhas and 'Qual o seu nome?' in linhas[0]:
+                CABS['_leads'] = [str(k or '').strip() for k in linhas[0].keys()]   # 20/12/2026 (auditoria): teste S2
                 if 'gviz' in url: _gviz_datas(linhas)
                 return linhas
         except Exception as e:
@@ -170,14 +217,14 @@ def planilha_linhas(linhas, ref=None):
     prox = None
     for l in reversed(rows):
         if l[1] and not l[2]: prox = l[1]
-        elif not l[1] and prox: l[1] = prox
+        elif not l[1] and prox: l[1] = prox; l[2] = True   # 20/12/2026 (auditoria): data do vizinho de baixo também é estimada
     out = []
-    for x, dt, _ in rows:
+    for x, dt, apx in rows:
         if not dt: continue
         org = (x.get('Origem manual') or '').strip() or (x.get('Origem') or '').strip()
         src = 'manychat' if re.search('mchat|manychat', org, re.I) else 'bio' if 'bio' in org.lower() else (x.get('Utm_Source') or '')
         inv = (x.get('Com isso em mente, quanto você estaria disposto a investir no seu projeto digital?') or '').strip()
-        tel = re.sub(r'\D', '', x.get('Qual o seu número do WhatsApp?') or '')
+        tel = digitos(x.get('Qual o seu número do WhatsApp?') or '')   # 20/12/2026 (auditoria): sem ".0" e sem notação científica
         fx = (x.get('Lead Faixa') or '').strip().upper()
         out.append({'created_at': dt.astimezone(timezone.utc).isoformat(), 'ts': dt.timestamp(), 'quando': dt.astimezone(BRT).strftime('%d/%m/%Y %H:%M'),
                     'instagram': x.get('Qual @ do seu Instagram que vai receber análise?') or '', 'nome': (x.get('Qual o seu nome?') or '').strip(),
@@ -185,7 +232,7 @@ def planilha_linhas(linhas, ref=None):
                     'origem_form': 'trafego' if re.search('ads', org, re.I) else 'diagnostico-org', 'utm_source': src, 'origem_pl': org,
                     'lead_score': None, 'lead_faixa': fx if fx in ('A', 'B', 'C', 'D') else '', 'pesquisa_completa': bool(inv),
                     'etapa_formulario': 5 if inv else 0, 'investimento': inv, 'renda': x.get('Como funciona a sua fonte de renda hoje?') or '',
-                    'atuacao': '', 'modelo_negocio': '', 'antiga': 1})
+                    'atuacao': '', 'modelo_negocio': '', 'antiga': 1} | ({'aprox': 1} if apx else {}))   # 20/12/2026 (auditoria): data estimada pelo vizinho (conta no aviso de qualidade)
     return out
 
 
@@ -206,16 +253,46 @@ def juntar_leads(v3, ant, pl):
     return sorted(extra + site, key=lambda r: float(r['ts']))
 
 
+def digitos(t):
+    """20/12/2026 (auditoria): só os números do telefone, sem o ".0" que a leitura gviz põe quando a coluna vira número; notação científica
+    (5.51198765432E12: o número veio cortado) não é telefone ('')."""
+    s = str(t if t is not None else '').strip()
+    if re.search(r'\d[eE][+-]?\d', s): return ''
+    return re.sub(r'\D', '', re.sub(r'\.0+$', '', s))
+
+
+def tel8_col(t):
+    """20/12/2026 (auditoria): coluna Tel8 (já são os 8 últimos): lida como número, perde o zero da frente (01234567 → 1234567); volta com zfill."""
+    d = digitos(t)
+    return d.zfill(8) if 6 <= len(d) < 8 else d[-8:]
+
+
 def tel8(t):
     """Os 8 últimos números do telefone, sem o 55 do país (ldTel8 do dash)."""
-    d = re.sub(r'\D', '', str(t or ''))
+    d = digitos(t)   # 20/12/2026 (auditoria): sem o ".0" e sem notação científica
     if d.startswith('55') and len(d) > 10: d = d[2:]
     return d[-8:] if len(d) >= 8 else ''
 
 
+def data_vendas(t):
+    """20/12/2026 (auditoria): a regra ÚNICA de data da aba Vendas (antes eram três): dd/mm/aaaa, d/m/aa, AAAA-MM-DD, com hora opcional (hh:mm).
+    Devolve datetime em BRT (hora 12:00 quando não há hora) ou None."""
+    s = str(t or '').strip()
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{2,4})(?:[ ,T]+(\d{1,2}):(\d{2}))?', s)
+    if m:
+        a = int(m[3]); a = a + 2000 if a < 100 else a
+        try: return datetime(a, int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=BRT)
+        except ValueError: return None
+    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?', s)
+    if m:
+        try: return datetime(int(m[1]), int(m[2]), int(m[3]), int(m[4] or 12), int(m[5] or 0), tzinfo=BRT)
+        except ValueError: return None
+    return None
+
+
 def data_iso(t):
-    m = re.match(r'(\d{2})/(\d{2})/(\d{4})', str(t or '').strip())
-    return '%s-%s-%s' % (m[3], m[2], m[1]) if m else ''
+    d = data_vendas(t)   # 20/12/2026 (auditoria): mesma regra de data da aba Vendas (aceita d/m/aa e AAAA-MM-DD)
+    return d.strftime('%Y-%m-%d') if d else ''
 
 
 def fixo(sn):
@@ -236,6 +313,7 @@ def _handle_c(v):
     h = str(v or '').strip().lower()
     h = re.sub(r'^.*instagram\.com/', '', h)
     h = re.sub(r'^@+\s*', '', h)
+    if re.fullmatch(r'[^@\s]+@[^@\s]+\.[a-z]{2,}(\.[a-z]{2,})?', h): return ''   # 20/12/2026 (auditoria): e-mail no campo do @ não é Instagram (fulano@gmail.com casava com o @fulano de outra pessoa)
     if '@' in h and not re.search(r'@[^@]*\.', h): h = h.replace('@', '_')   # @nome@terapeuta → nome_terapeuta (e-mail continua cortado no @)
     return re.split(r'[/\s?#&@]', h)[0].strip('.')
 
@@ -369,10 +447,12 @@ def carregar(leads_path=None):
     try:
         q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': os.environ.get('FUNIL_SENHA', ''), 'de': (datetime.now(BRT) - timedelta(days=175)).strftime('%Y-%m-%d')}))   # a Guru aceita no máximo 180 dias
         gc = json.loads(urllib.request.urlopen(q, timeout=180).read().decode('utf-8'))
+        global GURU_LINHAS
+        if gc.get('success'): GURU_LINHAS = [x for x in (gc.get('linhas') or []) if isinstance(x, list)]; sys.modules.setdefault('build', sys.modules[__name__]).GURU_LINHAS = GURU_LINHAS   # 20/12/2026 (auditoria, dados F14): o painel do MCP reaproveita (sem 2ª chamada); fica só na memória
         for x in (gc.get('linhas') or []) if gc.get('success') else []:
-            if len(x) < 7 or x[6] not in ('approved', 'complete', 'completed', 'paid'): continue
-            w = re.sub(r'\D', '', str(x[4] or ''))[-8:]; q0 = str(x[0] or (str(x[1] or '') + ' 12:00'))[:16]
-            if len(w) == 8 and re.match(r'\d{4}-\d{2}-\d{2}', q0):
+            if len(x) < 7 or x[6] not in APROVADOS: continue   # 20/12/2026 (auditoria): um conjunto só de status aprovados
+            w = tel8(x[4]); q0 = str(x[0] or (str(x[1] or '') + ' 12:00'))[:16]
+            if len(w) == 8 and re.match(r'\d{4}-\d{2}-\d{2}', q0):   # 20/12/2026 (auditoria): w = tel8 (sem ".0")
                 br = '%s/%s/%s %s' % (q0[8:10], q0[5:7], q0[:4], q0[11:16] or '12:00')
                 if w not in MCPG or q0 < MCPG[w][0]: MCPG[w] = (q0, br)
         print('Guru (SCP/MCP): %d compradores para o caminho' % len(MCPG))
@@ -380,7 +460,7 @@ def carregar(leads_path=None):
     sys.modules.setdefault('build', sys.modules[__name__]).MCPG = MCPG
     global FG   # 📣💬 12/12/2026: as fontes ficam à mão do escrever() (anúncio de cada lead e posts que ele comentou: canal.extra_pagina)
     FG = F; sys.modules.setdefault('build', sys.modules[__name__]).FG = F
-    F['vend_t8'] = {re.sub(r'\D', '', v.get('Telefone', ''))[-8:] for v in F['vendas']}   # quem já teve reunião em qualquer data
+    F['vend_t8'] = {tel8(v.get('Telefone')) for v in F['vendas']} - {''}   # quem já teve reunião em qualquer data · 20/12/2026 (auditoria): sem ".0" e sem o 55
     F['tels'], F['nomes'] = {}, {}
     for r in F['leads']:
         h = handle(r.get('instagram'))
@@ -397,11 +477,100 @@ def carregar(leads_path=None):
         with urllib.request.urlopen(q, timeout=150) as r:
             d = json.loads(r.read().decode('utf-8'))
         for x in (d.get('itens') or []):
-            t8 = re.sub(r'\D', '', str(x.get('tel') or ''))[-8:]
+            t8 = tel8(x.get('tel'))   # 20/12/2026 (auditoria): sem ".0" e sem o 55
             if t8 and x.get('rec'): F['grav'].setdefault(t8, []).append([str(x.get('d') or '')[:16], 'https://drive.google.com/file/d/%s/view' % x['rec'][0], x.get('k') or '', ((x.get('doc') or [''])[0] or '')])   # vídeo + anotações do Gemini
     except Exception as e:
         print('aviso: gravações indisponíveis (%s)' % e)
+    sanidade_fontes(F)   # 20/12/2026 (auditoria): testes de sanidade (dados.md S1…S17): fonte vazia/cortada ou coluna faltando PARA o build
     return F
+
+
+# 🧪 20/12/2026 (auditoria, dados.md seção 3): testes de sanidade antes de publicar. Nenhum teste guarda ou imprime nome/telefone: só contagens.
+# ❌ erro = o build PARA (sys.exit) com a mensagem, e as páginas de antes continuam no ar; ⚠️ aviso = vai para o log e para o bloco
+# "Qualidade dos dados" da entrada (funil/). FUNIL_SANIDADE_IGNORAR=1 publica mesmo com erro (só depois de conferir a planilha à mão).
+QD = {'erros': [], 'avisos': []}
+CONTAGENS = os.path.join(AQUI, 'contagens.json')   # só números (linhas por fonte), sem dado pessoal
+OBRIG = {'vendas': ('Nome', 'Telefone', 'Status', 'Data', 'Valor', 'ORIGEM', 'Closer', 'SDR', 'Carimbo agendamento'),
+         'leads': ('Qual o seu nome?', 'Qual o seu número do WhatsApp?', 'Data', 'Origem', 'Utm_Source', 'Utm_Campaign', 'Utm_content', 'Lead Faixa',
+                   'Com isso em mente, quanto você estaria disposto a investir no seu projeto digital?', 'Qual @ do seu Instagram que vai receber análise?')}
+ST_CONHECIDOS = {'entrada', 'bloqueio de oferta', 'nao vendido', 'vendido', 'no show', 'estorno', 'reuniao agendada', 'remarcada', 'remarcada 2 reuniao',
+                 'cancelada', 'cancelado', 'desmarcada', 'desmarcou', 'agendada', 'agendado', ''}
+
+
+def qd_aviso(t):
+    if t not in QD['avisos']: QD['avisos'].append(t); print('⚠️ qualidade dos dados: ' + t)
+
+
+def qd_erro(t):
+    if t not in QD['erros']: QD['erros'].append(t); print('❌ qualidade dos dados: ' + t)
+
+
+def sanidade_fontes(F):
+    """S1 (fonte vazia ou cortada: < 60% das linhas da rodada anterior), S2 (colunas obrigatórias), S4 (status/origem fora do vocabulário),
+    S5 (telefone), S6 (data), S7 (valor), S9 (e-mail no campo do @), S12 (linhas repetidas). Erro → sys.exit(2) antes de publicar."""
+    n = {'vendas': len(F.get('vendas') or []), 'leads': len(F.get('leads') or []), 'crm': len(F.get('crm') or {})}
+    try: ant = json.load(open(CONTAGENS, encoding='utf-8'))
+    except Exception: ant = {}
+    for k in ('vendas', 'leads'):   # S1
+        if not n[k]: qd_erro('a fonte "%s" veio vazia (0 linhas)' % k)
+        elif ant.get(k) and n[k] < 0.6 * ant[k]: qd_erro('a fonte "%s" veio cortada: %d linhas, contra %d na rodada anterior (menos de 60%%)' % (k, n[k], ant[k]))
+    if ant.get('crm') and n['crm'] < 0.6 * ant['crm']: qd_aviso('Lead Center: %d contatos, contra %d na rodada anterior (dono e etapa podem faltar nos cards)' % (n['crm'], ant['crm']))
+    vc = CABS.get('Vendas (dash) — não mexer') or CABS.get('Vendas') or ([str(c).strip() for c in F['vendas'][0].keys()] if F.get('vendas') else [])
+    vn = {norm(c) for c in vc}; falta = [c for c in OBRIG['vendas'] if norm(c) not in vn]   # S2 · 20/12/2026 (verificação): compara sem caixa/espaço; só as 5 indispensáveis param o build, o resto vira aviso
+    dur = [c for c in falta if c in ('Nome', 'Telefone', 'Status', 'Data', 'Valor')]; mole = [c for c in falta if c not in dur]
+    if vc and dur: qd_erro('aba Vendas sem a(s) coluna(s) obrigatória(s): %s (renomeada?)' % ', '.join(dur))
+    if vc and mole: qd_aviso('aba Vendas sem a(s) coluna(s): %s (renomeada? esses números podem sair zerados)' % ', '.join(mole))
+    if CABS.get('_leads'):
+        ln = {norm(c) for c in CABS['_leads']}; fl = [c for c in OBRIG['leads'] if norm(c) not in ln]
+        if fl: qd_aviso('aba de leads sem a(s) coluna(s): %s (pergunta reescrita? esses números podem sair zerados)' % ', '.join(fl))
+    V = F.get('vendas') or []
+    if V:   # S4 · S5 · S6 · S7 · S12
+        st, og, tel_r, cien, sem_d, fora, ruim, alto, rep = {}, {}, 0, 0, 0, 0, 0, 0, {}
+        import regras as _RG
+        hj = datetime.now(BRT)
+        for v in V:
+            sn = _RG.status(v.get('Status'))   # com as grafias conhecidas (Noshow…)
+            if sn not in ST_CONHECIDOS and 'cancel' not in sn and 'desmarc' not in sn and 'agendad' not in sn and 'remarc' not in sn: st[sn] = st.get(sn, 0) + 1
+            o = (v.get('ORIGEM') or '').strip()
+            if o and _RG.orig_linha(o) == 'out': og[norm(o)[:30]] = og.get(norm(o)[:30], 0) + 1
+            tb = str(v.get('Telefone') or '')
+            if re.search(r'\d[eE][+-]?\d', tb): cien += 1
+            if not tel_ok(tel8(tb)): tel_r += 1
+            d = data_vendas(v.get('Data'))
+            if not d and (v.get('Status') or '').strip(): sem_d += 1
+            elif d and (d.year < 2025 or d > hj + timedelta(days=120)): fora += 1
+            if sn == 'vendido':
+                vl, ok = valor_ler(v.get('Valor'))
+                if not ok: ruim += 1
+                elif vl > 100000: alto += 1
+            ch = (tel8(tb), (v.get('Data') or '').strip()[:10], sn)
+            if ch[0] and ch[1]: rep[ch] = rep.get(ch, 0) + 1
+        nv = len(V)
+        if st: qd_aviso('aba Vendas: %d linha(s) com status fora do vocabulário (%s)' % (sum(st.values()), ', '.join('"%s" %d' % kv for kv in sorted(st.items(), key=lambda x: -x[1])[:5])))
+        if og: qd_aviso('aba Vendas: %d linha(s) com ORIGEM que não é de nenhum funil (%s); elas ficam em "Outras origens"' % (sum(og.values()), ', '.join('"%s" %d' % kv for kv in sorted(og.items(), key=lambda x: -x[1])[:5])))
+        if tel_r > nv * 0.05: qd_aviso('aba Vendas: %d de %d linhas sem telefone válido (mais de 5%%): não ligam ao lead' % (tel_r, nv))
+        if cien: qd_aviso('aba Vendas: %d telefone(s) em notação científica (a coluna virou número e o telefone foi cortado)' % cien)
+        if sem_d > nv * 0.02: qd_aviso('aba Vendas: %d linha(s) com status e sem data legível (ficam fora das contas do mês)' % sem_d)
+        if fora: qd_aviso('aba Vendas: %d linha(s) com data antes de 2025 ou mais de 120 dias no futuro' % fora)
+        if ruim: qd_aviso('aba Vendas: %d venda(s) com Valor que não deu para ler (contam R$ 0 até corrigir na planilha)' % ruim)
+        if alto: qd_aviso('aba Vendas: %d venda(s) acima de R$ 100 mil (conferir se não juntou números)' % alto)
+        nr = sum(q - 1 for q in rep.values() if q > 1)
+        if nr: qd_aviso('aba Vendas: %d linha(s) repetida(s) (mesmo telefone, mesma data e mesmo status)' % nr)
+    L = F.get('leads') or []
+    if L:   # S6 (data estimada) · S9 (e-mail no campo do @)
+        apx = {}
+        for r in L:
+            if r.get('aprox'): m = datetime.fromtimestamp(float(r.get('ts') or 0), BRT).strftime('%Y-%m'); apx[m] = apx.get(m, 0) + 1
+        if apx: qd_aviso('aba de leads: %d formulário(s) com a data estimada pelo vizinho (%s)' % (sum(apx.values()), ', '.join('%s: %d' % kv for kv in sorted(apx.items())[-3:])))
+        em = sum(1 for r in L if re.fullmatch(r'\s*@?[^@\s]+@[^@\s]+\.[a-z]{2,}.*', str(r.get('instagram') or ''), re.I))
+        if em: qd_aviso('formulários: %d com e-mail no campo do Instagram (não viram @)' % em)
+    if QD['erros'] and os.environ.get('FUNIL_SANIDADE_IGNORAR') != '1':
+        sys.exit('PAREI antes de publicar (qualidade dos dados):\n- ' + '\n- '.join(QD['erros']) +
+                 '\nAs páginas de antes continuam no ar. Confira a planilha; para publicar assim mesmo: FUNIL_SANIDADE_IGNORAR=1.')
+    _SAN['feito'] = True
+    try:   # só depois de passar: a contagem desta rodada vira a referência da próxima
+        tmp = CONTAGENS + '.tmp'; json.dump({k: v for k, v in n.items()} | {'em': datetime.now(BRT).strftime('%Y-%m-%d %H:%M')}, open(tmp, 'w', encoding='utf-8')); os.replace(tmp, CONTAGENS)
+    except Exception as e: print('aviso: contagens da rodada não guardadas (%s)' % e)
 
 
 def cod_post(link):
@@ -506,28 +675,33 @@ def montar_post(F, codigo):
             if ev: pares.append((ev, -abs(ts - t0), id(c), c, f))
     for ev, _, _, c, f in sorted(pares, key=lambda x: (x[0], x[1]), reverse=True):
         if c['f'] or not livre(f): continue
-        c['f'] = f; marca(f)
+        c['f'] = f; marca(f); c['ev'] = ev   # 20/12/2026 (auditoria, dados F8): ligação por aproximação (nome × @ × hora) fica marcada como "provável"
 
     def st_de(t8):
         if not status or not t8: return None
         for s in status:
-            if str(s.get('Tel8', '')).strip().lstrip("'") == t8:
-                return {'d': s.get('Dono', ''), 'lk': s.get('Link CRM', ''), 'ia': s.get('IA falou em', ''), 'ri': s.get('Respondeu a IA') == 'sim',
+            if tel8_col(str(s.get('Tel8', '')).strip().lstrip("'")) == t8:   # 20/12/2026 (auditoria): Tel8 com zero na frente
+                return {'d': s.get('Dono', ''), 'lk': s.get('Link CRM', ''), 'ia': s.get('IA falou em', ''), 'ri': norm(s.get('Respondeu a IA')) == 'sim',
                         'ie': str(s.get('Etapa IA', '')).strip(), 'is': s.get('Situacao IA', ''), 'im': s.get('Motivo IA', ''), 'h': s.get('Time falou em', ''),
-                        'rh': s.get('Respondeu ao time') == 'sim', 'hp': s.get('Quem do time', ''), 're': s.get('Tem reuniao') == 'sim'}
+                        'rh': norm(s.get('Respondeu ao time')) == 'sim', 'hp': s.get('Quem do time', ''), 're': norm(s.get('Tem reuniao')) == 'sim'}   # 20/12/2026 (auditoria): "Sim"/" sim" também
         return {} if status else None
 
     corte = t_post.astimezone(BRT).date()
+    lim60 = corte + timedelta(days=60)
+    import regras as _RG
     def vd_de(t8):
         if not tel_ok(t8): return None
         o = None
         for v in vendas:
-            if re.sub(r'\D', '', v.get('Telefone', ''))[-8:] != t8: continue
+            if tel8(v.get('Telefone')) != t8: continue   # 20/12/2026 (auditoria): telefone sem ".0" e sem o 55
+            # 20/12/2026 (auditoria, aquisição 11 / dados F9): a venda do post é só a de origem orgânica (ManyChat, bio, social selling) e até 60 dias
+            #   depois do post; a venda [Ads], de evento ou de indicação já conta na aba dela (antes a mesma venda entrava em 3 abas)
+            if _RG.orig_linha(v.get('ORIGEM')) not in ('org', 'bio', 'ss'): continue
             dt = None
             for campo in ('Carimbo agendamento', 'Data'):
-                m = re.match(r'(\d{2})/(\d{2})/(\d{4})', v.get(campo, '') or '')
-                if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
-            if dt and dt < corte: continue
+                d0 = data_vendas(v.get(campo))   # 20/12/2026 (auditoria): a regra única de data da aba Vendas
+                if d0: dt = d0.date(); break
+            if not dt or dt < corte or dt > lim60: continue   # sem data legível não entra (antes entrava a reunião de antes do post)
             sn = norm(v.get('Status'))
             o = o or {'m': 1, 'r': 0, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': ''}
             o['r'] |= sn in REAL; o['a'] |= sn in COMP; o['v'] |= sn == 'vendido'
@@ -607,7 +781,7 @@ def montar_post(F, codigo):
         reel.append({'u': c['u'], 'c': c['t'].astimezone(BRT).strftime('%d/%m %H:%M') if c['t'] else '', 'x': c['x'], 'pal': c['pal'], 'l': l, 'pt': potencial(c['u'], c['pal']), 'pf': perfil(c['u']), 'op': op, 'opn': len(outros),
                      'jr': 1 if (F['tels'].get(c['u'], set()) | F['tels'].get(re.sub(r'[._]', '', c['u']), set()) | ({(f or {}).get('t8')} if f and tel_ok(f.get('t8')) else set())) & F['vend_t8'] else 0,
                      'tst': 1 if teste(c['u'], F, f) else 0, 'ct': contato(F, f or antigos.get(c['u'])),
-                     'fts': int(float((f or antigos.get(c['u']) or {}).get('ts') or 0))})
+                     'fts': int(float((f or antigos.get(c['u']) or {}).get('ts') or 0))} | ({'prov': 1} if c.get('ev') else {}))   # 20/12/2026 (auditoria, dados F8): formulário ligado por aproximação
 
     # possíveis do post: chegaram depois dele pelo ManyChat sem comentário salvo, ou pela bio com nota A/B ou perfil HT
     comentou_outro = {}
@@ -648,6 +822,7 @@ def montar_post(F, codigo):
 
 FOTOS = {}
 MCPG = {}
+GURU_LINHAS = None   # 20/12/2026 (auditoria): compras da Guru lidas no carregar (só memória)
 FG = None   # 📣💬 12/12/2026: as fontes lidas por carregar() (canal.extra_pagina)
 
 

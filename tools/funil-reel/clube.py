@@ -203,7 +203,7 @@ def indices(R):
     T, I = {}, {}
     pref = lambda k: (not R[k]['m'].get('titularStudentProfileId'), str(R[k]['m'].get('inicioMentoria') or ''))
     for k, r in R.items():
-        t = re.sub(r'\D', '', str(r['m'].get('telefone') or ''))
+        t = re.sub(r'\D', '', re.sub(r'\.0+$', '', str(r['m'].get('telefone') or '').strip()))   # 20/12/2026 (auditoria): sem o ".0" de número lido como decimal
         if len(t) >= 8 and (t[-8:] not in T or pref(k) > pref(T[t[-8:]])): T[t[-8:]] = k
         h = ig(r['m'].get('instagram'))
         if h and (h not in I or pref(k) > pref(I[h])): I[h] = k
@@ -318,6 +318,8 @@ def resumo(r, hj=None):
         if st == 'ACTIVE' and sum(DEC) >= 4 and DEC[0] / sum(DEC) < 0.5: al.append('entr50')
         d30f = (datetime.strptime(hj, '%Y-%m-%d') + timedelta(days=30)).strftime('%Y-%m-%d')
         if exp and hj <= exp <= d30f: al.append('vence30')
+        d60 = (datetime.strptime(hj, '%Y-%m-%d') - timedelta(days=60)).strftime('%Y-%m-%d')
+        if exp and d60 <= exp < hj: al.append('venceu')   # 20/12/2026 (auditoria, venda-pos 7): venceu há até 60 dias e segue ativo (o grupo mais urgente para renovar)
     lc['al'] = al
     return {k: v for k, v in lc.items() if v not in ('', None, [], {}, 0) or k in ('ef', 'ed') and 'eb' in lc}, ev
 

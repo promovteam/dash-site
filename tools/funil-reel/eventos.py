@@ -17,6 +17,12 @@ def data(t):
     return datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 0), int(m[5] or 0), tzinfo=B.BRT)
 
 
+def data_vd(t):
+    """20/12/2026 (auditoria, dados F3): data da aba Vendas pela regra única (build.data_vendas: d/m/aa, dd/mm/aaaa, ISO), no começo do dia."""
+    d = B.data_vendas(t)
+    return d.replace(hour=0, minute=0) if d else None
+
+
 def rotulo(nome, prog, d1):
     n = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', nome).strip()
     n = re.sub(r'\s*20\d\d', '', n).strip()
@@ -58,7 +64,7 @@ def compradores_mcp(F, linhas, vis=()):
         if prog not in ('MCP', 'ILD', 'WLD'): continue
         dm = data(r.get('MCP comprado em')) or (data(r.get('Ingresso pago em')) if prog == 'MCP' else None)
         if prog != 'MCP' and not dm: continue
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]; tel = re.sub(r'\D', '', r.get('Telefone') or '')
+        t8 = B.tel8_col(r.get('Tel8')); tel = re.sub(r'\D', '', r.get('Telefone') or '')   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         ek = ''
         if prog != 'MCP':
             ek = ('p:' if prog == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), data(r.get('2º dia')) or data(r.get('1º dia')))
@@ -112,7 +118,7 @@ def mcp_enriquecer(F, mcp, linhas, CX):
         if h: fu.setdefault(h, []).append(f)
     lt = {}
     for r in linhas:
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        t8 = B.tel8_col(r.get('Tel8'))   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         if B.tel_ok(t8): lt.setdefault(t8, []).append(r)
     cxt = {}
     for k in sorted(CX or {}):
@@ -121,7 +127,7 @@ def mcp_enriquecer(F, mcp, linhas, CX):
                 if isinstance(x, dict): cxt.setdefault(t8, {}).setdefault(s, {}).update({a: b for a, b in x.items() if b not in (None, '')})
     vpt = {}
     for v in F['vendas']:
-        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]
+        t8 = B.tel8(v.get('Telefone'))   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         if B.tel_ok(t8): vpt.setdefault(t8, []).append(v)
     n = Counter()
     for o in mcp:
@@ -334,16 +340,16 @@ def montar(F, senha):
     # reuniões com origem do evento (aba Vendas), na edição da pessoa (ou na edição da data da reunião)
     porT, reus = {}, {}
     for r in linhas:
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        t8 = B.tel8_col(r.get('Tel8'))   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         if r.get('Programa') in ('ILD', 'WLD') and t8: porT[t8] = r
     for v in F['vendas']:
         o = C.RG.orig_linha(v.get('ORIGEM'))
         if o not in ('ws', 'pres'): continue
-        dt = data(v.get('Data'))
+        dt = data_vd(v.get('Data'))   # 20/12/2026 (auditoria): regra única de data da aba Vendas
         if not dt: continue
-        if dia0(dt) > h0 and B.norm(v.get('Status')) in C.RG.REAL: dt = datetime.fromtimestamp(h0, B.BRT)   # 09/12/2026: resultado lançado com data futura conta hoje (igual ao dash e ao ao vivo do painel)
+        if dia0(dt) > h0 and C.RG.status(v.get('Status')) in C.RG.REAL: dt = datetime.fromtimestamp(h0, B.BRT)   # 09/12/2026: resultado lançado com data futura conta hoje (igual ao dash e ao ao vivo do painel)
         ild = o == 'pres'; tipo = 'p' if ild else 'o'
-        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; x = porT.get(t8); e = None
+        t8 = B.tel8(v.get('Telefone')); x = porT.get(t8); e = None   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         if x and (x.get('Programa') == 'ILD') == ild:
             d2x = data(x.get('2º dia')) or data(x.get('1º dia')); e = ed.get(('p:' if ild else 'o:') + mes_ed(x.get('Workshop'), d2x))
         if e and x and dia0(dt) < e['d1t'] and not re.search(r'pre', B.norm(v.get('ORIGEM'))):
@@ -358,8 +364,8 @@ def montar(F, senha):
     # planilha de Vendas, de qualquer origem) entra na lista como "já é cliente", mas não conta como aplicação/venda nova desta edição
     CLI = {}
     for v in F['vendas']:
-        if B.norm(v.get('Status')) != 'vendido': continue
-        t8v = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]; dv = data(v.get('Data'))
+        if C.RG.status(v.get('Status')) != 'vendido': continue
+        t8v = B.tel8(v.get('Telefone')); dv = data_vd(v.get('Data'))
         if len(t8v) == 8 and dv and (t8v not in CLI or dia0(dv) < CLI[t8v]): CLI[t8v] = dia0(dv)
     try:   # 16/12/2026 (gestor: "a pessoa que comprou, comprou bem antes"): também as compras da planilha do pós-venda (aba Compras), que guarda todas as compras
         import pos as _P
@@ -377,17 +383,17 @@ def montar(F, senha):
         pago, pesq, apl = data(r.get('Ingresso pago em')), data(r.get('Pesquisa em')), data(r.get('Aplicou em'))
         rs = reus.get((E['k'], t8), []) if (E['k'], t8) not in usados else []; usados.add((E['k'], t8)); rv = None
         for v in rs: rv = C._soma_linha(F, rv, v)
-        sns = [B.norm(v.get('Status')) for v in rs]
+        sns = [C.RG.status(v.get('Status')) for v in rs]
         real = int(any(x in C.RG.REAL for x in sns)); apar = int(any(x in C.RG.COMP for x in sns)); vend = int(any(x == 'vendido' for x in sns))
         p1 = B.norm(r.get('Presença D1')) == 'sim' and E['d1t'] <= h0 and not fantasma; p2 = B.norm(r.get('Presença D2')) == 'sim' and E['d1t'] <= h0 and not fantasma   # 09/12/2026 (auditoria): a presença da linha é da edição em que a pessoa se inscreveu, não da edição da aplicação
         apg = 1 if aplica and re.match(r'comprou', B.norm(r.get('Compra (aplicação)'))) else 0
-        e = {'ins': 1, 'pag': int(bool(pago)) or (1 if fantasma else 0), 'pes': int(bool(pesq)), 'apl': 1 if aplica else 0, 'marc': int(bool(rs)), 'apar': apar, 'vend': vend, 'real': real, 'apg': apg}
+        e = {'ins': 1, 'pag': int(bool(pago)) or (1 if fantasma else 0), 'pes': int(bool(pesq)), 'apl': 1 if aplica else 0, 'marc': int(any(x in C.RG.AG for x in sns)), 'apar': apar, 'vend': vend, 'real': real, 'apg': apg}
         cli = CLI.get(t8) if t8 else None
         if cli and E['d1t'] and cli < E['d1t']:
             for x in ('apl', 'apg', 'marc', 'real', 'apar', 'vend'): e[x] = 0
         for x in ET: E['c'][x] += e[x]
         E['p1'] += 1 if p1 else 0; E['p2'] += 1 if p2 else 0
-        if rv and rv['v']: E['fat'] += rv.get('vl') or 0
+        if rv and rv['v'] and e['vend']: E['fat'] += rv.get('vl') or 0   # 20/12/2026 (auditoria, venda-pos 12): quem já era cliente antes da edição não soma faturado
         pres = '' if fantasma else ''.join(str(i + 1) for i, kk in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(kk)) == 'sim')
         o = {'u': B.handle(r.get('Instagram')), 'n': (r.get('Nome') or '').strip(), 'ed': E['k'], 'e': [e[x] for x in ET], 'ct': B.contato(F, {'t8': t8, 'tel': tel}),
              'rv': rv, 'pg': pago.strftime('%d/%m') if pago else '', 'pq': pesq.strftime('%d/%m') if pesq else '',
@@ -428,7 +434,7 @@ def montar(F, senha):
         d2 = data(r.get('2º dia')) or data(r.get('1º dia'))
         E = ed.get(('p:' if r.get('Programa') == 'ILD' else 'o:') + mes_ed(r.get('Workshop'), d2))
         if not E: continue
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+        t8 = B.tel8_col(r.get('Tel8'))   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         aplica = bool(apl)
         if apl and dia0(apl) < E['d1t']:   # aplicou antes desta edição: a aplicação vale para a edição daquela data
             aplica = False
@@ -450,11 +456,14 @@ def montar(F, senha):
                         'dm': 1 if tz == 'czm' else 0, 'ct': B.contato(F, {'t8': t8, 'tel': ''}), 't8': t8 if B.tel_ok(t8) else '', 'mv': 'cortesia na Central, fora da aba Workshop'})
     for (k, t8), rs in reus.items():   # reunião de quem não está na lista do evento (o dash conta também)
         if (k, t8) in usados: continue
-        E = ed[k]; v0 = rs[-1]; sns = [B.norm(v.get('Status')) for v in rs]; rv = None
+        E = ed[k]; v0 = rs[-1]; sns = [C.RG.status(v.get('Status')) for v in rs]; rv = None
         for v in rs: rv = C._soma_linha(F, rv, v)
-        e = {'ins': 0, 'pag': 0, 'pes': 0, 'apl': 0, 'marc': 1, 'apar': int(any(x in C.RG.COMP for x in sns)), 'vend': int(any(x == 'vendido' for x in sns)), 'real': int(any(x in C.RG.REAL for x in sns)), 'apg': 0}
+        e = {'ins': 0, 'pag': 0, 'pes': 0, 'apl': 0, 'marc': int(any(x in C.RG.AG for x in sns)), 'apar': int(any(x in C.RG.COMP for x in sns)), 'vend': int(any(x == 'vendido' for x in sns)), 'real': int(any(x in C.RG.REAL for x in sns)), 'apg': 0}   # 20/12/2026 (auditoria): marcada = regra do dash
+        cli = CLI.get(t8) if t8 else None
+        if cli and E['d1t'] and cli < E['d1t']:   # 20/12/2026 (auditoria, aquisição 17): quem já era cliente antes da edição não vira venda nova (como em pessoa())
+            for x in ('marc', 'real', 'apar', 'vend'): e[x] = 0
         for x in ET: E['c'][x] += e[x]
-        if rv and rv['v']: E['fat'] += rv.get('vl') or 0
+        if rv and rv['v'] and e['vend']: E['fat'] += rv.get('vl') or 0
         tel = re.sub(r'\D', '', v0.get('Telefone') or '')
         out.append({'n': (v0.get('Nome ') or v0.get('Nome') or '').strip()[:60], 'ed': k, 'e': [e[x] for x in ET], 'rv': rv, 'ct': B.contato(F, {'t8': t8, 'tel': tel}) if not t8.startswith('n:') else None, 't8': t8 if B.tel_ok(t8) else '', 'mv': 'reunião do evento, fora da lista de inscritos'})
     for E in ed.values():   # presença: a tabela fixa do dash (sem presença na planilha) ou a da planilha
@@ -462,6 +471,9 @@ def montar(F, senha):
         E['pd'] = f if f else ([E['p1'], E['p2']] if pl else None)   # 08/12/2026 (auditoria): a presença da Central vale mais que a planilha (julho mostrava 193/124 em vez de 277/239)
         if E['pd'] and E.get('um'): E['pd'] = [E['pd'][0]]
         lv = LOVABLE.get(E['k'])
+        if not lv and not E['fut'] and E['c']['pag']:   # 20/12/2026 (auditoria, aquisição 17): edição fora da tabela fixa (LOVABLE): aplicações e ingressos só da planilha
+            try: B.qd_aviso('Workshop: a edição %s não está na tabela LOVABLE (eventos.py): aplicações e ingressos só pela planilha' % E['k'])
+            except Exception: pass
         # 08/12/2026: a planilha pode estar mais nova que a tabela fixa: vale o maior número (pessoas que aplicaram / que pagaram a aplicação)
         if lv and lv.get('apl'): E['lapl'] = [lv['apl'][0], lv['apl'][1]] if E['k'] != 'o:dez/26 sábado' else [max(lv['apl'][0], E['c']['apl']), max(lv['apl'][1], E['c']['apg'])]
         if lv and lv.get('pag'): E['lpag'] = lv['pag']   # ingressos pagos pelo Lovable (a planilha não tem a coluna de reembolso/cancelamento)   # aplicações pelo Lovable (o funil usa este número; a lista mostra quem já está na planilha)
@@ -489,16 +501,16 @@ def montar(F, senha):
     # do MCP em diante (sem data da compra: todas). rr = {m: reuniões, a: compareceu, v: vendido (high ticket), d: dd/mm e s: status da última, vl: valor vendido}
     vpt = {}
     for v in F['vendas']:
-        t8 = re.sub(r'\D', '', v.get('Telefone') or '')[-8:]
+        t8 = B.tel8(v.get('Telefone'))   # 20/12/2026 (auditoria, dados F1/F2): telefone sem ".0" e Tel8 com o zero da frente
         if B.tel_ok(t8): vpt.setdefault(t8, []).append(v)
     for o in mcp:
         rr = None; d0 = dia0(datetime.fromtimestamp(o['ts'], B.BRT)) if o.get('ts') else 0
         for v in vpt.get(o.get('t8') or '-', []):
-            sn = B.norm(v.get('Status')); dt = data(v.get('Data')) or data(v.get('Carimbo agendamento'))
+            sn = C.RG.status(v.get('Status')); dt = data_vd(v.get('Data')) or data_vd(v.get('Carimbo agendamento'))   # 20/12/2026 (auditoria): regra única de data
             if dt and dia0(dt) > h0 and sn in C.RG.REAL: dt = datetime.fromtimestamp(h0, B.BRT)   # resultado com data futura conta hoje
             if d0 and (not dt or dia0(dt) < d0): continue
             rr = rr or {'m': 0, 'a': 0, 'v': 0, 'd': '', 's': '', 'vl': 0}
-            rr['m'] += 1; rr['a'] |= int(sn in C.RG.COMP); rr['v'] |= int(sn == 'vendido')
+            rr['m'] += int(sn in C.RG.AG); rr['a'] |= int(sn in C.RG.COMP); rr['v'] |= int(sn == 'vendido')   # 20/12/2026 (auditoria): reunião marcada = regra do dash
             rr['d'] = dt.strftime('%d/%m') if dt else ''; rr['s'] = (v.get('Status') or '').strip()[:30]
             if sn == 'vendido': rr['vl'] = round(rr['vl'] + B.valor_br(v.get('Valor')), 2)
         if rr: o['rr'] = {k: x for k, x in rr.items() if x not in ('', 0)} | {'m': rr['m']}

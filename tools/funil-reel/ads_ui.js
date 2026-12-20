@@ -21,7 +21,7 @@ var ADU = (function() {
   function ax(n) { return n ? TAB()[n] || null : null; }
   function ini(n) { var w = String(n || '').replace(/[_\-.|·:]+/g, ' ').split(/\s+/).filter(function(x) { return /[0-9A-Za-zÀ-ÿ]/.test(x); }); return (((w[0] || '?')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
   // é nome de anúncio de verdade? (algumas linhas guardam a origem no utm_content: "bio", "link_in_bio", "POST:…")
-  function ehAd(n, org) { n = String(n || '').trim(); if (!n || /^\(/.test(n) || /^(bio|link_?in_?bio|instagram|ig|manychat|organico|orgânico)$/i.test(n) || /^post:/i.test(n)) return false; return !!ax(n) || /an[uú]ncio pago/i.test(org || ''); }
+  function ehAd(n, org) { n = String(n || '').trim(); if (!n || /^\(/.test(n) || /^(bio|link_?in_?bio|instagram|ig|manychat|organico|orgânico)$/i.test(n) || /^post:/i.test(n)) return false; if (org && /link na bio|manychat|coment[aá]rio|org[aâ]nico|social selling|indica[cç][aã]o/i.test(org)) return false; return !!ax(n) || /an[uú]ncio pago/i.test(org || ''); }   // 20/12/2026 (auditoria, pendências B 6): lead de origem orgânica não mostra "📣 Anúncio" (o nome existir na Meta não basta)
   // capa: por baixo a capa neutra (iniciais); a imagem cobre quando carrega e some se não carregar (onerror)
   function capa(n, e, cls) {
     return '<span class="adu-cv ' + (cls || '') + '" aria-hidden="true"><span class="adu-ph"><i>' + E(ini(n)) + '</i></span>' + (e && e[1] ? '<img src="' + E(e[1]) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + (e && e[2] ? '<b class="adu-pl">▶</b>' : '') + '</span>';
@@ -107,25 +107,32 @@ var ADU = (function() {
     return '<div class="pf-ad">' + linhaCard({ ad: n, cmp: l.cmp, org: l.org }) + '</div>';
   }
   // gasto do anúncio nos meses (null = todos os meses que a tabela tem); null quando não há dado
-  function gasto(n, ms) {
-    var e = ax(n); if (!e || !e[4]) return null; var t = null;
-    Object.keys(e[4]).forEach(function(m) { if (ms && ms.length && ms.indexOf(m) < 0) return; var v = e[4][m]; t = t || [0, 0, 0, 0]; for (var i = 0; i < 4; i++) t[i] += +v[i] || 0; });
+  // 20/12/2026 (auditoria, aquisição 7 / meta-ads 4): com as famílias da página (D.mt.f: Anúncios = 'quente'), soma só o gasto delas (e[7] por família),
+  //   o mesmo número da grade; antes a janela somava o anúncio em TODAS as campanhas e mostrava outro investido e outro custo por lead
+  function famPag() { try { return (typeof D !== 'undefined' && D && D.mt && D.mt.f && D.mt.f.length) ? D.mt.f : null; } catch (x) { return null; } }
+  function gasto(n, ms, fams) {
+    var e = ax(n); if (!e || !e[4]) return null; var t = null, fs = fams === undefined ? famPag() : fams, pf = fs && e[7];
+    Object.keys(pf ? e[7] : e[4]).forEach(function(m) { if (ms && ms.length && ms.indexOf(m) < 0) return;
+      var vs = pf ? fs.map(function(f) { return e[7][m][f]; }).filter(Boolean) : [e[4][m]];
+      vs.forEach(function(v) { t = t || [0, 0, 0, 0]; for (var i = 0; i < 4; i++) t[i] += +v[i] || 0; }); });
     return t;
   }
-  // os leads da página somados por anúncio, com as regras do painel (template_canal: conta): leads/completo/MQL = pessoas (uma vez cada),
-  // reuniões, compareceu e vendas = soma das linhas; faturado = soma. L: [{ad, pk, e:[ini,comp,mql,ht,marc,apar,vend], fv, ref}]
+  // os leads da página somados por anúncio, com as regras do painel (template_canal: conta): TODAS as etapas = pessoas (uma vez cada);
+  // faturado = soma. L: [{ad, pk, e:[ini,comp,mql,ht,marc,apar,vend], fv, ref}]
+  // 20/12/2026 (auditoria, aquisição 5): reuniões, compareceu e vendas também contam PESSOAS, como o funil da página (antes somava linha a linha:
+  //   uma remarcação virava 2 reuniões e entrada + saldo viravam 2 vendas, inflando o retorno)
   function agrupa(L, kf) {
     var m = {};
     L.forEach(function(g) {
       var n = kf ? kf(g) : String(g.ad || '').trim(); if (!n) return;
       var o = m[n] || (m[n] = { n: n, P: {}, marc: 0, apar: 0, vend: 0, fat: 0, rr: 0, L: [] });
-      var e = g.e || [], k = g.pk || g.u || ('i' + o.L.length), p = o.P[k] || (o.P[k] = [0, 0, 0, 0]);
-      for (var i = 0; i < 4; i++) p[i] |= e[i] ? 1 : 0;
-      o.marc += +e[4] || 0; o.apar += +e[5] || 0; o.vend += +e[6] || 0; o.fat += +g.fv || 0; o.rr += +g.rr || 0; o.L.push(g);
+      var e = g.e || [], k = g.pk || g.u || ('i' + o.L.length), p = o.P[k] || (o.P[k] = [0, 0, 0, 0, 0, 0, 0, 0]);
+      for (var i = 0; i < 7; i++) p[i] |= e[i] ? 1 : 0;
+      p[7] |= (+g.rr || 0) > 0 ? 1 : 0; o.fat += +g.fv || 0; o.L.push(g);
     });
     return Object.keys(m).map(function(n) {
-      var o = m[n], c = [0, 0, 0, 0], ks = Object.keys(o.P); ks.forEach(function(k) { for (var i = 0; i < 4; i++) c[i] += o.P[k][i]; });
-      o.ini = c[0]; o.comp = c[1]; o.mql = c[2]; o.ht = c[3]; o.pes = ks.length; delete o.P; return o;
+      var o = m[n], c = [0, 0, 0, 0, 0, 0, 0, 0], ks = Object.keys(o.P); ks.forEach(function(k) { for (var i = 0; i < 8; i++) c[i] += o.P[k][i]; });
+      o.ini = c[0]; o.comp = c[1]; o.mql = c[2]; o.ht = c[3]; o.marc = c[4]; o.apar = c[5]; o.vend = c[6]; o.rr = c[7]; o.pes = ks.length; delete o.P; return o;
     });
   }
   var LS = {};   // estado de cada lista (pelo id do elemento)

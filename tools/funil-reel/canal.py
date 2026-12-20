@@ -20,12 +20,15 @@ def nome_ad(t):
             j = json.loads(t); t = str(j.get('co') or j.get('ad') or j.get('content') or j.get('utm_content') or '').strip()
         except Exception:
             m = re.search(r'"co"\s*:\s*"([^"]+)"', t, re.I); t = m.group(1) if m else ''
-    return re.sub(r'\s+', ' ', t)[:90]
+    t = t.replace('+', ' ')   # 20/12/2026 (auditoria, meta-ads 15): "AD57+-+Video" (espaço codificado) como o dash (_trfCont0)
+    if '{{' in t or t.startswith('('): return ''   # macro não trocada ({{ad.name}}) não é anúncio
+    return re.sub(r'\s+', ' ', t).strip()[:90]
 
 
-FUNIS = {'ads': ['pago'], 'bio': ['bio'], 'todos': ['pago', 'bio', 'manychat', 'sem']}
+FUNIS = {'ads': ['pago'], 'bio': ['bio'], 'todos': ['pago', 'bio', 'manychat', 'sem']}   # 20/12/2026 (auditoria): "Sem origem" (origem vazia, sem UTM) cai no 'sem', como o dash
 NOME_FUNIL = {'pago': 'Anúncio pago', 'bio': 'Link na bio', 'manychat': 'Comentário no Instagram (ManyChat)', 'sem': 'Orgânico sem marcação',
               # 08/12/2026 (auditoria): as outras origens da aba Vendas, só no "Todos" (regras.OUTRAS), com os nomes da Gestão de funis do dash
+              'nd': 'Sem origem',   # 20/12/2026 (auditoria): formulário sem origem nem sinal de anúncio
               'pp': 'Pré e pós workshop', 'ws': 'Workshop on-line', 'pres': 'Presencial (ILD)', 'ss': 'Social Selling', 'ind': 'Indicação', 'out': 'Outras origens'}
 
 
@@ -33,7 +36,7 @@ def _vpor(F):
     """Aba Vendas por telefone (8 últimos números), na ordem da planilha."""
     if '_vpor' not in F:
         F['_vpor'] = {}
-        for v in F['vendas']: F['_vpor'].setdefault(re.sub(r'\D', '', v.get('Telefone', ''))[-8:], []).append(v)
+        for v in F['vendas']: F['_vpor'].setdefault(B.tel8(v.get('Telefone')), []).append(v)   # 20/12/2026 (auditoria): sem ".0" e sem o 55
     return F['_vpor']
 
 
@@ -47,8 +50,8 @@ def reuniao(F, t8, desde_ts, origens=None):
         if origens and RG.orig_linha(v.get('ORIGEM')) not in origens: continue
         dt = None
         for campo in ('Carimbo agendamento', 'Data'):
-            m = re.match(r'(\d{2})/(\d{2})/(\d{4})', v.get(campo, '') or '')
-            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1])).date(); break
+            d0 = B.data_vendas(v.get(campo))   # 20/12/2026 (auditoria): a regra única de data da aba Vendas
+            if d0: dt = d0.date(); break
         if dt and dt < corte: continue
         o = _soma_linha(F, o, v)
     if o: _grav(F, o, t8, corte)
@@ -56,11 +59,14 @@ def reuniao(F, t8, desde_ts, origens=None):
 
 
 def _soma_linha(F, o, v):
-    sn = B.norm(v.get('Status'))
+    sn = RG.status(v.get('Status'))   # 20/12/2026 (auditoria): grafias conhecidas (Noshow…)
     o = o or {'m': 1, 'a': 0, 'v': 0, 'd': '', 'c': '', 's': '', 'vl': 0, 'p': ''}
     o['a'] |= sn in REAL_COMP; o['v'] |= sn == 'vendido'
-    o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', '')
-    o['dt'] = B.data_iso(v.get('Data')) or o.get('dt', ''); o['pm'] = o.get('pm', 0) | (1 if B.fixo(sn) else 0)
+    dtv = B.data_iso(v.get('Data'))
+    if not o.get('dt') or (dtv and dtv >= o['dt']):   # 20/12/2026 (auditoria, cards 🔴3): status, data e closer da reunião MAIS NOVA pela data (não a última linha da planilha)
+        o['d'] = (v.get('Data') or '')[:5]; o['c'] = v.get('Closer', ''); o['s'] = (v.get('Status') or '').strip(); o['dt'] = dtv or o.get('dt', '')
+        o['a_ult'] = int(sn in REAL_COMP); o['v_ult'] = int(sn == 'vendido')
+    o['sd'] = B.sdr_nome(v.get('SDR')) or o.get('sd', ''); o['pm'] = o.get('pm', 0) | (1 if B.fixo(sn) else 0)
     if sn == 'vendido': o['vl'] = round(o['vl'] + B.valor_br(v.get('Valor')), 2); o['p'] = (v.get('Produtos') or '').strip()[:60]
     return o
 
@@ -106,8 +112,9 @@ def chave_ad(t):
 def cri_de(nome, CRI):
     """O criativo (capa) de um anúncio pelo nome: chave igual ou começo de nome (8+ letras), a mesma regra do grupo() de montar."""
     ka = chave_ad(nome); c = CRI.get(ka)
-    if not c and ka and len(ka) >= 8:
-        c = next((v for k2, v in CRI.items() if k2.startswith(ka) or ka.startswith(k2)), None)
+    if not c and ka and len(ka) >= 8:   # 20/12/2026 (auditoria, meta-ads 5): começo de nome só com UM candidato (antes ficava o 1º do dicionário)
+        cs = [v for k2, v in CRI.items() if len(k2) >= 8 and (k2.startswith(ka) or ka.startswith(k2))]
+        c = cs[0] if len(cs) == 1 else None
     return c
 
 
@@ -121,7 +128,7 @@ _AXB, _AXM = {}, {}
 
 def _ax_base():
     if 'b' in _AXB: return _AXB['b']
-    PA, INF, IDS = {}, {}, {}
+    PA, INF, IDS, PF = {}, {}, {}, {}
     try:
         import meta as MT
         hoje = datetime.now(B.BRT); ms = []; a, m = 2025, 7
@@ -130,6 +137,7 @@ def _ax_base():
         dados = MT.ler(ms)
         for mes_, L in dados.items():
             PA[mes_] = MT.por_anuncio(L, None)[0]
+            for fm in {MT.fam(x) for x in L}: PF.setdefault(mes_, {})[fm] = MT.por_anuncio(L, (fm,))[0]   # 20/12/2026 (auditoria, aquisição 7): gasto por família
             for x in L:
                 k = MT.chave(x['anuncio'])
                 if not k: continue
@@ -140,7 +148,7 @@ def _ax_base():
         print('aviso: anúncios da Meta fora da tabela das páginas (%s)' % e)
     try: CRI = criativos()
     except Exception: CRI = {}
-    _AXB['b'] = (PA, INF, IDS, CRI)
+    _AXB['b'] = (PA, INF, IDS, CRI); _AXB['pf'] = PF
     return _AXB['b']
 
 
@@ -150,9 +158,9 @@ def _ax_chave(nome, INF, IDS):
     if i and i in IDS: return IDS[i]
     k = MT.chave(re.sub(r'\|?\d{15,20}', '', str(nome or '')))
     if not k or k in INF: return k
-    if len(k) >= 8:
-        for k2 in INF:
-            if k2.startswith(k) or (k.startswith(k2) and len(k2) >= 8): return k2
+    if len(k) >= 8:   # 20/12/2026 (auditoria, meta-ads 5): começo de nome só com UM candidato
+        cs = [k2 for k2 in INF if len(k2) >= 8 and (k2.startswith(k) or k.startswith(k2))]
+        if len(cs) == 1: return cs[0]
     return k
 
 
@@ -169,6 +177,10 @@ def ax_um(nome):
         if ms or c.get('f') or c.get('l'):
             r = [(inf[1] if inf else '')[:80], c.get('f') or '', 1 if c.get('v') else 0, c.get('l') or '', ms, inf[3] if inf else '',
                  (c.get('pg') or '') + '|' + (c.get('vd') or '') + '|' + (c.get('ps') or '') if c.get('pg') else '']   # 🎬 12/12/2026: página|vídeo|post para tocar o criativo dentro do painel (player do Facebook)
+            # 20/12/2026 (auditoria, aquisição 7 / meta-ads 4): r[7] = {mês: {família: [gasto, imp, cliques, leads Meta]}}: a janela do anúncio soma só as famílias da página
+            pf = {m: {fm: [round(v[k][0]), v[k][1], v[k][2], v[k][3]] for fm, v in fs.items() if k in v and (v[k][0] or v[k][1])} for m, fs in (_AXB.get('pf') or {}).items()} if k else {}
+            pf = {m: x for m, x in pf.items() if x}
+            if pf: r.append(pf)
     except Exception as e:
         print('aviso: anúncio %s fora da tabela (%s)' % (nome[:40], e))
     _AXM[nome] = r
@@ -370,12 +382,25 @@ def meta_dados(D, ms, canal):
         finally: MT.fam = f0
         if MT.resumo_build().get('bloq'): D['mt']['bloq'] = 1
         if canal == 'ads':
-            PA = {}
+            PA, usados = {}, {}
             for g in D['grupos']:
                 if g['mes'] not in dados or g['nome'].startswith('('): continue
                 if g['mes'] not in PA: PA[g['mes']] = MT.por_anuncio(dados[g['mes']], fams)
-                x = MT.do_grupo(g['nome'], *PA[g['mes']])
-                if x: g['mt'] = x
+                kx = MT.chave_do_grupo(g['nome'], *PA[g['mes']])
+                if kx: g['mt'] = PA[g['mes']][0][kx]; usados.setdefault(g['mes'], set()).add(kx)
+            # 🔴 20/12/2026 (auditoria, meta-ads 3): o anúncio que gastou (R$ 50 ou mais no mês) e não trouxe nenhum formulário também aparece
+            #   (D.ads0 = [[mês, nome na Meta, gasto, impressões, cliques]]): antes a grade só tinha anúncios com lead e o desperdício ficava invisível
+            a0 = []
+            for m in ms:
+                if m not in dados: continue
+                PAm = PA.get(m) or MT.por_anuncio(dados[m], fams)
+                nomes = {}
+                for x in dados[m]:
+                    k0 = MT.chave(x['anuncio'])
+                    if k0 and (k0 not in nomes or x['gasto'] > nomes[k0][1]): nomes[k0] = (x['anuncio'], x['gasto'])
+                for k0, v in PAm[0].items():
+                    if k0 not in usados.get(m, set()) and v[0] >= 50: a0.append([m, (nomes.get(k0) or (k0,))[0][:90], round(v[0], 2), v[1], v[2]])
+            if a0: D['ads0'] = sorted(a0, key=lambda z: -z[2])[:200]
         return dados
     except Exception as e:
         print('aviso: dados do Facebook fora deste painel (%s)' % e); D['mt'] = {'t': {}, 'sem': list(ms), 'f': list(fams), 'erro': 1}
@@ -420,14 +445,13 @@ def montar(F, canal, mes, n, senha):
     R = RG.preparar(F)
     hoje = datetime.now(B.BRT).date().isoformat()
     grupos, gidx, out = [], {}, []
+    ROWS = []
 
     def grupo(mesr, nome_g, sub_g, fn=''):
         gk = mesr + '|' + nome_g
         if gk not in gidx:
             cri = CRI.get(chave_ad(nome_g))
-            if not cri and canal == 'ads':
-                ka = chave_ad(nome_g)
-                cri = next((v for k2, v in CRI.items() if ka and len(ka) >= 8 and (k2.startswith(ka) or ka.startswith(k2))), None)
+            if not cri and canal == 'ads': cri = cri_de(nome_g, CRI)   # 20/12/2026 (auditoria): começo de nome só com UM candidato (cri_de)
             gidx[gk] = len(grupos); grupos.append({'id': gk, 'nome': nome_g, 'sub': sub_g, 'mes': mesr, 'c': {e: 0 for e in ETAPAS}, 'fat': 0, 'cri': cri})
             if fn: grupos[-1]['fn'] = fn   # 09/12/2026: o funil do grupo (pago, bio, sem, manychat, pp…), para as reuniões ao vivo do template_canal
         return gidx[gk]
@@ -441,7 +465,8 @@ def montar(F, canal, mes, n, senha):
         #   e o painel junta a pessoa pelo pk (mesmo telefone), então ela não conta duas vezes.
         for fu in FUNIS[canal] + (RG.OUTRAS if canal == 'todos' else []):
             if fu in RG.OUTRAS: pes, rows = {}, RG.linhas_origem(F, ini, fim, fu)
-            else: pes, rows = RG.funil_mes(F, ini, fim, fu)
+            else: pes, rows = RG.funil_mes(F, ini, fim, fu, None if canal == 'todos' else ('quente',))   # 20/12/2026 (auditoria, aquisição 10): o Todos soma o gasto de todas as famílias, então conta os leads pagos de todas
+            ROWS.extend(rows)   # 20/12/2026 (auditoria, aquisição 4): as linhas que o funil conta (a visão Dia/Semana usa as mesmas)
             por_t8 = {}
             # 08/12/2026 (auditoria): telefone de lixo não junta reuniões de pessoas diferentes (mesma regra da chave em regras.preparar)
             for v in rows: por_t8.setdefault(v['t8'] if B.tel_ok(v['t8']) else ('r:%d' % v['i']), []).append(v)
@@ -470,7 +495,7 @@ def montar(F, canal, mes, n, senha):
                 else:    # sem reunião no mês: a reunião de depois do formulário, pelo telefone (qualquer origem, só para a ficha)
                     rv = reuniao(F, t8, float(ent['ts'])) if ent else None
                 e = [1 if p else 0, int(bool(p and p['comp'])), int(bool(p and p['mql'])), int(bool(p and p['ht'])),
-                     len(rs), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]
+                     sum(1 for v in rs if v['ag']), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]   # 20/12/2026 (auditoria, dados R1): marcada = regra do dash (sem cancelada)
                 for x, y in zip(ETAPAS, e): grupos[gi]['c'][x] += y
                 fv = round(sum(v['vl'] for v in rs if v['sn'] == 'vendido'), 2)
                 grupos[gi]['fat'] += fv
@@ -481,6 +506,7 @@ def montar(F, canal, mes, n, senha):
                      'nf': len([f for f in R['por_k'].get(k, []) if f['ts'] < fim]) if not k.startswith('r:') else 0,
                      'ct': B.contato(F, best) if best else B.contato(F, {'t8': t8, 'tel': tel}), 'rv': rv, 'jr': 1 if B.tel_ok(t8) and t8 in F['vend_t8'] else 0,
                      'tst': 1 if best and B.teste(h, F, best) else 0, 'cmp': nome_ad((com_ad or {}).get('utm_campaign'))[:80], 'ad': nome_ad((com_ad or {}).get('utm_content')),
+                     'ad_ult': nome_ad((best or {}).get('utm_content')),   # 20/12/2026 (auditoria, cards 🟠1): anúncio do formulário mais novo (o 'ad' fica como 1º contato)
                      'src': (ent or {}).get('utm_source') or '', 'org': NOME_FUNIL[fu], '_t8': t8, '_ts0': float(ent['ts']) if ent else 0}
                 ob_ = (best or {}).get('objetivos'); ob_ = ob_ if isinstance(ob_, list) else ([x.strip() for x in str(ob_).strip('[]').replace('"', '').split(',') if x.strip()] if ob_ else [])
                 o['obj'] = [str(x).strip()[:70] for x in ob_ if str(x).strip()][:5]; o['sgf'] = str((best or {}).get('seguidores') or '')[:30]   # 05/12/2026: objetivos e seguidores do formulário
@@ -534,6 +560,7 @@ def montar(F, canal, mes, n, senha):
             out.append({'u': u, 'n': '', 'g': gidx[gk], 'e': [0] * len(ETAPAS), 'so': 1, 'pk': 'ig:' + u, 'pal': o['pal'], 'nc': o['n'], 'fts': int(o['ts']),
                         'pf': ('P' if pf and (pf.get('Nome') or '').strip() == '-' else ''), '_tu': o['tu']} | ({'seg': seg} if seg is not None else {}))
     titulo = {'ads': 'Anúncios', 'bio': 'Link na bio', 'todos': 'Todos os leads'}[canal]
+    sanidade_funil(titulo, ms, grupos, out)   # 20/12/2026 (auditoria, dados S3): ordem do funil (completo ≤ iniciou, compras ≤ reuniões ≤ leads da coorte)
     D = {'meta': {'canal': canal, 'gas': B.gas_url(), 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'titulo': titulo, 'meses': [[x, Mm.MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'nv': len(F['vendas'])},   # nv: linhas da aba Vendas (a leitura ao vivo só vale com ≥ 90%)
          'grupos': grupos, 'pessoas': [{k: v for k, v in p.items() if not k.startswith('_')} for p in out]}
     pasta = {'ads': 'funil-anuncios', 'bio': 'funil-bio', 'todos': 'funil-leads'}[canal]
@@ -545,16 +572,15 @@ def montar(F, canal, mes, n, senha):
     # 🗓️ 12/12/2026 (gestor: "teve um dia que marcamos 20"): na evolução por Dia/Semana, Marcada conta pelo dia em que a reunião foi MARCADA
     # (coluna "Carimbo agendamento" da aba Vendas) e Com resultado/Compareceu/Entrou/Faturado pelo dia da reunião, como o dash. {dia: [marc, real, apar, vend, fat]}
     try:
-        RR = RG.preparar(F); t8s = None
-        if canal != 'todos':
-            t8s = set()
-            for p_ in D['pessoas']:
-                w = re.sub(r'\D', '', str((p_.get('ct') or {}).get('w') or ''))
-                if len(w) >= 8: t8s.add(w[-8:])
-        dd = {}; lim = (datetime.now(B.BRT) - timedelta(days=200)).strftime('%Y-%m-%d')
-        for v in RR['V']:
-            if t8s is not None and v.get('t8') not in t8s: continue
-            cb = B.ld_data((F['vendas'][v['i']].get('Carimbo agendamento') or '').strip())
+        # 20/12/2026 (auditoria, aquisição 4): a visão Dia/Semana usa AS MESMAS linhas do funil do mês (ROWS: a ORIGEM deste painel; antes eram todas as
+        #   reuniões dos telefones da página, de qualquer origem). Com resultado, Compareceu, Entrou e Faturado somam igual ao mês; Marcada conta só a
+        #   reunião marcada (regra do dash) pelo dia em que foi marcada (sem carimbo, pelo dia da reunião)
+        dd = {}; lim = (datetime.now(B.BRT) - timedelta(days=200)).strftime('%Y-%m-%d'); vistos_ = set()
+        for v in ROWS:
+            if v['i'] in vistos_: continue
+            vistos_.add(v['i'])
+            cb = B.data_vendas((F['vendas'][v['i']].get('Carimbo agendamento') or '').strip()) if v['ag'] else None
+            if v['ag'] and not cb and v.get('t'): cb = datetime.fromtimestamp(v['t'], B.BRT)
             if cb:
                 k = cb.astimezone(B.BRT).strftime('%Y-%m-%d')
                 if k >= lim: dd.setdefault(k, [0, 0, 0, 0, 0])[0] += 1
@@ -616,6 +642,25 @@ def montar(F, canal, mes, n, senha):
     return r
 
 
+def sanidade_funil(titulo, ms, grupos, out):
+    """🧪 20/12/2026 (auditoria, dados S3): por mês, comp ≤ ini, mql ≤ ini, ht ≤ mql, apar ≤ marc e vend ≤ apar (pessoas), e na coorte (quem chegou no
+    mês) compras ≤ reuniões ≤ leads. Quebra vira aviso no log e no bloco "Qualidade dos dados" (só contagens)."""
+    try:
+        for m in ms:
+            P = {}
+            for p in out:
+                if p.get('so') or grupos[p['g']]['mes'] != m: continue
+                o = P.setdefault(p['pk'], [0] * 7)
+                for i in range(7): o[i] |= 1 if p['e'][i] else 0
+            c = [sum(o[i] for o in P.values()) for i in range(7)]
+            co = [sum(1 for o in P.values() if o[0] and o[i]) for i in (0, 4, 6)]
+            ruim = [t for t, ok in (('completo > iniciou', c[1] <= c[0]), ('MQL > iniciou', c[2] <= c[0]), ('HT > MQL', c[3] <= c[2]),
+                                    ('compareceu > marcada', c[5] <= c[4] + 0), ('entrou > compareceu', c[6] <= c[5]),
+                                    ('coorte: compras > reuniões', co[2] <= co[1]), ('coorte: reuniões > leads', co[1] <= co[0])) if not ok]
+            if ruim: B.qd_aviso('%s %s: %s' % (titulo, m, ', '.join(ruim)))
+    except Exception as e: print('aviso: sanidade do funil %s (%s)' % (titulo, e))
+
+
 def montar_mcp(F, mes, n, senha):
     """🛒 11/12/2026 (pedido do gestor: "MCP é uma origem e não um CRM", "precisamos de algo que seja somente as pessoas do MCP", "MCP está
     misturado com Workshop… quero uma origem só do MCP", "que lá tenha todas as funcionalidades de um card do lead", "os cards devem ser iguais
@@ -662,15 +707,18 @@ def montar_mcp(F, mes, n, senha):
         import json as _j, urllib.parse as _up, urllib.request as _ur
         idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
         url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
-        q = url + '?payload=' + _up.quote(_j.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': senha, 'de': '2026-10-01'}))
-        gc = _j.loads(_ur.urlopen(q, timeout=180).read().decode('utf-8'))
+        if getattr(B, 'GURU_LINHAS', None) is not None:   # 20/12/2026 (auditoria, dados F14): a leitura do build.carregar (mesma Guru, janela maior) — uma chamada a menos ao robô
+            gc = {'success': True, 'linhas': [x for x in B.GURU_LINHAS if str(x[0] or x[1] or '')[:10] >= guru_de()]}
+        else:
+            q = url + '?payload=' + _up.quote(_j.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': senha, 'de': guru_de()}))   # 20/12/2026 (auditoria, dados F6): janela móvel (a Guru aceita no máximo 180 dias)
+            gc = _j.loads(_ur.urlopen(q, timeout=180).read().decode('utf-8'))
         if not gc.get('success'): raise RuntimeError(gc.get('error') or 'sem resposta')
         try: EM
         except NameError: EM = {}
         tem = {o.get('t8') for o in L}; nG = nJ = 0
         for x in gc.get('linhas') or []:
-            if len(x) < 7 or x[6] not in ('approved', 'complete', 'completed', 'paid'): continue
-            w = re.sub(r'\D', '', str(x[4] or '')); t8 = w[-8:] if len(w) >= 8 else ''
+            if len(x) < 7 or x[6] not in RG.APROVADOS: continue   # 20/12/2026 (auditoria): um conjunto só de status aprovados
+            w = B.digitos(x[4]); t8 = w[-8:] if len(w) >= 8 else ''
             if not t8: continue
             if t8 in tem: nJ += 1; continue
             tem.add(t8); r = EM.get(str(x[3] or '').strip().lower()) or {}
@@ -735,7 +783,7 @@ def montar_mcp(F, mes, n, senha):
         #   formulário pela metade) fazia MQL passar de Formulário completo no funil
         _cp = int(any(f.get('pesquisa_completa') is True for f in fs))
         e = [1, _cp, int(bool(_cp and RG.mql(inv_raw))), int(bool(_cp and RG.mql(inv_raw) and RG.ht(inv_raw))),
-             len(rs), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]
+             sum(1 for v in rs if v['ag']), sum(v['sn'] in RG.COMP for v in rs), sum(v['sn'] == 'vendido' for v in rs)]   # 20/12/2026 (auditoria): marcada = regra do dash
         gi = grupo(mesr)
         for x, y in zip(ETAPAS, e): grupos[gi]['c'][x] += y
         fv = round(sum(v['vl'] for v in rs if v['sn'] == 'vendido'), 2); grupos[gi]['fat'] += fv
@@ -783,13 +831,24 @@ def montar_mcp(F, mes, n, senha):
         if sc: r['scp'] = [datetime.now(B.BRT).strftime('%Y-%m'), sc[0], sc[1]]
     except Exception: pass
     mh = meta_hub(D, out, 'mcp')
-    if mh: r['mt'] = mh
+    if mh:
+        try: mh['rec'] = round((D['meta']['scp'].get(mh['m']) or [0, 0])[1] + (mh.get('f') or 0), 2)   # 20/12/2026 (auditoria, aquisição 18): receita real (Eduzz + Guru) + mentoria, como o painel MCP
+        except Exception: pass
+        r['mt'] = mh
     hm = mes_hub(D, out)
     if hm: r['hm'] = hm   # 🗓️ 12/12/2026: os números do cartão, do mesmo mês do gasto
     return r
 
 
 _SCP = {}
+
+
+def guru_de():
+    """20/12/2026 (auditoria, dados F6): o começo da leitura da Guru: 01/10/2026 (início das vendas pela Guru) ou 175 dias atrás, o que for mais novo
+    (a Guru recusa mais de 180 dias; com a data fixa, a partir de ~30/03/2027 os compradores sumiriam). Meses mais velhos que a janela ficam sem a Guru."""
+    d = (datetime.now(B.BRT) - timedelta(days=175)).strftime('%Y-%m-%d')
+    if d > '2026-10-01': B.qd_aviso('Guru: só os últimos 175 dias (desde %s/%s); compras mais antigas da Guru não aparecem' % (d[8:], d[5:7]))
+    return max('2026-10-01', d)
 
 
 def scp_vendas():
@@ -809,7 +868,7 @@ def scp_vendas():
         idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'index.html'), encoding='utf-8').read()
         plan = re.search(r"VI_PLAN\s*=\s*'([^']+)'", idx)[1]; aba = re.search(r"VI_ABA_VENDAS\s*=\s*'?([0-9]+)", idx)[1]
         url = re.search(r"APPS_SCRIPT_URL\s*=\s*'([^']+)'", idx)[1]
-        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': '2026-10-01', 'atualizar': False}))
+        q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'scpVendasGuru', 'de': guru_de(), 'atualizar': False}))   # 20/12/2026 (auditoria, dados F6): janela móvel
         gj = json.loads(urllib.request.urlopen(q, timeout=120).read().decode('utf-8'))
         if not gj.get('success'): gj = {}
     except Exception as e: gj = {}; print('aviso: vendas do SCP na Guru (%s)' % e)
@@ -833,7 +892,7 @@ def scp_vendas():
     try:
         for x in gj.get('linhas') or []:
             if len(x) < 6: continue
-            if x[5] != 'approved': out.setdefault(str(x[0])[:7], [0, 0.0, 0, 0, {}, 0.0, {}])[6][x[5]] = out[str(x[0])[:7]][6].get(x[5], 0) + 1; continue
+            if x[5] not in RG.APROVADOS: out.setdefault(str(x[0])[:7], [0, 0.0, 0, 0, {}, 0.0, {}])[6][x[5]] = out[str(x[0])[:7]][6].get(x[5], 0) + 1; continue
             v = float(x[3] or 0); soma(str(x[0])[:7], 1 if v >= 100 else 0, v, 'g', str(x[2] or '').strip(), float(x[4] or 0), 'approved')
     except Exception as e: print('aviso: vendas do SCP na Guru (%s)' % e)
     _SCP['m'] = out
@@ -916,12 +975,12 @@ def historico(F):
         if not q and not (v.get('Closer') or '').strip(): continue   # 03/12/2026: reunião sem SDR entra também (conta do closer, como no dash)
         dt, mc = None, 0
         for campo in ('Carimbo agendamento', 'Data'):
-            m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
-            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); mc = 1 if campo.startswith('Carimbo') else 0; break
+            dt = B.data_vendas(v.get(campo))   # 20/12/2026 (auditoria, dados F3): a regra única de data da aba Vendas
+            if dt: mc = 1 if campo.startswith('Carimbo') else 0; break
         if not dt or dt.year < 2025: continue
-        t8 = re.sub(r'\D', '', v.get('Telefone', ''))[-8:]
-        sn = B.norm(v.get('Status'))
-        tel = re.sub(r'\D', '', v.get('Telefone', ''))
+        t8 = B.tel8(v.get('Telefone'))   # 20/12/2026 (auditoria): sem ".0" e sem o 55
+        sn = RG.status(v.get('Status'))
+        tel = B.digitos(v.get('Telefone'))
         w = B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else ''   # 09/12/2026: DDD 55 (RS) e zero de tronco; 11/12/2026: 55 repetido (B.wa_num)
         H.append({'w': w, 'q': q, 'em': dt.isoformat(), 't': t8 if B.tel_ok(t8) else '', 'o': 'reuniao', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60],
                   's': (v.get('Status') or '').strip(), 'd': (v.get('Data') or '')[:5], 'c': (v.get('Closer') or '').strip(),
@@ -970,7 +1029,7 @@ def eventos_por_tel(linhas=None):
     try:
         for r in (linhas if linhas is not None else B.aba('Workshop (Lovable)', 'Tel8')) or []:
             if r.get('Programa') not in ('ILD', 'WLD'): continue
-            t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]
+            t8 = B.tel8_col(r.get('Tel8'))   # 20/12/2026 (auditoria, dados F2): zero da frente do Tel8
             if not B.tel_ok(t8): continue
             nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
             pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
@@ -1062,7 +1121,9 @@ def mcp_na_prevenda(F, P, linhas):
         ts = int(o.get('ts') or 0)
         if ts:
             d = datetime.fromtimestamp(ts, B.BRT)
-            if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp())   # só a data: 9h de Brasília
+            if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp()); fsem = 1   # só a data: 9h de Brasília (para ordenar) · 20/12/2026 (auditoria, cards 🟠11): fsem = a hora não existe
+            else: fsem = 0
+        else: fsem = 0
         em = datetime.fromtimestamp(ts, B.BRT).strftime('%d/%m/%Y %H:%M') if ts else ''
         q = (pt.get(o['t8']) if o.get('t8') else None) or (pu.get(o['u']) if o.get('u') else None)
         if q is not None and q.get('so'):   # só no Instagram (sem formulário): vira lead de verdade, como quem só comprou
@@ -1078,6 +1139,8 @@ def mcp_na_prevenda(F, P, linhas):
         if o.get('ct'): q['ct'] = {**o['ct'], **(q.get('ct') or {})}
         if ts and ts >= int(q.get('fts') or 0):   # a compra é o acontecimento mais novo: o lead "chega" no dia da compra
             q['fts'] = ts; q['org'] = ORG_MCP; q['fd'] = em
+            if fsem: q['fsem'] = 1
+            else: q.pop('fsem', None)
     return (nov, jun)
 
 
@@ -1103,9 +1166,10 @@ def apl_na_prevenda(F, P, linhas, dias=45):
         if not d: continue
         ts = int(d.timestamp())
         if ts < lim: continue
-        if (d.hour, d.minute) == (0, 0): ts = int(d.replace(hour=9).timestamp())
+        fsem = (d.hour, d.minute) == (0, 0)   # 20/12/2026 (auditoria, cards 🟠11): sem hora (o 9h é só para ordenar)
+        if fsem: ts = int(d.replace(hour=9).timestamp())
         em = datetime.fromtimestamp(ts, B.BRT).strftime('%d/%m/%Y %H:%M')
-        t8 = re.sub(r'\D', '', r.get('Tel8') or '')[-8:]; t8 = t8 if B.tel_ok(t8) else ''
+        t8 = B.tel8_col(r.get('Tel8')); t8 = t8 if B.tel_ok(t8) else ''   # 20/12/2026 (auditoria): zero da frente do Tel8
         u = B.handle(r.get('Instagram'))
         q = (pt.get(t8) if t8 else None) or (pu.get(u) if u else None)
         if q is not None and q.get('so'): q.pop('so', None)
@@ -1118,17 +1182,20 @@ def apl_na_prevenda(F, P, linhas, dias=45):
         if not q.get('n') and r.get('Nome'): q['n'] = str(r['Nome']).strip()[:60]
         if not q.get('u') and u: q['u'] = u
         if not q.get('ct') and t8: q['ct'] = B.contato(F, {'t8': t8, 'tel': re.sub(r'\D', '', r.get('Telefone') or '')})
-        if ts >= int(q.get('fts') or 0): q['fts'] = ts; q['org'] = ORG_APL; q['fd'] = em
+        if ts >= int(q.get('fts') or 0):
+            q['fts'] = ts; q['org'] = ORG_APL; q['fd'] = em
+            if fsem: q['fsem'] = 1
+            else: q.pop('fsem', None)
     return (nov, jun)
 
 
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
-    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf', 'fl')   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
+    campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf', 'fl', 'ad_ult', 'fsem')   # 20/12/2026 (auditoria): + ad_ult, fsem   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
     P = []
     for p in pessoas:
         if p.get('so'): P.append({'u': p['u'], 'so': 1, 'e': [0] * len(ETAPAS)}); continue
-        P.append({k: (p[k][:70] if k in ('ad', 'cmp') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
+        P.append({k: (p[k][:70] if k in ('ad', 'cmp', 'ad_ult') and isinstance(p[k], str) else p[k]) for k in campos if p.get(k) not in (None, '', 0) or (k == 'pc' and p.get(k) == 0)} | {'e': p['e']})
     OBJ = []   # objetivos do formulário: a lista de frases vai uma vez só; cada pessoa leva os números delas
     for q in P:
         if q.get('obj'): q['obj'] = [OBJ.index(x) if x in OBJ else (OBJ.append(x) or len(OBJ) - 1) for x in q['obj']]
@@ -1187,26 +1254,30 @@ def reunioes(F):
     """Todas as reuniões da aba Vendas (com ou sem SDR), cada uma com a gravação e as notas do Gemini do mesmo dia (±1)."""
     from datetime import timedelta
     H = []
+    try:   # 20/12/2026 (auditoria, prevenda-time 🔴6): reunião com SDR e sem "Carimbo agendamento" nunca conta como marcada pelo dia em que marcou
+        nsc = sum(1 for v in F['vendas'] if B.sdr_nome(v.get('SDR')) and not B.data_vendas(v.get('Carimbo agendamento')) and B.data_vendas(v.get('Data')))
+        if nsc and '_nsc' not in F: F['_nsc'] = nsc; print('aviso: %d reuniões com SDR sem carimbo de agendamento' % nsc); B.qd_aviso('aba Vendas: %d reunião(ões) com SDR sem "Carimbo agendamento" (não contam no "marcou no dia")' % nsc)
+    except Exception as e: print('aviso: conferência do carimbo (%s)' % e)
     for v in F['vendas']:
         dt, mc = None, 0
         for campo in ('Carimbo agendamento', 'Data'):
-            m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get(campo) or '').strip())
-            if m: dt = datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 12), int(m[5] or 0), tzinfo=B.BRT); mc = 1 if campo.startswith('Carimbo') else 0; break
+            dt = B.data_vendas(v.get(campo))   # 20/12/2026 (auditoria, dados F3): a regra única de data da aba Vendas
+            if dt: mc = 1 if campo.startswith('Carimbo') else 0; break
         dia = B.data_iso(v.get('Data'))
         hj = datetime.now(B.BRT).strftime('%Y-%m-%d')
-        if dia and dia > hj and B.norm(v.get('Status')) in B.REAL: dia = hj   # 09/12/2026: venda/resultado lançado com data futura (ex.: Alexandre 10/12) conta hoje, como no dash
+        if dia and dia > hj and RG.status(v.get('Status')) in B.REAL: dia = hj   # 09/12/2026: venda/resultado lançado com data futura (ex.: Alexandre 10/12) conta hoje, como no dash
         if not dia and not dt: continue
         if (dt and dt.year < 2025) and not dia: continue
-        tel = re.sub(r'\D', '', v.get('Telefone', '')); t8 = tel[-8:]
-        sn = B.norm(v.get('Status'))
+        tel = B.digitos(v.get('Telefone')); t8 = B.tel8(tel)   # 20/12/2026 (auditoria): sem ".0" e sem o 55
+        sn = RG.status(v.get('Status'))
         w = B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else ''   # 09/12/2026: DDD 55 (RS) e zero de tronco; 11/12/2026: 55 repetido (B.wa_num)
         o = {'w': w, 't': t8 if B.tel_ok(t8) else '', 'nm': (v.get('Nome ') or v.get('Nome') or '').strip()[:60], 'q': B.sdr_nome(v.get('SDR')),
              'c': (v.get('Closer') or '').strip(), 's': (v.get('Status') or '').strip(), 'a': 1 if sn in REAL_COMP else 0, 'v': 1 if sn == 'vendido' else 0,
              'pm': 1 if B.fixo(sn) else 0, 'vl': B.valor_br(v.get('Valor')) if sn == 'vendido' else 0, 'dt': dia or '', 'em': dt.isoformat() if dt else '', 'mc': mc, 'fp': (v.get('Forma de pagamento') or '').strip()[:40], 'ob': (v.get('Observação') or '').strip()[:2000], 'og': (v.get('ORIGEM') or '').strip()[:40]}
         if sn == 'vendido':
             o['p'] = (v.get('Produtos') or '').strip()[:60]
-            mv = re.match(r'(\d{2})/(\d{2})/(\d{4})(?: (\d{2}):(\d{2}))?', (v.get('Carimbo venda') or '').strip())   # 14/12/2026: a hora da venda (separada da reunião no caminho)
-            if mv: o['cv'] = datetime(int(mv[3]), int(mv[2]), int(mv[1]), int(mv[4] or 12), int(mv[5] or 0), tzinfo=B.BRT).isoformat()
+            mv = B.data_vendas(v.get('Carimbo venda'))   # 14/12/2026: a hora da venda (separada da reunião no caminho) · 20/12/2026 (auditoria): regra única de data
+            if mv: o['cv'] = mv.isoformat()
         if o['t'] and dia:
             alvo = datetime.strptime(dia, '%Y-%m-%d').date(); melhor = None
             for g in F['grav'].get(o['t'], []):
@@ -1241,6 +1312,9 @@ def acompanhamento(F, pessoas, senha, at):
         if not (w or p.get('u')): continue
         fd = ''
         m = re.match(r'(\d{2})/(\d{2})(?:/(\d{4}))?', str(p.get('fd') or ''))
+        if p.get('fts'):   # 20/12/2026 (auditoria, dados F12): a data vem da hora do formulário (com o ano), não do texto dd/mm sem ano
+            try: fd = datetime.fromtimestamp(float(p['fts']), B.BRT).date().isoformat(); m = None
+            except Exception: pass
         if m:
             try:
                 d = datetime(int(m[3] or hoje.year), int(m[2]), int(m[1])).date()
@@ -1299,8 +1373,13 @@ def resultado_mes(F, ult=None):
             o = ks.setdefault(k, [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
         L = [r for r in R['L'] if a <= float(r.get('ts') or 0) < b and r['_k'] not in R['teste']]
         return {'l': len({r['_k'] for r in L}), 'mql': len({r['_k'] for r in L if RG.mql(r.get('investimento'))}),
-                'marc': len(V), 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL), 'ns': sum(1 for v in V if v['sn'] == 'no show'),
+                'marc': sum(1 for v in V if v['ag']), 'canc': sum(1 for v in V if not v['ag']),   # 20/12/2026 (auditoria, dados R1): marcadas = regra do dash (sem cancelada); canc = as outras linhas
+                'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL), 'ns': sum(1 for v in V if v['sn'] == 'no show'),
                 'v': len(vd), 'f': round(sum(v['vl'] or 0 for v in vd), 2), 'k': {k: [n, round(f, 2)] for k, (n, f) in ks.items()}}
+    for nm, c in (('mês', conta(i0, fim)),) if not ult else ():   # 🧪 20/12/2026 (auditoria, dados S10): soma das origens = total
+        if sum(x[0] for x in c['k'].values()) != c['v'] or abs(sum(x[1] for x in c['k'].values()) - c['f']) > 1: B.qd_aviso('Resultado do mês: a soma das origens não bate com o total de vendas')
+        if c['apar'] > c['marc'] or c['v'] > c['apar']: B.qd_aviso('Resultado do mês: vendas ≤ compareceram ≤ marcadas não vale (%d · %d · %d)' % (c['v'], c['apar'], c['marc']))
+    if str(hj.year) not in {d[:4] for d in FERIADOS_BR}: B.qd_aviso('feriados de %d não cadastrados (FERIADOS_BR): os dias úteis do mês contam feriado como dia de trabalho' % hj.year)
     m = i0.strftime('%Y-%m'); meta = META_MES_DASH.get(m, 800000)
     du = rest = 0; d = hj
     import calendar as _c
@@ -1308,7 +1387,7 @@ def resultado_mes(F, ult=None):
         x = hj.replace(day=dia)
         if x.weekday() < 5 and x.strftime('%Y-%m-%d') not in FERIADOS_BR:
             du += 1
-            if x >= hj and not ult: rest += 1
+            if x >= hj and not ult and not (x == hj and agora.hour >= 18): rest += 1   # 20/12/2026 (auditoria, pendências A 5): hoje conta enquanto o expediente (9h–18h) não acabou, como o dash
     return {'m': m, 'ate': hj.strftime('%d/%m'), 'pm': pi.strftime('%Y-%m'), 'pate': (pf - timedelta(days=1)).strftime('%d/%m'),
             'a': conta(i0, fim), 'p': conta(pi, pf), 'meta': meta, 'du': du, 'rest': rest,
             'mt': next(e for d0, e in METAS_ESCADA if m >= d0), 'fech': 1 if ult else 0}
@@ -1327,8 +1406,12 @@ def hub(F, mes, senha, resumo):
         #   senão "Vendas"), com os mesmos conjuntos de status (regras.COMP/REAL) e feriados; nv = linhas lidas pelo build (a leitura ao vivo com
         #   bem menos linhas é descartada). Leads e MQL continuam do build.
         resumo['rlv'] = {'sh': B.PLANILHA, 'abas': ['Vendas (dash) — não mexer', 'Vendas'], 'nv': len(F.get('vendas') or []),
-                         'comp': sorted(RG.COMP), 'real': sorted(RG.REAL), 'fer': sorted(FERIADOS_BR)}
+                         'comp': sorted(RG.COMP), 'real': sorted(RG.REAL), 'fer': sorted(FERIADOS_BR), 'ag': sorted(RG.AG), 'sin': RG.SIN_ST}   # 20/12/2026 (auditoria): marcada e grafias iguais ao build
     except Exception as e: print('aviso: resultado do mês na entrada (%s)' % e)
+    try:   # 🧪 20/12/2026 (auditoria, dados seção 3): bloco "Qualidade dos dados" da entrada (só contagens, sem dado pessoal)
+        if B.VALOR_RUIM: B.qd_aviso('%d texto(s) diferentes na coluna Valor que não deu para ler (contam R$ 0)' % len(B.VALOR_RUIM))
+        resumo = dict(resumo, qd=[x for x in B.QD['avisos']][:30])
+    except Exception as e: print('aviso: qualidade dos dados na entrada (%s)' % e)
     D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'r': resumo}}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil', 'index.html'), senha, template='template_hub.html')
     print('entrada: %s' % ('atualizada' if novo else 'sem mudança'))

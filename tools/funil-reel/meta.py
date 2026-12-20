@@ -61,8 +61,8 @@ def _norm(t):   # v2norm do dash
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def chave(n):   # _chaveAnuncio do dash
-    return re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', str(n or '')).encode('ascii', 'ignore').decode().lower())[:26]
+def chave(n):   # _chaveAnuncio do dash · 20/12/2026 (auditoria, meta-ads 5): sem o corte em 26 letras ("…MARIA V1" e "…MARIA V2" viravam um anúncio só); nome cortado no utm casa pelo começo (um candidato só)
+    return re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', str(n or '')).encode('ascii', 'ignore').decode().lower())
 
 
 def id_de(t):   # _idDoAnuncio do dash: "NOME|120249743389010771" ou só o número
@@ -153,6 +153,9 @@ def _limpa(a):   # só o que os painéis usam (o cache fica pequeno)
     o = {'anuncio': str(a.get('anuncio') or '')[:120], 'campanha': str(a.get('campanha') or '')[:120], 'conjunto': str(a.get('conjunto') or '')[:80],
          'adId': str(a.get('adId') or ''), 'gasto': round(_num(a.get('gasto')), 2), 'impressoes': int(_num(a.get('impressoes'))), 'cliques': int(_num(a.get('cliques'))),
          'leadsMeta': int(_num(a.get('leadsMeta')))}
+    for k_, n_ in (('cliquesLink', 'cliquesLink'), ('alcance', 'alcance')):   # 20/12/2026 (auditoria, meta-ads 8/9): guardados quando o robô mandar (deploy-pendente)
+        if a.get(n_) not in (None, ''): o[k_] = int(_num(a.get(n_)))
+    if a.get('status'): o['status'] = str(a.get('status'))[:20]
     return o
 
 
@@ -170,7 +173,17 @@ def ler(meses):
     if os.path.exists(_VELHO) and not CACHE.endswith('.json'): mudou_mig = True
     else: mudou_mig = False
     mudou = mudou_mig
-    faltam = [m for m in meses if m < atual and m not in C]
+    # 🔴 20/12/2026 (auditoria, meta-ads 1 / dados F5): mês fechado guardado antes de acabar (ate < último dia) ou lido até 5 dias depois de fechar
+    #   é buscado de novo (uma vez por dia): antes o gasto do último dia (e os ajustes da Meta) ficavam de fora para sempre
+    def _fim_mes(m):
+        a_, mo_ = int(m[:4]), int(m[5:7]); return (datetime(a_ + (mo_ == 12), mo_ % 12 + 1, 1) - timedelta(days=1)).date()
+    def _reler(m):
+        if m not in C: return True
+        fm = _fim_mes(m)
+        if str(C[m].get('ate') or '') < fm.isoformat(): return True
+        lido = datetime.fromtimestamp(float(C[m].get('em') or 0), BRT).date()
+        return (lido - fm).days < 5 and (hoje.date() - fm).days <= 35 and time.time() - float(C[m].get('em') or 0) > 86400
+    faltam = [m for m in meses if m < atual and _reler(m)]
     pedir = sorted(faltam, reverse=True)[:MAX_PASSADOS]
     if len(faltam) > len(pedir) and not _EST['bloq'] and not SEM_REDE: _aviso('Facebook: %d meses fechados ainda sem cópia; busco %d nesta rodada (os outros nas próximas)' % (len(faltam), len(pedir)))
     if atual in meses and (atual not in C or time.time() - float(C[atual].get('em') or 0) > VALE_ATUAL): pedir = [atual] + pedir
@@ -194,6 +207,7 @@ def ler(meses):
         C[m] = {'em': int(time.time()), 'ate': ate.isoformat(), 'anuncios': [_limpa(x) for x in L]}; mudou = True
         print('Facebook %s: %d anúncios, R$ %s' % (m, len(L), f"{sum(_num(x.get('gasto')) for x in L):,.0f}".replace(',', '.')))
     if mudou: _guarda(C)
+    _EST['C'] = {m: {'ate': C[m].get('ate'), 'em': C[m].get('em')} for m in C}   # 20/12/2026 (auditoria): idade da cópia (resumo_build)
     return {m: C[m]['anuncios'] for m in meses if m in C}
 
 
@@ -234,18 +248,25 @@ def por_anuncio(L, fams=('quente',)):
     return {k: [round(x[0], 2), x[1], x[2], x[3]] for k, x in m.items()}, ids
 
 
-def do_grupo(nome, PA, ids):
-    """O gasto do anúncio do painel (nome = utm_content). Casa pelo id da Meta quando o nome traz o número; senão pela chave do dash
-    e, sem chave igual, por começo de nome (mínimo 8 letras), como o painel já faz com os criativos."""
+def chave_do_grupo(nome, PA, ids):
+    """A chave (em PA) do anúncio do painel (nome = utm_content). Casa pelo id da Meta quando o nome traz o número; senão pela chave igual e,
+    sem ela, por começo de nome (mínimo 8 letras) só quando há UM candidato. 20/12/2026 (auditoria, meta-ads 5): antes ficava o 1º do dicionário
+    (um utm "criativo01" podia levar o gasto de "criativo01b" ou de "criativo01remarketing") e a precedência do `or/and` era frágil."""
     i = id_de(nome)
-    if i and i in ids: return PA.get(ids[i])
+    if i and i in ids and ids[i] in PA: return ids[i]
     k = chave(re.sub(r'\|?\d{15,20}', '', str(nome or '')))
     if not k: return None
-    if k in PA: return PA[k]
+    if k in PA: return k
     if len(k) >= 8:
-        for k2, v in PA.items():
-            if k2.startswith(k) or k.startswith(k2) and len(k2) >= 8: return v
+        cs = [k2 for k2 in PA if len(k2) >= 8 and (k2.startswith(k) or k.startswith(k2))]
+        if len(cs) == 1: return cs[0]
     return None
+
+
+def do_grupo(nome, PA, ids):
+    """O gasto do anúncio do painel (chave_do_grupo)."""
+    k = chave_do_grupo(nome, PA, ids)
+    return PA.get(k) if k else None
 
 
 def janela(dados, fams, ini_ts, fim_ts):
@@ -301,5 +322,9 @@ def janela_ads(dados, fams, ini_ts, fim_ts, n=40):
 
 
 def resumo_build():
-    """Para o painel: quando o cache foi lido e se o robô estava bloqueado nesta rodada."""
-    return {'bloq': 1 if _EST['bloq'] else 0}
+    """Para o painel: quando o cache foi lido e se o robô estava bloqueado nesta rodada. 20/12/2026 (auditoria, meta-ads 19): + 'ate' = até que dia
+    cada mês foi lido (a idade da cópia aparece na página)."""
+    o = {'bloq': 1 if _EST['bloq'] else 0}
+    try: o['ate'] = {m: (C.get('ate') or '') for m, C in (_EST.get('C') or {}).items()}
+    except Exception: pass
+    return o
