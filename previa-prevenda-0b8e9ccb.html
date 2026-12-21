@@ -164,6 +164,7 @@ body {
 .v2-cmp-v { display:flex; align-items:center; gap:8px; margin-top:4px; white-space:nowrap; }
 .v2-cmp-v b { color:var(--text); font-size:1rem; font-weight:900; font-variant-numeric:tabular-nums; } .v2-cmp-v small { color:var(--muted); font-weight:700; font-size:.72rem; overflow:hidden; text-overflow:ellipsis; }
 .v2-cmp-v .v2-vs, .v2-mini-v .v2-vs { margin-left:auto; flex-shrink:0; }
+.v2-aa { border-style:dashed; background:rgba(255,255,255,.03); }
 .v2-vs { display:inline-flex; align-items:center; gap:3px; font-size:.74rem; font-weight:900; padding:3px 10px; border-radius:999px; white-space:nowrap; }
 .v2-vs.up { background:rgba(61,220,151,.16); color:#3ddc97; box-shadow:inset 0 0 0 1px rgba(61,220,151,.35); } .v2-vs.dn { background:rgba(255,107,107,.16); color:#ff6b6b; box-shadow:inset 0 0 0 1px rgba(255,107,107,.35); } .v2-vs.eq { background:rgba(255,255,255,.08); color:var(--text2); }
 .v2-mini-vs { margin:6px 0 8px; padding:6px 9px; border-radius:10px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); }
@@ -5909,9 +5910,19 @@ function v2pontoAnterior() {
   var MS = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
   var MC = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var dm = function(dd, mm) { return ('0' + dd).slice(-2) + '/' + ('0' + (mm + 1)).slice(-2); };
-  return { n: n, uT: uT, de: n + ' de ' + uT + ' dias úteis', diaN: dm(diaN, pa.getMonth()), mesC: MC[pa.getMonth()], mesHojeC: MC[mes], mes: MS[pa.getMonth()], mesHoje: MS[mes], antes: antes, agora: agora, ca: v2calc(antes), cg: v2calc(agora),
+  // 21/12/2026 (gestor): "comparativo em número e % com o mesmo período do ano anterior" — dia 1 até o mesmo dia de hoje, um ano antes
+  var diaAA = Math.min(h.getDate(), new Date(ano - 1, mes + 1, 0).getDate()), fimAA = new Date(ano - 1, mes, diaAA, 23, 59, 59);
+  var anoAnt = v2fRows(V2.rows.filter(function(r){ return r.date && r.date.getFullYear() === ano - 1 && r.date.getMonth() === mes && r.date <= fimAA; }));
+  var aa = { rot: MS[mes].replace('.', '') + '/' + (ano - 1) + ' até ' + dm(diaAA, mes), c: anoAnt.length ? v2calc(anoAnt) : null,
+             tit: 'Mesmo período do ano passado: ' + MC[mes] + ' de ' + (ano - 1) + ', do dia 1 até ' + dm(diaAA, mes) + ' (mesmo dia de hoje).' };
+  return { aa: aa, n: n, uT: uT, de: n + ' de ' + uT + ' dias úteis', diaN: dm(diaN, pa.getMonth()), mesC: MC[pa.getMonth()], mesHojeC: MC[mes], mes: MS[pa.getMonth()], mesHoje: MS[mes], antes: antes, agora: agora, ca: v2calc(antes), cg: v2calc(agora),
            rot: n + 'º dia útil',
            tit: 'Hoje é o ' + n + 'º dia útil de ' + MC[mes] + '. Em ' + MC[pa.getMonth()] + ', o ' + n + 'º dia útil foi ' + dm(diaN, pa.getMonth()) + ': a conta pega ' + MC[pa.getMonth()] + ' do dia 1 até ' + dm(ate, pa.getMonth()) + ' (dia útil = segunda a sexta, sem feriados — a mesma regra da projeção).' };
+}
+function v2aaLinha(PA, ant, txt, agora) {   // rodapé dos quadros: mesmo período do ano anterior, em R$ e %
+  if (!PA || !PA.aa) return '';
+  if (!PA.aa.c) return '<div class="v2-cmp v2-aa" title="' + PA.aa.tit + '"><span class="v2-cmp-t">🗓️ ' + PA.aa.rot + '</span><div class="v2-cmp-v"><small>sem registro</small></div></div>';
+  return '<div class="v2-cmp v2-aa" title="' + PA.aa.tit + '"><span class="v2-cmp-t">🗓️ ' + PA.aa.rot + '</span><div class="v2-cmp-v"><b>' + v2moeda0(ant) + '</b><small>' + txt + '</small>' + v2vs(agora, ant) + '</div></div>';
 }
 function v2vs(agora, antes) {
   if (antes == null) return '';
@@ -5967,7 +5978,9 @@ function renderV2() {
     + '<div class="g-stat"><b style="color:#3ddc97;">' + v2pct(mc.txRe) + '</b><span>Comparecimento</span></div>'
     + '<div class="g-stat"><b style="color:#f6a350;">' + v2pct(mc.txFe) + '</b><span>Fechamento</span></div>'
     + '<div class="g-stat"><b style="color:#ff6b6b;">' + v2pct(mc.txNs) + '</b><span>No-show</span></div>'
-    + '</div></div>';
+    + '</div>'
+    + (PA && PA.aa && PA.aa.c ? v2aaLinha(PA, PA.aa.c.fat, PA.aa.c.fe + ' fech.', mc.fat) : v2aaLinha(PA))
+    + '</div>';
   // projeção do vendido: ritmo de novas vendas + entradas na mesa + bloqueios na taxa histórica de conversão
   var taxaBloq = (hc.vd + hc.blQ) ? hc.vd / (hc.vd + hc.blQ) : 0.5;
   var projVd = pj ? mc.vdV * (pj.uT / pj.uP) + mc.enV + mc.blV * taxaBloq : null;
@@ -6000,6 +6013,7 @@ function renderV2() {
           + '<div class="v2-cc-v"><span>✅ no caixa <b>' + v2moeda0(mc.cx) + '</b></span><span>⏳ em aberto <b>' + v2moeda0(ab) + '</b></span></div>'
           + '</div>';
       })()
+    + (PA && PA.aa && PA.aa.c ? v2aaLinha(PA, PA.aa.c.vdV, PA.aa.c.vd + ' vida' + (PA.aa.c.vd === 1 ? '' : 's'), mc.vdV) : v2aaLinha(PA))
     + '<div class="hint">Clique para ver clientes</div></div>';
   h += '<div class="glass click" style="--halo:rgba(110,168,255,.18);--tint:#6ea8ff;" onclick="abrirA(\'bloq\')">'
     + '<div class="g-label">' + _sm('🔒 Bloqueio + Entrada', '🔒 Seus bloqueios + entradas') + '</div>'
@@ -6007,7 +6021,9 @@ function renderV2() {
     + '<div class="g-rows">'
     + '<div class="g-row"><span>🔒 Bloqueio</span><b>' + mc.blQ + ' · ' + v2moeda0(mc.blV) + '</b></div>'
     + '<div class="g-row"><span>💳 Entrada</span><b>' + mc.enQ + ' · ' + v2moeda0(mc.enV) + '</b></div>'
-    + '</div></div>';
+    + '</div>'
+    + (PA && PA.aa && PA.aa.c ? v2aaLinha(PA, PA.aa.c.blV + PA.aa.c.enV, (PA.aa.c.blQ + PA.aa.c.enQ) + ' neg.', mc.blV + mc.enV) : v2aaLinha(PA))
+    + '</div>';
   h += '</div>';
 
   // === 5 MINI-CARDS COM BARRINHAS ===
