@@ -68,4 +68,8 @@
   new MutationObserver(function(){if(!escondida()&&(fila.length||textos.size||tudo))agenda()}).observe(H,{attributes:true,attributeFilter:['data-v2-oculto']});
   document.addEventListener('visibilitychange',function(){if(!escondida())agenda()});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',agenda);else agenda();
+  var ult=null,ultT=0;document.addEventListener('pointerdown',function(e){var c=e.target&&e.target.closest&&e.target.closest('.cd,tr,li,[data-lead]');if(c){ult=c.getBoundingClientRect();ultT=Date.now()}},true);   // 20/12/2026 (motion v2): a ficha nasce do card tocado (FLIP, 260 ms); fechar continua instantâneo
+  if(!RM)new MutationObserver(function(){var f=document.getElementById('ficha');if(!f||f.hidden||!ult||Date.now()-ultT>1500)return;var bx=f.querySelector('.fcx');if(!bx||!bx.animate)return;var b=bx.getBoundingClientRect(),a=ult;ult=null;if(!b.width||!b.height||!a.width)return;   // sem toque (teclado) = abre sem voo
+    bx.animate([{transformOrigin:'0 0',transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px) scale('+(a.width/b.width).toFixed(4)+','+(a.height/b.height).toFixed(4)+')',opacity:.6},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})})
+    .observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['hidden']});
 })();

@@ -16,6 +16,7 @@ var ADU = (function() {
   var RC = function(v) { return v >= 10 ? RS(v) : 'R$ ' + (+v).toFixed(2).replace('.', ','); };
   var X = function(v) { return v.toFixed(1).replace('.', ',') + 'x'; };
   var MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var PPI = function(o, leg) { try { if (typeof ppIco === 'function') return ppIco(o, leg); } catch (e) {} return leg; };   // ▶ 20/12/2026 (v2): o play da Promov (card_lead.js ppIco); fora da v2, ou sem o card_lead, o ▶ de sempre
   var DD = function() { try { return (typeof D !== 'undefined' && D) || {}; } catch (e) { return {}; } };
   var TAB = function() { return DD().ax || {}; };
   function ax(n) { return n ? TAB()[n] || null : null; }
@@ -24,7 +25,7 @@ var ADU = (function() {
   function ehAd(n, org) { n = String(n || '').trim(); if (!n || /^\(/.test(n) || /^(bio|link_?in_?bio|instagram|ig|manychat|organico|orgânico)$/i.test(n) || /^post:/i.test(n)) return false; if (org && /link na bio|manychat|coment[aá]rio|org[aâ]nico|social selling|indica[cç][aã]o/i.test(org)) return false; return !!ax(n) || /an[uú]ncio pago/i.test(org || ''); }   // 20/12/2026 (auditoria, pendências B 6): lead de origem orgânica não mostra "📣 Anúncio" (o nome existir na Meta não basta)
   // capa: por baixo a capa neutra (iniciais); a imagem cobre quando carrega e some se não carregar (onerror)
   function capa(n, e, cls) {
-    return '<span class="adu-cv ' + (cls || '') + '" aria-hidden="true"><span class="adu-ph"><i>' + E(ini(n)) + '</i></span>' + (e && e[1] ? '<img src="' + E(e[1]) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + (e && e[2] ? '<b class="adu-pl">▶</b>' : '') + '</span>';
+    return '<span class="adu-cv ' + (cls || '') + '" aria-hidden="true"><span class="adu-ph"><i>' + E(ini(n)) + '</i></span>' + (e && e[1] ? '<img src="' + E(e[1]) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + (e && e[2] ? (PPI({ tam: 's' }, '') ? '<b class="adu-pl adu-pl2">' + PPI({ tam: 's' }, '') + '</b>' : '<b class="adu-pl">▶</b>') : '') + '</span>';
   }
   function css() {
     if (document.getElementById('adu-css')) return; var s = document.createElement('style'); s.id = 'adu-css'; s.textContent = [
@@ -35,6 +36,7 @@ var ADU = (function() {
       '.adu-pcv .adu-emb{position:absolute;top:0;left:50%;width:326px;height:760px;border:0;pointer-events:none;transform-origin:top center;transform:translate(-50%,-54px) scale(.62);background:transparent}.adu-pcv .adu-pt{z-index:1}',
       '.adu-ph{position:absolute;inset:0;display:grid;place-items:center}.adu-ph i{font:800 13px/1 Inter,sans-serif;font-style:normal;color:var(--tx,#ECEFEA);opacity:.8}',
       '.adu-pl{position:absolute;right:4px;bottom:4px;font:700 10px/1 Inter,sans-serif;color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:3px 5px;z-index:1}',
+      'html.v2 .adu-pl.adu-pl2{right:auto;bottom:auto;left:50%;top:50%;transform:translate(-50%,-50%);background:none;padding:0}html.v2 .cd-ad .adu-pl2 .ppm{--pp-tam:22px}html.v2 .adu-ph i .ppm{--pp-tam:28px}html.v2 .adp-ph i.adp-pp{background:none!important;border:0!important}html.v2 .adu-play.pp-bt{display:inline-flex;align-items:center;gap:6px}',   // ▶ 20/12/2026 (v2): o play Promov no centro da capa e nos botões de vídeo
       /* linha do card */
       '.cd-ad{display:flex;gap:10px;align-items:center;width:100%;margin:2px 0 0;padding:6px 8px;border-radius:10px;border:1px solid var(--ln,rgba(236,239,234,.1));background:var(--sf2,#141416);color:var(--tx,#ECEFEA);text-align:left;font:inherit;cursor:pointer;min-height:44px}',
       '.cd-ad:hover{border-color:var(--ln2,rgba(236,239,234,.18))}.cd-ad .adu-cv{width:40px;height:40px;border-radius:8px}',
@@ -167,7 +169,7 @@ var ADU = (function() {
   // capa do post: o mesmo quadrado IG/▶ da linha "🎬 Post" do card (os posts não têm imagem nos dados)
   // 12/12/2026 (gestor no iPhone: "por que não conseguimos ver?"): a planilha e o robô não guardam a capa dos posts; o quadrinho mostra o próprio post
   // (embed do Instagram, o mesmo da janela do post) recortado na imagem, por cima do quadrinho IG/▶ (que fica de reserva se o Instagram não carregar).
-  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? '▶' : 'IG') + '</i></span>' + (c ? '<iframe class="adu-emb" src="https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/" loading="lazy" tabindex="-1" scrolling="no" title="" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '') + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
+  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? PPI({ tam: 's' }, '▶') : 'IG') + '</i></span>' + (c ? '<iframe class="adu-emb" src="https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/" loading="lazy" tabindex="-1" scrolling="no" title="" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '') + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
   function cardCri(o, i, ms, sg) {
     var pg = o.t === 'a', cv, tit, sub, at;
     if (pg) { var e = ax(o.a); cv = capa(o.a, e); tit = o.a; sub = (o.L[0] && o.L[0].cmp) || (e && e[0]) || ''; at = 'data-adv="' + E(o.a) + '"'; }
@@ -262,7 +264,7 @@ var ADU = (function() {
     var Lp = L.slice().sort(function(x, y) { return ((y.e || [])[6] - (x.e || [])[6]) || ((y.e || [])[4] - (x.e || [])[4]) || ((y.e || [])[2] - (x.e || [])[2]) || ((y.fts || 0) - (x.fts || 0)); });
     var vistos = {}; Lp = Lp.filter(function(x) { var q = x.pk || x.u || x.n; if (vistos[q]) return false; vistos[q] = 1; return true; });
     m.innerHTML = '<div class="adu-w"><button type="button" class="adu-x" data-adux="1" aria-label="Fechar">✕</button><div class="adu-mh">' + capa(n, e) + '<div><h3>' + E(n) + '</h3>' + (cmp ? '<p>Campanha: ' + E(cmp) + '</p>' : '') + '<p>' + E(CTX.per || '') + '</p>'
-      + '<div class="adu-ac">' + (e && e[6] ? '<button type="button" class="adu-play" data-aduplay="' + E(e[6]) + '">' + (e[2] ? '▶ Ver o vídeo aqui' : '🖼️ Ver o criativo aqui') + '</button>' : '') + (e && e[3] ? '<a href="' + E(e[3]) + '" target="_blank" rel="noopener">' + (e[6] ? 'abrir no Facebook' : e[2] ? '▶ Ver o vídeo' : 'Ver o criativo') + ' ↗</a>' : '') + (!naAds ? '<a href="' + E(urlAds(n)) + '" target="_top">Abrir no painel Anúncios ↗</a>' : '') + '</div></div></div>'
+      + '<div class="adu-ac">' + (e && e[6] ? '<button type="button" class="adu-play' + (e[2] && PPI({}, '') ? ' pp-bt pp-alvo' : '') + '" data-aduplay="' + E(e[6]) + '">' + (e[2] ? (PPI({ tam: 's', vidro: false }, '') ? PPI({ tam: 's', vidro: false }, '') + 'Ver o vídeo aqui' : '▶ Ver o vídeo aqui') : '🖼️ Ver o criativo aqui') + '</button>' : '') + (e && e[3] ? '<a href="' + E(e[3]) + '" target="_blank" rel="noopener">' + (e[6] ? 'abrir no Facebook' : e[2] ? PPI({ tam: 's', vidro: false }, '▶') + ' Ver o vídeo' : 'Ver o criativo') + ' ↗</a>' : '') + (!naAds ? '<a href="' + E(urlAds(n)) + '" target="_top">Abrir no painel Anúncios ↗</a>' : '') + '</div></div></div>'
       + '<div class="adu-vid" hidden></div><div class="adu-k">' + kp + '</div><div class="adu-fn" id="adu-fn"></div>'
       + '<div class="adu-lw" aria-live="polite"></div>'
       + (mr ? '<p class="adu-nt">A compra/inscrição não traz o anúncio: os resultados são os que a Meta contou. "No painel" = pessoas com este anúncio no formulário.</p>' : '') + '</div>';
@@ -408,7 +410,7 @@ var ADU = (function() {
     m.setAttribute('aria-label', tipo + (data ? ' de ' + data : ''));
     var ig = 'https://www.instagram.com/p/' + encodeURIComponent(c) + '/';
     m.innerHTML = '<div class="adu-w"><button type="button" class="adu-x" data-adpx="1" aria-label="Fechar">✕</button>'
-      + '<div class="adp-g"><div class="adp-v"><div class="adp-ph"><i>' + E(tipo === 'Reel' ? '▶' : 'IG') + '</i><small>' + E(tipo) + (data ? ' · ' + E(data) : '') + '</small><small>Se o post não aparecer aqui, use “abrir no Instagram”.</small></div>'
+      + '<div class="adp-g"><div class="adp-v"><div class="adp-ph"><i' + (tipo === 'Reel' && PPI({}, '') ? ' class="adp-pp"' : '') + '>' + (tipo === 'Reel' ? PPI({ tam: 'm' }, '▶') : 'IG') + '</i><small>' + E(tipo) + (data ? ' · ' + E(data) : '') + '</small><small>Se o post não aparecer aqui, use “abrir no Instagram”.</small></div>'
       + '<iframe src="https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/" title="' + E(tipo) + ' de ' + E(data) + '" loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe></div>'
       + '<div class="adp-i"><span class="adp-t">' + E(tipo) + (data ? ' · ' + E(data) : '') + '</span><h3>' + (leg ? '“' + E(leg.slice(0, 140)) + (leg.length > 140 ? '…' : '') + '”' : E(tipo) + (data ? ' de ' + E(data) : '')) + '</h3>'
       + '<div class="adu-ac">' + (pag ? '<a href="../funil-mes/' + encodeURIComponent(c) + '/" target="_top">Funil completo do post →</a>' : '') + '<a class="adp-fora" data-igfora="1" href="' + E(ig) + '" target="_blank" rel="noopener">abrir no Instagram ↗</a></div>'

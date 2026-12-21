@@ -853,6 +853,8 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
                     if isinstance(v, (dict, list)): _mc(v)
         try: _mc(D)
         except Exception as e: print('aviso: MCP da Guru no caminho (%s)' % type(e).__name__)
+    _av = avatares_time()   # 🧸 20/12/2026 (gestor: "um bonequinho de cada um com a cara dele"): avatares do time (avatares_time.enc) no D.meta.av de toda página; a moldura v2 usa nos avisos e o pódio pode usar
+    if _av and isinstance(D.get('meta'), dict) and 'av' not in D['meta']: D = dict(D, meta=dict(D['meta'], av=_av))
     if FOTOS and 'fotos' not in D:   # só as fotos de quem aparece nesta página
         us = set(re.findall(r'"u": ?"([^"]+)"', json.dumps(D, ensure_ascii=False)))
         D = dict(D, fotos={u: FOTOS[u] for u in us if u in FOTOS})
@@ -882,7 +884,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     # Fora da v2 nada muda (os painéis de sempre continuam escuros).
     # ⚡ 20/12/2026 (equipe · front-end): os scripts da v2 entram UMA vez; a troca de tema (evento storage) só troca o data-tema, sem injetar a pele de novo
     tpl = ('<script>(function(){var v2=false;try{v2=/\\/funil-v2\\//.test(location.pathname)||(window.top!==window&&/\\/funil-v2\\//.test(window.top.location.pathname))}catch(e){}'
-           'if(v2){document.documentElement.classList.add("v2");var bs=location.pathname.replace(/funil[^\\/]*\\/.*$/,"");["promov-lib.js","icones.js","v2-pele.js","personagem.js"].forEach(function(f){var x=document.createElement("script");x.src=bs+"funil-v2/lib/"+f;x.async=false;document.head.appendChild(x)});'
+           'if(v2){document.documentElement.classList.add("v2");var bs=location.pathname.replace(/funil[^\\/]*\\/.*$/,"");["promov-lib.js","icones.js","v2-pele.js","personagem.js","rumo-time.js","rumo-anim.js","som-promov.js","play-promov.js","visor-promov.js"].forEach(function(f){var x=document.createElement("script");x.src=bs+"funil-v2/lib/"+f;x.async=false;document.head.appendChild(x)});'
            'var lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300&display=swap";document.head.appendChild(lk)}'   # 🔥 20/12/2026 (Lote 1): peso 300 da Inter Tight só na v2 (o link dos templates fica igual fora dela)
            'function t(){var v="";if(v2)try{v=localStorage.getItem("v2-tema")||""}catch(e){}if(v==="claro")document.documentElement.setAttribute("data-tema","claro");else document.documentElement.removeAttribute("data-tema")}'
            't();if(v2)addEventListener("storage",function(e){if(e.key==="v2-tema")t()})})()</script>\n') + tpl
@@ -974,6 +976,21 @@ def gas_url():
     except Exception: return ''
 
 
+_AV = None
+
+
+def avatares_time():   # 🧸 20/12/2026: avatares do time cifrados com a senha do painel (tools/funil-reel/cifra_avatares.py); lidos 1 vez por rodada, nunca soltos no repositório
+    global _AV
+    if _AV is None:
+        _AV = {}
+        try:
+            import eventos as _ev
+            for n, v in (_ev._ler_enc('avatares_time.enc', os.environ.get('FUNIL_SENHA', '')) or {}).items():
+                if str(v).startswith('data:image/'): _AV[n] = v
+        except Exception as e: print('aviso: avatares do time (%s)' % e)
+    return _AV
+
+
 def fotos_time():
     # 14/12/2026 (gestor mandou as fotos): fotos do time em fotos_time.enc (cifrado com a senha do painel; nunca soltas no repositório)
     out = {}
@@ -1049,7 +1066,7 @@ def trancar(s, dados, senha):
     cofre = json.dumps({'n': 150000, 'z': 'gzip', 'i': base64.b64encode(iv).decode(), 'c': base64.b64encode(ct).decode(), 'u': us})
     a = s.index('<script id="dados" type="application/json">'); b = s.index('</script>', a) + len('</script>')
     s = s[:a] + '<script id="cofre" type="application/json">' + cofre + '</script>' + s[b:]
-    s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\nconst _x=0", 1)
+    s = s.replace("<script>\n{\nconst D=JSON.parse(document.getElementById('dados').textContent)", "<script>\nfunction iniciar(D){\ntry{if(document.documentElement.classList.contains('v2'))window.__v2av=(D.meta||{}).av||null}catch(_e){}\nconst _x=0", 1)   # 🧸 20/12/2026: na v2 a moldura lê os avatares do painel destravado (mesma origem; só na memória)
     i = s.rindex("\n}\n</script>")
     s = s[:i] + "\n}\n" + abordagem_js() + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + "</script>" + s[i + len("\n}\n</script>"):]
     tam = ('%.1f MB' % (len(cofre) * .76 / 1e6)).replace('.', ',') if len(cofre) > 400000 else ''   # ~ o que vem pela rede (base64 com gzip)

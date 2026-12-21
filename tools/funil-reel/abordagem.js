@@ -564,3 +564,12 @@ const PV=(()=>{
   function deAlvo(){if(bar&&alvo&&Math.abs(bar.scrollLeft-alvo.scrollLeft)>1)bar.scrollLeft=alvo.scrollLeft}
   let pend=0;const agenda=()=>{if(pend)return;pend=1;requestAnimationFrame(()=>{pend=0;try{atual()}catch(e){}})};
   addEventListener('scroll',agenda,{passive:true,capture:true});addEventListener('resize',agenda);setInterval(agenda,1000);window.addEventListener('pv',()=>setTimeout(agenda,50))})();
+// 🔔 20/12/2026 (gestor: "chegou um lead, ele faz uma ação… em todas as ações e notificações"): aviso do painel para a moldura v2 (o Rumo faz a ação de cada tipo)
+// e o som da identidade sonora (SomPromov, funil-v2/lib/som-promov.js). Fora da v2 (sem ?v2=1 dentro da moldura) v2Aviso não manda nada; sem o SomPromov fica o bipe antigo.
+window.v2Moldura=window.v2Moldura||function(){try{return /[?&]v2=1(&|$)/.test(location.search)&&window.top!==window&&/\/funil-v2\//.test(window.top.location.pathname)}catch(e){return false}};
+window.v2Aviso=window.v2Aviso||function(tipo,pessoa,n,id){if(!tipo||!window.v2Moldura())return false;const k=String(id||(tipo+'|'+(pessoa||'')+'|'+new Date().toDateString())),ag=Date.now();let m={};   // cada aviso uma vez (mesmo com Pré-venda e Time › Leads abertos juntos)
+  try{m=JSON.parse(localStorage.getItem('v2avisoEm')||'{}')||{}}catch(e){}Object.keys(m).forEach(x=>{if(ag-m[x]>36*36e5)delete m[x]});if(m[k])return false;m[k]=ag;try{localStorage.setItem('v2avisoEm',JSON.stringify(m))}catch(e){}
+  try{const o={tipo:String(tipo),pessoa:String(pessoa||''),n:Math.max(1,Math.min(99,+n||1)),id:k};if(window.somTem&&window.somTem())o.som=0;window.top.postMessage({v2aviso:o},location.origin)}catch(e){}return true};   // contrato-moldura §9; som:0 = o painel já tocou (ou o liga/desliga dele segurou) o som do tipo
+window.somObj=window.somObj||function(){try{const S=(window.top!==window&&window.top.SomPromov)||window.SomPromov;return S&&S.tocar?S:null}catch(e){return window.SomPromov&&window.SomPromov.tocar?window.SomPromov:null}};
+window.somTem=window.somTem||function(){return !!window.somObj()};
+window.somP=window.somP||function(nome,o){const S=window.somObj();if(!S)return false;try{S.tocar(nome,o||{})}catch(e){}return true};   // true = o componente cuidou (tocou ou as regras dele seguraram): não toca o bipe antigo
