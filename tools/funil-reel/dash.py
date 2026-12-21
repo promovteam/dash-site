@@ -139,6 +139,7 @@ def _mes_ant(i0):
 
 # ── F2 · 20/12/2026 (gestor: "os cards devem ser das etapas Leads, MQL, Marcada, Com resultado, Compareceu, Vendido; tem que ter o no-show etc. como no atual") ──
 ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pres': 'Imersão / ILD', 'pp': 'Call meet', 'ws': 'Workshop', 'ss': 'Social selling', 'ind': 'Indicação', 'out': 'Outra'}
+OG_COR = {'pago': 'ad', 'org': 'com', 'bio': 'bio', 'pres': 'ev', 'pp': 'org', 'ws': 'ev', 'ss': 'ss', 'ind': 'ind', 'out': 'org'}   # origem da reunião → cor --o-* do design.css (etiqueta da Agenda)
 ORIG_LEAD = {'pago': 'Anúncio', 'sem': 'Sem origem', 'bio': 'Bio (orgânico)', 'manychat': 'ManyChat'}
 ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a contagem do card é sempre a do mês inteiro
 
@@ -314,8 +315,11 @@ def montar(F, agora=None):
     for v in vh:
         if not v['ag'] and v['sn'] not in RG.REAL: continue
         row = v['v']
+        og = RG.orig_linha((row.get('ORIGEM') or '').strip()) if (row.get('ORIGEM') or '').strip() else ''
         ag.append({'h': _hora(row.get('Data')), 'cl': (row.get('Closer') or '').strip()[:30], 'ld': nome_curto(row.get('Nome ') or row.get('Nome')),
-                   'pr': (row.get('Produtos') or '').strip()[:30], 'st': _cod(v['sn'], v['t'], hj0t), 'vl': round(v['vl'] or 0, 2) if v['sn'] == 'vendido' else 0})
+                   'pr': (row.get('Produtos') or '').strip()[:30], 'st': _cod(v['sn'], v['t'], hj0t), 'vl': round(v['vl'] or 0, 2) if v['sn'] == 'vendido' else 0,
+                   'sd': (B.sdr_nome(row.get('SDR')) or '')[:30], 'o': ORIG_REU.get(og, 'Sem origem') if og else 'Sem origem', 'oc': OG_COR.get(og, 'org'),
+                   't8': v['t8'] if B.tel_ok(v['t8']) else ''})   # 21/12/2026 (Agenda A): SDR, origem (cor da etiqueta) e t8 para juntar com o Google Agenda no navegador
     ag.sort(key=lambda x: (x['h'] or '99', x['cl']))
     # ── funil inteiro do mês (coorte: leads que chegaram no mês; cada etapa ⊂ a anterior) ──
     pes = {}
@@ -447,7 +451,7 @@ def publicar(F, senha):
     """Escreve funil-v2/dash/index.html criptografado (mesma trava e mesmos usuários das outras páginas da v2)."""
     DD = montar(F)
     open(os.path.join(B.AQUI, 'template_dash_v2.html'), 'w', encoding='utf-8').write(compor_template())
-    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time()}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time)
+    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time(), 'gas': B.gas_url()}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time) · gas: o robô, só para LER a agenda da semana (getCalendarEvents)
     # F1: um cofre só (a tabela PERM_DASH está vazia: todos no PADRAO). Com níveis diferentes, um escrever() por nível, cada um com so=[pessoas].
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-v2', 'dash', 'index.html'), senha, template='template_dash_v2.html')
     print('Dash novo (v2): funil-v2/dash/ %s' % ('atualizado' if novo else 'sem mudança'))
