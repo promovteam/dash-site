@@ -15,8 +15,11 @@ function piso(){if(A.pq)return;A.pq=setTimeout(()=>{A.pq=0;const R=[A.P[A.aba],d
   R.forEach(r=>{const tw=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let n;while((n=tw.nextNode())){const x=n.parentElement;if(!x||vs.has(x)||!n.textContent.trim())continue;vs.add(x);if(x.dataset.fp||x.closest('svg,.fd-av,.av,.cd-ft,.cri-ph'))continue;x.dataset.fp=1;C.push(x)}});const pq=C.filter(x=>parseFloat(getComputedStyle(x).fontSize)<13);pq.forEach(x=>x.style.setProperty('font-size','13px','important'))},250)}   // lê tudo antes de escrever (ler depois de cada escrita recalculava o estilo da página inteira a cada elemento)
 function conta(){const b=A.bar&&A.bar.querySelector('[data-fa="chamar"] .fa-n');if(!b)return;const v=document.querySelector('#fd-vel .fd-st .v'),n=v?parseInt(String(v.textContent).replace(/\D/g,''),10):NaN;
   const t=isNaN(n)?'':String(n);if(b.textContent!==t)b.textContent=t;b.hidden=!t;b.classList.toggle('al',n>0)}   // o número de "esperando agora" do bloco Velocidade (o mesmo da Pré-venda)
-function indPos(sem){const b=A.bar&&A.bar.querySelector('[aria-selected="true"]');if(!b||!b.offsetWidth)return;A.ind.classList.toggle('sem',!!sem||RM());
-  A.ind.style.transform='translateX('+b.offsetLeft+'px) scaleX('+(b.offsetWidth/100)+')';
+// 🫧 21/12/2026 (gestor): a aba escolhida em vidro líquido, igual à moldura; o vidro desliza como a "gota" da moldura (flipGota): põe left/width finais e anima
+// só transform a partir do lugar antigo (a curva do canto não estica no fim); sem animação na 1ª vez, ao redimensionar e com "reduzir movimento"
+function indPos(sem){const b=A.bar&&A.bar.querySelector('[aria-selected="true"]');if(!b||!b.offsetWidth)return;const el=A.ind,x=b.offsetLeft,w=b.offsetWidth,x0=el.__x,w0=el.__w;
+  el.style.transform='';el.style.left=x+'px';el.style.width=w+'px';el.__x=x;el.__w=w;
+  if(!(sem||RM()||x0==null||(x0===x&&w0===w)||!el.animate)){try{if(el.__an)el.__an.cancel();el.__an=el.animate([{transform:'translateX('+(x0-x)+'px) scaleX('+(w0/w).toFixed(4)+')'},{transform:'none'}],{duration:320,easing:'cubic-bezier(.65,0,.35,1)'})}catch(e){}}
   const br=A.bar;if(br.scrollWidth>br.clientWidth+2&&(b.offsetLeft<br.scrollLeft||b.offsetLeft+b.offsetWidth>br.scrollLeft+br.clientWidth))br.scrollLeft=Math.max(0,b.offsetLeft-16)}
 function ir(k,o){o=o||{};const c=A.cfg;if(!c)return;if(!A.P[k])k=c.abas[0].k;const mud=A.aba!==k;A.aba=k;
   c.abas.forEach(a=>{const on=a.k===k;A.P[a.k].hidden=!on;const b=A.bar.querySelector('[data-fa="'+a.k+'"]');b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});
@@ -130,6 +133,7 @@ const mesa={suja:1,S:{ord:'',dir:-1,tipo:'',camp:'',sel:[],det:'',n:40,busca:''}
     if(q)D.push({t:'Maior queda de conversão',o:q.o,v:nomes[q.k]+' '+P(q.r)+' (média '+P(tot[q.k])+')',c:'ru'});
     return D},
   funil(o,R){const st=[[R.leads||'Leads',o.leads],[R.mql||'MQL',o.mql],['Reuniões',o.marc],['Compareceram',o.apar],['Vendas',o.vend]],t=o.leads||1,nm=A.cfg.mesa.nmin||20;
+    if(typeof funilD2Txt==='function')return funilD2Txt(st.map(([n,v],i)=>({k:'m'+i,rot:n,n:v||0})),{titulo:'Funil',semTit:1,nc:1,chave:'mesa'});   // 21/12/2026: o mesmo funil D2 de todos os funis da v2 (card_lead.js)
     return `<div class="fa-fn">${st.map(([n,v],i)=>`<div class="fa-fr"><span>${es(n)}</span><i><s style="width:${v?Math.max(1.5,v/t*100):0}%"${i===st.length-1?' class="v"':''}></s></i><b>${N(v)}</b><em>${i&&st[i-1][1]>=nm?P(v/st[i-1][1]):i?'—':''}</em></div>`).join('')}</div>`},
   semanas(o){const c=A.cfg.mesa,L=o.Lf?o.Lf():(o.L||[]),W=new Map(),sw=ts=>{const d=new Date(ts*1000);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
     const fim=sw(Date.now()/1000),ks=[];for(let i=11;i>=0;i--)ks.push(fim-i*7*864e5);ks.forEach(k=>W.set(k,[0,0]));
