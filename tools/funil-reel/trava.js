@@ -80,11 +80,21 @@ function lugar(){
     if(alvo.y)requestAnimationFrame(()=>scrollTo(0,alvo.y))}
   addEventListener('pagehide',()=>{try{sessionStorage.setItem(chave,JSON.stringify({ms:meses(),y:Math.round(scrollY)}))}catch(e){}});
 }
+const V2T=document.documentElement.classList.contains('tv2'),ERRO_V2='Essa senha não confere com o nome escolhido. Confira e tente de novo; se não lembrar, peça a sua senha ao gestor do time.';   // 🔥 21/12/2026: na v2 o erro vem na identidade Brasa e com texto claro (fora da v2, igual)
+const erroSenha=()=>{const t='Nome ou senha incorretos. Peça a sua senha ao gestor do time.';if(!V2T){msg.textContent=t;return}msg.textContent=ERRO_V2;msg.classList.add('erro');const si=document.getElementById('trava-s');si.setAttribute('aria-invalid','true');si.focus();si.select();
+  try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)f.animate([{transform:'none'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(e){}};   // um balanço curto, uma vez
+const limpaErro=()=>{msg.classList.remove('erro');document.getElementById('trava-s').removeAttribute('aria-invalid')};
+if(V2T){document.getElementById('trava-s').addEventListener('input',limpaErro);sel.addEventListener('change',limpaErro)}
 const salva=lerAcesso()||window.FUNIL_PEND,nova=!lerAcesso()&&window.FUNIL_PEND;   // FUNIL_PEND: entrou enquanto a página baixava
 if(salva){f.classList.add('abrindo');msg.textContent='Abrindo como '+salva.n.replace(/[<>&"]/g,'')+'…';
   // 09/12/2026 (auditoria): erro de código da página (no iniciar) não é senha errada: antes apagava o acesso guardado e pedia login de novo em todo painel
-  abrir(salva.n,salva.s).then(D=>{if(liberou)return;gravarAcesso(salva);try{liberar(D,salva.n)}catch(e){console.error(e)}},()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');msg.textContent=nova?'Nome ou senha incorretos. Peça a sua senha ao gestor do time.':''})}
+  abrir(salva.n,salva.s).then(D=>{if(liberou)return;gravarAcesso(salva);try{liberar(D,salva.n)}catch(e){console.error(e)}},()=>{if(!nova)apagarAcesso();f.classList.remove('abrindo');if(nova)erroSenha();else msg.textContent=''})}
 let entrando=0;f.addEventListener('submit',async e=>{e.preventDefault();if(entrando||liberou)return;const n=sel.value,v=document.getElementById('trava-s').value.trim();
-  if(!n){msg.textContent='Escolha o seu nome.';return}if(!v)return;msg.textContent='Abrindo…';
-  let D;entrando=1;try{D=await abrir(n,v)}catch(err){msg.textContent='Nome ou senha incorretos. Peça a sua senha ao gestor do time.';return}finally{entrando=0}if(liberou)return;gravarAcesso({n,s:v});try{liberar(D,n)}catch(e){console.error(e)}});
+  if(V2T)limpaErro();if(!n){msg.textContent='Escolha o seu nome.';return}if(!v)return;msg.textContent='Abrindo…';
+  let D;entrando=1;try{D=await abrir(n,v)}catch(err){erroSenha();return}finally{entrando=0}if(liberou)return;gravarAcesso({n,s:v});try{liberar(D,n)}catch(e){console.error(e)}});
+let pegando=0;const pegaSessao=()=>{if(!V2T||liberou||entrando||pegando)return;const a=lerAcesso();if(!a)return;pegando=1;limpaErro();f.classList.add('abrindo');msg.textContent='Abrindo como '+a.n.replace(/[<>&"]/g,'')+'…';   // 🔐 21/12/2026 (entrar uma vez só na v2): a sessão é a mesma (funilAcesso, mesma origem); quem entrou em outra área destrava esta sozinha
+  abrir(a.n,a.s).then(D=>{pegando=0;if(liberou)return;try{liberar(D,a.n)}catch(e){console.error(e)}},()=>{pegando=0;if(liberou)return;f.classList.remove('abrindo');msg.textContent=''})};   // falhou: volta à tela de senha sem apagar nada
+if(V2T){addEventListener('storage',e=>{if(e.key===GUARDA&&e.newValue)pegaSessao()});   // outra área da moldura gravou a sessão
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.v2sessao)pegaSessao()});   // ou a moldura avisa: postMessage({v2sessao:1})
+  addEventListener('pageshow',e=>{if(e.persisted)pegaSessao()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)pegaSessao()})}   // e ao voltar a ser vista, confere de novo
 }
