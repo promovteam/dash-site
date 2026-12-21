@@ -217,9 +217,9 @@ const PV=(()=>{
     {const ld=m.querySelector('.pvd-ld'),fr=m.querySelector('.pvd iframe');let n=0;const mostra=()=>{clearInterval(iv);if(ld)ld.remove();fr.style.opacity='1'};
      const iv=setInterval(()=>{n++;if(!m.isConnected){clearInterval(iv);return}let ok=false;try{const q=fr.contentDocument;ok=!!q&&!!q.querySelector('.modal-overlay.open,.drawer.open,#lg-senha,#aviso-rapido:not([style*="none"])')}catch(x){ok=true}
        if(n===27&&ld)ld.firstChild.textContent='⏳ Ainda abrindo a ficha completa…';if(ok||n>83)mostra()},300)}}
-  // botão nas fichas de todos os painéis (acha o telefone pelo link do WhatsApp da ficha)
-  function botaoDash(){document.querySelectorAll('.fcx').forEach(f=>{if(f.querySelector('[data-dashf]'))return;const w=f.querySelector('a[href^="https://wa.me/"]');if(!w)return;
-    const tel=(w.getAttribute('href').split('wa.me/')[1]||'').replace(/\D/g,''),nome=(f.querySelector('h3')||{}).textContent||'';
+  // botão nas fichas de todos os painéis (acha o telefone no botão do Lead Center da ficha: data-tel / data-lct)
+  function botaoDash(){document.querySelectorAll('.fcx').forEach(f=>{if(f.querySelector('[data-dashf]'))return;const w=f.querySelector('.ac [data-tel],.ac [data-lct]')||f.querySelector('[data-tel],[data-lct],a[href^="https://wa.me/"]');if(!w)return;   // 21/12/2026 (gestor: "Chamar deve ser no Lead Center"): a ficha não tem mais o link do WhatsApp
+    const tel=(w.dataset.tel||w.dataset.lct||(w.getAttribute('href')||'').split('wa.me/')[1]||'').replace(/\D/g,''),nome=(f.querySelector('h3')||{}).textContent||'';if(!tel)return;
     const b=document.createElement('button');b.type='button';b.className='ab';b.dataset.dashf=tel;b.textContent='📇 Ficha completa do dash';b.onclick=e=>{e.stopPropagation();fichaDash(tel,nome)};w.after(b)})}
   function clique(b){
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
