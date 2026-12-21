@@ -301,8 +301,8 @@
       .replace('aria-label="Rumo, mascote Promov, ' , 'aria-label="Rumo de ' + esc.p.nome + ' (' + esc.o.nome + '), ');
     if (o.arquivo) {
       var st = '<style>@media (prefers-color-scheme: light){' +
-        '.pm-corpo{fill:#D11A10;stroke:#D11A10}.pm-corpo-tr,.pm-rastro{stroke:#D11A10}.pm-sombra{fill:#0B0908}' +
-        '.pmt-f{fill:' + cor.c + '}.pmt-s,.pm-raio-ok{stroke:' + cor.c + '}.pm-raio-tinta{stroke:#0B0908}.pmt-t{fill:#FFFFFF}.pmt-ts{stroke:#FFFFFF}}</style>';
+        '.pm-corpo{fill:var(--kt-d11a10,#D11A10);stroke:var(--kt-d11a10,#D11A10)}.pm-corpo-tr,.pm-rastro{stroke:var(--kt-d11a10,#D11A10)}.pm-sombra{fill:#0B0908}' +
+        '.pmt-f{fill:' + cor.c + '}.pmt-s,.pm-raio-ok{stroke:' + cor.c + '}.pm-raio-tinta{stroke:#0B0908}.pmt-t{fill:var(--kt-ffffff,#FFFFFF)}.pmt-ts{stroke:var(--kt-ffffff,#FFFFFF)}}</style>';
       s = s.replace(/(<svg[^>]*>)/, '$1' + st);
     }
     return s;

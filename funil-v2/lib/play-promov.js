@@ -20,8 +20,8 @@
   var CSS=[
   '.ppm{--pp-c:var(--act,#E5261C);--pp-tam:44px;position:relative;display:inline-grid;place-items:center;width:var(--pp-tam);height:var(--pp-tam);flex:none;padding:0;margin:0;border:0;border-radius:50%;cursor:pointer;color:var(--tx,#fff);background:transparent;-webkit-tap-highlight-color:transparent;font:inherit}',
   '.ppm.pp-s{--pp-tam:28px}.ppm.pp-m{--pp-tam:48px}.ppm.pp-l{--pp-tam:88px}.ppm.pp-xl{--pp-tam:112px}',
-  '.ppm.pp-v::before{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(14,14,16,.52);-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.14),0 10px 30px -10px rgba(0,0,0,.7)}',   // disco de vidro (o mesmo .lg da moldura, em miniatura)
-  '.ppm.pp-v.pp-s::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,14,16,.62)}',
+  '.ppm.pp-v::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--kb-0e0e10-52,rgba(14,14,16,.52));-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.14),0 10px 30px -10px var(--ks-000000-7,rgba(0,0,0,.7))}',   // disco de vidro (o mesmo .lg da moldura, em miniatura)
+  '.ppm.pp-v.pp-s::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--kb-0e0e10-62,rgba(14,14,16,.62))}',
   ':root[data-tema="claro"] .ppm.pp-v::before{background:rgba(255,255,255,.72);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(20,10,8,.10),0 10px 26px -12px rgba(80,20,10,.35)}',
   ':root[data-tema="claro"] .ppm{color:#0B0908}',
   '.pp-g{position:relative;width:100%;height:100%;overflow:visible;display:block}',

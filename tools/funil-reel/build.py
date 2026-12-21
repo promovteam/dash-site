@@ -873,6 +873,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     _ads = open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read()   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
     tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read() + '\n' + _ads).replace('/*__ADS_UI__*/', _ads)   # 03/12/2026: o card do lead é um só (card_lead.js)
     tpl = tpl.replace('/*__FUNIL_DONO__*/', open(os.path.join(AQUI, 'funil_dono.js'), encoding='utf-8').read())   # 🆕 20/12/2026 (painel do dono do funil): o mesmo painel nas páginas de funil (só roda com ?v2=1)
+    tpl = tpl.replace('/*__FUNIL_ABAS__*/', open(os.path.join(AQUI, 'funil_abas.js'), encoding='utf-8').read())   # 🗂️ 21/12/2026 (gestor: abas internas nos funis): a barra de abas e a mesa de análise do conteúdo (só roda com ?v2=1)
     _dz = open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read()
     # 🎨 12/12/2026 (opção A "Plantão vivo"): o bloco entre VIVO:INI e VIVO:FIM do design.css vai para o fim do 1º <style> de TODA página (depois do m3d.css),
     #   para valer por último; a entrada e a página do post (que só recebem os tokens) também o recebem
@@ -952,6 +953,8 @@ def main():
         try:   # 📊 20/12/2026 (Dash novo): funil-v2/dash/, o Dash da v2 (mesmas fontes e regras; o index.html antigo não muda)
             import dash; dash.publicar(F, senha)
         except Exception as e: print('aviso: Dash novo não gerado (%s)' % e)
+        import rankorg; rankorg.publicar(F, senha)   # 🏆 21/12/2026 (gestor: "na aba Orgânico, replique o ranking do principal orgânico"): funil-rankorg/, só o Admin; erro não para o build
+        import criativos; criativos.publicar(F, senha)   # 🎨 21/12/2026 (gestor: "cadê os criativos?"): funil-criativos/, a área Criativos do dash antigo na v2 (Todos os funis › Criativos), só o Admin; erro não para o build
 
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu

@@ -48,7 +48,7 @@ const tela=document.getElementById('trava'),f=document.getElementById('trava-f')
 window.FUNIL_TRAVA=1;const ja=sel.value;   // a lista já foi montada pelo trava.html; refaz com o cofre sem perder o nome escolhido
 sel.innerHTML='<option value="">Quem é você?</option>'+(C.u||[]).map(u=>`<option>${u.n.replace(/[<>&"]/g,'')}</option>`).join('');sel.value=ja;
 // 09/12/2026 (bug2): abre uma vez só (o "Abrindo como…" e o Entrar tocado no meio, ou dois toques no Entrar, rodavam o iniciar duas vezes: relógios e avisos em dobro)
-let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;
+let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;if(V2T){setTimeout(()=>libera2(D,nome),0);return}libera2(D,nome)},libera2=(D,nome)=>{tela.hidden=true;document.getElementById('app').hidden=false;window.FUNIL_EU=nome;   // ⚡ 21/12/2026 (auditoria de tela, travadas): na v2 o desenho do painel vai para a tarefa seguinte (separa da leitura dos dados; a entrada segue na tela até lá)
   // 08/12/2026 ("a tela não é adaptável"): dentro do painel do Time a página não põe o seu "👤 nome · Sair" (o Time já tem um), para não ficar duplicado em cima do conteúdo
   let dentro=false;try{dentro=window.parent!==window&&/\/funil-acompanhamento\//.test(window.parent.location.pathname)}catch(e){}
   const s=document.createElement('div');s.className='eu';if(dentro)s.style.display='none';let ps=[];try{ps=PV.papeisDe(nome)}catch(e){}   // quem tem dois papéis vê os dois junto do nome
@@ -60,7 +60,7 @@ let liberou=0;const liberar=(D,nome)=>{if(liberou++)return;tela.hidden=true;docu
   if(tp||nv){s.classList.add('eu-bar');(tp||nv).appendChild(s);if(tp){const p=s.cloneNode(true);p.classList.remove('eu-bar');p.classList.add('eu-pe');(document.getElementById('app')||document.body).appendChild(p)}}
   else document.body.appendChild(s);
   document.querySelectorAll('.eu .eu-sair').forEach(b=>b.onclick=e=>{e.preventDefault();if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;apagarAcesso();location.reload()});   // 11/12/2026: pergunta antes (um toque sem querer deslogava)
-  iniciar(D);try{PV.carregar()}catch(e){}try{lugar()}catch(e){}};
+  iniciar(D);try{PV.carregar()}catch(e){}if(V2T)requestAnimationFrame(()=>{try{lugar()}catch(e){}});else try{lugar()}catch(e){}};   // 📐 21/12/2026 (auditoria de tela, travadas): na v2 o lugar() (que mede a página) espera o 1º quadro, sem forçar um layout extra
 // 29/11/2026: trocar de painel sem perder o lugar. (1) a barra mostra o painel atual (no celular ela rola de lado e ele podia ficar escondido);
 // (2) os meses escolhidos vão junto no link para Comentários, Anúncios, Bio e Todos os leads (#ms=2026-10,2026-11);
 // (3) ao voltar (botão voltar do aparelho), volta com os mesmos meses e na mesma altura da página.
@@ -98,3 +98,11 @@ if(V2T){addEventListener('storage',e=>{if(e.key===GUARDA&&e.newValue)pegaSessao(
   addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.v2sessao)pegaSessao()});   // ou a moldura avisa: postMessage({v2sessao:1})
   addEventListener('pageshow',e=>{if(e.persisted)pegaSessao()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)pegaSessao()})}   // e ao voltar a ser vista, confere de novo
 }
+{const H=document.documentElement;if(H.classList.contains('v2')&&'IntersectionObserver' in window){   // 🔔 21/12/2026 (auditoria de tela, A2): o pisca de alerta do card (aprovado) roda só nos cards na tela e no mesmo compasso
+  const NM=/^(cdHalo|cdAviso)$/,VI=new Set();let pend=0,mt=0;
+  const sinc=()=>{pend=0;try{for(const a of document.getAnimations())if(NM.test(a.animationName||'')&&a.playState==='running'&&a.startTime!==0)a.startTime=0}catch(e){}};   // todos começam no zero da página: piscam juntos
+  const pede=()=>{if(!pend){pend=1;requestAnimationFrame(()=>requestAnimationFrame(sinc))}};
+  const io=new IntersectionObserver(es=>{for(const e of es)e.target.toggleAttribute('data-v2-fora',!e.isIntersecting);pede()},{rootMargin:'40px 0px'});
+  const vigia=()=>{mt=0;for(const c of VI)if(!c.isConnected){io.unobserve(c);VI.delete(c)}   // card que saiu da página deixa de ser vigiado (sem acumular memória no dia todo)
+    for(const c of document.querySelectorAll('.cd:not([data-v2io])')){c.setAttribute('data-v2io','');c.setAttribute('data-v2-fora','');io.observe(c);VI.add(c)}};   // começa parado; o observador acende os que estão na tela
+  new MutationObserver(()=>{if(!mt)mt=requestAnimationFrame(vigia)}).observe(document.body,{childList:true,subtree:true});vigia()}}
