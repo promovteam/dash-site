@@ -3123,7 +3123,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-21-1828';
+var VERSAO_DASH = '2026-12-21-1843';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -48729,7 +48729,10 @@ function anuRender(){
     document.getElementById('anu-lg').addEventListener('click', function(e){
       var cf = e.target.closest('button[data-f],button[data-c],button[data-p]');
       if (cf) { anuCamEstado(); var st = ANU.cam;
-        if (cf.hasAttribute('data-f')) st.f = cf.getAttribute('data-f');
+        if (cf.hasAttribute('data-f')) { var fk = cf.getAttribute('data-f'), fs = anuFunisSel().slice();
+          if (fk === 'geral') fs = ['geral'];
+          else { fs = fs.filter(function(x){ return x !== 'geral'; }); var ix = fs.indexOf(fk); if (ix >= 0) fs.splice(ix, 1); else fs.push(fk); if (!fs.length) fs = ['geral']; }
+          st.fs = fs; st.f = fs[0]; }
         if (cf.hasAttribute('data-c')) { var c = cf.getAttribute('data-c'); if (st.c[c]) delete st.c[c]; else st.c[c] = 1; }
         if (cf.hasAttribute('data-p')) { var pk = cf.getAttribute('data-p'); if (st.p[pk]) delete st.p[pk]; else st.p[pk] = 1; }
         anuCamGuardar(); anuAtualizar(); return; }
@@ -48794,6 +48797,15 @@ function anuCamEstado(){
   if (ANU.cam.p && ANU.cam.p.PRO == null) { ANU.cam.p.PRO = ANU.cam.p.ULT = ANU.cam.p.BLK = 1; }   // 21/12/2026: os Spark novos já ligados para quem tinha o estado salvo
 }
 function anuCamGuardar(){ try { localStorage.setItem('v2AnuCam', JSON.stringify(ANU.cam)); } catch (e) {} }
+// 21/12/2026 (Bruno: "selecionar mais de um funil e as linhas somarem os funis escolhidos"): ANU.cam.fs = funis marcados. Com mais de um,
+// as contas saem de uma união (cada reunião/venda conta UMA vez, mesmo que esteja em dois funis — ex.: tráfego pago já faz parte do diagnóstico).
+// "Geral" já é tudo: marcar Geral desmarca os outros, e marcar outro desmarca o Geral.
+function anuFunisSel(){
+  var st = ANU.cam || {}, ok = function(k){ return ANU_FUNIS.some(function(x){ return x[0] === k; }); };
+  var fs = (st.fs && st.fs.length ? st.fs : [st.f || 'geral']).filter(ok);
+  if (!fs.length || fs.indexOf('geral') >= 0) fs = ['geral'];
+  return fs;
+}
 // as contas por funil (uma passada na planilha)
 function anuMcpCompras(){   // t8 → data da compra do SCP; e as compras por mês
   var por = {}, mes = []; for (var i = 0; i < ANU.M.length; i++) mes.push(0);
@@ -48806,7 +48818,9 @@ function anuCamDados(){
   var rows = (typeof V2 !== 'undefined' && V2.rows) || [], n = ANU.M.length, ok = rows.length > 0;
   var novo = function(){ var o = { re: [], vd: [], ft: [], q: {}, r: {}, ns: [], nn: [], nv: {} }; for (var i = 0; i < n; i++) { o.re.push(0); o.vd.push(0); o.ft.push(0); o.ns.push(0); o.nn.push(0); }
     ANU_PRODS.concat([['OUT']]).forEach(function(p){ o.q[p[0]] = o.re.map(function(){ return 0; }); o.r[p[0]] = o.re.map(function(){ return 0; }); }); return o; };
-  var F = { geral: novo(), diag: novo(), ws: novo(), ild: novo(), pago: novo(), org: novo(), bio: novo(), mcp: novo(), ss: novo(), ind: novo(), pp: novo(), out: novo(), dist: novo() }, MC = anuMcpCompras(); F.mcpMes = MC.mes;
+  var F = { geral: novo(), diag: novo(), ws: novo(), ild: novo(), pago: novo(), org: novo(), bio: novo(), mcp: novo(), ss: novo(), ind: novo(), pp: novo(), out: novo(), dist: novo(), uni: novo() }, MC = anuMcpCompras(); F.mcpMes = MC.mes;
+  var SEL = null, fsSel = anuFunisSel(); if (fsSel.length > 1) { SEL = {}; fsSel.forEach(function(k){ SEL[k] = 1; }); }
+  var uni = function(ks){ if (SEL && ks.some(function(k){ return SEL[k]; })) ks.push('uni'); return ks; };   // a linha entra uma vez na soma dos funis marcados
   var funisDe = function(r, t){
     var k = ['geral'];
     var c = _trfOrigemLinha0(r.origem);   // a mesma régua da Gestão de funis
@@ -48817,7 +48831,7 @@ function anuCamDados(){
     return k;
   };
   rows.forEach(function(r){
-    var ks = funisDe(r, r.date ? r.date.getTime() : null);
+    var ks = uni(funisDe(r, r.date ? r.date.getTime() : null));
     if (r.date && r.date.getFullYear() === 2026 && r.date.getMonth() < n && _fsRealizada(r.sn)) ks.forEach(function(k){ F[k].re[r.date.getMonth()]++; });
     // ⭐ nota do lead score de quem teve reunião (marcada, realizada ou vendida) no funil, uma vez por pessoa no mês
     var t8n = ldTel8(r.telefone || ''), nt = t8n && ANU.notaTel ? ANU.notaTel[t8n] : 0;
@@ -48825,7 +48839,7 @@ function anuCamDados(){
     if (r.sn !== 'vendido') return;
     var t = plDataVenda(r); if (!t) return; var d = new Date(t); if (d.getFullYear() !== 2026 || d.getMonth() >= n) return;
     var m = d.getMonth(), v = r.valor || 0, p = anuProdK(r.produto);
-    ks = funisDe(r, t);
+    ks = uni(funisDe(r, t));
     ks.forEach(function(k){ var o = F[k]; o.vd[m]++; o.ft[m] += v; o.q[p][m]++; o.r[p][m] += v; });
   });
   F.ok = ok; return F;
@@ -48834,22 +48848,31 @@ function anuCamDados(){
 function anuCamSeries(){
   anuCamEstado();
   var st = ANU.cam, f = st.f, F = anuCamDados(), o = F[f], n = ANU.M.length, C = function(i){ return 'var(--a' + i + ')'; };
-  var desde = (f === 'diag' || f === 'pago' || f === 'org' || f === 'bio') ? ANU_DIAG_DESDE : 0;   // a origem só é preenchida desde abril   // diagnóstico: a origem só é preenchida desde abril
+  var fs = anuFunisSel(), multi = fs.length > 1, tem = function(k){ return fs.indexOf(k) >= 0; };
+  if (multi) { o = F.uni; f = 'multi'; } else f = st.f = fs[0];
+  var desde = fs.some(function(k){ return k === 'diag' || k === 'pago' || k === 'org' || k === 'bio'; }) ? ANU_DIAG_DESDE : 0;   // com vários, o início mais tardio (para a soma não ficar pela metade)
+  var CHF = { geral: ['pt', 'pv', 'om', 'ob'], diag: ['pt', 'pv', 'om', 'ob'], pago: ['pt', 'pv'], org: ['om'], bio: ['ob'], mcp: ['pv'] }, CHU = [];
+  fs.forEach(function(k){ (CHF[k] || []).forEach(function(c){ if (CHU.indexOf(c) < 0) CHU.push(c); }); });   // a origem só é preenchida desde abril   // diagnóstico: a origem só é preenchida desde abril
   var arr = function(fn){ var a = []; for (var i = 0; i < n; i++) a.push(!F.ok || i < desde ? null : fn(i)); return a; };
   var div = function(a, b, mult){ return arr(function(i){ var x = typeof a === 'function' ? a(i) : a[i], y = typeof b === 'function' ? b(i) : b[i]; return x == null || !y ? null : Math.round(x / y * (mult || 1) * 100) / 100; }); };
   var LQ = ANU.LQ || {}, soma = function(cs, k){ return arr(function(i){ if (!LQ.pt) return null; var t = 0; cs.forEach(function(c){ t += LQ[c][k][i]; }); return t; }); };
   var gasto = function(i){
     var g = function(a){ return a[i]; };
+    if (multi) {   // soma das partes do gasto sem repetir (o tráfego do diagnóstico = pago + SCP)
+      var GP = { geral: ['TPG', 'TMC', 'TWS', 'TIM', 'TIL'], diag: ['TPG', 'TMC', 'TIM'], pago: ['TPG'], mcp: ['TMC'], ws: ['TWS'], ild: ['TIL'], dist: ['TIM'] }, at = {};
+      fs.forEach(function(k){ (GP[k] || []).forEach(function(x){ at[x] = 1; }); });
+      var ks = Object.keys(at); if (!ks.length || g(ANU.TDG) == null) return null;
+      return ks.reduce(function(s, x){ return s + (g(ANU[x]) || 0); }, 0);
+    }
     if (f === 'diag') return g(ANU.TDG) == null ? null : g(ANU.TDG) + (g(ANU.TIM) || 0);
     if (f === 'ws') return g(ANU.TWS); if (f === 'ild') return g(ANU.TIL); if (f === 'pago') return g(ANU.TPG); if (f === 'mcp') return g(ANU.TMC);
     if (f === 'dist') return g(ANU.TIM);   // distribuição de conteúdo = impulsionamento de posts
     if (f !== 'geral' && f !== 'diag') return null;   // orgânico, social selling, indicação, pré/pós e outras não têm gasto direto
     return g(ANU.TDG) == null ? null : g(ANU.TDG) + (g(ANU.TWS) || 0) + (g(ANU.TIM) || 0) + (g(ANU.TIL) || 0);
   };
-  if (!ANU_FUNIS.some(function(x){ return x[0] === f; })) f = st.f = 'geral';
-  var nomeF = ANU_FUNIS.filter(function(x){ return x[0] === f; })[0][1], S = [], prods = ANU_PRODS.filter(function(p){ return st.p[p[0]]; });
+  var nomeF = fs.map(function(k){ return ANU_FUNIS.filter(function(x){ return x[0] === k; })[0][1]; }).join(' + '), fid = fs.join('+'), S = [], prods = ANU_PRODS.filter(function(p){ return st.p[p[0]]; });
   var add = function(cam, id, nome, d, g, fm, cor, da){ if (f === 'dist' && cam !== 'traf') return;   // distribuição: só gasto (não tem reunião nem venda própria)
-    S.push({ id: f + ':' + id, cam: cam, n: nome, nl: nomeF + ' · ' + nome, c: cor, d: d, g: g, f: fm, top: { v: 60, w: 900, t: 30000, d: 600000, l: 1800 }[g], da: da || '' }); };
+    S.push({ id: fid + ':' + id, cam: cam, n: nome, nl: nomeF + ' · ' + nome, c: cor, d: d, g: g, f: fm, top: { v: 60, w: 900, t: 30000, d: 600000, l: 1800 }[g], da: da || '' }); };
   if (st.c.vendas) {
     prods.forEach(function(p){ add('vendas', 'q' + p[0], p[1], arr(function(i){ return o.q[p[0]][i]; }), 'v', 'n', C(p[2])); });
     add('vendas', 'vd', 'Total de vendas', arr(function(i){ return o.vd[i]; }), 'v', 'n', C(12), '1 3');
@@ -48883,13 +48906,13 @@ function anuCamSeries(){
   }
   if (st.c.leads) {
     var media = function(cs){ return arr(function(i){ if (!LQ.pt) return null; var t = 0, q = 0; cs.forEach(function(c){ t += LQ[c].sc[i]; q += LQ[c].scn[i]; }); return q ? Math.round(t / q * 10) / 10 : null; }); };
-    var CHn = { geral: ['pt', 'pv', 'om', 'ob'], diag: ['pt', 'pv', 'om', 'ob'], pago: ['pt', 'pv'], org: ['om'], bio: ['ob'], mcp: ['pv'] }[f];
+    var CHn = multi ? (CHU.length ? CHU : null) : CHF[f];
     if (CHn) {
       add('leads', 'nota', 'Nota lead score', media(CHn), 'w', 'n', C(33), '');
       if (f === 'geral' || f === 'diag') { add('leads', 'notap', 'Nota · pago', media(['pt', 'pv']), 'w', 'n', C(25), '5 2'); add('leads', 'notao', 'Nota · orgânico', media(['om', 'ob']), 'w', 'n', C(24), '5 2'); }
     }
     add('leads', 'notar', CHn ? 'Nota de quem teve reunião' : 'Nota lead score', arr(function(i){ return o.nn[i] ? Math.round(o.ns[i] / o.nn[i] * 10) / 10 : null; }), 'w', 'n', CHn ? C(27) : C(33), CHn ? '2 2' : '');
-    var CH = { geral: ['pt', 'pv', 'om', 'ob'], diag: ['pt', 'pv', 'om', 'ob'], pago: ['pt', 'pv'], org: ['om'], bio: ['ob'], mcp: ['pv'] }[f];
+    var CH = CHn;
     if (CH) {
       if (f === 'geral' || f === 'diag') {
         add('leads', 'mqlg', 'MQL geral', soma(CH, 'mql'), 'l', 'n', C(9));
@@ -48916,8 +48939,8 @@ function anuCamSeries(){
         add('leads', 'HT', 'HT (2 mil+)', ANU.HT.slice(), 'l', 'n', C(11), '3 3');
       }
     }
-    if (f === 'ws' || f === 'geral') add('leads', 'WK', 'Ingressos workshop', ANU.WK.slice(), 'w', 'n', C(8), '6 4');
-    if (f === 'ild' || f === 'geral') add('leads', 'ILK', 'Ingressos ILD', ANU.ILK.slice(), 'w', 'n', C(16), '6 4');
+    if (tem('ws') || f === 'geral') add('leads', 'WK', 'Ingressos workshop', ANU.WK.slice(), 'w', 'n', C(8), '6 4');
+    if (tem('ild') || f === 'geral') add('leads', 'ILK', 'Ingressos ILD', ANU.ILK.slice(), 'w', 'n', C(16), '6 4');
     if (f === 'ild') { add('leads', 'ILA', 'Aplicações', ANU.ILA.slice(), 'w', 'n', C(19), '4 3 1 3'); add('leads', 'ILF', 'Valor dos ingressos', ANU.ILF.slice(), 'd', 'r', C(21), '6 3'); }
   }
   if (st.c.traf) {
@@ -48954,7 +48977,7 @@ function anuCamControles(){
   var st = ANU.cam, chip = function(on, txt, attr){ return '<button type="button" class="anu-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + attr + '>' + txt + '</button>'; };
   var rot = function(t){ return '<span class="anu-rot">' + t + '</span>'; };
   return '<div class="anu-cam">'
-    + '<div class="anu-linha">' + rot('1 · Funil') + ANU_FUNIS.map(function(x){ return chip(st.f === x[0], x[1], 'data-f="' + x[0] + '"'); }).join('') + '</div>'
+    + '<div class="anu-linha">' + rot('1 · Funil') + ANU_FUNIS.map(function(x){ return chip(anuFunisSel().indexOf(x[0]) >= 0, x[1], 'data-f="' + x[0] + '"'); }).join('') + '<span class="anu-dica" style="margin:0 0 0 4px">marque vários para somar (sem repetir quem está em dois)</span></div>'
     + '<div class="anu-linha">' + rot('2 · Ver') + ANU_CAMS.map(function(x){ return chip(!!st.c[x[0]], x[1], 'data-c="' + x[0] + '"'); }).join('') + '</div>'
     + ((st.c.vendas || st.c.fat || st.c.traf) ? '<div class="anu-linha">' + rot('3 · Produtos') + ANU_PRODS.map(function(x){ return chip(!!st.p[x[0]], '<i class="b" style="background:var(--a' + x[2] + ')"></i>' + x[1], 'data-p="' + x[0] + '"'); }).join('') + '</div>' : '')
     + '</div>';
