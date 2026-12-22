@@ -185,6 +185,7 @@ def etapas(L, V, agora, fu, hoje, ag7):
         p = alvo.setdefault(r['_k'], {'ts': ts, 'q': False, 'n': r.get('nome'), 'o': r.get('_dono')})
         if ts < p['ts']: p.update(ts=ts, n=r.get('nome') or p['n'], o=r.get('_dono') or p['o'])
         if RG.mql(r.get('investimento')): p['q'] = True
+        if hj0t <= ts < agora.timestamp(): p['hj'] = True   # 22/12/2026: mandou formulário hoje (a mesma conta do card Hoje › Chegaram, mesmo quem já tinha chegado antes no mês)
     pl, dl, dq = [], [0] * nd, [0] * nd
     for k, p in pes.items():
         d0 = datetime.fromtimestamp(p['ts'], B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -192,7 +193,7 @@ def etapas(L, V, agora, fu, hoje, ag7):
         dl[dia(p['ts'])] += 1
         if p['q']: dq[dia(p['ts'])] += 1
         pl.append({'n': nome_curto(p['n']), 'o': ORIG_LEAD.get(p['o'], str(p['o'] or 'Outra').capitalize()), 'd': datetime.fromtimestamp(p['ts'], B.BRT).strftime('%Y-%m-%d'),
-                   'q': int(p['q']), 'm': int(m), '_t': p['ts']})
+                   'q': int(p['q']), 'm': int(m), 'h': int(bool(p.get('hj'))), '_t': p['ts']})
     pl.sort(key=lambda x: -x['_t'])
     for x in pl: x.pop('_t')
     # ── reuniões (Marcada → Vendido) ──
