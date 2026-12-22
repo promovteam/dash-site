@@ -142,6 +142,58 @@ ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pr
 OG_COR = {'pago': 'ad', 'org': 'com', 'bio': 'bio', 'pres': 'ev', 'pp': 'org', 'ws': 'ev', 'ss': 'ss', 'ind': 'ind', 'out': 'org'}   # origem da reunião → cor --o-* do design.css (etiqueta da Agenda)
 ORIG_LEAD = {'pago': 'Anúncio', 'sem': 'Sem origem', 'bio': 'Bio (orgânico)', 'manychat': 'ManyChat'}
 ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a contagem do card é sempre a do mês inteiro
+# ── 22/12/2026 (gestor: "coloque o filtro de funil"): os 6 cards de etapa e o funil completo quebrados por funil. Os nomes e a regra são os do build
+#   (regras._dono / canal.NOME_FUNIL; cores da legenda corOrigem do card_lead.js). Lead = dono do formulário MAIS RECENTE do mês (regras.dono);
+#   reunião / venda = ORIGEM da aba Vendas (regras.orig_linha). SCP = lead do anúncio com campanha da família MCP/SCP (regras.fam) ou ORIGEM com MCP/SCP.
+#   Cada lead e cada reunião cai em UM funil só: a soma dos funis fecha com o Todos etapa a etapa.
+FUNIS_DZ = [('pago', 'Diagnóstico pago'), ('mchat', 'Comentários (ManyChat)'), ('bio', 'Link na bio'), ('ss', 'Social selling'),
+            ('ev', 'Eventos (Workshop/ILD)'), ('scp', 'SCP'), ('ind', 'Indicação e outros'), ('sem', 'Sem origem')]
+_RX_SCP = re.compile(r'(^|[^a-z])(mcp|scp)([^a-z]|$)')
+
+
+def fun_lead(r):
+    """Funil do formulário (r de regras.preparar: _dono = pago | manychat | bio | sem)."""
+    d = r.get('_dono')
+    if d == 'pago': return 'scp' if RG.fam(r.get('utm_campaign'), r.get('_o')) == 'mcp' else 'pago'
+    return {'manychat': 'mchat', 'bio': 'bio'}.get(d, 'sem')
+
+
+def fun_reu(og):
+    """Funil da linha da aba Vendas pela ORIGEM escrita (vazia = Sem origem)."""
+    og = (og or '').strip()
+    if not og: return 'sem'
+    if _RX_SCP.search(B.norm(og)): return 'scp'
+    return {'pago': 'pago', 'org': 'mchat', 'bio': 'bio', 'ss': 'ss', 'ws': 'ev', 'pp': 'ev', 'pres': 'ev', 'ind': 'ind'}.get(RG.orig_linha(og), 'ind')
+
+
+def _bloco(pes, pes_p, pr, ant_c, nd, ate, fu):
+    """Os números dos 6 cards (n, ant, dia e o detalhe de baixo) para um conjunto de pessoas (Leads/MQL) e de reuniões (pr, a lista da tela).
+    É a mesma conta do Todos; o Todos acrescenta o "hoje" (que mora no Hoje)."""
+    dl, dq = [0] * nd, [0] * nd
+    for p in pes:
+        j = max(0, min(nd - 1, datetime.fromtimestamp(p['ts'], B.BRT).day - 1))
+        dl[j] += 1
+        if p['q']: dq[j] += 1
+    D = {k: [0] * nd for k in ('marc', 'res', 'comp', 'vend')}
+    for x in pr:
+        j = max(0, min(nd - 1, int(x['d'][8:10]) - 1)); c = x['st']
+        D['marc'][j] += c in ET_AG; D['res'][j] += c in ET_REAL; D['comp'][j] += c in ET_COMP; D['vend'][j] += c == 'vend'
+    ant = {'marc': sum(c in ET_AG for c in ant_c), 'res': sum(c in ET_REAL for c in ant_c), 'comp': sum(c in ET_COMP for c in ant_c), 'vend': sum(c == 'vend' for c in ant_c)}
+    n = lambda f: sum(1 for x in pr if f(x))
+    vd = [x for x in pr if x['st'] == 'vend']
+    mesa = {k: [n(lambda x, k=k: x['st'] == k), round(sum(x['vl'] for x in pr if x['st'] == k), 2)] for k in ('ent', 'blq')}
+    comp = n(lambda x: x['st'] in ET_COMP); f = round(sum(x['vl'] for x in vd), 2)
+    return {'l': {'n': len(pes), 'ant': len(pes_p), 'dia': dl, 'x': {'nq': sum(1 for p in pes if not p['q']), 'so': sum(1 for p in pes if ORIG_LEAD.get(p['o']) == 'Sem origem')}},
+            'mql': {'n': sum(1 for p in pes if p['q']), 'ant': sum(1 for p in pes_p if p['q']), 'dia': dq, 'x': {'c_mql': fu['mql'], 'c_marc': fu['marc']}},
+            'marc': {'n': n(lambda x: x['st'] in ET_AG), 'ah': n(lambda x: x['st'] in ET_AG and x['d'] <= ate), 'ant': ant['marc'], 'dia': D['marc'],
+                     'x': {'fut': n(lambda x: x['st'] == 'ag')}},
+            'res': {'n': n(lambda x: x['st'] in ET_REAL), 'ant': ant['res'], 'dia': D['res'],
+                    'x': {'base': n(lambda x: x['st'] in ET_REAL or x['st'] == 'pass'), 'ns': n(lambda x: x['st'] == 'ns'), 'sem': n(lambda x: x['st'] == 'pass'),
+                          'canc': n(lambda x: x['st'] == 'canc'), 'rem': n(lambda x: x['st'] == 'rem')}},
+            'comp': {'n': comp, 'ant': ant['comp'], 'dia': D['comp'], 'x': {'falt': n(lambda x: x['st'] == 'ns')}},
+            'vend': {'n': len(vd), 'ant': ant['vend'], 'dia': D['vend'],
+                     'x': {'f': f, 'tk': mediana([x['vl'] for x in vd if x['vl']]), 'sim': len(vd) + mesa['ent'][0] + mesa['blq'][0], 'mesa': mesa,
+                           'por_reu': round(f / comp, 2) if comp else None}}}
 
 
 def _cod_et(sn, t, hj0t):
@@ -161,7 +213,7 @@ def _cod_et(sn, t, hj0t):
 ET_AG = {'vend', 'ent', 'blq', 'nv', 'ns', 'est', 'pass', 'ag'}; ET_REAL = {'vend', 'ent', 'blq', 'nv', 'ns', 'est'}; ET_COMP = ET_REAL - {'ns'}
 
 
-def etapas(L, V, agora, fu, hoje, ag7):
+def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
     """Os 6 cards de etapa e o interno de cada um. Leads e MQL = pessoas que chegaram no mês (formulário); Marcada, Com resultado, Compareceu e
     Vendido = reuniões com a DATA DA REUNIÃO no mês (como os cards do dash antigo). "% da etapa anterior" só onde a etapa é parte da anterior;
     MQL → Marcada usa a coorte (fu). Mês passado = até o mesmo dia útil, janelas iguais."""
@@ -184,6 +236,7 @@ def etapas(L, V, agora, fu, hoje, ag7):
         if alvo is None: continue
         p = alvo.setdefault(r['_k'], {'ts': ts, 'q': False, 'n': r.get('nome'), 'o': r.get('_dono')})
         if ts < p['ts']: p.update(ts=ts, n=r.get('nome') or p['n'], o=r.get('_dono') or p['o'])
+        p['f'] = fun_lead(r)   # 22/12/2026 (filtro de funil): o funil é o do formulário mais recente (L vem em ordem de chegada)
         if RG.mql(r.get('investimento')): p['q'] = True
         if hj0t <= ts < agora.timestamp(): p['hj'] = True   # 22/12/2026: mandou formulário hoje (a mesma conta do card Hoje › Chegaram, mesmo quem já tinha chegado antes no mês)
     pl, dl, dq = [], [0] * nd, [0] * nd
@@ -193,11 +246,12 @@ def etapas(L, V, agora, fu, hoje, ag7):
         dl[dia(p['ts'])] += 1
         if p['q']: dq[dia(p['ts'])] += 1
         pl.append({'n': nome_curto(p['n']), 'o': ORIG_LEAD.get(p['o'], str(p['o'] or 'Outra').capitalize()), 'd': datetime.fromtimestamp(p['ts'], B.BRT).strftime('%Y-%m-%d'),
-                   'q': int(p['q']), 'm': int(m), 'h': int(bool(p.get('hj'))), '_t': p['ts']})
+                   'q': int(p['q']), 'm': int(m), 'h': int(bool(p.get('hj'))), 'f': p['f'], '_t': p['ts']})
     pl.sort(key=lambda x: -x['_t'])
     for x in pl: x.pop('_t')
     # ── reuniões (Marcada → Vendido) ──
     pr, ant = [], {'marc': 0, 'res': 0, 'comp': 0, 'vend': 0}
+    ant_f = {}   # 22/12/2026: os códigos do mês passado (mesmo dia útil) por funil
     D = {k: [0] * nd for k in ('marc', 'res', 'comp', 'vend')}
     for v in V:
         t = v['t']
@@ -205,6 +259,7 @@ def etapas(L, V, agora, fu, hoje, ag7):
         c = _cod_et(v['sn'], t, hj0t)
         if pit <= t < lim_p:
             ant['marc'] += c in ET_AG; ant['res'] += c in ET_REAL; ant['comp'] += c in ET_COMP; ant['vend'] += c == 'vend'
+            ant_f.setdefault(fun_reu(v['v'].get('ORIGEM')), []).append(c)
         if not (i0t <= t < fim) or c == 'out': continue
         row = v['v']; j = dia(t)
         D['marc'][j] += c in ET_AG; D['res'][j] += c in ET_REAL; D['comp'][j] += c in ET_COMP; D['vend'][j] += c == 'vend'
@@ -214,7 +269,7 @@ def etapas(L, V, agora, fu, hoje, ag7):
         vl = v['vl'] if c == 'vend' else B.valor_ler(row.get('Valor'))[0] if c in ('ent', 'blq') else 0
         pr.append({'n': nome_curto(row.get('Nome ') or row.get('Nome')), 'o': ORIG_REU[RG.orig_linha(og)] if og else 'Sem origem', 's': (B.sdr_nome(row.get('SDR')) or '')[:30],
                    'c': (row.get('Closer') or '').strip()[:30], 'p': re.sub(r'\s+', ' ', (row.get('Produtos') or '').strip())[:40], 'd': datetime.fromtimestamp(t, B.BRT).strftime('%Y-%m-%d'),
-                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm))})
+                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm)), 'f': fun_reu(og)})
     pr.sort(key=lambda x: (x['d'], x['n']), reverse=True)
     n = lambda f: sum(1 for x in pr if f(x))
     ate = hj0.strftime('%Y-%m-%d')
@@ -233,8 +288,16 @@ def etapas(L, V, agora, fu, hoje, ag7):
          'vend': {'n': len(vd), 'ant': ant['vend'], 'dia': D['vend'],
                   'x': {'f': f, 'tk': mediana([x['vl'] for x in vd if x['vl']]), 'sim': len(vd) + mesa['ent'][0] + mesa['blq'][0], 'mesa': mesa,
                         'por_reu': round(f / comp, 2) if comp else None, 'hj': hoje['vend']}}}
+    # 22/12/2026 (filtro de funil): só as contagens por funil (as listas pl/pr já levam o funil de cada pessoa em 'f'); só os funis com dado no mês
+    fx = {}
+    for fk, _ in FUNIS_DZ:
+        P = [p for p in pes.values() if p['f'] == fk]; Pp = [p for p in pes_p.values() if p['f'] == fk]; Rr = [x for x in pr if x['f'] == fk]
+        fuk = (fu_f or {}).get(fk) or {k: 0 for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend', 'fut', 'ns')}
+        if not (P or Pp or Rr or ant_f.get(fk)): continue
+        fx[fk] = {'c': _bloco(P, Pp, Rr, ant_f.get(fk, []), nd, ate, fuk), 'co': fuk}
     return {'c': c, 'nd': nd, 'pl': pl[:ET_MAX], 'pl_cort': max(0, len(pl) - ET_MAX), 'pr': pr,
-            'co': {k: fu[k] for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend')}}
+            'co': {k: fu[k] for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend')},
+            'fn': [[k, t] for k, t in FUNIS_DZ if k in fx], 'fx': fx}
 
 
 def montar(F, agora=None):
@@ -329,26 +392,31 @@ def montar(F, agora=None):
         if not (i0t <= ts < amanha): continue
         p = pes.setdefault(r['_k'], {'ts': ts, 'mql': False})
         p['ts'] = min(p['ts'], ts)
+        p['f'] = fun_lead(r)   # 22/12/2026 (filtro de funil): funil do formulário mais recente
         if RG.mql(r.get('investimento')): p['mql'] = True
     por_t8 = {}
     for v in V:
         if v['t'] is not None and v['t8']: por_t8.setdefault(v['t8'], []).append(v)
     ORD = {'vendido': 5}
-    fu = {'l': len(pes), 'mql': 0, 'marc': 0, 'acont': 0, 'comp': 0, 'vend': 0, 'fut': 0, 'ns': 0}
+    zf = lambda: {'l': 0, 'mql': 0, 'marc': 0, 'acont': 0, 'comp': 0, 'vend': 0, 'fut': 0, 'ns': 0}
+    fu = zf(); fu['l'] = len(pes)
+    fu_f = {}   # 22/12/2026 (filtro de funil): a mesma coorte, quebrada pelo funil do lead (cada pessoa num funil só: a soma fecha com fu)
     for k, p in pes.items():
-        if p['mql']: fu['mql'] += 1
+        g = fu_f.setdefault(p['f'], zf()); g['l'] += 1
+        if p['mql']: fu['mql'] += 1; g['mql'] += 1
         else: continue   # coorte: só segue quem é MQL (cada etapa é parte da anterior)
         if not B.tel_ok(k): continue
         dia0 = datetime.fromtimestamp(p['ts'], B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         rs = [v for v in por_t8.get(k, []) if v['ag'] and v['t'] >= dia0]
         if not rs: continue
-        fu['marc'] += 1
         sc = max((ORD.get(v['sn'], 4 if v['sn'] in RG.COMP else 3 if v['sn'] in RG.REAL else 2 if v['t'] < hj0t else 1) for v in rs))
-        if sc >= 2: fu['acont'] += 1
-        else: fu['fut'] += 1
-        if sc >= 4: fu['comp'] += 1
-        if sc == 5: fu['vend'] += 1
-        if sc == 3: fu['ns'] += 1
+        for h in (fu, g):
+            h['marc'] += 1
+            if sc >= 2: h['acont'] += 1
+            else: h['fut'] += 1
+            if sc >= 4: h['comp'] += 1
+            if sc == 5: h['vend'] += 1
+            if sc == 3: h['ns'] += 1
     # ── placar do mês: closers (vendido, pela data da reunião) e SDRs (marcadas, pelo dia em que marcou) ──
     cl = {}
     for v in vm:
@@ -406,7 +474,7 @@ def montar(F, agora=None):
                     'rm': ({k: RM['a'].get(k) for k in ('l', 'mql', 'marc', 'apar', 'real', 'ns', 'v', 'f')} if RM else None)},
             'mt': metas, 'hist': {'rf': mediana(rf_h), 'rv': mediana(rv_h), 'tk': tk, 'comp': t_comp, 'conv': t_conv, 'n_real': real90, 'n_comp': comp90},
             'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al,
-            'et': etapas(L, V, agora, fu, hoje, ag7)}   # F2: os 6 cards de etapa e o interno de cada um
+            'et': etapas(L, V, agora, fu, hoje, ag7, fu_f)}   # F2: os 6 cards de etapa e o interno de cada um
 
 
 def nivel_de(nome):
@@ -435,6 +503,8 @@ def filtrar(DD, nivel):
         if D.get('et'):   # F2: nas etapas, o nível time vê as quantidades e não vê R$ (nem na lista)
             x = D['et']['c']['vend']['x']; x.update(f=None, tk=None, por_reu=None, mesa={k: [v[0], None] for k, v in x['mesa'].items()})
             for r in D['et']['pr']: r['vl'] = 0
+            for g in (D['et'].get('fx') or {}).values():   # 22/12/2026: o mesmo corte em cada funil do filtro
+                x = g['c']['vend']['x']; x.update(f=None, tk=None, por_reu=None, mesa={k: [v[0], None] for k, v in x['mesa'].items()})
     return D
 
 

@@ -39,6 +39,49 @@ def mes_do(p):
     return t.astimezone(B.BRT).strftime('%Y-%m') if t else ''
 
 
+CAPAS = os.path.join(RAIZ, 'capas')   # 🖼️ 22/12/2026 (gestor: "a visualização dos anúncios, porque aqui não está aparecendo"): capa de cada post copiada no build
+
+
+def capas(resumo, maximo=40, tempo=90):
+    """A planilha (IG Posts) e o robô não trazem a imagem dos posts (os anúncios trazem a 'foto' da Meta pelo robô metaCriativosTodos).
+    Aqui o build copia a capa de cada post UMA vez para funil-mes/capas/<código>.jpg, tirada da página pública de incorporação do Instagram
+    (/p/<código>/embed/, a mesma que o painel mostra). Arquivo nosso = não expira como o link do CDN do Instagram. No máximo `maximo` capas
+    novas e `tempo` segundos por build; sem rede, sem a capa ou FUNIL_SEM_CAPAS=1: o post fica sem 'th' e o painel mostra o cartão de reserva."""
+    import html as H, time, urllib.request as U
+    t0 = time.time(); novas = 0
+    if not os.environ.get('FUNIL_SEM_CAPAS'):
+        os.makedirs(CAPAS, exist_ok=True)
+        for x in resumo:
+            cod = x.get('cod') or ''
+            if not re.fullmatch(r'[A-Za-z0-9_-]{5,40}', cod) or os.path.exists(os.path.join(CAPAS, cod + '.jpg')): continue
+            if novas >= maximo or time.time() - t0 > tempo: break
+            novas += 1
+            try:
+                rq = lambda u: U.Request(u, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'pt-BR'})
+                pg = U.urlopen(rq('https://www.instagram.com/p/%s/embed/' % cod), timeout=10).read().decode('utf-8', 'ignore')
+                m = (re.search(r'class="EmbeddedMediaImage"[^>]*?src="([^"]+)"', pg) or re.search(r'<img[^>]+src="([^"]+)"[^>]*class="EmbeddedMediaImage"', pg)
+                     or re.search(r'"(?:display_url|thumbnail_src)"\s*:\s*"([^"]+)"', pg))
+                if not m: continue
+                url = H.unescape(m.group(1)).replace('\\u0026', '&').replace('\\/', '/')
+                if not url.startswith('https://'): continue
+                img = U.urlopen(rq(url), timeout=15).read()
+                if len(img) < 2000 or len(img) > 8_000_000: continue
+                try:
+                    from PIL import Image
+                    import io as _io
+                    im = Image.open(_io.BytesIO(img)).convert('RGB'); im.thumbnail((480, 600))
+                    b = _io.BytesIO(); im.save(b, 'JPEG', quality=78, optimize=True, progressive=True); img = b.getvalue()
+                except Exception:
+                    if img[:3] != b'\xff\xd8\xff': continue   # sem o PIL: só JPEG como veio
+                with open(os.path.join(CAPAS, cod + '.jpg'), 'wb') as f: f.write(img)
+            except Exception as e:
+                if novas <= 3: print('aviso: capa do post %s (%s)' % (cod, type(e).__name__))
+    n = 0
+    for x in resumo:
+        if os.path.exists(os.path.join(CAPAS, (x.get('cod') or '') + '.jpg')): x['th'] = 'capas/%s.jpg' % x['cod']; n += 1
+    print('capas dos posts: %d de %d (%d tentadas agora)' % (n, len(resumo), novas))
+
+
 DESDE = '2025-05'   # 12/12/2026 (gestor: "Comentários que só tenha a partir de maio de 2025"): antes disso não entra post nem mês
 
 
@@ -108,6 +151,9 @@ def montar(F, mes, senha, n=3, so_ss=False):
             for j, k in enumerate(ETAPAS): cs[i][k] += (b >> j) & 1
             if (b >> ETAPAS.index('vend')) & 1 and g.get('_fv', {}).get(i): cs[i]['fat'] = round(cs[i].get('fat', 0) + g['_fv'][i], 2)
     for x, c in zip(resumo, cs): x['c'] = c
+    if not so_ss:
+        try: capas(resumo)   # 🖼️ 22/12/2026: 'th' = capa copiada (funil-mes/capas/<código>.jpg) para a grade de Posts e a aba Views
+        except Exception as e: print('aviso: capas dos posts (%s)' % e)
     # 📝 formulário por outro canal (anúncio, bio…): quem comentou sem formulário neste post mas já mandou um por outro caminho
     # não é lead de "abordar no direct" — tem WhatsApp e muitas vezes dono no Lead Center (29/11/2026)
     por_h = {}

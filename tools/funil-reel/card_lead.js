@@ -360,7 +360,13 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
       const fal=tp==='Faltou ao encontro em grupo (Zoom)',AN=(o.anm||{})[String(x[1]).slice(0,10)+'|'+tp],SG={ok:'✅',atencao:'⚠️',risco:'🔴'};ev.push({detT:AN?(SG[AN.s]||'📝')+' o que aconteceu':undefined,detH:AN?esc(AN.r||'')+(AN.p?'<br><b>Próximo passo:</b> '+esc(AN.p):''):undefined,ts:t,ic:fal?'❌':CAN[tp]||(ehC?icD:IC[tp]||'📅'),cor:CAN[tp]?'#ff6b6b':fal?'#9aa4b2':'#22d3ee',pq:x[8]?[['mentor',x[8]]]:undefined,tx:(x[4]?'Agendado · ':'')+(fal?((+x[2]||1)>1?'Não participou de '+x[2]+' encontros em grupo seguidos (Zoom)':'Não participou do encontro em grupo (Zoom)'):tp==='Encontro em grupo (Zoom)'?'Participou do encontro em grupo '+n+'º (Zoom)':ehC?tp:rot),mot:CAN[tp]?1:undefined,sub:[fal?'o nome não aparece na lista de presença do Zoom':'',ehC?'':CAN[tp]?motCan(tp,x[7]):x[7]||'',x[4]?'na agenda':'',x[2]&&!x[5]&&!fal?'🎬 gravada no Drive (link não encontrado)':'',x[3]&&!x[5]?'📝 com anotações do Gemini':''].filter(Boolean).join(' · '),bl:lk||undefined,fase:'p',fut:!!x[4],semH:String(x[1]).length<=10||/sem dia na planilha/.test(x[7]||'')})})}
   // 14/12/2026 (gestor: "cadê o primeiro contato do SDR ou a reativação?"): a conversa também é achada pelo link do Lead Center do contato (ct.lk), não só por quem assumiu no painel
   const lcC=o.c||((o.abord||[]).find(a=>a&&a.c)||{}).c||((String((o.ct||{}).lk||'').match(/contacts\/([^/?#]+)/)||[])[1])||(()=>{try{return typeof PV!=='undefined'&&PV.cid?PV.cid({u:o.u||'',ct:o.ct||{}})||'':''}catch(e){return ''}})();
-  if(!lcC&&(f1||FL.length))ev.push({ts:(f1||FL[FL.length-1][0]*1000)+1,ic:'📵',cor:'#9aa4b2',tx:'Conversa do Lead Center não encontrada',sub:'o painel não achou a conversa deste contato no Lead Center (telefone diferente ou contato sem link): o 1º contato e as reativações não aparecem'});
+  // 🔎 22/12/2026 (gestor: "muitos leads sem a conversa da Clint"): sem o id do contato, procura a conversa pelo telefone (pvMensagens por tel, o mesmo PV.msgs da ficha); "não encontrada" só depois que o robô confirmar
+  const lcT=lcC?'':String((o.ct||{}).w||'').replace(/\D/g,'').slice(-13),lcK=lcT.length>=10?'t'+lcT.slice(-8):'',LCT=window.__LCT=window.__LCT||{};
+  if(!lcC&&lcK&&!LCT[lcK]&&typeof PV!=='undefined'&&PV.msgs){LCT[lcK]='…';window.__LCO=window.__LCO||{};window.__LCO[lcK]=o;
+    try{PV.msgs('',(ms,c)=>{const LCM=window.__LCM=window.__LCM||{};if(c){LCM[String(c)]=Array.isArray(ms)?ms:'x';LCT[lcK]='ok';const oo=Object.assign({},window.__LCO[lcK],{c:String(c)});window.__LCO[String(c)]=oo;window.__LCO[lcK]=oo}else LCT[lcK]='x';
+      try{if(c&&Array.isArray(ms)&&PV.respMarca)PV.respMarca(String(c),ms)}catch(e){}   // 📣 22/12/2026 (gestor aprovou): a conversa lida na ficha avisa a lista (sai de "ninguém chamou" na hora)
+      try{document.querySelectorAll('[data-camc="'+lcK+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcK]);if(h)el.outerHTML=h})}catch(e){}},{ct:o.ct})}catch(e){LCT[lcK]='x'}}
+  if(!lcC&&(f1||FL.length)){const pr=lcK&&LCT[lcK]==='…';ev.push({ts:(f1||FL[FL.length-1][0]*1000)+1,ic:pr?'🔎':'📵',cor:'#9aa4b2',tx:pr?'Procurando a conversa no Lead Center…':'Conversa do Lead Center não encontrada',sub:pr?'buscando pelo telefone do formulário':lcK?'não há contato com este telefone no Lead Center (o número do formulário é diferente do cadastrado ou o contato ainda não foi criado)':'o formulário não tem um telefone válido para achar a conversa no Lead Center'})}
   if(lcC){const LCM=window.__LCM=window.__LCM||{},M=LCM[lcC];
     if(Array.isArray(M)){const tm=x=>d0(x.em),ord=M.filter(x=>tm(x)&&!+x.nota&&!/^(true|1)$/i.test(String(x.nota))).sort((a,b)=>tm(a)-tm(b));
       // 12/12/2026 (gestor: "no Lead Center coloque escondido para ver melhor no clique"): a conversa vira UM passo (o primeiro contato do time, com a hora),
@@ -382,7 +388,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
         else ev.push({ts:tm(ord[ord.length-1])+1,ic:'⏳',cor:'#ff9a5a',tx:'Ainda sem contato humano',sub:'só mensagens automáticas até agora · '+dm2(Date.now()-tm(tim))+' desde a primeira'})}
       if(tim)ev.push({pq:[['',tAuto?'':tim.q]],ts:tm(tim),ic:tAuto?'🤖':'📤',cor:'#9A8FE0',tx:tAuto?'Primeira mensagem automática':'Primeiro contato no Lead Center',sub:[tAuto?'automática (sem pessoa)':tim.q?'por '+tim.q:'pelo time',re?'lead respondeu '+dm(tm(re))+' '+hm(tm(re)):'lead ainda não respondeu',ord.length+(ord.length>1?' mensagens':' mensagem')+(dias>1?' em '+dias+' dias':'')].join(' · '),detH:linhas,detT:'ver a conversa'});}
     else if(M!=='…'&&typeof PV!=='undefined'&&PV.msgs){LCM[lcC]='…';window.__LCO=window.__LCO||{};window.__LCO[lcC]=o;
-      PV.msgs(lcC,ms=>{LCM[lcC]=Array.isArray(ms)?ms:'x';try{document.querySelectorAll('[data-camc="'+lcC+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcC]);if(h)el.outerHTML=h})}catch(e){}});}
+      PV.msgs(lcC,ms=>{LCM[lcC]=Array.isArray(ms)?ms:'x';try{if(Array.isArray(ms)&&PV.respMarca)PV.respMarca(lcC,ms)}catch(e){}try{document.querySelectorAll('[data-camc="'+lcC+'"]').forEach(el=>{const h=caminhoLead(window.__LCO[lcC]);if(h)el.outerHTML=h})}catch(e){}});}
   }
   if(!ev.length)return '';ev.sort((a,b)=>a.ts-b.ts||(a.ic==='📝'?-1:b.ic==='📝'?1:0));
   const dias=Math.floor((Date.now()-ev[0].ts)/864e5);
@@ -411,7 +417,7 @@ function caminhoLead(o){o=o||{};const ev=[],d0=s=>{const t=Date.parse(s);return 
     if(dd!==dAnt){const gap=tAnt?Math.round((new Date(new Date(e.ts).toDateString())-new Date(new Date(tAnt).toDateString()))/864e5):0;
       cab=`<div class="cm-d${e.fut?' fut':''}"><b>${e.fut&&e.ts>Date.now()?'Agendado · ':''}${dd}</b>${gap>=1?`<span>${gap===1?'1 dia depois':gap+' dias depois'}</span>`:''}</div>`;dAnt=dd;tAnt=e.ts}
     const cor=e.cc||CORF[fz(e)]||e.cor;return cab+`<div class="cm-e${e.fut?' fut':''}${e.cls?' '+e.cls:''}${v2c&&e===ult?' agora':''}" style="--c:${cor}"><time>${hora(e)}</time><i>${icE(e.ic)}</i><div><b>${esc(e.tx)}</b>${e.chip||''}${e.sub&&(e.fase!=='p'||e.mot)?`<small>${esc(e.sub)}</small>`:''}${(()=>{const P=(e.pq||[]).filter(p=>p[1]&&p[1]!=='Time');return P.length&&typeof avNome==='function'?`<div class="cm-pq">${P.map(([r,n])=>`<span>${r?`<small>${r}</small>`:''}${avNome(n,20)}</span>`).join('')}</div>`:''})()}${e.bl?(e.fase==='p'?cmBlP(e.bl):`<div class="cm-bl">${e.bl}</div>`):''}${e.lk?`<small class="cm-lk">${e.lk}</small>`:''}${e.detH?`<details class="cm-dt"><summary>${e.detT}</summary><div>${e.detH}</div></details>`:''}${e.det?`<details class="cm-dt"><summary>${e.detT||'ver como foi'}</summary><div>${e.det.map(([k,v])=>`<span><em>${esc(k)}</em>${esc(v)}</span>`).join('')}</div></details>`:''}</div></div>`}).join('');
-  return cdV2Gp(`<div class="cm cm2"${lcC?` data-camc="${esc(lcC)}"`:''}>${jorn}<p class="cm-r">${dias<=0?'Primeiro contato hoje':dias===1?'Primeiro contato ontem':`${dias} dias desde o primeiro contato`} · ${ev.length} ${ev.length===1?'passo':'passos'}${atual?' · agora em <b>'+esc(FZ[atual][1])+'</b>':''}</p><div class="cm-tl">${corpo}</div></div>`)}
+  return cdV2Gp(`<div class="cm cm2"${lcC||lcK?` data-camc="${esc(lcC||lcK)}"`:''}>${jorn}<p class="cm-r">${dias<=0?'Primeiro contato hoje':dias===1?'Primeiro contato ontem':`${dias} dias desde o primeiro contato`} · ${ev.length} ${ev.length===1?'passo':'passos'}${atual?' · agora em <b>'+esc(FZ[atual][1])+'</b>':''}</p><div class="cm-tl">${corpo}</div></div>`)}
 // 🪟 04/12/2026 (pedido: marcar, remarcar e lançar resultado sem sair do painel): abre o PRÓPRIO dash numa janela por cima do painel.
 // É o mesmo código do dash (agenda, planilha, Lead Center e avisos no WhatsApp continuam iguais); o painel só mostra e chama as funções dele.
 // url: endereço do dash (ex.: '../?painel=agenda#marcar=55…'); pronto(w): roda quando o dash carregou (w = window do dash); fechou(): ao fechar
@@ -1100,13 +1106,17 @@ function funilD2Html(cam,o,anim,id){o=o||{};const esc=v2Esc,F=n=>Number(n||0).to
   const lig=i=>{if(i>=n-1)return '';const r=R[i+1],a=R[i],mp=r.i===mx,na=String(F3N(a.x)).length,nb=String(F3N(r.x)).length;
     const tx=r.pc!=null?`${mp?'↓ ':''}${r.pc}%${mp?' · maior perda':''}`:r.cedo?`<small>cedo · ${F(r.prev)} de ${NMIN}</small>`:'';
     return `<span class="cv-tz${mp?' mp':''}" style="--wa:${LW(a.v).toFixed(2)}%;--na:${na};--wb:${LW(r.v).toFixed(2)}%;--nb:${nb}"><span>${tx}</span></span>`};
+  // 22/12/2026 (gestor): cor por etapa: começa vermelho, esquenta (laranja, âmbar) e a última (venda) é verde
+  const cvCor=i=>{const H=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)),X=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join(''),mx2=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),sh=(c,k)=>X(c.map(v=>k>0?v+(255-v)*k:v*(1+k)));
+    let c;if(i===n-1&&n>1)c=H('#15803D');else{const t=n>2?i/(n-2):0,u=t*2,P=['#E5261C','#EA580C','#D97706'].map(H);c=u<=1?mx2(P[0],P[1],u):mx2(P[1],P[2],u-1)}
+    return `linear-gradient(180deg,${sh(c,.28)} 0%,${X(c)} 52%,${sh(c,-.38)} 100%)`};
   let lin='';R.forEach(r=>{const {x,i,v,pc,lost}=r,max=i===mx,ds=desc(x),num=String(F3N(x));
     const tit=`${x.rot}: ${x.nt!=null?x.nt:F(v)}${pc!=null?` · ${pc}% seguiram (${x.pcTxt||'do passo anterior'})`:''}${lost>0?' · '+F(lost)+' ficaram':''}${x.cst!=null?' · '+F3RC(x.cst)+' cada':''}${x.nota?' · '+x.nota:''}${ds?' · '+ds:''}`;
     const bs=base<0?'':i===base?(i===0?'início · base da comparação':'base da comparação')+(bOk?'':` (menos de ${NMIN})`):i===0?'início':i<base?'antes da base':bOk?`${pct(v/rB.v)} de ${bNm}`:'';
     const ext=[x.cst!=null?`<span>${esc(F3RC(x.cst))} cada</span>`:'',x.mt?'<span>passo da Meta</span>':'',pc!=null&&x.pcTxt?`<span>${pc}% ${esc(x.pcTxt)}</span>`:'',lost>0?`<span class="cv-f">−${F(lost)} ficaram</span>`:'',x.nota?`<span class="cv-nt" title="${esc(x.nota)}">${esc(nota(x.nota))}</span>`:''].filter(Boolean).join('');
     const cl=x.mt?' cv-mt':i===n-1&&n>2?' cv-fim':'';
     lin+=`<div class="seg cv-l${cl}${x.mt||o.nc?' nc':''}${max?' cv-max':''}" ${F3AT(o,x,esc)} title="${esc(tit)}" data-rot="${esc(x.rot)}" data-pc="${pc!=null?pc+'%':''}" data-lost="${lost>0?F(lost):''}" style="--i:${i}">`
-      +`<span class="cv-tc" aria-hidden="true"><span class="cv-tb"><span class="cv-b" style="--w:${LW(v).toFixed(2)}%;--nc:${num.length}">${esc(num)}</span></span>${lig(i)}</span>`
+      +`<span class="cv-tc" aria-hidden="true"><span class="cv-tb"><span class="cv-b" style="--w:${LW(v).toFixed(2)}%;--nc:${num.length};background:${cvCor(i)}">${esc(num)}</span></span>${lig(i)}</span>`
       +`<span class="cv-i"><b>${esc(x.rot)}</b>${bs?`<small class="cv-bs${i===base?' on':''}">${esc(bs)}</small>`:''}${ds?`<em>${esc(ds)}</em>`:''}${ext?`<span class="cv-x">${ext}</span>`:''}<span class="cv-sr">${esc(num)}</span></span></div>`});
   const cab=(o.semTit?'':`<b>${esc(o.titulo||'Funil')}</b>`)+(fim?`<span><b>${fim}</b> do 1º passo ao último${fimF?` · <b>${fimF}</b> desde ${esc(String(bf.rot).toLowerCase())}`:''}</span>`:'');
   const leg=['% entre as etapas = quantos seguiram do passo anterior (só com 20 ou mais na base)',tot>=1000?'barras em escala comprimida, para caber do 1º passo ao último':'',mx>=0?'<i class="cv-k3"></i>vermelho claro = maior perda':'',
@@ -1315,77 +1325,131 @@ function evoPinta(el,o){if(typeof el==='string')el=document.getElementById(el);i
 // UM gráfico de linha compacto (eixo Y na faixa dos dados, a média como linha fina, último ponto com o valor, toque mostra mês · % · n de m) e, embaixo,
 // a lista "mês · % · n de m · ▲▼ p.p." (6 últimos + "ver todos"); no computador, a tabela com as etapas nas linhas, 6 colunas à vista e rolagem.
 // % de cada etapa = sobre a etapa anterior no mesmo mês; só com base ≥ 20 (abaixo: "cedo para dizer"); ▲▼ só com base ≥ 20 nos dois meses.
-const EV2={st:{},all:{},pt:{}};
-function evoV2Ser(o){const pr=o.passos.filter(P=>!P.aux),S=[];pr.forEach((P,i)=>{const A=i?pr[i-1]:null;
-    S.push({k:P.k,rot:String(P.rot).replace(/^[^\p{L}\p{N}]+/u,'').trim(),P,pc:!!A,pts:o.cols.map((c,j)=>{const n=P.v[j],m=A?A.v[j]:null;
-      if(!A)return {c,n,m:null,v:n==null?null:+n,ok:n!=null};const ok=n!=null&&m!=null&&m>=20&&n<=m*1.005;return {c,n,m,v:ok?n/m*100:null,ok,cedo:m!=null&&m>0&&m<20}})})});
-  const fat=o.passos.find(P=>P.k==='fat');if(fat)S.push({k:'fat',rot:'Faturado',P:fat,rs:1,pts:o.cols.map((c,j)=>({c,n:fat.v[j],v:fat.v[j]==null?null:+fat.v[j],ok:fat.v[j]!=null}))});
+// 📊 22/12/2026 (gestor, print do Diagnóstico pago: "queria que tivesse TODAS as etapas da aba, em NÚMERO e PORCENTAGEM, os dois, e completo, sem faltar pedaço"):
+// · todas as etapas que a página manda (também as de apoio: Marcada/reuniões pelo dia da reunião, cortesias, "só comentaram") e o dinheiro em linhas próprias;
+// · cada célula da tabela = o número + "% da etapa anterior" (mesmo período) + ▲▼ do número contra o período anterior (base ≥ 20 nos dois; dinheiro: anterior > 0);
+// · "Números | %" muda só o gráfico; o gráfico usa a largura toda do cartão (eixo com 1 rótulo a cada N quando falta espaço);
+// · a tabela usa a largura toda com colunas iguais; se não couber, rola só a tabela (a coluna Etapa fica fixa, sombra na borda que rola), começando no período atual.
+// Movimento: a linha entra uma vez (opacity + scaleX, 600 ms) quando o bloco aparece; trocar etapa/modo = fade 180 ms do gráfico; reduced-motion desliga.
+const EV2={st:{},pt:{},mo:null};try{EV2.mo=localStorage.getItem('ev2Mo')}catch(e){}
+const ev2Rot=r=>String(r==null?'':r).replace(/^[^\p{L}\p{N}]+/u,'').trim();
+const ev2Pc=x=>x==null||!isFinite(x)?'—':(x>0&&x<10?x.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(x).toLocaleString('pt-BR'))+'%';
+function evoV2Ser(o){const S=[];let A=null;
+  o.passos.forEach(P=>{const rot=ev2Rot(P.rot)||P.k;
+    if(P.rs){S.push({k:P.k,rot,P,rs:1,pts:o.cols.map((c,j)=>{const n=P.v[j]==null||!isFinite(P.v[j])?null:+P.v[j];return {c,n}})});return}
+    const lado=!!P.aux&&!/^\p{L}/u.test(String(P.rot).trim()),B=lado?null:A;   // 💬 só comentaram / 🎁 cortesias: o número, fora da sequência das etapas
+    S.push({k:P.k,rot,P,lado,mt:!!P.mt,pc:!!B,ant:B?ev2Rot(B.rot):'',pts:o.cols.map((c,j)=>{const n=P.v[j]==null?null:+P.v[j],m=B?(B.v[j]==null?null:+B.v[j]):null;
+      return {c,n,m,pv:n!=null&&m!=null&&m>0&&n<=m*1.005?n/m*100:null,cedo:m!=null&&m>0&&m<20}})});
+    if(!lado)A=P});
   return S}
-function evoV2Fmt(x,s){if(x==null||!isFinite(x))return '—';if(s.rs)return 'R$ '+evoNum(x,1);if(!s.pc)return evoNum(x);return (x>0&&x<10?x.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(x))+'%'}
-function evoV2Graf(o,s,W,H){const es=v2Esc,pts=s.pts,n=pts.length,vs=pts.map(p=>p.v),ok=vs.filter(v=>v!=null);
-  if(ok.length<2)return `<p class="ev2-vz">${s.pc?'Cedo para dizer: menos de 2 '+evoU(o).pl+' com 20 ou mais na etapa anterior.':'Poucos '+evoU(o).pl+' com número.'}</p>`;
-  const lo=Math.min(...ok),hi=Math.max(...ok),pad=Math.max((hi-lo)*.18,s.pc?2:Math.max(1,hi*.04)),y0=Math.max(0,lo-pad),y1=hi+pad,pl=8,pr=46,pt=18,pb=22;
+function evoV2Fmt(x,s){if(x==null||!isFinite(x))return '—';if(s.rs)return 'R$ '+evoNum(x,1);if(s.pcm)return ev2Pc(x);return evoNum(x,s.mt)}
+// a série do gráfico: em "%" (etapa com anterior) só os períodos com 20 ou mais na etapa anterior; senão o número
+function ev2GSer(s,pcm){const p=pcm&&s.pc;return Object.assign({},s,{pcm:p,pts:s.pts.map(q=>Object.assign({},q,{g:p?(q.m>=20?q.pv:null):q.n}))})}
+function evoV2Graf(o,s,W,H){const es=v2Esc,pts=s.pts,n=pts.length,vs=pts.map(p=>p.g),ok=vs.filter(v=>v!=null),U=evoU(o);
+  if(ok.length<2)return `<p class="ev2-vz">${s.mt&&!ok.length&&o.gr&&o.gr!=='m'?'A Meta manda este número só por mês: escolha <b>Mês</b> para ver a evolução.':s.pcm?'Cedo para dizer: menos de 2 '+U.pl+' com 20 ou mais na etapa anterior.':'Poucos '+U.pl+' com número.'}</p>`;
+  const lo=Math.min(...ok),hi=Math.max(...ok),pad=Math.max((hi-lo)*.18,s.pcm?2:Math.max(1,hi*.04)),y0=Math.max(0,lo-pad),y1=hi+pad,pl=10,pr=22,pt=24,pb=28;
   const x=j=>pl+(n===1?(W-pl-pr)/2:j*(W-pl-pr)/(n-1)),y=v=>pt+(1-(v-y0)/(y1-y0||1))*(H-pt-pb);
   let d='',pen=0;vs.forEach((v,j)=>{if(v==null){pen=0;return}d+=(pen?'L':'M')+x(j).toFixed(1)+','+y(v).toFixed(1);pen=1});
-  let med=null;if(s.pc){let a=0,b=0;pts.forEach(p=>{if(p.v!=null){a+=p.n;b+=p.m}});med=b?a/b*100:null}else med=ok.reduce((a,b)=>a+b,0)/ok.length;   // % = taxa somada (não média dos %)
-  const ult=vs.length-1-[...vs].reverse().findIndex(v=>v!=null),sel=EV2.pt[o.id],LB=new Set(),passo=Math.max(1,Math.ceil(58/((W-pl-pr)/Math.max(1,n-1))));
-  for(let j=n-1;j>=0;j-=passo)LB.add(j);const lab=j=>LB.has(j);   // rótulos de mês a partir do atual, com pelo menos 58 px entre eles
-  return `<svg class="ev2-g" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${es(s.rot)} ${evoU(o).aa}: ${pts.map(p=>es(p.c.rot)+' '+evoV2Fmt(p.v,s)).join(', ')}">`
-    +(med!=null&&med>=y0&&med<=y1?`<line class="ev2-md" x1="${pl}" x2="${W-pr}" y1="${y(med).toFixed(1)}" y2="${y(med).toFixed(1)}"/><text class="ev2-mt" x="${W-pr+4}" y="${(y(med)+4).toFixed(1)}">média</text><text class="ev2-mt" x="${W-pr+4}" y="${(y(med)+16).toFixed(1)}">${evoV2Fmt(med,s)}</text>`:'')
-    +`<path class="ev2-ln" d="${d}"/>`
-    +pts.map((p,j)=>p.v==null?'':`<g class="ev2-p${j===ult?' ult':''}${sel===j?' sel':''}" data-ev2pt="${es(o.id)}|${j}" tabindex="0" role="button" aria-label="${es(p.c.rot)}: ${evoV2Fmt(p.v,s)}${s.pc?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}"><circle class="ev2-hit" cx="${x(j).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"/><circle cx="${x(j).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${j===ult||sel===j?4.5:3}"/>${j===ult||sel===j?`<text x="${Math.min(W-pr-2,Math.max(pl+14,x(j))).toFixed(1)}" y="${(y(p.v)-9).toFixed(1)}" text-anchor="middle">${evoV2Fmt(p.v,s)}</text>`:''}<title>${es(p.c.rot)}${p.c.hoje?' (até hoje)':''}: ${evoV2Fmt(p.v,s)}${s.pc?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}</title></g>`).join('')
-    +pts.map((p,j)=>lab(j)?`<text class="ev2-mx" x="${Math.max(22,Math.min(W-pr,x(j))).toFixed(1)}" y="${H-5}" text-anchor="middle">${es(p.c.rot)}</text>`:'').join('')+'</svg>'}
+  let med=null;if(s.pcm){let a=0,b=0;pts.forEach(p=>{if(p.g!=null){a+=p.n;b+=p.m}});med=b?a/b*100:null}else med=ok.reduce((a,b)=>a+b,0)/ok.length;   // % = taxa somada (não média dos %)
+  const ult=vs.length-1-[...vs].reverse().findIndex(v=>v!=null),sel=EV2.pt[o.id];
+  // eixo: largura estimada do rótulo (12 px ≈ 6,6 px por letra); 1 rótulo a cada N pontos, a partir do período atual, sem encostar um no outro
+  const lw=t=>String(t).length*6.6+8,mw=Math.max(...pts.map(p=>lw(p.c.rot))),gap=n>1?(W-pl-pr)/(n-1):W,passo=Math.max(1,Math.ceil((mw+14)/gap)),LB=new Set();
+  const lx=j=>{const w=lw(pts[j].c.rot),cx=x(j);return cx-w/2<2?[2,'start',2,2+w]:cx+w/2>W-2?[W-2,'end',W-2-w,W-2]:[cx,'middle',cx-w/2,cx+w/2]};
+  {let lim=1e9;for(let j=n-1;j>=0;j-=passo){const b=lx(j);if(b[3]+10<=lim){LB.add(j);lim=b[2]}}}   // da direita para a esquerda: pula o rótulo que encostaria no vizinho
+  return `<svg class="ev2-g" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="${es(s.rot)} ${U.aa}: ${pts.map(p=>es(p.c.rot)+' '+evoV2Fmt(p.g,s)).join(', ')}">`
+    +(med!=null&&med>=y0&&med<=y1?`<line class="ev2-md" x1="${pl}" x2="${W-pr}" y1="${y(med).toFixed(1)}" y2="${y(med).toFixed(1)}"/><text class="ev2-mt" x="${pl}" y="${(y(med)-5).toFixed(1)}">média ${evoV2Fmt(med,s)}</text>`:'')
+    +`<g class="ev2-dr"><path class="ev2-ln" d="${d}"/>`
+    +pts.map((p,j)=>p.g==null?'':`<g class="ev2-p${j===ult?' ult':''}${sel===j?' sel':''}" data-ev2pt="${es(o.id)}|${j}" tabindex="0" role="button" aria-label="${es(p.c.rot)}: ${evoV2Fmt(p.g,s)}${s.pcm?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}"><circle class="ev2-hit" cx="${x(j).toFixed(1)}" cy="${y(p.g).toFixed(1)}" r="14"/><circle cx="${x(j).toFixed(1)}" cy="${y(p.g).toFixed(1)}" r="${j===ult||sel===j?4.5:3}"/>${j===ult||sel===j?`<text x="${Math.min(W-24,Math.max(pl+20,x(j))).toFixed(1)}" y="${(y(p.g)-10).toFixed(1)}" text-anchor="middle">${evoV2Fmt(p.g,s)}</text>`:''}<title>${es(p.c.rot)}${p.c.hoje?' (até hoje)':''}: ${evoV2Fmt(p.g,s)}${s.pcm?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}</title></g>`).join('')+'</g>'
+    +pts.map((p,j)=>{if(!LB.has(j))return '';const [tx,an]=lx(j);return `<text class="ev2-mx${p.c.hoje?' hj':''}" x="${tx.toFixed(1)}" y="${H-6}" text-anchor="${an}">${es(p.c.rot)}</text>`}).join('')+'</svg>'}
+const ev2Var=(a,b,x)=>{if(a==null||b==null||!isFinite(a)||!isFinite(b))return '';if(x.rs?!(b>0):(a<20||b<20))return '';const r=(a-b)/b;
+  if(Math.abs(r)<.005)return '<span class="ev2-d eq">= igual</span>';const q=Math.abs(r*100),neu=x.k==='inv';
+  return `<span class="ev2-d ${neu?'eq':r>0?'up':'dn'}">${r>0?'▲':'▼'} ${q>=1000?'+999':q<10?q.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(q)}%</span>`};
 function evoV2(el,o){
   {const pr=o.passos.filter(P=>!P.aux);let z=o.cols.findIndex((c,j)=>pr.some(P=>P.v[j]));if(z>0)o=Object.assign({},o,{cols:o.cols.slice(z),passos:o.passos.map(P=>Object.assign({},P,{v:P.v.slice(z)}))})}
   EVO.o[o.id]=o;el.hidden=false;el.classList.add('evo','ev2');el.dataset.evoid=o.id;
   const es=v2Esc,S=evoV2Ser(o);if(!S.length){el.innerHTML='';return}
-  let si=S.findIndex(s=>s.k===EV2.st[o.id]);if(si<0)si=Math.min(S.length-1,S.findIndex(s=>/mql/i.test(s.k))>=0?S.findIndex(s=>/mql/i.test(s.k)):1);const s=S[si];
-  const mob=(el.clientWidth||o._w||680)<640,W=Math.max(280,Math.min(1000,(el.clientWidth||o._w||680)-(mob?32:48))),H=mob?140:170,U=evoU(o);
-  const sel=EV2.pt[o.id],ps=s.pts,detalhe=sel!=null&&ps[sel]?ps[sel]:null;
-  const dpp=(a,b)=>{if(!a||!b||a.v==null||b.v==null)return '';const d=a.v-b.v;if(s.pc){if(Math.abs(d)<.5)return '<span class="ev2-d eq">= igual</span>';return `<span class="ev2-d ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)<10?Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(Math.abs(d))} p.p.</span>`}
-    if(!b.v)return '';const r=d/b.v;if(b.v<10)return `<span class="ev2-d ${d>0?'up':d<0?'dn':'eq'}">${d>0?'+':d<0?'−':'='}${d?evoNum(Math.abs(d)):''}</span>`;return Math.abs(r)<.005?'<span class="ev2-d eq">= igual</span>':`<span class="ev2-d ${r>0?'up':'dn'}">${r>0?'▲':'▼'} ${Math.abs(Math.round(r*100))}%</span>`};
-  const nl=EV2.all[o.id]?ps.length:Math.min(6,ps.length),lista=ps.map((p,j)=>({p,j})).slice(-nl).reverse();
-  const it=({p,j})=>`<li${p.c.hoje?' class="hj"':''}><span class="ev2-m">${es(p.c.rot)}${p.c.hoje?' <small>até hoje</small>':''}</span><b>${p.v!=null?evoV2Fmt(p.v,s):s.pc&&p.cedo?'<span class="ev2-c">cedo</span>':'—'}</b><span class="ev2-nm">${s.pc?(p.m!=null?evoNum(p.n||0)+' de '+evoNum(p.m):''):''}${s.pc&&p.cedo?' · base &lt; 20':''}</span>${j?dpp(p,ps[j-1]):'<span></span>'}</li>`;
-  const pr=S.filter(x=>!x.rs),nc=Math.min(o.cols.length,EV2.all[o.id+':t']?o.cols.length:o.cols.length);
-  const tab=`<div class="ev2-tw" tabindex="0" role="region" aria-label="Etapas ${es(U.aa)} (role de lado para ver mais)"><table class="ev2-t"><thead><tr><th scope="col">Etapa</th>${o.cols.map(c=>`<th scope="col"${c.hoje?' class="hj"':''}>${es(c.rot)}${c.hoje?'<small>até hoje</small>':''}</th>`).join('')}</tr></thead><tbody>`
-    +S.map(x=>`<tr${x===s?' class="on"':''}><th scope="row"><button type="button" data-ev2s="${es(o.id)}|${es(x.k)}">${es(x.rot)}</button></th>${x.pts.map((p,j)=>`<td${p.c.hoje?' class="hj"':''}><b>${p.v!=null?evoV2Fmt(p.v,x):x.pc&&p.cedo?'<span class="ev2-c">cedo</span>':x.pc?'—':evoV2Fmt(p.n,x)}</b>${x.pc&&p.m!=null?`<small>${evoNum(p.n||0)} de ${evoNum(p.m)}</small>`:''}</td>`).join('')}</tr>`).join('')+`</tbody></table></div>`;
-  const h=`<div class="ev2-h">${v2Ic('trending-up')?`<span class="ev2-ic" aria-hidden="true">${v2Ic('trending-up')}</span>`:''}<div><h3>${es(o.tit||'Evolução '+U.aa)}</h3><p>${s.pc?'% de cada etapa sobre a anterior, '+es(U.mesmo):'quantos '+es(U.aa)}${o.gr&&o.gr!=='m'?'':''}</p></div>
-    ${o.gr?`<div class="ev2-gr" role="group" aria-label="Agrupar por">${[['m','Mês'],['s','Semana'],['d','Dia']].map(([k,t])=>`<button type="button" data-evogr="${k}" aria-pressed="${o.gr===k}">${t}</button>`).join('')}</div>`:''}</div>
-    <div class="ev2-ch" role="tablist" aria-label="Etapa">${S.map(x=>`<button type="button" role="tab" aria-selected="${x===s}" data-ev2s="${es(o.id)}|${es(x.k)}">${es(x.rot)}</button>`).join('')}</div>
-    <div class="ev2-gw">${evoV2Graf(o,s,W,H)}</div>
-    <p class="ev2-dt" aria-live="polite">${detalhe?`<b>${es(detalhe.c.rot)}</b> · ${evoV2Fmt(detalhe.v,s)}${s.pc&&detalhe.m!=null?' · '+evoNum(detalhe.n||0)+' de '+evoNum(detalhe.m):''}`:'toque num ponto para ver o mês'}</p>
-    <ul class="ev2-l">${lista.map(it).join('')}</ul>${ps.length>6?`<button type="button" class="ev2-all" data-ev2all="${es(o.id)}">${EV2.all[o.id]?'ver só os 6 últimos':'ver todos os '+ps.length+' '+es(U.pl)}</button>`:''}
-    ${tab}<p class="ev2-n">▲▼ = contra ${es(U.ant)}, só com 20 ou mais na base dos dois · “cedo” = base menor que 20${o.cols.some(c=>c.hoje)?' · o atual vai até hoje':''}.${o.nota?' '+o.nota:''}</p>`;
-  if(el.__h===h)return;evoV2Css();el.innerHTML=h;el.__h=h;const tw=el.querySelector('.ev2-tw');if(tw)tw.scrollLeft=tw.scrollWidth;
-  const ch=el.querySelector('.ev2-ch'),on=ch&&ch.querySelector('[aria-selected="true"]');if(on)ch.scrollLeft=Math.max(0,on.offsetLeft-ch.clientWidth/2+on.offsetWidth/2)}   // a etapa escolhida sempre à vista nos chips
+  let si=S.findIndex(s=>s.k===EV2.st[o.id]);if(si<0){let q=S.findIndex(s=>/mql/i.test(s.k));if(q<0)q=S.findIndex(s=>s.pc&&!s.mt&&!s.lado);si=q>=0?q:Math.min(S.length-1,1)}const s=S[si],pcm=EV2.mo!=='n',g=ev2GSer(s,pcm);
+  const cw=el.clientWidth||o._w||680;o._w=cw;const mob=cw<640,W=Math.round(Math.max(260,Math.min(2400,cw-(mob?28:44)))),H=mob?170:Math.round(Math.min(260,Math.max(200,W*.16))),U=evoU(o);
+  const sel=EV2.pt[o.id],detalhe=sel!=null&&g.pts[sel]?g.pts[sel]:null,nC=o.cols.length;
+  const cel=(x,p,j)=>{const ant=j?x.pts[j-1]:null,num=x.rs?(p.n==null?'—':'R$ '+evoNum(p.n,1)):evoNum(p.n,x.mt);
+    const pc=x.pc?(p.pv!=null?`<small class="ev2-pc${p.cedo?' ev2-pb':''}" title="${es(evoNum(p.n)+' de '+evoNum(p.m)+' da etapa anterior ('+x.ant+')'+(p.cedo?' · base menor que 20':''))}">${ev2Pc(p.pv)}</small>`:'<small class="ev2-pc ev2-pb">—</small>'):'';
+    return `<td${p.c.hoje?' class="ev2-hj"':''}><b>${num}</b>${pc}${ant?ev2Var(p.n,ant.n,x):''}</td>`};
+  let r1=0;const linhas=S.map(x=>{const pri=x.rs&&!r1++;return `<tr class="${[x===s?'ev2-on':'',x.rs?'ev2-rs':'',pri?'ev2-rs1':'',x.lado?'ev2-ld':''].filter(Boolean).join(' ')}"><th scope="row"><button type="button" data-ev2s="${es(o.id)}|${es(x.k)}" aria-pressed="${x===s}">${es(x.rot)}</button>${x.pc?`<small>% sobre ${es(x.ant)}</small>`:x.lado?'<small>fora da sequência</small>':''}</th>${x.pts.map((p,j)=>cel(x,p,j)).join('')}</tr>`}).join('');
+  const tab=`<div class="ev2-tz"><div class="ev2-tw" tabindex="0" role="region" aria-label="Todas as etapas ${es(U.aa)}${nC>6?' (role de lado para ver os mais antigos)':''}"><table class="ev2-t" style="--nc:${nC}"><colgroup><col class="ev2-ce">${o.cols.map(()=>'<col>').join('')}</colgroup><thead><tr><th scope="col">Etapa</th>${o.cols.map(c=>`<th scope="col"${c.hoje?' class="ev2-hj"':''}>${es(c.rot)}${c.hoje?'<small class="ev2-hjt">até hoje</small>':c.sub?'<small>'+es(c.sub)+'</small>':''}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+  const mes=o.gr&&o.gr!=='m'&&o.mopts?`<label class="ev2-ms"><span>Mês</span><select data-evomes aria-label="Escolher o mês"><option value="">${o.gr==='d'?'Últimos 30 dias':'Últimas 12 semanas'}</option>${o.mopts.map(([k,t])=>`<option value="${es(k)}"${o.msel===k?' selected':''}>${es(String(t).charAt(0).toUpperCase()+String(t).slice(1))}</option>`).join('')}</select></label>`:'';
+  const tg=(a,L,at)=>`<div class="ev2-gr" role="group" aria-label="${a}">${L.map(([k,t,on])=>`<button type="button" ${at}="${k}" aria-pressed="${on}">${t}</button>`).join('')}</div>`;
+  const fem=U.u==='semana'||U.u==='edição';
+  const h=`<div class="ev2-h">${v2Ic('trending-up')?`<span class="ev2-ic" aria-hidden="true">${v2Ic('trending-up')}</span>`:''}<div class="ev2-tt"><h3>${es(o.tit||'Evolução '+U.aa)}</h3>${o.sub?`<p>${o.sub}</p>`:''}</div>
+    <div class="ev2-ct">${mes}${o.gr?tg('Agrupar por',[['m','Mês',o.gr==='m'],['s','Semana',o.gr==='s'],['d','Dia',o.gr==='d']],'data-evogr'):''}${tg('O gráfico mostra',[['n','Números',!pcm],['p','%',pcm]],'data-ev2mo')}</div></div>
+    <div class="ev2-ch" role="tablist" aria-label="Etapa do gráfico">${S.map(x=>`<button type="button" role="tab" aria-selected="${x===s}" data-ev2s="${es(o.id)}|${es(x.k)}"${x.rs?' class="ev2-crs"':''}>${es(x.rot)}</button>`).join('')}</div>
+    <div class="ev2-gw"><p class="ev2-gt"><b>${es(s.rot)}</b> · ${g.pcm?'% sobre '+es(s.ant)+', '+es(U.mesmo):s.rs?'em reais, '+es(U.aa):'quantos, '+es(U.aa)}</p>${evoV2Graf(o,g,W,H)}</div>
+    <p class="ev2-dt" aria-live="polite">${detalhe?`<b>${es(detalhe.c.rot)}</b> · ${s.rs?evoV2Fmt(detalhe.n,s):evoNum(detalhe.n,s.mt)}${s.pc&&detalhe.m!=null?' · '+ev2Pc(detalhe.pv)+' de '+evoNum(detalhe.m)+' ('+es(s.ant)+')':''}`:'toque num ponto para ver '+(fem?'a ':'o ')+es(U.u)}</p>
+    ${tab}<p class="ev2-n">Em cada célula: o número; embaixo, a % sobre a etapa anterior ${es(U.mesmo)} (em cinza mais claro quando a base é menor que 20); ▲▼ = o número contra ${es(U.ant)} (só com 20 ou mais nos dois; no dinheiro, sempre)${o.cols.some(c=>c.hoje)?' · o atual vai até hoje':''}.${o.nota?' '+o.nota:''}</p>`;
+  const tw0=el.querySelector('.ev2-tw'),gk=(o.gr||'')+'|'+(o.msel||'')+'|'+nC,sl=tw0&&el.__gk===gk&&el.__ev2us&&tw0.clientWidth?tw0.scrollLeft:null,trocou=el.__ev2k!=null&&el.__ev2k!==s.k+'|'+pcm+'|'+gk;
+  if(el.__h===h)return;evoV2Css();if(el.__gk!==gk)el.__ev2us=0;el.innerHTML=h;el.__h=h;el.__gk=gk;el.__ev2k=s.k+'|'+pcm+'|'+gk;
+  const tz=el.querySelector('.ev2-tz'),tw=el.querySelector('.ev2-tw');
+  if(tw){const upd=()=>{const m=tw.scrollWidth-tw.clientWidth;tz.classList.toggle('sl',tw.scrollLeft>2);tz.classList.toggle('sr',m>2&&tw.scrollLeft<m-2)};el.__ev2up=()=>{if(!el.__ev2us)tw.scrollLeft=tw.scrollWidth;upd()};tw.scrollLeft=sl==null?tw.scrollWidth:sl;upd();tw.addEventListener('scroll',upd,{passive:true});   // começa no período atual (à direita); só guarda a rolagem se a pessoa rolou
+    ['pointerdown','wheel','touchstart','keydown'].forEach(n=>tw.addEventListener(n,()=>{el.__ev2us=1},{passive:true}))}
+  const ch=el.querySelector('.ev2-ch'),on=ch&&ch.querySelector('[aria-selected="true"]');if(on&&ch.scrollWidth>ch.clientWidth)ch.scrollLeft=Math.max(0,on.offsetLeft-ch.clientWidth/2+on.offsetWidth/2);   // a etapa escolhida sempre à vista nos chips
+  const gw=el.querySelector('.ev2-gw');
+  if(!el.__ev2a){if(window.IntersectionObserver){gw.classList.add('ev2-pre');if(!el.__ev2io){el.__ev2io=new IntersectionObserver(es2=>{if(!es2.some(e=>e.isIntersecting))return;el.__ev2a=1;el.__ev2io.disconnect();const g2=el.querySelector('.ev2-gw.ev2-pre');if(g2){g2.classList.remove('ev2-pre');g2.classList.add('ev2-in')}},{threshold:.25});el.__ev2io.observe(el)}}else el.__ev2a=1}
+  else if(trocou)gw.classList.add('ev2-fd');
+  if(!el.__ev2ro&&window.ResizeObserver){el.__ev2ro=new ResizeObserver(()=>{const w=el.clientWidth;if(!w){el.__ev2hid=1;return}if(el.__ev2hid){el.__ev2hid=0;if(el.__ev2up)el.__ev2up()}if(Math.abs(w-(el.__ev2w||0))<8)return;const pri=!el.__ev2w;el.__ev2w=w;if(pri&&Math.abs(w-(EVO.o[el.dataset.evoid]||{})._w)<8){if(el.__ev2up)el.__ev2up();return}const oo=EVO.o[el.dataset.evoid];if(oo){el.__h='';evoV2(el,oo)}});el.__ev2ro.observe(el)}}   // gráfico na largura real (aba escondida → aparece; janela muda)
 function evoV2Css(){if(!document.getElementById('ev2-css')){const st=document.createElement('style');st.id='ev2-css';st.textContent=`
-.evo.ev2{padding:18px 20px 14px}.ev2-h{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin:0 0 10px}.ev2-h>div:first-of-type{flex:1;min-width:180px}.ev2-h h3{margin:0;font:600 17px/1.25 var(--f-tx,Inter),sans-serif;letter-spacing:-.01em}.ev2-h p{margin:2px 0 0;font-size:13px;color:var(--tx2,var(--text2))}
+.evo.ev2{--ev2-e:200px;--ev2-c:92px;--ev2-hj:rgba(255,255,255,.045);--ev2-sb:rgba(0,0,0,.55);--ev2-st:var(--bg,#111);--ev2-st:color-mix(in srgb,var(--bg,#111) 93%,#fff);--ev2-ln:var(--ln,var(--border));padding:20px 22px 16px;border:0;border-radius:18px;background:var(--card-vidro,var(--sf,var(--panel)));-webkit-backdrop-filter:var(--card-vidro-filtro,none);backdrop-filter:var(--card-vidro-filtro,none);box-shadow:var(--card-vidro-borda,0 0 0 1px var(--ln,var(--border))),var(--card-vidro-sombra,none);width:100%;max-width:100%;box-sizing:border-box}
+html.claro-real[data-tema="claro"] .evo.ev2{--ev2-hj:rgba(40,22,14,.04);--ev2-sb:rgba(40,22,14,.2);--ev2-st:color-mix(in srgb,var(--bg,#fff) 45%,#fff)}
+.ev2-h{display:flex;align-items:flex-start;gap:10px 14px;flex-wrap:wrap;margin:0 0 12px}.ev2-tt{flex:1 1 260px;min-width:0}.ev2-h h3{margin:0;font:var(--t-subtitulo,600 17px/1.3 var(--f-tx,Inter),sans-serif);letter-spacing:var(--t-subtitulo-ls,-.01em);color:var(--tx,var(--text))}.ev2-h p{margin:3px 0 0;font:var(--t-rotulo,500 13px/1.3 var(--f-tx,Inter),sans-serif);color:var(--tx2,var(--text2))}
 .ev2-ic{display:inline-grid;place-items:center;width:28px;height:28px;color:var(--tx2,var(--text2))}.ev2-ic svg{width:20px;height:20px}
-.ev2-gr{display:inline-flex;border:1px solid var(--ln,var(--border));border-radius:999px;padding:2px}.ev2-gr button{appearance:none;border:0;background:none;color:var(--tx2,var(--text2));font:600 12px var(--f-tx,Inter),sans-serif;padding:6px 11px;border-radius:999px;cursor:pointer;min-height:32px}.ev2-gr button[aria-pressed="true"]{background:var(--tx,var(--text));color:var(--bg)}
-.ev2-ch{display:flex;gap:6px;overflow-x:auto;position:relative;scrollbar-width:none;margin:0 -2px 10px;padding:2px}.ev2-ch::-webkit-scrollbar{display:none}
-.ev2-ch button{flex:none;appearance:none;border:1px solid var(--ln2,var(--border));background:transparent;color:var(--tx2,var(--text2));font:600 13px var(--f-tx,Inter),sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:36px}
-.ev2-ch button[aria-selected="true"]{background:var(--tx,var(--text));color:var(--bg);border-color:var(--tx,var(--text))}
-.ev2-gw{overflow:hidden}.ev2-g{display:block;max-width:100%;height:auto;overflow:visible}
+.ev2-ct{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ev2-gr{display:inline-flex;border-radius:12px;padding:3px;gap:2px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--ev2-ln)}
+.ev2-gr button,.ev2-ch button{appearance:none;border:0;background:transparent;color:var(--tx2,var(--text2));font:600 13px/1 var(--f-tx,Inter),sans-serif;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:34px;-webkit-tap-highlight-color:transparent;transition:transform .1s ease}
+.ev2-gr button:active,.ev2-ch button:active{transform:scale(.96)}
+.ev2-gr button[aria-pressed="true"],.ev2-ch button[aria-selected="true"]{color:var(--tx,var(--text));background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.14),0 6px 18px -8px rgba(0,0,0,.6)}
+html.claro-real[data-tema="claro"] .ev2-gr{background:rgba(40,22,14,.035)}
+html.claro-real[data-tema="claro"] .ev2-gr button[aria-pressed="true"],html.claro-real[data-tema="claro"] .ev2-ch button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.7));box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(23,17,14,.12),0 6px 16px -8px rgba(60,30,20,.35)}
+.ev2-ms{display:inline-flex;align-items:center;gap:6px;font:500 13px var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2))}.ev2-ms select{font:600 13px var(--f-tx,Inter),sans-serif;color:var(--tx,var(--text));background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--ev2-ln);border-radius:10px;padding:8px 10px;min-height:34px}
+.ev2-ms option{color:#111;background:#fff}
+.ev2-ch{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.ev2-ch button{box-shadow:inset 0 0 0 1px var(--ev2-ln);border-radius:999px;padding:8px 13px}.ev2-ch button.ev2-crs{font-weight:500}
+.ev2-gw{min-width:0}.ev2-gt{margin:0 0 2px;font:500 13px/1.3 var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2))}.ev2-gt b{color:var(--tx,var(--text));font-weight:600}
+.ev2-g{display:block;width:100%;height:auto;overflow:visible}
 .ev2-ln{fill:none;stroke:var(--tx,var(--text));stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.ev2-md{stroke:var(--tx3,var(--text2));stroke-width:1;stroke-dasharray:3 4}.ev2-mt{font:500 11px var(--f-tx,Inter),sans-serif;fill:var(--tx3,var(--text2))}
-.ev2-p circle{fill:var(--bg);stroke:var(--tx,var(--text));stroke-width:1.6}.ev2-p.ult circle:not(.ev2-hit),.ev2-p.sel circle:not(.ev2-hit){fill:var(--tx,var(--text))}.ev2-p .ev2-hit{fill:transparent;stroke:none;cursor:pointer}
-.ev2-p text{font:600 12px var(--f-tx,Inter),sans-serif;fill:var(--tx,var(--text))}.ev2-p:focus{outline:none}.ev2-p:focus-visible circle:not(.ev2-hit){stroke-width:3}
-.ev2-mx{font:500 11px var(--f-tx,Inter),sans-serif;fill:var(--tx3,var(--text2))}
-.ev2-dt{margin:4px 0 10px;font-size:13px;color:var(--tx2,var(--text2));min-height:18px}.ev2-dt b{color:var(--tx,var(--text))}
-.ev2-l{list-style:none;margin:0;padding:0}.ev2-l li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.2fr) auto;gap:4px 10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--ln,var(--border));font-size:14px;font-variant-numeric:tabular-nums}
-.ev2-l li b{font-weight:600;text-align:right}.ev2-m small{color:var(--tx3,var(--text2));font-size:11px}.ev2-nm{color:var(--tx3,var(--text2));font-size:12px}
-.ev2-d{font:600 12px var(--f-tx,Inter),sans-serif;white-space:nowrap}.ev2-d.up{color:var(--ok,var(--g))}.ev2-d.dn{color:var(--risco,var(--red))}.ev2-d.eq{color:var(--tx3,var(--text2))}.ev2-c{font-size:12px;font-weight:500;color:var(--tx3,var(--text2))}
-.ev2-all{appearance:none;background:none;border:0;padding:10px 0 0;color:var(--ok,var(--g));font:600 13px var(--f-tx,Inter),sans-serif;cursor:pointer}
-.ev2-tw{display:none;overflow-x:auto;overscroll-behavior-x:contain;margin-top:4px}
-.ev2-t{border-collapse:collapse;font-size:var(--t-num-tam,13px);font-variant-numeric:tabular-nums}.ev2-t th,.ev2-t td{padding:8px 10px;border-bottom:1px solid var(--ln,var(--border));text-align:right;white-space:nowrap}
-.ev2-t thead th{font:500 12px var(--f-tx,Inter),sans-serif;color:var(--tx3,var(--text2));min-width:96px}.ev2-t th small,.ev2-t td small{display:block;font-size:var(--t-num2-tam,13px);color:var(--tx3,var(--text2));font-weight:400}
-.ev2-t tbody th{text-align:left;position:sticky;left:0;background:var(--sf,var(--panel));z-index:1}.ev2-t thead th:first-child{text-align:left;position:sticky;left:0;background:var(--sf,var(--panel));z-index:1;min-width:170px}
-.ev2-t tbody th button{appearance:none;background:none;border:0;padding:0;color:var(--tx,var(--text));font:600 13px var(--f-tx,Inter),sans-serif;cursor:pointer;text-align:left}.ev2-t tr.on th button{text-decoration:underline;text-underline-offset:3px}
-.ev2-t .hj{color:var(--tx,var(--text))}.ev2-n{margin:10px 0 0;font-size:12px;color:var(--tx3,var(--text2))}.ev2-vz{margin:8px 0;font-size:13px;color:var(--tx2,var(--text2))}
-@media (min-width:760px){.ev2 .ev2-l,.ev2 .ev2-all{display:none}.ev2 .ev2-tw{display:block;max-width:calc(170px + 6 * 116px)}}`;document.head.appendChild(st)}}
-document.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-ev2s],[data-ev2all],[data-ev2pt]');if(!t)return;
-  const ref=(t.dataset.ev2s||t.dataset.ev2pt||t.dataset.ev2all||''),id=ref.split('|')[0],o=EVO.o[id];if(!o)return;
-  if(t.dataset.ev2s){EV2.st[id]=ref.slice(id.length+1);delete EV2.pt[id]}else if(t.dataset.ev2all)EV2.all[id]=!EV2.all[id];else{const j=+ref.split('|')[1];EV2.pt[id]=EV2.pt[id]===j?null:j}
+.ev2-md{stroke:var(--tx3,var(--text2));stroke-width:1;stroke-dasharray:3 4}.ev2-mt{font:500 12px var(--f-tx,Inter),sans-serif;fill:var(--tx3,var(--text2))}
+.ev2-p circle{fill:var(--bg,#000);stroke:var(--tx,var(--text));stroke-width:1.6}.ev2-p.ult circle:not(.ev2-hit),.ev2-p.sel circle:not(.ev2-hit){fill:var(--tx,var(--text))}.ev2-p .ev2-hit{fill:transparent;stroke:none;cursor:pointer}
+.ev2-p text{font:600 13px var(--f-tx,Inter),sans-serif;fill:var(--tx,var(--text));font-variant-numeric:tabular-nums}.ev2-p:focus{outline:none}.ev2-p:focus-visible circle:not(.ev2-hit){stroke-width:3}
+.ev2-mx{font:500 12px var(--f-tx,Inter),sans-serif;fill:var(--tx3,var(--text2))}.ev2-mx.hj{fill:var(--tx,var(--text))}
+.ev2-pre .ev2-dr{opacity:0}
+.ev2-in .ev2-ln{transform-box:fill-box;transform-origin:0 50%;animation:ev2Ln .6s cubic-bezier(.2,.8,.2,1) both}.ev2-in .ev2-p{animation:ev2Op .2s ease-out .45s both}
+.ev2-fd .ev2-g,.ev2-fd .ev2-vz,.ev2-fd .ev2-gt{animation:ev2Op .18s ease-out both}
+@keyframes ev2Ln{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:none}}@keyframes ev2Op{from{opacity:0}to{opacity:1}}
+.ev2-dt{margin:2px 0 14px;font:500 13px/1.35 var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2));min-height:18px}.ev2-dt b{color:var(--tx,var(--text))}
+.ev2-d{display:inline-block;margin-top:3px;font:600 13px/1.2 var(--f-tx,Inter),sans-serif;white-space:nowrap}.ev2-d.up{color:var(--ok,var(--g))}.ev2-d.dn{color:var(--risco,var(--red))}.ev2-d.eq{color:var(--tx3,var(--text2))}
+.ev2-vz{margin:14px 0;font-size:13px;color:var(--tx2,var(--text2))}
+.ev2-tz{position:relative;margin:0 -4px}.ev2-tz::after{content:"";position:absolute;top:0;bottom:0;right:0;width:28px;pointer-events:none;background:linear-gradient(to left,var(--ev2-sb),transparent);opacity:0;transition:opacity .18s ease;border-radius:0 10px 10px 0}.ev2-tz.sr::after{opacity:.9}
+.ev2-tw{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border-radius:10px;outline-offset:2px}
+.ev2-t{width:100%;min-width:calc(var(--ev2-e) + var(--nc) * var(--ev2-c));table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:var(--t-num,tabular-nums);color:var(--tx,var(--text))}
+.ev2-t col.ev2-ce{width:var(--ev2-e)}
+.ev2-t th,.ev2-t td{padding:9px 8px;border-bottom:1px solid var(--ev2-ln);text-align:right;vertical-align:top;overflow:hidden;text-overflow:ellipsis}
+.ev2-t thead th{font:500 13px/1.25 var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2));white-space:normal;overflow-wrap:anywhere;vertical-align:bottom}
+.ev2-t thead th small,.ev2-t tbody th small{display:block;font:500 12px/1.3 var(--f-tx,Inter),sans-serif;color:var(--tx3,var(--text2));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev2-t .ev2-hjt{color:var(--tx,var(--text));font-weight:600}
+.ev2-t td b{display:block;font:600 var(--ev2-nt,16px)/1.25 var(--f-tx,Inter),sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev2-t td .ev2-pc{display:block;margin-top:2px;font:500 13px/1.2 var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2))}.ev2-t td .ev2-pc.ev2-pb{color:var(--tx3,var(--text2));opacity:.75}
+.ev2-t th:first-child{position:sticky;left:0;z-index:1;text-align:left;white-space:normal}
+.ev2-tz.sl .ev2-t th:first-child{background:var(--ev2-st);box-shadow:10px 0 14px -10px var(--ev2-sb)}
+.ev2-t tbody th button{appearance:none;background:none;border:0;padding:0;color:var(--tx,var(--text));font:600 14px/1.3 var(--f-tx,Inter),sans-serif;cursor:pointer;text-align:left;display:block;max-width:100%}
+.ev2-t tr.ev2-on th button{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}.ev2-t tr.ev2-on td{background:var(--ev2-hj)}
+.ev2-t tr.ev2-ld th button,.ev2-t tr.ev2-ld td b{font-weight:500;color:var(--tx2,var(--text2))}
+.ev2-t tr.ev2-rs{--ev2-nt:15px}.ev2-t tr.ev2-rs1>*{border-top:1px solid var(--tx3,var(--ev2-ln))}
+.ev2-t .ev2-hj{background:var(--ev2-hj)}.ev2-t thead th.ev2-hj{color:var(--tx,var(--text));border-radius:10px 10px 0 0}
+.ev2-t tbody tr:last-child>*{border-bottom:0}
+.ev2-n{margin:12px 0 0;font:500 13px/1.45 var(--f-tx,Inter),sans-serif;color:var(--tx3,var(--text2))}
+@media (max-width:640px){.evo.ev2{--ev2-e:132px;--ev2-c:86px;padding:16px 14px 14px}.ev2-ch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:2px 14px}.ev2-ch::-webkit-scrollbar{display:none}.ev2-ch button{flex:none}.ev2-t td b{font-size:15px}.ev2-t tbody th button{font-size:13px}.ev2-t th,.ev2-t td{padding:8px 7px}}
+@media (prefers-reduced-motion:reduce){.ev2-pre .ev2-dr{opacity:1}.ev2-in .ev2-ln,.ev2-in .ev2-p,.ev2-fd .ev2-g,.ev2-fd .ev2-vz,.ev2-fd .ev2-gt{animation:none}.ev2-tz::after,.ev2-gr button,.ev2-ch button{transition:none}}`;document.head.appendChild(st)}}
+document.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-ev2s],[data-ev2pt],[data-ev2mo]');if(!t)return;
+  if(t.dataset.ev2mo){EV2.mo=t.dataset.ev2mo;try{localStorage.setItem('ev2Mo',EV2.mo)}catch(e){}document.querySelectorAll('.evo.ev2[data-evoid]').forEach(e=>{const oo=EVO.o[e.dataset.evoid];if(oo){e.__h='';evoV2(e,oo)}});return}
+  const ref=(t.dataset.ev2s||t.dataset.ev2pt||''),id=ref.split('|')[0],o=EVO.o[id];if(!o)return;
+  if(t.dataset.ev2s){EV2.st[id]=ref.slice(id.length+1);delete EV2.pt[id]}else{const j=+ref.split('|')[1];EV2.pt[id]=EV2.pt[id]===j?null:j}
   const el=t.closest('.evo');if(el){el.__h='';evoPinta(el,o)}});
 document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const g=ev.target.closest&&ev.target.closest('[data-ev2pt]');if(!g)return;ev.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
 // guarda o cálculo por alguns segundos (o painel redesenha a cada atualização do robô; os meses quase não mudam)

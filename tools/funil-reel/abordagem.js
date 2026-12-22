@@ -151,7 +151,9 @@ const PV=(()=>{
     if(pend){filaGrava(f0.filter(y=>!(y.p.action==='pvAtividadeFeita'&&y.p.id===id)).concat([{p:{action:'pvAtividadeFeita',id,desfazer:desf?1:''},q:pend.q,em:Date.now()}]));avisa();setTimeout(atEnvia,0);cb('fila');return}
     const it={p:{action:'pvAtividadeFeita',id,desfazer:desf?1:''},q:a.n,em:Date.now()};filaGrava(f0.filter(y=>!(y.p.action==='pvAtividadeFeita'&&y.p.id===id)).concat([it]));avisa();
     atManda(it,(r,d)=>{if(r==='recusado')alert('A atividade não foi aceita: '+((d&&d.error)||'erro'));else if(r==='fila')aviso(FILA_TX);cb(r);avisa()})}
-  const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
+  // 📣 22/12/2026: o que a ficha leu da conversa (respMarca) volta a valer depois de cada leitura do robô, até o robô saber o mesmo
+  const MK={},mkAplica=()=>{Object.keys(MK).forEach(c=>{const m=MK[c],r=R[c];if(!r||(r[1]||0)<m[1])R[c]=[Math.max(m[0],(r&&r[0])||0),m[1]]})};
+  const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();mkAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
   let voa=0,voaT=0;
   function carregar(){const a=acesso();if(!a)return;
     if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<2*3600e3){aplica(c.d);window.__pvCache=c.em;pvVelho(c.em);avisa()}}catch(e){}}   // 20/12/2026 (auditoria): cópia do robô só até 2 h (era 12 h) e com aviso do horário dela
@@ -371,7 +373,7 @@ const PV=(()=>{
   window.addEventListener("focus",deVolta);
   window.addEventListener("pv-vis",deVolta);   // 🛑 20/12/2026 v2: a moldura avisa quando esta área volta a aparecer (lê na hora)
   document.addEventListener('visibilitychange',deVolta);
-  const resp=a=>a?(R[a.c]||R['t'+a.t]||null):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms)
+  const resp=a=>a?respJ(R[a.c]||R['t'+a.t]||null,lcConv(a)):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms) · 22/12/2026: + a aba "Lead Center SDR (base)" (lcConv)
   // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;
   // fechar pelo ✕ ou tocando fora também tira a entrada do histórico, então o próximo "voltar" sai do painel como antes
   (()=>{let n=0,ign=0,u0='',quieto=0;
@@ -391,7 +393,8 @@ const PV=(()=>{
       if(!n)return;n--;fecharTopo()});
     addEventListener('hashchange',e=>{if(Date.now()-quieto<600)e.stopImmediatePropagation()});   // a volta do histórico não reabre a etapa do link
   })();
-  const respC=c=>c?(R[c]||null):null;
+  // 22/12/2026 (gestor aprovou): respC = robô + aba "Lead Center SDR (base)" (respJ); respR = só o robô e o que a ficha leu (a regra antiga, para o "chamou depois do formulário")
+  const respR=c=>c?(R[c]||null):null,respC=c=>c?respJ(R[c]||null,lcConv({c})):null;
   // 🎯 metas (o Admin grava; todos veem)
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;grava({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
   // 💬 02/12/2026: todo botão do Lead Center (…/contacts/<id>) abre direto a CONVERSA do lead (o robô acha o atendimento)
@@ -544,9 +547,46 @@ const PV=(()=>{
     window.scoreReu=x=>{if(!S2.ped)carrega();const r=de(x);return r?{r,nomes:S2.nomes}:null};window.scoreEstado=()=>S2.ok?'ok':S2.sem?'sem':'carregando'}
   // 💬 16/12/2026 (gestor: "nas mensagens tem ele, mas está como se ninguém tivesse assumido"): o robô só confere a conversa de quem foi assumido no painel;
   // quem o SDR chamou direto no Lead Center ficava em "ninguém chamou". respMarca grava a última mensagem do time achada na conversa (pvMensagens)
+  // 📣 22/12/2026 (gestor aprovou): a ficha chama respMarca depois de cada leitura da conversa; a marca fica guardada nesta página (MK) e volta a valer
+  // depois de cada pvAbordagens (que troca o R inteiro), e a lista é redesenhada na hora (avisa)
   const respMarca=(c,ms)=>{if(!c||!Array.isArray(ms))return false;const tm=ultTime(ms);let cl=0;ms.forEach(x=>{if(x&&(String(x.lead)==='1'||x.lead===true)){const t=Date.parse(x.em)||0;if(t>cl)cl=t}});
-    if(!tm)return false;const r=R[c];if(r&&(r[1]||0)>=tm)return false;R[c]=[Math.max(cl,(r&&r[0])||0),tm];return true};
-  return {respMarca,contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+    if(!tm)return false;const m0=MK[c];if(!m0||m0[1]<tm||m0[0]<cl)MK[c]=[cl,tm];const r=R[c];if(r&&(r[1]||0)>=tm)return false;R[c]=[Math.max(cl,(r&&r[0])||0),tm];setTimeout(avisa,0);return true};
+  // 📒 22/12/2026 (gestor aprovou · "tem no lead center muitos que não estão sem resposta"): a conversa do Lead Center pela aba "Lead Center SDR (base)",
+  // a MESMA que o dash antigo lê no "Desempenho SDR" (index.html, csdCarregar/_csdContas). O Robô do Lead Center grava 1 linha por negócio a cada 10 min:
+  // 1ª mensagem de PESSOA do time (IA, robô e disparo não contam), última do lead, última da empresa, "lead sem resposta desde".
+  // Lida por gviz (planilha: 0 chamadas ao robô), no máximo 1 vez a cada 4 min por tela; nas cópias escondidas só a 1ª leitura.
+  // Sem a aba (erro, coluna faltando, sem login): LCB.ok=0 e tudo segue na regra de antes (só o R do robô) — nunca piora.
+  const LC_SH='1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg',LC_ABA='Lead Center SDR (base)',LCB={c:{},t:{},em:0,voa:0,ok:0,lido:0,fal:0,chk:0};   // chk: confere no máximo a cada 5 s (respC roda milhares de vezes por desenho)
+  const lcMs=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:0;const s=String(v);   // milissegundos (como o dash lê), segundos, Date(…) do gviz ou dd/mm/aaaa hh:mm (Brasília = UTC−3)
+    let m=/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?/.exec(s);if(m)return Date.UTC(+m[1],+m[2],+m[3],+(m[4]||0)+3,+(m[5]||0),+(m[6]||0));
+    m=/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(s);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0)+3,+(m[5]||0));const n=+s;return n>1e12?n:n>1e9?n*1000:0};
+  function lcIndexa(t){const nz=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(),lab=(t&&t.cols||[]).map(c=>nz(c.label)),I={};
+    const cols=['Contato','Telefone','Criado em','1º contato por','1º contato em','Respondeu em','Última da empresa','Última do lead','Lead sem resposta desde','Atualizado em'];
+    cols.forEach(n=>I[n]=lab.indexOf(nz(n)));if(['Contato','Telefone','Criado em','1º contato em','Última do lead','Última da empresa','Lead sem resposta desde'].some(n=>I[n]<0))return false;
+    const V=(r,n)=>{const c=I[n]>=0&&r&&r.c&&r.c[I[n]];return c&&c.v!=null&&c.v!==''?c.v:null},C={},T={};let lido=0;
+    (t.rows||[]).forEach(r=>{const x={cid:String(V(r,'Contato')||'').trim(),t8:String(V(r,'Telefone')||'').replace(/\D/g,'').slice(-8),cr:lcMs(V(r,'Criado em')),em:lcMs(V(r,'1º contato em')),por:String(V(r,'1º contato por')||'').slice(0,40),
+      respEm:lcMs(V(r,'Respondeu em')),ultEmp:lcMs(V(r,'Última da empresa')),ultLead:lcMs(V(r,'Última do lead')),semResp:lcMs(V(r,'Lead sem resposta desde'))};
+      if(!x.cr)return;const at=lcMs(V(r,'Atualizado em'));if(at>lido)lido=at;if(x.cid)(C[x.cid]=C[x.cid]||[]).push(x);if(x.t8.length===8)(T[x.t8]=T[x.t8]||[]).push(x)});
+    const ord=o=>Object.keys(o).forEach(k=>o[k].sort((a,b)=>b.cr-a.cr));ord(C);ord(T);LCB.c=C;LCB.t=T;LCB.lido=lido;
+    Object.keys(T).forEach(k=>{if(!CIDT[k]){const x=T[k].find(y=>y.cid);if(x)CIDT[k]=x.cid}});   // lead sem o link do contato: o contato do mesmo telefone (como o pvMensagens por telefone já faz)
+    return true}
+  function lcLer(){const ag=Date.now();if(ag-LCB.chk<5000)return;LCB.chk=ag;if(LCB.voa&&ag-LCB.voa<40000)return;if(LCB.em&&ag-LCB.em<24e4)return;if(!acesso())return;
+    if(LCB.em){if(document.hidden||window.__pvPausa)return;try{if(window.frameElement&&!window.frameElement.offsetParent)return}catch(e){}}
+    LCB.voa=ag;let feito=0;const base='https://docs.google.com/spreadsheets/d/'+LC_SH+'/gviz/tq?headers=1&sheet='+encodeURIComponent(LC_ABA)+'&_t='+ag;
+    const fim=t=>{if(feito)return;feito=1;LCB.voa=0;LCB.em=Date.now();let ok=false;try{ok=!!t&&lcIndexa(t)}catch(e){ok=false}if(ok){LCB.ok=1;LCB.fal=0;avisa()}else LCB.fal++};   // falhou: fica a última leitura boa (ou a regra antiga)
+    const porScript=()=>{if(feito)return;const nm='pvLc'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');window[nm]=d=>{try{delete window[nm]}catch(e){}fim(d&&d.status!=='error'?d.table:null)};
+      sc.onerror=()=>fim(null);sc.src=base+'&tqx=out:json;responseHandler:'+nm;document.head.appendChild(sc);setTimeout(()=>{try{sc.remove()}catch(e){}fim(null)},15000)};
+    try{fetch(base+'&tqx=out:json',{credentials:'omit',cache:'no-store'}).then(r=>r.text()).then(tx=>{const i=tx.indexOf('('),j=tx.lastIndexOf(')');let d=null;try{d=JSON.parse(tx.slice(i+1,j))}catch(e){}if(d&&d.status!=='error'&&d.table)fim(d.table);else porScript()}).catch(porScript)}catch(e){porScript()}}
+  const lcRows=(c,t)=>{lcLer();if(!LCB.ok)return null;const a=(c&&LCB.c[c])||(t&&String(t).length===8&&LCB.t[t])||null;return a&&a.length?a:null};
+  // [última do lead, última do time] juntando o robô (R) e a aba. Do lado do time só conta a aba quando uma PESSOA já escreveu (1º contato); daí em diante
+  // vale a última da empresa (a mesma conta do "esperando a equipe" do dash). Sem linha na aba: só o R, como antes.
+  const respJ=(r0,x)=>{if(!x)return r0||null;const tl=x.em?Math.max(x.em,x.ultEmp||0):0;return [Math.max((r0&&r0[0])||0,x.ultLead||0),Math.max((r0&&r0[1])||0,tl)]};
+  const t8de=o=>t8(o)||String((o&&(o.t8||(o.q!=null?o.t:'')))||'').replace(/\D/g,'').slice(-8);   // o.t só nas abordagens (têm q): nas pessoas o t pode ser outra coisa
+  // chamado = mensagem de pessoa do time na conversa DEPOIS do formulário (p.fts, ou desde em ms), com ou sem clique no painel (2 min de folga no relógio)
+  const lcChamou=(o,desde)=>{if(!o)return false;const a=lcRows(cid(o),t8de(o));if(!a)return false;const d=desde!=null?+desde||0:(+o.fts||0)*1000;return a.some(x=>x.em&&x.em>=d-12e4)};
+  // a linha mais nova do lead na aba: {em (1ª msg de pessoa), por, ultLead, ultEmp, semResp (lead esperando desde), respEm} ou null
+  const lcConv=o=>{if(!o)return null;const a=lcRows(o.c||cid(o),t8de(o));return a?a[0]:null};
+  return {respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 
 // ↔️ 10/12/2026 (pedido: "coloque um cursor que segue a página"): barra de rolagem lateral do quadro presa embaixo da tela enquanto o quadro está à vista

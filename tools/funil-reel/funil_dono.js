@@ -105,7 +105,9 @@ function fdPinta(o){if(!o||!o.sec||!o.sec.parentNode)return;FDN.o=o;FDN.estilo()
   const cab=novo('fd-cab',o.sec),vel=novo('fd-vel',o.sec),pos=novo('fd-pos',o.sec,1);
   const U=new Map();o.L.forEach(g=>{const t=o.t(g);if(!t)return;const k=(FDN.t8(g)||g.pk||g.u||g.n||'')+'|'+t;if(!U.has(k))U.set(k,g)});const L=[...U.values()];   // a mesma pessoa+chegada uma vez (no canal, a pessoa aparece em cada mês)
   const P=new Map();L.forEach(g=>{const k=FDN.t8(g)||g.pk||g.u||g.n;const a=P.get(k);if(!a||o.t(g)>o.t(a))P.set(k,g)});const PS=[...P.values()];   // a chegada mais nova de cada pessoa
-  const NC=PS.filter(g=>FDN.em(o.t(g)*1000,J.s7)&&o.nc(g)),velho=NC.length?Math.min(...NC.map(o.t)):0;
+  // 📒 22/12/2026 (gestor aprovou): "esperando agora" também sai quando a aba "Lead Center SDR (base)" desta atualização (D.fd.lc) já tem a 1ª mensagem de pessoa depois da chegada
+  const lcR=((fd.lc||{}).r)||{},lcFeito=g=>{const r=lcR[FDN.t8(g)];return !!(r&&r[1]&&r[1]>=o.t(g)-120)};
+  const NC=PS.filter(g=>FDN.em(o.t(g)*1000,J.s7)&&o.nc(g)&&!lcFeito(g)),velho=NC.length?Math.min(...NC.map(o.t)):0;
   const V=FDN.vel(o,L,J),RE=FDN.reunioes(o,L);
   // fila por SDR (registro ao vivo): com a pessoa agora, sem 1ª mensagem, atrasados (assumiu há > 5 min sem mensagem · lead esperando a equipe há > 2 h)
   const temPV=o.pvOk&&typeof PV!=='undefined',deDe=g=>{if(!temPV)return null;try{const d=PV.de(g);return d&&!d.r&&d.q?d:null}catch(x){return null}};
