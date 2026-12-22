@@ -462,7 +462,7 @@ def montar(F, agora=None, meses=True):
     for o in sd.values():
         o['efi'] = round(encolhida(o['comp'], o['acont'], p_sd), 4) if o['acont'] >= NMIN else None   # comparecimento das reuniões que marcou, ajustado
     placar = {'cl': sorted([[q] + [o[k] for k in ('f', 'v', 'comp', 'reu', 'efi')] for q, o in cl.items()], key=lambda x: (-x[1], -x[2], x[0])),
-              'sdr': sorted([[q] + [o[k] for k in ('marc', 'acont', 'comp', 'efi')] for q, o in sd.items()], key=lambda x: (-x[1], -x[3], x[0]))}
+              'sdr': sorted([[q] + [o[k] for k in ('marc', 'acont', 'comp', 'efi')] for q, o in sd.items()], key=lambda x: (-x[3], -x[1], x[0]))}   # 22/12/2026 (gestor): SDR ganha por comparecimento, não por marcada: o placar ordena por Compareceram
     # ── dinheiro ──
     mesa = {'ent': [0, 0.0], 'blq': [0, 0.0]}
     for v in vm:

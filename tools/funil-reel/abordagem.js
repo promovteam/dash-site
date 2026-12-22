@@ -208,7 +208,17 @@ const PV=(()=>{
   window._pvDoc=documento;
   document.addEventListener('click',e=>{const a=e.target.closest('a.cd-doc');if(!a)return;if(documento(a.getAttribute('href'),a.dataset.id||'',a.dataset.kind||'',((a.querySelector('b')||a).textContent).trim())){e.preventDefault();e.stopPropagation()}},true);
   // 📇 ficha completa do dash (formulário, diagnóstico, reuniões, pagamentos, conversas) dentro do painel — 29/11/2026
+  // 🗂️ 22/12/2026 (gestor: "tire tudo que tem que abrir em outro dash… 'abrir a ficha do lead no outro dash', eu não quero, eu quero que as informações passem para cá"):
+  //   dentro da v2 a "Ficha completa" é a ficha da própria v2 (SDR ou Closer), aberta na gaveta da moldura (top.v2Ficha) ou, sem a gaveta, na área do SDR/Closer
+  //   (top.v2Abre). O dash antigo (../#painel=lead) só continua fora da v2, nos painéis de sempre.
+  const V2=()=>document.documentElement.classList.contains('v2');
+  const ladoV2=()=>/\/funil-abordagem\//.test(location.pathname)||/[?&]sub=venda\b/.test(location.search)||/^#venda/.test(location.hash)?'closer':'sdr';
+  const ehFichaV2=()=>/\/funil-v2\/prevenda\/|\/funil-abordagem\//.test(location.pathname);   // as páginas do SDR e do Closer: a ficha aberta nelas já é a completa
+  function fichaV2(d,nome){try{const T=window.top,lado=ladoV2(),lead='t'+d.slice(-8);if(T===window)return false;
+    if(typeof T.v2Ficha==='function'&&T.v2Ficha({lead,lado,nome:String(nome||'')}))return true;
+    if(typeof T.v2Abre==='function'){T.v2Abre(lado+'/crm',{lead});return true}}catch(e){}return false}
   function fichaDash(tel,nome){const d=String(tel||'').replace(/\D/g,'');if(d.length<8)return;
+    if(V2()){fichaV2(d,nome);return}
     document.getElementById('pv-dash')?.remove();const m=document.createElement('div');m.id='pv-dash';m.className='pvm-fundo';
     m.innerHTML=`<div class="pvg" role="dialog" aria-label="Ficha completa no dash"><div class="pvg-h"><b>📇 ${String(nome||'Ficha do lead').replace(/[<>&"]/g,'')}</b><button type="button" class="ab" id="pvd-x" aria-label="Fechar">✕</button></div>
       <div class="pvd"><div class="pvd-ld" role="status">⏳ Abrindo a ficha completa de ${String(nome||'este lead').replace(/[<>&"]/g,'')}…<small>o dash carrega a planilha e os pagamentos; leva alguns segundos</small></div><iframe src="../#painel=lead&marcar=${d}" title="Ficha completa no dash" style="opacity:0"></iframe></div>
@@ -220,9 +230,9 @@ const PV=(()=>{
      const iv=setInterval(()=>{n++;if(!m.isConnected){clearInterval(iv);return}let ok=false;try{const q=fr.contentDocument;ok=!!q&&!!q.querySelector('.modal-overlay.open,.drawer.open,#lg-senha,#aviso-rapido:not([style*="none"])')}catch(x){ok=true}
        if(n===27&&ld)ld.firstChild.textContent='⏳ Ainda abrindo a ficha completa…';if(ok||n>83)mostra()},300)}}
   // botão nas fichas de todos os painéis (acha o telefone no botão do Lead Center da ficha: data-tel / data-lct)
-  function botaoDash(){document.querySelectorAll('.fcx').forEach(f=>{if(f.querySelector('[data-dashf]'))return;const w=f.querySelector('.ac [data-tel],.ac [data-lct]')||f.querySelector('[data-tel],[data-lct],a[href^="https://wa.me/"]');if(!w)return;   // 21/12/2026 (gestor: "Chamar deve ser no Lead Center"): a ficha não tem mais o link do WhatsApp
+  function botaoDash(){if(V2()&&ehFichaV2())return;document.querySelectorAll('.fcx').forEach(f=>{if(f.querySelector('[data-dashf]'))return;const w=f.querySelector('.ac [data-tel],.ac [data-lct]')||f.querySelector('[data-tel],[data-lct],a[href^="https://wa.me/"]');if(!w)return;   // 21/12/2026 (gestor: "Chamar deve ser no Lead Center"): a ficha não tem mais o link do WhatsApp
     const tel=(w.dataset.tel||w.dataset.lct||(w.getAttribute('href')||'').split('wa.me/')[1]||'').replace(/\D/g,''),nome=(f.querySelector('h3')||{}).textContent||'';if(!tel)return;
-    const b=document.createElement('button');b.type='button';b.className='ab';b.dataset.dashf=tel;b.textContent='📇 Ficha completa do dash';b.onclick=e=>{e.stopPropagation();fichaDash(tel,nome)};w.after(b)})}
+    const b=document.createElement('button');b.type='button';b.className='ab';b.dataset.dashf=tel;b.textContent=V2()?'📇 Ficha completa':'📇 Ficha completa do dash';b.onclick=e=>{e.stopPropagation();fichaDash(tel,nome)};w.after(b)})}
   function clique(b){
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
     if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
