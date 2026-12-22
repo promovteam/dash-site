@@ -1106,7 +1106,7 @@ function funilD2Html(cam,o,anim,id){o=o||{};const esc=v2Esc,F=n=>Number(n||0).to
   const lig=i=>{if(i>=n-1)return '';const r=R[i+1],a=R[i],mp=r.i===mx,na=String(F3N(a.x)).length,nb=String(F3N(r.x)).length;
     const tx=r.pc!=null?`${mp?'↓ ':''}${r.pc}%${mp?' · maior perda':''}`:r.cedo?`<small>cedo · ${F(r.prev)} de ${NMIN}</small>`:'';
     return `<span class="cv-tz${mp?' mp':''}" style="--wa:${LW(a.v).toFixed(2)}%;--na:${na};--wb:${LW(r.v).toFixed(2)}%;--nb:${nb}"><span>${tx}</span></span>`};
-  // 22/12/2026 (gestor): cor por etapa: começa vermelho, esquenta (laranja, âmbar) e a última (venda) é verde
+  // 22/12/2026: cor por etapa testada (vermelho→âmbar→verde); gestor preferiu vermelho puro, cvCor fica sem uso
   const cvCor=i=>{const H=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)),X=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join(''),mx2=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),sh=(c,k)=>X(c.map(v=>k>0?v+(255-v)*k:v*(1+k)));
     let c;if(i===n-1&&n>1)c=H('#15803D');else{const t=n>2?i/(n-2):0,u=t*2,P=['#E5261C','#EA580C','#D97706'].map(H);c=u<=1?mx2(P[0],P[1],u):mx2(P[1],P[2],u-1)}
     return `linear-gradient(180deg,${sh(c,.28)} 0%,${X(c)} 52%,${sh(c,-.38)} 100%)`};
@@ -1116,7 +1116,7 @@ function funilD2Html(cam,o,anim,id){o=o||{};const esc=v2Esc,F=n=>Number(n||0).to
     const ext=[x.cst!=null?`<span>${esc(F3RC(x.cst))} cada</span>`:'',x.mt?'<span>passo da Meta</span>':'',pc!=null&&x.pcTxt?`<span>${pc}% ${esc(x.pcTxt)}</span>`:'',lost>0?`<span class="cv-f">−${F(lost)} ficaram</span>`:'',x.nota?`<span class="cv-nt" title="${esc(x.nota)}">${esc(nota(x.nota))}</span>`:''].filter(Boolean).join('');
     const cl=x.mt?' cv-mt':i===n-1&&n>2?' cv-fim':'';
     lin+=`<div class="seg cv-l${cl}${x.mt||o.nc?' nc':''}${max?' cv-max':''}" ${F3AT(o,x,esc)} title="${esc(tit)}" data-rot="${esc(x.rot)}" data-pc="${pc!=null?pc+'%':''}" data-lost="${lost>0?F(lost):''}" style="--i:${i}">`
-      +`<span class="cv-tc" aria-hidden="true"><span class="cv-tb"><span class="cv-b" style="--w:${LW(v).toFixed(2)}%;--nc:${num.length};background:${cvCor(i)}">${esc(num)}</span></span>${lig(i)}</span>`
+      +`<span class="cv-tc" aria-hidden="true"><span class="cv-tb"><span class="cv-b" style="--w:${LW(v).toFixed(2)}%;--nc:${num.length}">${esc(num)}</span></span>${lig(i)}</span>`
       +`<span class="cv-i"><b>${esc(x.rot)}</b>${bs?`<small class="cv-bs${i===base?' on':''}">${esc(bs)}</small>`:''}${ds?`<em>${esc(ds)}</em>`:''}${ext?`<span class="cv-x">${ext}</span>`:''}<span class="cv-sr">${esc(num)}</span></span></div>`});
   const cab=(o.semTit?'':`<b>${esc(o.titulo||'Funil')}</b>`)+(fim?`<span><b>${fim}</b> do 1º passo ao último${fimF?` · <b>${fimF}</b> desde ${esc(String(bf.rot).toLowerCase())}`:''}</span>`:'');
   const leg=['% entre as etapas = quantos seguiram do passo anterior (só com 20 ou mais na base)',tot>=1000?'barras em escala comprimida, para caber do 1º passo ao último':'',mx>=0?'<i class="cv-k3"></i>vermelho claro = maior perda':'',
