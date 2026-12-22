@@ -40,7 +40,8 @@ function lstMudou(){const l=A.lst;if(!l)return;
   if(A.re){A.re=0;return}if(A.aba!=='leads'&&(A.lstAqui||lstAqui())){A.fnl=null;return}A.lstAb=1;document.body.style.overflow='';if(A.aba!=='leads')ir('leads',{rolar:1});else etPinta()}
 function etPinta(){const c=A.cfg,el=document.getElementById('fa-et');if(!el||!c.lista)return;const at=c.lista.atual?c.lista.atual():'';
   el.innerHTML=(c.lista.etapas||[]).map(([k,t])=>k==='|'?'<span class="fa-sep" aria-hidden="true"></span>':`<button type="button" class="fa-ch${k===at?' on':''}" data-faet="${es(k)}" aria-pressed="${k===at}">${es(t)}</button>`).join('')}
-function monta(cfg){if(!V2||A.cfg)return;A.cfg=cfg;const H=document.documentElement;H.classList.add('fa-on');
+function monta(cfg){if(!V2||A.cfg)return;A.cfg=cfg;{const ch=cfg.abas.find(x=>x.k==='chamar');if(ch&&cfg.abas.length>1){const vi=cfg.abas.find(x=>x.k==='visao')||cfg.abas[0];if(vi!==ch){vi.s=(vi.s||[]).concat(ch.s||[]);cfg.abas=cfg.abas.filter(x=>x!==ch)}}}   // 22/12/2026 (gestor: "Quem chamar pode tirar dos funis"): quem chamar mora no SDR › Hoje; o que a aba tinha (velocidade, filas, gestão, ritmo) vai para o fim da Visão
+  const H=document.documentElement;H.classList.add('fa-on');
   const app=document.getElementById('app')||document.body,wrap=app.querySelector('.wrap')||app,cab=wrap.querySelector(':scope > .cab')||wrap.querySelector('.cab');
   (cfg.cab||[]).forEach(s=>{const x=document.querySelector(s);if(x&&cab){x.classList.add('fa-cab');cab.appendChild(x)}});   // período e edições valem para todas as abas: ficam no cabeçalho
   const bar=A.bar=document.createElement('nav');bar.className='fa';bar.setAttribute('role','tablist');bar.setAttribute('aria-label','Seções do funil');
