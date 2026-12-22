@@ -341,7 +341,7 @@ def montar(senha, F=None):
     except Exception as e: print('aviso: agendas da equipe (%s)' % type(e).__name__)
     # ⚠️ 14/12/2026 (gestor: "conseguiu acesso aos cancelamentos?"): o formulário "Solicitação de Pausa" (respostas) é lido a cada atualização;
     # o cliente é achado pelo e-mail (aba Entrada) ou pelo nome; entra "Pediu cancelamento" ou "Pediu pausa" no dia da resposta (sem CPF, endereço ou motivo escrito)
-    FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}; CANC = _EV0._ler_enc('pos_canc.enc', senha) or {}
+    FORM_PAUSA = '1cH-iUK987C37UHUUJQ5mLPcO5IGorGJEdQPjJE3OZAU'; PED = {}; PAUS = []; CANC = _EV0._ler_enc('pos_canc.enc', senha) or {}
     try:
         EM = {}
         for r in tab(ABA['entrada']):
@@ -361,17 +361,19 @@ def montar(senha, F=None):
             RESP.append([d[:16], 'Pediu pausa' if 'pausa' in op and 'cancel' not in op else 'Pediu cancelamento', fam(r.get(kc('de qual programa'))),
                          re.sub(r'\s+', ' ', str(r.get(cM) or '')).strip()[:600]])
         PROG = {r.get('Chave do cliente'): (r.get('Produto da última compra') or r.get('Programa (Jornada)') or '') for r in U if r.get('Chave do cliente')}
-        usados = set()
+        usados = set(); DONO = {}   # resposta do formulário → cliente (só quando o par é único)
         for k, L in CANC.items():
             for x in L:
                 if len(x) < 3 or x[2] != FORM_PAUSA or str(x[0]).split(' · ')[0] not in ('Pediu pausa', 'Pediu cancelamento'): continue
                 cand = [i2 for i2, rr in enumerate(RESP) if i2 not in usados and rr[0][:10] == str(x[1])[:10] and rr[1] == str(x[0]).split(' · ')[0]]
                 if len(cand) > 1: cand = [i2 for i2 in cand if RESP[i2][2] == fam(PROG.get(k))] or cand
                 if len(cand) == 1:
-                    rr = RESP[cand[0]]; usados.add(cand[0])
+                    rr = RESP[cand[0]]; usados.add(cand[0]); DONO[cand[0]] = k
                     PED.setdefault(k, []).append([rr[1], rr[0], 0, 0, 0, '', '', ('pelo formulário · escreveu: “%s”' % rr[3]) if rr[3] else 'pelo formulário'])
                 else:
                     PED.setdefault(k, []).append([str(x[0]).split(' · ')[0], str(x[1])[:10], 0, 0, 0, '', '', 'pelo formulário' + (' · ' + x[3] if len(x) > 3 and x[3] else '')])
+        # 22/12/2026 (gestor de vendas): a aba Cancelamentos lista TODAS as respostas do formulário (a sem cliente ligado aparece sem nome)
+        PAUS = [{'d': rr[0], 't': rr[1], 'p': rr[2], 'm': rr[3], 'k': DONO.get(i, '')} for i, rr in enumerate(RESP)]
         print('Pós-venda: formulário de pausa/cancelamento: %d pedidos de %d clientes' % (sum(map(len, PED.values())), len(PED)))
     except Exception as e: print('aviso: formulário de pausa no pós-venda (%s)' % e)
     R = {}
@@ -893,7 +895,7 @@ def montar(senha, F=None):
     if LCR: print('Pós-venda: %d encontros do Club ganharam o vídeo (Meet e Zoom); %d alertas de 30 dias parado tirados porque o Pós tem reunião recente' % (clube.N.get('videos', 0), len(NLC) - 2))
     ofs = [[r.get(c) or '' for c in ('Programa', 'De', 'Até', 'Preço cheio dito (âncora)', 'Preço para fechar na reunião', 'À vista e outras formas',
                                      'Entregáveis prometidos na reunião', 'Bônus para fechar na hora', 'Garantia', 'Valor mais registrado nas vendas', 'O que mudou')] for r in OF if r.get('Programa')]
-    D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao'), 'q': m.get('cotas') or []} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs}
+    D = {'modelos': [{'p': m.get('programa'), 'v': m.get('vigencia'), 'e': m.get('entregaveis') or [], 'r': m.get('renovacao'), 'q': m.get('cotas') or []} for m in MOD], 'meta': {'titulo': 'Pós-venda', 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'hoje': hj, 'ft': B.fotos_time()}, 'clientes': C, 'ofertas': ofs, 'pausas': PAUS}
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-pos', 'index.html'), senha, template='template_pos.html', so=['Admin'] + B.GCS)
     na = sum(1 for c in C if c['st'] == 'ativo')
     print('Pós-venda: %d clientes (%d ativos), %d reuniões com link da gravação, %d com reunião, %d com GC, %d versões de oferta, %s' % (

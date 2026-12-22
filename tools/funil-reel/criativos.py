@@ -131,7 +131,7 @@ def montar(F, agora=None, extra=None):
             if u and not pes[i][1]: pes[i][1] = u
         return i
 
-    E, toq = [], {}   # entradas: [criativo, hora, pessoa, bits] · bits 1 formulário · 2 MQL · 4 HT · 8 pedido no post · 16 perfil 10k+ · 32 respondeu a verba
+    E, toq = [], {}   # entradas: [criativo, hora, pessoa, bits] · bits 1 formulário · 2 MQL · 4 HT · 8 pedido no post · 16 perfil 10k+ · 32 respondeu a verba · 64 formulário completo
     for r in R['L']:
         nm = C.nome_ad(r.get('utm_content'))
         if not nm: continue
@@ -140,7 +140,7 @@ def montar(F, agora=None, extra=None):
         elif NAO_AD.match(nm.strip()) or nm.startswith('('): continue
         else: ci = ad_de(nm, C.nome_ad(r.get('utm_campaign')))
         inv = r.get('investimento') or ''
-        b = 1 | (2 if RG.mql(inv) else 0) | (4 if RG.ht(inv) else 0) | (32 if str(inv).strip() else 0)
+        b = 1 | (2 if RG.mql(inv) else 0) | (4 if RG.ht(inv) else 0) | (32 if str(inv).strip() else 0) | (64 if r.get('pesquisa_completa') is True else 0)
         pi = pessoa(r['_k'], r.get('nome'), B.handle(r.get('instagram')))
         h = _h(r['ts']); E.append([ci, h, pi, b]); toq.setdefault(pi, []).append((h, ci))
     lead_ig = {}   # @ → (pessoa, MQL alguma vez, respondeu a verba)
@@ -150,7 +150,7 @@ def montar(F, agora=None, extra=None):
         for uu in {u, re.sub(r'[._]', '', u)}:
             o = lead_ig.get(uu)
             if not o: o = lead_ig[uu] = [r['_k'], 0, 0]
-            o[1] |= 2 if RG.mql(r.get('investimento')) else 0; o[1] |= 4 if RG.ht(r.get('investimento')) else 0; o[2] |= 32 if str(r.get('investimento') or '').strip() else 0
+            o[1] |= 2 if RG.mql(r.get('investimento')) else 0; o[1] |= 4 if RG.ht(r.get('investimento')) else 0; o[1] |= 64 if r.get('pesquisa_completa') is True else 0; o[2] |= 32 if str(r.get('investimento') or '').strip() else 0
     iscas = []
     for r in F.get('pedidos') or []:
         v = list(r.values())
@@ -194,7 +194,7 @@ def montar(F, agora=None, extra=None):
     for e in E: e[0] = novo[e[0]]
     for x in V: x[0] = novo.get(x[0], -1)
     E.sort(key=lambda e: e[1]); V.sort(key=lambda x: x[1])
-    meta = {'at': agora.strftime('%d/%m às %Hh%M'), 'hj': agora.strftime('%Y-%m-%d'), 'h': _h(agora.timestamp()), 'ini': B.INICIO}
+    meta = {'at': agora.strftime('%d/%m às %Hh%M'), 'hj': agora.strftime('%Y-%m-%d'), 'h': _h(agora.timestamp()), 'ini': B.INICIO, 'cp': 1}   # cp: as entradas trazem o bit 64 (formulário completo)
     try:
         import meta as MT
         meta['mt'] = MT.resumo_build()
