@@ -246,7 +246,8 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
         dl[dia(p['ts'])] += 1
         if p['q']: dq[dia(p['ts'])] += 1
         pl.append({'n': nome_curto(p['n']), 'o': ORIG_LEAD.get(p['o'], str(p['o'] or 'Outra').capitalize()), 'd': datetime.fromtimestamp(p['ts'], B.BRT).strftime('%Y-%m-%d'),
-                   'q': int(p['q']), 'm': int(m), 'h': int(bool(p.get('hj'))), 'f': p['f'], '_t': p['ts']})
+                   'q': int(p['q']), 'm': int(m), 'h': int(bool(p.get('hj'))), 'f': p['f'], '_t': p['ts'],
+                   't8': k if B.tel_ok(k) else ''})   # 22/12/2026 (gestor: "abrir o lead completo"): o final do telefone abre a ficha completa (#lead=t:) no SDR
     pl.sort(key=lambda x: -x['_t'])
     for x in pl: x.pop('_t')
     # ── reuniões (Marcada → Vendido) ──
@@ -269,7 +270,8 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
         vl = v['vl'] if c == 'vend' else B.valor_ler(row.get('Valor'))[0] if c in ('ent', 'blq') else 0
         pr.append({'n': nome_curto(row.get('Nome ') or row.get('Nome')), 'o': ORIG_REU[RG.orig_linha(og)] if og else 'Sem origem', 's': (B.sdr_nome(row.get('SDR')) or '')[:30],
                    'c': (row.get('Closer') or '').strip()[:30], 'p': re.sub(r'\s+', ' ', (row.get('Produtos') or '').strip())[:40], 'd': datetime.fromtimestamp(t, B.BRT).strftime('%Y-%m-%d'),
-                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm)), 'f': fun_reu(og)})
+                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm)), 'f': fun_reu(og),
+                   't8': v['t8'] if B.tel_ok(v['t8']) else ''})   # 22/12/2026: abre a ficha completa (#lead=t:) no Closer
     pr.sort(key=lambda x: (x['d'], x['n']), reverse=True)
     n = lambda f: sum(1 for x in pr if f(x))
     ate = hj0.strftime('%Y-%m-%d')
@@ -300,8 +302,25 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
             'fn': [[k, t] for k, t in FUNIS_DZ if k in fx], 'fx': fx}
 
 
-def montar(F, agora=None):
-    """O JSON do Dash (D['dash']). agora: para testes (padrão: agora em BRT). Só agregados e listas curtas (primeiro nome + inicial)."""
+MESES_ANT = 4       # 22/12/2026 (gestor: "ter um filtro nessa tela geral para ver outros meses"): quantos meses fechados vão no seletor
+
+
+def meses_fechados(F, agora, n=MESES_ANT):
+    """Os meses anteriores, cada um como se fosse o último minuto do mês (montar com agora = fim do mês): os mesmos números, funil, etapas e placar.
+    Sem o que só vale para o mês atual: Agora (avisos), Hoje e a Agenda do dia ficam vazios (a página esconde esses blocos fora do mês atual)."""
+    out, i0 = [], agora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    for _ in range(n):
+        fim = i0 - timedelta(minutes=1); i0 = _mes_ant(i0)
+        try: M = montar(F, fim, meses=False)
+        except Exception as e: print('aviso: Dash · mês %s (%s)' % (i0.strftime('%Y-%m'), e)); continue
+        M['agenda'] = []; M['al'] = {}
+        out.append(M)
+    return out
+
+
+def montar(F, agora=None, meses=True):
+    """O JSON do Dash (D['dash']). agora: para testes (padrão: agora em BRT). Só agregados e listas curtas (primeiro nome + inicial).
+    meses: junta os meses fechados (meses_fechados) para o seletor de mês."""
     agora = agora or datetime.now(B.BRT)
     R = RG.preparar(F)
     hj0 = agora.replace(hour=0, minute=0, second=0, microsecond=0); hj0t = hj0.timestamp(); amanha = (hj0 + timedelta(days=1)).timestamp()
@@ -474,7 +493,8 @@ def montar(F, agora=None):
                     'rm': ({k: RM['a'].get(k) for k in ('l', 'mql', 'marc', 'apar', 'real', 'ns', 'v', 'f')} if RM else None)},
             'mt': metas, 'hist': {'rf': mediana(rf_h), 'rv': mediana(rv_h), 'tk': tk, 'comp': t_comp, 'conv': t_conv, 'n_real': real90, 'n_comp': comp90},
             'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al,
-            'et': etapas(L, V, agora, fu, hoje, ag7, fu_f)}   # F2: os 6 cards de etapa e o interno de cada um
+            'et': etapas(L, V, agora, fu, hoje, ag7, fu_f),   # F2: os 6 cards de etapa e o interno de cada um
+            'meses': meses_fechados(F, agora) if meses else []}   # 22/12/2026: os meses fechados do seletor de mês
 
 
 def nivel_de(nome):
@@ -505,6 +525,8 @@ def filtrar(DD, nivel):
             for r in D['et']['pr']: r['vl'] = 0
             for g in (D['et'].get('fx') or {}).values():   # 22/12/2026: o mesmo corte em cada funil do filtro
                 x = g['c']['vend']['x']; x.update(f=None, tk=None, por_reu=None, mesa={k: [v[0], None] for k, v in x['mesa'].items()})
+    if D.get('meses'):   # 22/12/2026: o mesmo corte em cada mês fechado do seletor
+        D['meses'] = [{k: v for k, v in filtrar(M, nivel).items() if k not in ('meses', 'agenda', 'al', 'hj')} for M in D['meses']]
     return D
 
 
