@@ -955,6 +955,7 @@ def main():
         except Exception as e: print('aviso: Dash novo não gerado (%s)' % e)
         import rankorg; rankorg.publicar(F, senha)   # 🏆 21/12/2026 (gestor: "na aba Orgânico, replique o ranking do principal orgânico"): funil-rankorg/, só o Admin; erro não para o build
         import comissoes; comissoes.publicar(F, senha)   # 💰 22/12/2026 (gestor: "no SDR e no Closer a última aba é Comissões"): funil-comissoes/, a aba Comissões da v2; os números vêm do robô (cada um vê o seu); erro não para o build
+        import cases; cases.publicar(F, senha)   # 📚🎤 22/12/2026 (gestor: "na aba do SDR uma aba dos cases" · "no closer uma das apresentações"): funil-cases/ e funil-apresentacoes/, o acervo de cases e as apresentações do dash antigo dentro da v2 (mesma fonte: apresentacao-spark/); erro não para o build
         import criativos; criativos.publicar(F, senha)   # 🎨 21/12/2026 (gestor: "cadê os criativos?"): funil-criativos/, a área Criativos do dash antigo na v2 (Todos os funis › Criativos), só o Admin; erro não para o build
 
 
