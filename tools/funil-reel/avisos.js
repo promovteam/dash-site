@@ -11,7 +11,8 @@ const slug=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 // o boneco de cada um, achado pelo nome (ou pelo primeiro nome)
 const boneco=n=>{const A=o.av()||{},s=slug(n);if(!s)return '';const k=A[n]?n:Object.keys(A).find(k=>slug(k)===s)||Object.keys(A).find(k=>slug(k).split('-')[0]===s.split('-')[0]);const u=k?A[k]:'';return /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(u)?u:''};
 const COR=['#E5261C','#2B7BFF','#10A36B','#F5B301','#7C4DFF'];
-const rosto=(n,t)=>{const u=boneco(n);if(!u)return '';return `<span class="avt" style="width:${t}px;height:${t}px;border-radius:50%;display:inline-block;overflow:hidden;position:relative;flex:none;background:${COR[[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%5]}"><img src="${u}" alt="" style="position:absolute;left:50%;top:1%;height:218%;width:auto;max-width:none;transform:translateX(-50%)"></span>`};
+const encaixe=n=>{const k=String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().split(/[\s-]+/)[0],[q,cx]=({selina:[.525,.47],sarah:[.42,.47],tony:[.445,.515],bruno:[.475,.5],joao:[.45,.52],wesllene:[.45,.5],aurea:[.475,.55],amanda:[.48,.51],juliane:[.475,.5]})[k]||[.46,.5];return `position:absolute;left:50%;top:0;height:${(100/q).toFixed(0)}%;width:auto;max-width:none;transform:translateX(-${(cx*100).toFixed(1)}%);clip-path:inset(0 0 ${((1-q)*100).toFixed(1)}% 0 round 0 0 50% 50% / 0 0 ${(q*42).toFixed(0)}% ${(q*42).toFixed(0)}%)`};
+const rosto=(n,t)=>{const u=boneco(n);if(!u)return '';return `<span class="avt avp" style="width:${t}px;height:${t}px;display:inline-block;position:relative;flex:none"><img src="${u}" alt="" style="${encaixe(n)}"></span>`};
 const CSS=`.tvfx{position:absolute;inset:0;z-index:60;display:flex;pointer-events:none;animation:tvfx-some .42s ease-in forwards paused;font-family:var(--f-tx,"Inter Tight",system-ui,sans-serif)}
 .tvfx.sai{animation-play-state:running}
 .tvfx-venda,.tvfx-meta,.tvfx-passou{align-items:center;justify-content:center}
@@ -23,7 +24,7 @@ const CSS=`.tvfx{position:absolute;inset:0;z-index:60;display:flex;pointer-event
 .tvfx-n{font-size:40px;font-weight:800;line-height:1.15}.tvfx-s{font-size:24px;font-weight:600;opacity:.92}
 .tvfx-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 22px;border-radius:999px;background:rgba(255,255,255,.2);font-size:24px;font-weight:700}
 .tvfx-av{display:flex;align-items:flex-end;justify-content:center;gap:18px;animation:tvfx-boneco .7s .18s cubic-bezier(.22,1.4,.36,1) backwards}
-.tvfx-av .avt{box-shadow:0 0 0 8px rgba(255,255,255,.85),0 22px 40px -18px rgba(0,0,0,.6)}
+.tvfx-av .avt{filter:drop-shadow(0 14px 12px rgba(0,0,0,.35))}
 .tvfx-vs{display:flex;align-items:center;justify-content:center;gap:40px}
 .tvfx-vs>div{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:28px;font-weight:800}
 .tvfx-vs .ganha{animation:tvfx-passa .9s .25s cubic-bezier(.22,1,.36,1) backwards}.tvfx-vs .perde{opacity:.75;animation:tvfx-desce .9s .25s cubic-bezier(.22,1,.36,1) backwards}.tvfx-vs em{font-style:normal;font-size:64px}
