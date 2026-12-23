@@ -287,10 +287,10 @@
     ouvintes.forEach(function (f) { try { f(ev, 'inicio'); } catch (e) {} });
     var fim = function () { ouvintes.forEach(function (f) { try { f(ev, 'fim'); } catch (e) {} }); };
     if (!palco || reduz() || document.hidden) {                 // sem movimento: só o texto (parado) por 2,5 s
-      if (palco && !document.hidden) { var r0 = rotulo(txt, palco.getBoundingClientRect(), 0, null); setTimeout(function () { r0.remove(); fim(); }, 2500); return new Promise(function (r) { setTimeout(r, 2500); }); }
+      if (palco && !document.hidden) { var r0 = rotulo(txt, caixa(palco), 0, null); setTimeout(function () { r0.remove(); fim(); }, 2500); return new Promise(function (r) { setTimeout(r, 2500); }); }
       fim(); return Promise.resolve();
     }
-    var rc = palco.getBoundingClientRect(), k = rc.height / S, dy = 0;   // fica no lugar do logo (não desce sobre dados)
+    var rc = caixa(palco), k = rc.height / S, dy = 0;   // fica no lugar do logo (não desce sobre dados)
     var voo = document.createElement('div'); voo.className = 'tf-voo';
     voo.style.left = (rc.left + rc.width / 2 - S / 2) + 'px'; voo.style.top = (rc.top + rc.height / 2 - S / 2) + 'px';
     voo.innerHTML = logoSVG() + '<div class="tf-rumo"></div>';
@@ -323,11 +323,12 @@
       voo.remove(); if (rt) rt.remove(); palco.style.opacity = ''; fim();
     });
   }   /* o texto do aviso, ao lado (computador) ou embaixo (logo centralizado no celular) */
+  function caixa(e) { var r = e.getBoundingClientRect(), z = window.__Z || 1; return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }; }   // 23/12/2026: a v2 é ampliada pela largura da tela (__Z)
   function rotulo(txt, rc, dy, A) {
     var r = document.createElement('div'); r.className = 'tf-rot'; r.setAttribute('aria-hidden', 'true');
     var sp = document.createElement('span'); sp.textContent = txt; r.appendChild(sp); document.body.appendChild(r);
     var cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2 + dy, centro = true;   // sempre embaixo do logo, encostado na barra
-    if (centro) { r.style.left = Math.max(8, Math.min(innerWidth - r.offsetWidth - 8, cx - r.offsetWidth / 2)) + 'px'; r.style.top = (cy + S / 2 + 6) + 'px'; }   // 20/12/2026: não sai da tela (logo perto da borda no computador)
+    if (centro) { r.style.left = Math.max(8, Math.min(innerWidth / (window.__Z || 1) - r.offsetWidth - 8, cx - r.offsetWidth / 2)) + 'px'; r.style.top = (cy + S / 2 + 6) + 'px'; }   // 20/12/2026: não sai da tela (logo perto da borda no computador)
     else { r.style.left = (cx + S / 2 + 4) + 'px'; r.style.top = (cy - r.offsetHeight / 2) + 'px'; }
     if (A) A(sp, [{ opacity: 0, transform: centro ? 'translateY(-6px)' : 'translateX(-8px)' }, { opacity: 1, transform: 'none', offset: .18 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0 }],
       { duration: TOTAL - 200, delay: 200, easing: OUT, fill: 'both' });
@@ -354,7 +355,7 @@
     A(q(svg, '.pm-olhos'), [{ transform: 'none' }, { transform: 'scaleY(.1)', offset: .5 }, { transform: 'none' }], { duration: 180, delay: 900, easing: IO });     // a piscada
     braco(A, svg, 980, null, 480);
     morph(A, logo, svg, 1460, 280, true);   /* volta para a barra: o palco grande voa até o logo da barra (FLIP) e o fundo some */
-    var alvo = palco && palco.getBoundingClientRect(), r0 = st.getBoundingClientRect();
+    var alvo = palco && caixa(palco), r0 = caixa(st);
     if (alvo && alvo.width) {
       var kx = alvo.height / r0.height, tx = (alvo.left + alvo.width / 2) - (r0.left + r0.width / 2), ty = (alvo.top + alvo.height / 2) - (r0.top + r0.height / 2);
       A(st, [{ transform: 'none' }, { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + kx + ')' }], { duration: 320, delay: 1430, easing: IO, fill: 'forwards' });
