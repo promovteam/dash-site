@@ -28,7 +28,9 @@ const PV=(()=>{
     const a=p.action==='pvAbordar'||p.action==='pvTransferir'?'assumiu':p.action==='pvDesfazer'&&!p.pedir&&!p.aprovar?(p.desq?'desq':ok?'desfez':''):'';if(!a)return;
     fetch(V.u+'/realtime/v1/api/broadcast',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:V.k,Authorization:'Bearer '+V.k},
       body:JSON.stringify({messages:[{topic:V.t,event:'fila',payload:{h:hx(V.s+t),q:p.action==='pvTransferir'?p.para:p.n,a:ok?a:'desfez'}}]})}).catch(()=>{})}catch(e){}};
-  const grava=(payload,cb)=>{tvDiz(payload,1);jsonp(payload,d=>{vez++;voa=0;if(!d||!d.success)tvDiz(payload,0);cb(d)})};
+  const tvToca=para=>{try{const V=window.__TVC;if(!V||!para)return;fetch(V.u+'/realtime/v1/api/broadcast',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:V.k,Authorization:'Bearer '+V.k},
+    body:JSON.stringify({messages:[{topic:V.t,event:'recado',payload:{p:hx(V.s+para)}}]})}).catch(()=>{})}catch(e){}};
+  const grava=(payload,cb)=>{tvDiz(payload,1);jsonp(payload,d=>{vez++;voa=0;if(!d||!d.success)tvDiz(payload,0);else if(payload.action==='pvTransferir')tvToca(payload.para);cb(d)})};
   // 29/11/2026: o lead fica com quem abordou pelo prazo do papel (SDR 7 dias, social selling 14, closer 14; fora reunião); depois fica livre para o próximo
   const PRAZO=7*86400000,PZ=__PRAZOS__;
   const prazo=q=>(PZ[q]||7)*86400000,PAP=__PAPEIS__,papeisDe=n=>PAP[n]||[];   // prazo padrão da pessoa (sem papel escolhido): social selling e closer 14 dias, SDR 7; o robô manda o "ate" certo de cada lead
@@ -482,8 +484,8 @@ const PV=(()=>{
       return ['*Lead para você'+(p?', '+p.split(' ')[0]:'')+'*',nm+(det?' · '+det:''),/#[tuc]:./.test(ln)?ln:'',rec()?'Anotação: '+rec():'','Enviado por '+a.n+' pelo painel'].filter(Boolean).join('\n')};
     m.querySelector('#pvm-wa').onclick=()=>{const p=para();if(!p)return;const tx=encodeURIComponent(texto(p)),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);window.open(cel?'https://wa.me/?text='+tx:'https://web.whatsapp.com/send?text='+tx,'_blank','noopener');try{if(typeof registrar==='function')registrar(o,{tipo:'Anotação',texto:'Enviado pelo WhatsApp para '+p+(rec()?': '+rec():'')})}catch(e){}fecha();aviso('💬 WhatsApp aberto com o link do lead para '+p+'.')};
     const aq=m.querySelector('#pvm-aqui');if(aq)aq.onclick=()=>{const p=para();if(!p)return;const r=rec();fecha();
-      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}cartaEnviou(1,p)}};
-      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
+      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r},x=>{if(x==='ok')tvToca(p)})}catch(e){}cartaEnviou(1,p)}};
+      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
   // 📨 16/12/2026 (gestor: "como seria uma forma de enviar mais de um para a pessoa" / "copiar e enviar"): vários leads de uma vez (marcados nos cards).
   // textoVarios = UMA mensagem de WhatsApp com todos, numerados (sem emoji: o WhatsApp mostrava "�"); enviarVarios = passa um por vez (pvTransferir), na fila;
   // menuVarios = escolhe a pessoa e a anotação uma vez só e mostra "Enviando 3 de 5…" e o resumo no fim
@@ -504,6 +506,47 @@ const PV=(()=>{
   function carta(){try{cartaCss();const c=document.createElement('div');c.className='cartav';c.setAttribute('aria-hidden','true');
     c.innerHTML='<svg viewBox="0 0 96 64"><rect x="2" y="2" width="92" height="60" rx="8" fill="#F4EBD9" stroke="#C9B88F" stroke-width="2"/><path d="M4 6 L48 38 L92 6" fill="none" stroke="#C9B88F" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="38" r="8" fill="#3FBF7F"/></svg>';
     c.style.setProperty('--dx',(innerWidth/2-60)+'px');c.style.setProperty('--dy',(innerHeight*.55-60)+'px');document.body.appendChild(c);setTimeout(()=>c.remove(),1300)}catch(e){}}
+  // 📌 23/12/2026 (gestor: "quando eu mando um lead, a informação que eu coloquei fique destacada, ele receba na tela na hora… e fique na tela até ele resolver"):
+  // o recado de quem enviou aparece grande na tela de quem recebeu (na moldura v2, por cima de qualquer aba) e só sai com "Já resolvi", que fica gravado no
+  // histórico do lead (o gestor vê). Dá para encolher, nunca fechar. Chega na hora pelo canal ao vivo; sem ele, na leitura de 20 em 20 s.
+  const RC0=Date.parse('2026-12-23T21:00:00Z'),RCX=/^Recado de (.+?) ao enviar para (.+?): ([\s\S]+)$/,rcOkL=()=>{try{return JSON.parse(localStorage.getItem('rcOk')||'{}')||{}}catch(e){return {}}};
+  function recados(){const a=acesso();if(!a||a.n==='Admin')return [];const T=todas(),ok=rcOkL(),fim=new Set();T.forEach(x=>{const m=/^✓ Recado resolvido \[(\w+)\]/.exec(x.tx||'');if(m)fim.add(m[1])});
+    return T.map(x=>{const m=x.tp==='Anotação'?RCX.exec(x.tx||''):null;return m&&m[2]===a.n&&(Date.parse(x.em)||0)>=RC0&&!fim.has(x.i)&&!ok[x.i]?{x,de:m[1],tx:m[3]}:null}).filter(Boolean)
+      .filter(r=>{const d=(r.x.t&&M.t[String(r.x.t).slice(-8)])||(r.x.k&&M.k[r.x.k])||(r.x.c&&M.c[r.x.c]);return !d||d.q===a.n||Date.now()-Date.parse(r.x.em)<12e4}).sort((p,q)=>String(q.x.em).localeCompare(String(p.x.em)))}
+  const rcDoc=()=>{try{if(V2()&&window.top!==window&&window.top.document.body)return window.top.document}catch(e){}return document};
+  function rcCss(d){if(d.getElementById('rc-css'))return;const st=d.createElement('style');st.id='rc-css';st.textContent=`
+#rc-cx{position:fixed;z-index:9996;right:16px;top:calc(76px + env(safe-area-inset-top));width:min(420px,calc(100vw - 32px));font-family:"Inter Tight",Inter,system-ui,sans-serif;color:#fff}
+#rc-cx .rc{border-radius:22px;padding:16px;background:linear-gradient(160deg,#F0392F,#B5150D);box-shadow:0 24px 60px -18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+#rc-cx .rc.ent{animation:rcEnt .32s cubic-bezier(.22,1,.36,1) both}@keyframes rcEnt{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+#rc-cx .rc-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;line-height:1.25}#rc-cx .rc-h span{flex:1;min-width:0}#rc-cx .rc-h small{display:block;font-size:13px;font-weight:500;opacity:.9}
+#rc-cx .rc-m{flex:none;width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:none;color:#fff;font-size:22px;font-weight:700;line-height:1;cursor:pointer;border-radius:50%}
+#rc-cx .rc-t{margin:12px 0;padding:14px 16px;border-radius:16px;background:#fff;color:#1b1310;font-size:19px;font-weight:700;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto}
+#rc-cx .rc-b{display:flex;gap:8px}#rc-cx .rc-b button,#rc-cx .rc-p{min-height:46px;border:0;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;line-height:1.1;cursor:pointer;padding:0 16px}
+#rc-cx .rc-b button{flex:1}#rc-cx .rc-ab{background:#1b1310;color:#fff}#rc-cx .rc-ok{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+#rc-cx .rc-p{display:block;margin-left:auto;background:linear-gradient(160deg,#F0392F,#B5150D);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
+#rc-cx button:active{transform:scale(.97)}#rc-cx button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:760px){#rc-cx{left:12px;right:12px;width:auto;top:calc(64px + env(safe-area-inset-top))}}
+@media (prefers-reduced-motion:reduce){#rc-cx .rc.ent{animation:none}}`;d.head.appendChild(st)}
+  let rcSig='',rcMin=null,rcVis=new Set();
+  function rcPinta(){let d;try{d=rcDoc()}catch(e){return}const L=recados(),sig=L.map(r=>r.x.i).join()+'|'+rcMin;let el=d.getElementById('rc-cx');if(sig===rcSig&&(!L.length||el))return;rcSig=sig;
+    if(!L.length){if(el&&(el.__w===window||!el.__w||el.__w.closed))el.remove();return}
+    rcCss(d);if(!el){el=d.createElement('section');el.id='rc-cx';el.setAttribute('aria-live','assertive');el.setAttribute('aria-label','Recados para você');d.body.appendChild(el)}el.__w=window;
+    const r=L[0],novo=L.some(y=>!rcVis.has(y.x.i));if(novo){rcMin=null;rcSig=L.map(y=>y.x.i).join()+'|null'}L.forEach(y=>rcVis.add(y.x.i));const es=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    if(rcMin){el.innerHTML=`<button type="button" class="rc-p">📌 ${L.length===1?'1 recado':L.length+' recados'} para resolver</button>`;el.querySelector('.rc-p').onclick=()=>{rcMin=null;rcPinta()};return}
+    const h=Math.max(0,Math.floor((Date.now()-Date.parse(r.x.em))/6e4)),ha=h<1?'agora':h<60?'há '+h+' min':h<1440?'há '+Math.floor(h/60)+' h':'há '+Math.floor(h/1440)+(h<2880?' dia':' dias');
+    el.innerHTML=`<div class="rc${novo?' ent':''}"><div class="rc-h"><span>📌 Recado ${r.de==='Admin'?'do gestor':'de '+es(r.de)}${L.length>1?' · 1 de '+L.length:''}<small>${es(r.x.nm||'Lead enviado para você')} · ${ha}</small></span><button type="button" class="rc-m" aria-label="Encolher o recado">–</button></div>
+      <div class="rc-t">${es(r.tx)}</div><div class="rc-b"><button type="button" class="rc-ab">Abrir o lead</button><button type="button" class="rc-ok">✓ Já resolvi</button></div></div>`;
+    el.querySelector('.rc-m').onclick=()=>{rcMin=1;rcPinta()};
+    el.querySelector('.rc-ab').onclick=()=>{rcMin=1;rcPinta();if(r.x.t)fichaDash('00'+r.x.t,r.x.nm);else try{document.getElementById('env-sec').scrollIntoView()}catch(e){}};
+    el.querySelector('.rc-ok').onclick=()=>{const m=rcOkL();m[r.x.i]=Date.now();try{localStorage.setItem('rcOk',JSON.stringify(m))}catch(e){}
+      registrar({u:/^@/.test(r.x.k||'')?r.x.k.slice(1):'',n:r.x.nm,ct:{w:r.x.t||'',lk:r.x.c?'/contacts/'+r.x.c:''}},{tipo:'Anotação',texto:'✓ Recado resolvido ['+r.x.i+']: '+r.tx.slice(0,200)});rcPinta()}}
+  window.addEventListener('pv',()=>setTimeout(()=>{try{rcPinta()}catch(e){}},0));addEventListener('storage',e=>{if(e.key==='rcOk')try{rcPinta()}catch(x){}});
+  // o toque ao vivo: uma ligação só por tela (a primeira página do painel que abrir; se ela sair, outra assume)
+  function rcLiga(){const V=window.__TVC,a=acesso();if(!V||!a||a.n==='Admin'||document.hidden)return;let T=window;try{if(V2()&&window.top.document)T=window.top}catch(e){}
+    const g=T.__rcWS;if(g&&g.dono&&!g.dono.closed&&g.w&&g.w.readyState<2&&g.n===a.n)return;let w;try{w=new WebSocket(V.u.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(V.k)+'&vsn=1.0.0')}catch(e){return}
+    T.__rcWS={dono:window,w,n:a.n};const eu=hx(V.s+a.n);let i=1,b=0;w.onopen=()=>{w.send(JSON.stringify({topic:'realtime:'+V.t,event:'phx_join',payload:{config:{broadcast:{self:false,ack:false},presence:{key:''}}},ref:'1',join_ref:'1'}));b=setInterval(()=>{try{w.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++i)}))}catch(e){}},25000)};
+    w.onclose=()=>clearInterval(b);w.onmessage=e=>{let x;try{x=JSON.parse(e.data)}catch(er){return}const p=x.event==='broadcast'&&x.payload;if(p&&p.event==='recado'&&p.payload&&p.payload.p===eu){voa=0;carregar();setTimeout(()=>carregar(),4000)}}}
+  setInterval(rcLiga,5000);
   function avisoCanto(ic,tit,sub,bt,fn){try{cartaCss();let box=document.querySelector('.avcanto');if(!box){box=document.createElement('div');box.className='avcanto';box.setAttribute('role','status');box.setAttribute('aria-live','polite');document.body.appendChild(box)}
     const es=t=>String(t||'').replace(/[<>&"]/g,''),a=document.createElement('div');a.className='avc';
     a.innerHTML=`<i>${ic}</i><div><b>${es(tit)}</b><small>${es(sub)}</small>${bt?`<div><button type="button" class="avc-b">${es(bt)}</button></div>`:''}</div><button type="button" class="avc-x" aria-label="Fechar">×</button>`;
@@ -521,7 +564,7 @@ const PV=(()=>{
   function enviarVarios(ls,p,nota,prog,fim){const a=acesso();if(!a){fim([],ls.map(o=>[o,'entre com o seu nome']));return}const okL=[],noL=[];let ult=null,i=0;
     const vai=()=>{if(i>=ls.length){if(ult)guardar(ult);avisa();fim(okL,noL);return}const o=ls[i++];try{prog(i,ls.length)}catch(e){}const m=naoDa(o,a,p);if(m){noL.push([o,m]);setTimeout(vai,0);return}
       grava({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{d=d||{};if(d.lista){ult=d.lista;guardar(d.lista)}if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
-        if(d.success){okL.push(o);if(nota)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+nota})}catch(e){}}else noL.push([o,motivoTr(d)]);vai()})};vai()}
+        if(d.success){okL.push(o);if(nota)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+nota},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else noL.push([o,motivoTr(d)]);vai()})};vai()}
   // modo: 'env' (só passa no painel) ou 'cpenv' (copia a mensagem com todos e passa); fim(okL,noL) quando terminar
   function menuVarios(ls,modo,fim){const a=acesso();if(!a||!ls.length)return;document.getElementById('pv-menu')?.remove();const es=t=>String(t||'').replace(/[<>&"]/g,''),n=ls.length,cp=modo==='cpenv';
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';let rodando=false;
@@ -603,7 +646,7 @@ const PV=(()=>{
   const lcChamou=(o,desde)=>{if(!o)return false;const a=lcRows(cid(o),t8de(o));if(!a)return false;const d=desde!=null?+desde||0:(+o.fts||0)*1000;return a.some(x=>x.em&&x.em>=d-12e4)};
   // a linha mais nova do lead na aba: {em (1ª msg de pessoa), por, ultLead, ultEmp, semResp (lead esperando desde), respEm} ou null
   const lcConv=o=>{if(!o)return null;const a=lcRows(o.c||cid(o),t8de(o));return a?a[0]:null};
-  return {respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {recados,respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 
 // ↔️ 10/12/2026 (pedido: "coloque um cursor que segue a página"): barra de rolagem lateral do quadro presa embaixo da tela enquanto o quadro está à vista
