@@ -641,6 +641,7 @@ html.tv .pl .pl-r:not(.pl-h) .pl-m:not(.prin) .pl-3>span.on{font-size:clamp(14px
 .cfr-n{min-width:0}.cfr-n b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cfr-n small{display:block;color:var(--text2,#93a39e);font-size:var(--x-mic,12.5px)}.cfr-st{display:inline-block;margin-top:3px;font-size:var(--x-mic,12px);font-weight:800;border-radius:999px;padding:2px 9px}
 .cfr-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cfr-b .ab{padding:6px 10px;font-size:var(--x-mic,12.5px)}.cfr-b .ab[aria-pressed=true]{outline:2px solid currentColor}
 @media(max-width:700px){.cfr-l>.cfr-i{flex-basis:200px}}
+.envg.espg{border-color:var(--act,#E5261C);background:color-mix(in srgb,var(--act,#E5261C) 9%,transparent)}.envg.espg h2{color:var(--act,#E5261C)}.envg.espg .envi{border-color:color-mix(in srgb,var(--act,#E5261C) 40%,transparent)!important}
 .envg{border:2px solid var(--blue);background:linear-gradient(135deg,var(--kb-6cb6ff-14,rgba(108,182,255,.14)),var(--kb-6cb6ff-04,rgba(108,182,255,.04)));border-radius:18px;padding:14px 16px;margin:0 0 16px}
 .envg.novo{animation:envPisca 1.1s ease-in-out infinite}@keyframes envPisca{0%,100%{box-shadow:0 0 0 0 var(--ks-6cb6ff-,rgba(108,182,255,0))}50%{box-shadow:0 0 0 6px var(--ks-6cb6ff-45,rgba(108,182,255,.45))}}
 .envg h2{margin:0 0 4px;font-size:19px;color:var(--kt-9fd0ff,#9fd0ff)}.envg>p{margin:0 0 10px;color:var(--text2,#93a39e);font-size:13px}
@@ -782,6 +783,7 @@ html.v2 #gv-sec .ring b{font-size:13px!important}
   <div id="aviso"></div><!-- 12/12/2026 (auditoria, item 6): o aviso "não deu para conferir" fica no alto, antes das listas (antes vinha depois de 286 cards) -->
   <div id="hoje"></div>
   <section class="sec" id="env-sec" hidden></section>
+  <section class="sec" id="esp-sec" hidden></section>
   <section class="sec" id="cfr-sec" hidden></section>
   <div class="vtabs" id="vtabs" hidden role="tablist"><button type="button" data-vt="ag" role="tab">📅 Agenda</button><button type="button" data-vt="gv" role="tab">🎬 Gravações <small id="vt-gn"></small></button></div>
   <section class="sec" id="ag-sec" hidden>
@@ -2910,6 +2912,18 @@ function envDesenha(){const sec=document.getElementById('env-sec');if(!sec)retur
     if(!prim||nv.some(a=>ag-(new Date(a.em).getTime()||0)<36e5)){const de=((String(nv[0].o).match(/(?:transferido|enviado) por ([^(]+)/i)||[])[1]||'o gestor').trim();
       PV.carta();setTimeout(()=>PV.avisoCanto('📬',(nv.length===1?'1 lead novo':nv.length+' leads novos')+' para você','enviados por '+de+' · '+PV.quando(nv[0]),'Ver os leads',()=>{try{sec.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}),900)}}}catch(e){}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-envi]');if(!b||!ENV.L)return;const a=ENV.L[+b.dataset.envi];if(!a)return;const V=envVis();V[(a.t||a.k||a.c)+'|'+a.em]=Date.now();try{localStorage.setItem(ENV.k,JSON.stringify(V))}catch(e){}envDesenha();agcAbreX({k:a.k,t:a.t,c:a.c,nm:a.nm})});
+// ⏰ 23/12/2026 (gestor: "no topo com os leads enviados pelo gestor"): os leads da pessoa cuja última mensagem é deles (há mais de 2 h), maior investimento primeiro
+const ESP={todos:false,L:[]};
+const espInv=t=>{const m=String(t||'').replace(/\./g,'').match(/\d+/g);if(!m)return 0;const k=/mil|k/i.test(t);return Math.max(...m.map(Number).map(n=>k&&n<100?n*1000:n))};
+function espDesenha(){const sec=document.getElementById('esp-sec');if(!sec)return;const eu=PV.eu();if(TV.on||!eu||eu==='Admin'){sec.hidden=true;return}
+  const ag=Date.now(),reu=new Set(HIST.map(x=>x.a.t).filter(Boolean)),vis=new Set(),L=[];
+  PV.lista().forEach(a=>{const id=a.t||a.k||a.c;if(a.q!==eu||!id||vis.has(id)||(a.t&&reu.has(a.t)))return;vis.add(id);const x=PV.resp?PV.resp(a):a.c?PV.respC(a.c):null;if(!x)return;const [cli,tim]=x;if(!cli||(tim&&cli<tim)||ag-cli<2*36e5)return;const p=leadDe(a);L.push({a,p,cli,v:espInv(p&&p.inv)})});
+  L.sort((x,y)=>(y.v-x.v)||(x.cli-y.cli));ESP.L=L;if(!L.length){sec.hidden=true;return}sec.hidden=false;const d1=L.filter(x=>ag-x.cli>864e5).length,vs=ESP.todos?L:L.slice(0,6);
+  const ha=ms=>{const h=(ag-ms)/36e5;return h<24?'há '+Math.floor(h)+' h':'há '+Math.floor(h/24)+(h<48?' dia':' dias')};
+  const h=`<div class="envg espg"><h2>⏰ ${L.length===1?'1 lead está':L.length+' leads estão'} esperando a sua resposta</h2><p>A última mensagem é do lead${d1?` · ${d1} há mais de 1 dia`:''} · maior investimento primeiro.</p><div class="envl">${vs.map((x,i)=>{const nm=(x.p&&(x.p.n||(x.p.u?'@'+x.p.u:'')))||x.a.nm||('tel. final '+String(x.a.t||'').slice(-4));
+    return `<button type="button" class="envi" data-espi="${i}"><b>${esc(nm)}</b><small>esperando ${ha(x.cli)}${x.p&&x.p.inv?' · 💰 '+esc(x.p.inv):''}</small></button>`}).join('')}</div>${L.length>6?`<button type="button" class="ab" data-espv="1" style="margin-top:10px">${ESP.todos?'Mostrar menos':'Ver os '+L.length}</button>`:''}</div>`;
+  if(sec.__h!==h){sec.innerHTML=h;sec.__h=h}}
+document.addEventListener('click',ev=>{if(ev.target.closest('[data-espv]')){ESP.todos=!ESP.todos;espDesenha();return}const b=ev.target.closest('[data-espi]');if(!b)return;const x=ESP.L[+b.dataset.espi];if(x)agcAbreX({k:x.a.k,t:x.a.t,c:x.a.c,nm:x.a.nm})});
 // 🧭 22/12/2026 (gestor: "monte aba por aba com animação", padrão da página de Anúncios): as abas de trabalho do dia (SDR › Hoje, Closer › Hoje e
 // Closer › Gravações) ganham no alto 1 frase do que é a aba e os números que decidem, em cartões. Só na moldura v2 (V2R); fora dela nada muda.
 // Os números vêm das MESMAS listas que a página já desenha (a fila do "Chame agora", o registro de abordagens, a aba Vendas e a agenda do Google);
@@ -2964,6 +2978,7 @@ if(V2R)setInterval(()=>{try{if(!document.hidden)hj2()}catch(e){}},30000);
 function render(){
   base();_rm=null;
   try{envDesenha()}catch(e){console.error(e)}
+  try{espDesenha()}catch(e){console.error(e)}
   try{cfrDesenha()}catch(e){console.error(e)}
   if(!escondida('res'))try{resumo()}catch(e){}
   if(!escondida('tf'))try{timeFun()}catch(e){console.error(e)}
