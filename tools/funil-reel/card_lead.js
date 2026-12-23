@@ -597,11 +597,22 @@ function avPod(n,tam){n=String(n||'').trim();let av='';try{if(n&&document.docume
 function avNome(n,tam){n=String(n||'').trim();if(!n||n==='—'||n==='Time')return esc(n);return `<span class="avn">${avTime(n,tam||20)}<span>${esc(n)}</span></span>`}
 // ↔️ 04/12/2026 (pedido: "que seja lateral com o cursor"): o quadro de colunas rola de lado arrastando com o mouse, com setas nas pontas
 (function(){if(window.__kbArr)return;window.__kbArr=1;let dr=null,sup=false;
+  // 📱 23/12/2026 (gestor: "não está indo para o lado no celular"): os dados atualizam sozinhos e o quadro era redesenhado na 1ª coluna; agora volta onde estava
+  const POS={},chave=k=>k.className.replace(/ ?arrasta/,'');document.addEventListener('scroll',e=>{const k=e.target;if(k&&k.__pronto&&k.isConnected&&k.getClientRects().length)POS[chave(k)]=k.scrollLeft},true);
   const marca=w=>{const k=w.querySelector('.kb');if(!k)return;w.classList.toggle('pe',k.scrollLeft>4);w.classList.toggle('pd',k.scrollLeft+k.clientWidth<k.scrollWidth-4)};
-  const arruma=()=>document.querySelectorAll('.kb').forEach(k=>{if(k.parentNode.classList.contains('kbw'))return marca(k.parentNode);const w=document.createElement('div');w.className='kbw';k.parentNode.insertBefore(w,k);
+  const arruma=()=>document.querySelectorAll('.kb').forEach(k=>{if(k.parentNode.classList.contains('kbw')){if(k.parentNode.__rot)k.parentNode.__rot();return marca(k.parentNode)}const w=document.createElement('div');w.className='kbw';k.parentNode.insertBefore(w,k);
     w.innerHTML='<button type="button" class="kbs e" aria-label="Colunas da esquerda">‹</button><button type="button" class="kbs d" aria-label="Colunas da direita">›</button>';w.insertBefore(k,w.children[1]);
     k.addEventListener('scroll',()=>marca(w),{passive:true});w.querySelectorAll('.kbs').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();k.scrollBy({left:(b.classList.contains('d')?1:-1)*k.clientWidth*.8,behavior:'smooth'})}));
-    k.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&e.shiftKey){k.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});marca(w)});
+    k.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&e.shiftKey){k.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+    // 📱 23/12/2026 (gestor: "não está indo para o lado no celular"): barra com setas grandes no celular, uma coluna por toque (funciona mesmo se o arrasto falhar)
+    const n=document.createElement('div');n.className='kbn';n.innerHTML='<button type="button" class="kbn-s" data-kbn="-1" aria-label="Coluna anterior">‹</button><span class="kbn-t" aria-live="polite"></span><button type="button" class="kbn-s" data-kbn="1" aria-label="Próxima coluna">›</button>';w.appendChild(n);
+    const cols=()=>[...k.children].filter(c=>c.getClientRects().length),pos=c=>c.getBoundingClientRect().left-k.getBoundingClientRect().left+k.scrollLeft;
+    const atual=L=>{let i=0,m=1e9;L.forEach((c,j)=>{const d=Math.abs(pos(c)-k.scrollLeft);if(d<m){m=d;i=j}});if(k.scrollLeft>4&&k.scrollLeft+k.clientWidth>=k.scrollWidth-4)i=L.length-1;return i};
+    const rot=()=>{const L=cols();if(!L.length)return;const i=atual(L),h=L[i].querySelector('h3'),nm=h?(h.querySelector('span')||h).textContent.trim():'',q=h&&h.querySelector('b')?h.querySelector('b').textContent.trim():'';
+      const t='<b>'+esc(nm)+(q?' · '+esc(q):'')+'</b><small>coluna '+(i+1)+' de '+L.length+'</small>',el=n.querySelector('.kbn-t');if(el.__t!==t){el.__t=t;el.innerHTML=t}
+      n.querySelector('[data-kbn="-1"]').disabled=i===0;n.querySelector('[data-kbn="1"]').disabled=i===L.length-1};
+    n.addEventListener('click',e=>{const b=e.target.closest('[data-kbn]');if(!b)return;e.stopPropagation();const L=cols(),i=Math.max(0,Math.min(L.length-1,atual(L)+Number(b.dataset.kbn)));if(k.getBoundingClientRect().top<0)w.scrollIntoView({block:'start'});k.scrollLeft=pos(L[i]);rot()});
+    w.__rot=rot;k.addEventListener('scroll',rot,{passive:true});if(POS[chave(k)])k.scrollLeft=POS[chave(k)];k.__pronto=1;rot();marca(w)});window.__kbArruma=arruma;
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(arruma,60)}).observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('resize',()=>document.querySelectorAll('.kbw').forEach(marca));
   document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const k=e.target.closest&&e.target.closest('.kb');if(!k||k.scrollWidth<=k.clientWidth+2||e.target.closest('a,button,input,select'))return;dr={k,x:e.clientX,sl:k.scrollLeft,mov:false}});
   document.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-dr.x;if(!dr.mov&&Math.abs(dx)>6){dr.mov=true;dr.k.classList.add('arrasta')}if(dr.mov)dr.k.scrollLeft=dr.sl-dx});
