@@ -74,7 +74,7 @@ function html(e){const comR=o.nivel()!=='time',p=n=>esc(String(n||'').split(' ')
 let LIB=null;
 const carrega=()=>LIB||(LIB=(o.mini?['som-promov']:['personagem','rumo-time','rumo-anim','transforma','cena-time','som-promov']).reduce((pr,n)=>pr.then(()=>new Promise(ok=>{if(document.querySelector('script[src*="/'+n+'.js"]'))return ok();const j=document.createElement('script');j.src=new URL('../lib/'+n+'.js',location.href).href;j.onload=j.onerror=ok;document.head.appendChild(j)})),Promise.resolve()).then(()=>{try{if(window.SomPromov)SomPromov.destravar()}catch(x){}try{if(window.PromovCena&&!o.mini)PromovCena.config({avatar:boneco,naTV:()=>true})}catch(x){}}));
 const CENA={venda:['venda','cl'],reuniao:['reuniao-marcada','sd'],lead:['lead-novo'],passou:['venda','n']};
-const SOM={venda:'venda',reuniao:'reuniao-marcada',lead:'lead-novo',meta:'meta',passou:'compareceu'};
+const SOM={venda:'av-venda',reuniao:'av-reuniao',lead:'av-lead',meta:'av-meta',passou:'av-passou'};
 const junto=e=>carrega().then(()=>{try{const m=CENA[e.tipo];if(m&&!o.mini&&window.PromovCena)PromovCena.cena(m[0],{pessoa:m[1]?String(e[m[1]]||''):''})}catch(x){}try{if(o.sons.includes(e.tipo)&&window.SomPromov)SomPromov.tocar(SOM[e.tipo],{forcar:true})}catch(x){}});
 const fila=[];let ativo=false;
 function prox(){const alvo=o.alvo();if(ativo||!alvo)return;const e=fila.shift();if(!e)return;ativo=true;poeCss();const el=document.createElement('div');el.className='tvfx '+(o.mini?'mini ':'')+'tvfx-'+e.tipo;el.setAttribute('role','status');el.innerHTML=html(e);alvo.appendChild(el);junto(e);
@@ -98,5 +98,16 @@ async function leads(){const sb=o.sb();if(!o.alvo()||!sb||!sb.url)return;try{con
       poe({tipo:'lead',ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'Lead',inv:fxInv(x.investimento),no:x.lead_faixa||'',o:(/^\s*https?:/i.test(og)||(!/org/i.test(og)&&(/^\s*vsl/i.test(og)||og.trim()||x.utm_campaign||x.utm_content)))?'Anúncio pago':/manychat|mchat/.test(src)?'ManyChat':/bio/.test(src)?'Link na bio':'Orgânico'})})}catch(e){}}
 const destrava=toca=>{carrega().then(()=>{try{SomPromov.audio();if(toca)SomPromov.tocar('assinatura-curta',{forcar:true})}catch(x){}})};
 const agora=()=>{try{const x=window.SomPromov&&SomPromov.audio();return !!x&&x.state==='running'}catch(e){return false}};
+// 🧪 23/12/2026 (gestor: "tem como fazer um teste pra gente?"): abrindo a página com ?teste=avisos aparece um botão que mostra cada aviso uma vez,
+// com som e dados de mentira (marcados TESTE). Não lê nem grava nada.
+const EXEMPLOS=()=>[{tipo:'lead',ld:'Lead de teste',o:'TESTE',inv:'R$ 1–2 mil',no:'A'},
+  {tipo:'reuniao',sd:'Selina',cl:'Tony',ld:'Lead de teste',o:'TESTE'},
+  {tipo:'venda',cl:'Tony',sd:'Selina',vl:6000,pr:'TESTE'},
+  {tipo:'passou',n:'Wesllene',alvo:'Tony',pos:1,val:'TESTE'},
+  {tipo:'meta',k:'M (TESTE)',v:(()=>{const m=(o.mt()||{}).M;return (typeof m==='number'?m:m&&m.v)||0})()}];
+try{if(new URLSearchParams(location.search).get('teste')==='avisos'){const b=document.createElement('button');b.type='button';b.id='av-teste';b.textContent='▶ Começar o teste dos avisos';
+  b.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;border:0;border-radius:999px;padding:18px 30px;font:800 18px Inter,system-ui,sans-serif;background:#E5261C;color:#fff;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);cursor:pointer;white-space:nowrap';
+  b.onclick=()=>{b.disabled=true;b.textContent='Carregando…';if(o.prepara)o.prepara();destrava();carrega().then(()=>setTimeout(()=>{b.remove();EXEMPLOS().forEach(poe)},600))};
+  document.body.appendChild(b)}}catch(e){}
 return {poe,confere,leads,carrega,destrava,somPronto:agora};
 }

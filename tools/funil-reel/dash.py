@@ -302,7 +302,7 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
             'fn': [[k, t] for k, t in FUNIS_DZ if k in fx], 'fx': fx}
 
 
-MESES_ANT = 4       # 22/12/2026 (gestor: "ter um filtro nessa tela geral para ver outros meses"): quantos meses fechados vão no seletor
+MESES_ANT = 11      # 23/12/2026 (gestor: "quando a gente vai filtrar, só tem até agosto"): o ano inteiro · 22/12/2026 (gestor: "ter um filtro nessa tela geral para ver outros meses"): quantos meses fechados vão no seletor
 
 
 def meses_fechados(F, agora, n=MESES_ANT):

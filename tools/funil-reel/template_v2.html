@@ -3573,7 +3573,7 @@ function vendas(txt){const L=ldCSV(txt);if(!L.length)return[];const idx=colunas(
   const g=(r,i)=>i<0?'':String(r[i]==null?'':r[i]).trim(),rows=[],hj0=new Date();hj0.setHours(0,0,0,0);
   for(let k=1;k<L.length;k++){const r=L[k],st=g(r,c.st),ds=g(r,c.data);if(!st&&!ds)continue;const d=dia(ds),car=dia(g(r,c.car));
     let sn=v2norm(st);sn=SIN_ST[sn]||sn;const dr=d&&REAL_ST.test(sn)&&d>hj0?hj0:d;   // resultado lançado com data futura conta hoje (regra do dash)
-    rows.push({nome:g(r,c.nome),telefone:g(r,c.tel),produto:g(r,c.prod),sn,closer:g(r,c.cl),sdr:g(r,c.sdr),origem:g(r,c.ori),forma:g(r,c.forma),obs:g(r,c.obs),valor:v2valor(g(r,c.val)),date:dr,carimboT:car?car.getTime():null,vendaT:(dia(g(r,c.cv))||{getTime:()=>0}).getTime()})}
+    rows.push({nome:g(r,c.nome),telefone:g(r,c.tel),produto:g(r,c.prod),sn,closer:g(r,c.cl),sdr:g(r,c.sdr),origem:g(r,c.ori),forma:g(r,c.forma),obs:g(r,c.obs),valor:v2valor(g(r,c.val)),date:dr,carimboT:car?car.getTime():null,hora:((m)=>m?(+m[1])*60+(+m[2]):null)(g(r,c.car).match(/\d{4}[ ,]+(\d{1,2}):(\d{2})/)),vendaT:(dia(g(r,c.cv))||{getTime:()=>0}).getTime()})}
   return rows}
 function pagamentos(txt){const L=ldCSV(txt);if(!L.length)return[];const h=L[0].map(x=>v2norm(x)),i=n=>h.findIndex(x=>x.indexOf(n)!==-1);
   const c={data:i('carimbo'),nome:i('nome completo do mentorado'),cel:i('celular'),valor:i('valor total'),forma:i('forma de pagamento'),obs:i('observacao')};
@@ -3600,7 +3600,7 @@ const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de 
 // Compareceram (SDR) = reuniões do mês em que o lead veio, não importa quando foi marcada (a mesma conta da Visão Geral do dash principal).
 function mes(m,hoje){if(!V)return null;
   const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),C={},S={},prod={};
-  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0};
+  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={};
   const novo=n=>({n,vd:0,vdV:0,re:0,reu:0,cx:0,cxV:0,est:0,estV:0,marc:0});
   const chaveN=n=>v2norm(n);
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=chaveN(n);return C[k]||(C[k]=novo(n))};
@@ -3609,16 +3609,20 @@ function mes(m,hoje){if(!V)return null;
     if(c&&reuniao)c.reu++;
     if(_fsRealizada(r.sn)){t.comp++;if(c)c.re++;if(s)s.re++}
     if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}}
-    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
+    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
       let cash=0;if(PAG.carregado&&r.date.getTime()>=CC_INICIO)cash=v2CaixaLinha(r).cash;t.cx+=cash;
       if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}}});
   // marcadas no mês: pelo dia em que marcou (remarcada não conta de novo; closer não entra no placar de SDR)
   const closers=new Set(Object.keys(C).map(k=>k.split(' ')[0]));
   V.forEach(r=>{const mT=plDataMarcacao(r);if(mT==null||ymd(new Date(mT)).slice(0,7)!==m||/^remarcada/.test(r.sn))return;const s=sd(r.sdr);if(!s)return;const p=v2norm(s.n).split(' ')[0];if(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)return;s.marc++});
+  const vals=M.filter(r=>r.sn==='vendido'&&r.valor).map(r=>r.valor).sort((a,b)=>a-b),nv=vals.length;
+  t.tk_med=nv?(nv%2?vals[(nv-1)/2]:(vals[nv/2-1]+vals[nv/2])/2):null;
+  const am=new Date(hoje+'T00:00:00');am.setDate(am.getDate()+1);const fim=new Date(am);fim.setDate(fim.getDate()+7);
+  const ag7=V.filter(r=>r.date&&r.date>=am&&r.date<fim&&(r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn))).length;
   let pr=Object.values(prod).sort((a,b)=>b[1]-a[1]);if(pr.length>6)pr=pr.slice(0,5).concat([['Outros',pr.slice(5).reduce((a,x)=>a+x[1],0),pr.slice(5).reduce((a,x)=>a+x[2],0)]]);
   const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
     .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
-  return {m,t,cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
+  return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
     sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
 // ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
 // vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
@@ -3641,8 +3645,20 @@ function diaDe(d){if(!V)return null;
     if(r.date&&ymd(r.date)===d){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
       if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
     if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&ymd(new Date(t))===d){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0}if(s){s.vd++;s.vdV+=r.valor||0}}}});
+  const on=new Date(d+'T12:00:00');on.setDate(on.getDate()-1);const od=ymd(on),lim=brt().min;
+  T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&!/^remarcada/.test(r.sn)&&(r.hora==null||r.hora<lim)&&sd(r.sdr)}).length;
+  T.mesa=V.filter(r=>r.date&&ymd(r.date)===d&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
   return {d,T,cl:C,sd:S}}
-return {ler,mes,dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+// leads que chegaram hoje (e ontem até a mesma hora): a base pública do site, só a contagem por telefone
+let CH=null;
+// o dia e a hora de Brasília, seja qual for o fuso do aparelho
+function brt(){const x=new Date().toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'});return{dia:x.slice(0,10),min:+x.slice(11,13)*60+ +x.slice(14,16)}}
+async function chegaram(sb){if(!sb||!sb.url)return CH;const B=brt(),h0=Date.parse(B.dia+'T00:00:00-03:00'),o0=h0-864e5,lim=Date.now()-864e5;
+  const r=await fetch(sb.url+'/rest/v1/diagnostico_v3?select=created_at,whatsapp&created_at=gte.'+encodeURIComponent(new Date(o0).toISOString())+'&order=created_at.asc&limit=1000',{headers:{apikey:sb.key,Authorization:'Bearer '+sb.key}});
+  if(!r.ok)throw new Error('HTTP '+r.status);const H=new Set(),O=new Set();
+  (await r.json()).forEach(x=>{const t=Date.parse(x.created_at),k=String(x.whatsapp||'').replace(/\D/g,'').slice(-8)||x.created_at;if(t>=h0)H.add(k);else if(t<lim)O.add(k)});
+  CH={dia:B.dia,n:H.size,o:O.size};return CH}
+return {ler,mes,chegaram,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();
 
 // 23/12/2026 (gestor: "animações na TV: reunião marcada, vendido, lead que chegou, meta batida, alguém passou o outro" · "com os bonecos" ·
@@ -3721,7 +3737,7 @@ function html(e){const comR=o.nivel()!=='time',p=n=>esc(String(n||'').split(' ')
 let LIB=null;
 const carrega=()=>LIB||(LIB=(o.mini?['som-promov']:['personagem','rumo-time','rumo-anim','transforma','cena-time','som-promov']).reduce((pr,n)=>pr.then(()=>new Promise(ok=>{if(document.querySelector('script[src*="/'+n+'.js"]'))return ok();const j=document.createElement('script');j.src=new URL('../lib/'+n+'.js',location.href).href;j.onload=j.onerror=ok;document.head.appendChild(j)})),Promise.resolve()).then(()=>{try{if(window.SomPromov)SomPromov.destravar()}catch(x){}try{if(window.PromovCena&&!o.mini)PromovCena.config({avatar:boneco,naTV:()=>true})}catch(x){}}));
 const CENA={venda:['venda','cl'],reuniao:['reuniao-marcada','sd'],lead:['lead-novo'],passou:['venda','n']};
-const SOM={venda:'venda',reuniao:'reuniao-marcada',lead:'lead-novo',meta:'meta',passou:'compareceu'};
+const SOM={venda:'av-venda',reuniao:'av-reuniao',lead:'av-lead',meta:'av-meta',passou:'av-passou'};
 const junto=e=>carrega().then(()=>{try{const m=CENA[e.tipo];if(m&&!o.mini&&window.PromovCena)PromovCena.cena(m[0],{pessoa:m[1]?String(e[m[1]]||''):''})}catch(x){}try{if(o.sons.includes(e.tipo)&&window.SomPromov)SomPromov.tocar(SOM[e.tipo],{forcar:true})}catch(x){}});
 const fila=[];let ativo=false;
 function prox(){const alvo=o.alvo();if(ativo||!alvo)return;const e=fila.shift();if(!e)return;ativo=true;poeCss();const el=document.createElement('div');el.className='tvfx '+(o.mini?'mini ':'')+'tvfx-'+e.tipo;el.setAttribute('role','status');el.innerHTML=html(e);alvo.appendChild(el);junto(e);
@@ -3745,6 +3761,17 @@ async function leads(){const sb=o.sb();if(!o.alvo()||!sb||!sb.url)return;try{con
       poe({tipo:'lead',ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'Lead',inv:fxInv(x.investimento),no:x.lead_faixa||'',o:(/^\s*https?:/i.test(og)||(!/org/i.test(og)&&(/^\s*vsl/i.test(og)||og.trim()||x.utm_campaign||x.utm_content)))?'Anúncio pago':/manychat|mchat/.test(src)?'ManyChat':/bio/.test(src)?'Link na bio':'Orgânico'})})}catch(e){}}
 const destrava=toca=>{carrega().then(()=>{try{SomPromov.audio();if(toca)SomPromov.tocar('assinatura-curta',{forcar:true})}catch(x){}})};
 const agora=()=>{try{const x=window.SomPromov&&SomPromov.audio();return !!x&&x.state==='running'}catch(e){return false}};
+// 🧪 23/12/2026 (gestor: "tem como fazer um teste pra gente?"): abrindo a página com ?teste=avisos aparece um botão que mostra cada aviso uma vez,
+// com som e dados de mentira (marcados TESTE). Não lê nem grava nada.
+const EXEMPLOS=()=>[{tipo:'lead',ld:'Lead de teste',o:'TESTE',inv:'R$ 1–2 mil',no:'A'},
+  {tipo:'reuniao',sd:'Selina',cl:'Tony',ld:'Lead de teste',o:'TESTE'},
+  {tipo:'venda',cl:'Tony',sd:'Selina',vl:6000,pr:'TESTE'},
+  {tipo:'passou',n:'Wesllene',alvo:'Tony',pos:1,val:'TESTE'},
+  {tipo:'meta',k:'M (TESTE)',v:(()=>{const m=(o.mt()||{}).M;return (typeof m==='number'?m:m&&m.v)||0})()}];
+try{if(new URLSearchParams(location.search).get('teste')==='avisos'){const b=document.createElement('button');b.type='button';b.id='av-teste';b.textContent='▶ Começar o teste dos avisos';
+  b.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;border:0;border-radius:999px;padding:18px 30px;font:800 18px Inter,system-ui,sans-serif;background:#E5261C;color:#fff;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);cursor:pointer;white-space:nowrap';
+  b.onclick=()=>{b.disabled=true;b.textContent='Carregando…';if(o.prepara)o.prepara();destrava();carrega().then(()=>setTimeout(()=>{b.remove();EXEMPLOS().forEach(poe)},600))};
+  document.body.appendChild(b)}}catch(e){}
 return {poe,confere,leads,carrega,destrava,somPronto:agora};
 }
 

@@ -26,7 +26,12 @@
     'pos-30-dias':        { t: 'Sem reunião há 30+ dias', q: 'Pós-venda: 1x por dia', cat: 'info', d: .3, p: false },
     'pos-contrato':       { t: 'Contrato vence em 30 dias', q: 'Pós-venda: vence30 / venceu', cat: 'info', d: .45, p: false },
     'erro':               { t: 'Sem conexão / erro', q: 'Área não carregou, não deu para salvar', cat: 'info', d: .4, p: false },
-    'tv-aviso':           { t: 'Aviso suave da TV', q: 'TV: qualquer aviso informativo (bem baixo)', cat: 'info', d: .5, p: false }
+    'tv-aviso':           { t: 'Aviso suave da TV', q: 'TV: qualquer aviso informativo (bem baixo)', cat: 'info', d: .5, p: false },
+    'av-lead':            { t: 'Aviso: lead novo', q: 'Aviso animado na TV', cat: 'info', d: 1.2, p: false },
+    'av-reuniao':         { t: 'Aviso: reunião marcada', q: 'Aviso animado', cat: 'celebracao', d: 1.5, p: false },
+    'av-venda':           { t: 'Aviso: venda', q: 'Aviso animado', cat: 'celebracao', d: 1.8, p: false },
+    'av-passou':          { t: 'Aviso: passou no placar', q: 'Aviso animado', cat: 'celebracao', d: 1.4, p: false },
+    'av-meta':            { t: 'Aviso: meta batida', q: 'Aviso animado', cat: 'celebracao', d: 3.2, p: false }
   };
   var PRIO = { urgente: 3, celebracao: 2, marca: 2, info: 1 };   /* na TV, ligados por padrão os três que a TV já toca hoje (tvSom n/m/v) */
   var PADRAO_TV = { 'lead-novo': true, 'reuniao-marcada': true, 'venda': true, 'lead-qualificado': true, 'assinatura': true };   /* ── instrumentos (servem para AudioContext e OfflineAudioContext) ── */
@@ -83,7 +88,31 @@
   function brilhos(c, s, t, n, v) {   // as "setinhas" da venda: notas altas da escala, espalhadas
     var esc = [N.D6, N.E6, N.Fs6, N.A6, N.D7]; semente = 5;
     for (var i = 0; i < n; i++) nota(c, s, esc[i % esc.length], t + i * .028, .22, v * (1 - i / (n * 1.4)), rnd() * .7);
-  }   /* ── os sons ── */
+  }
+  /* instrumentos dos avisos: sino (FM), marimba, metal (corneta), chiado (caixa/palma) e bumbo */
+  function env(c, s, t, dur, v, ataque) { var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + (ataque || .004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(s); return g; }
+  function sino(c, s, f, t, dur, v) {
+    var o = c.createOscillator(), m = c.createOscillator(), mg = c.createGain(); o.frequency.value = f; m.frequency.value = f * 3.5;
+    mg.gain.setValueAtTime(f * 1.4, t); mg.gain.exponentialRampToValueAtTime(1, t + dur * .6);
+    m.connect(mg).connect(o.frequency); o.connect(env(c, s, t, dur, v)); o.start(t); m.start(t); o.stop(t + dur + .02); m.stop(t + dur + .02);
+  }
+  function marimba(c, s, f, t, dur, v) {
+    [[1, 1, dur], [4, .25, dur * .2]].forEach(function (x) { var o = c.createOscillator(); o.frequency.value = f * x[0]; o.connect(env(c, s, t, x[2], v * x[1])); o.start(t); o.stop(t + x[2] + .02); });
+    baqueta(c, s, t, v * .5, f * 3);
+  }
+  function metal(c, s, f, t, dur, v) {
+    var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1; lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.exponentialRampToValueAtTime(f * 6, t + .05); lp.frequency.exponentialRampToValueAtTime(f * 2.5, t + dur);
+    var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025); g.gain.setValueAtTime(v * .85, t + dur * .7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); lp.connect(g).connect(s);
+    [-7, 7].forEach(function (d) { var o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + .02); });
+  }
+  function chiado(c, s, t, dur, fc, v) {
+    var n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); semente = 1 + Math.floor(t * 997) % 9973;
+    for (var i = 0; i < n; i++) d[i] = rnd() * Math.pow(1 - i / n, 2);
+    var src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = fc; bp.Q.value = .9; g.gain.value = Math.max(0, v);
+    src.connect(bp).connect(g).connect(s); src.start(t);
+  }
+  function bumbo(c, s, t, v) { var o = c.createOscillator(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(52, t + .14); o.connect(env(c, s, t, .28, v)); o.start(t); o.stop(t + .3); }
+  /* ── os sons ── */
 
   var S = {
     'assinatura': function (c, s, t) {             // sincronizado com a abertura de 1,75 s do transforma.js
@@ -127,7 +156,34 @@
     'pos-30-dias': function (c, s, t) { nota(c, s, N.E5, t, .12, .24); nota(c, s, N.E5, t + .13, .2, .24); },                  // duas cutucadas
     'pos-contrato': function (c, s, t) { sopro(c, s, t, .22, 900, 2400, .07); nota(c, s, N.A5, t + .12, .3, .2); nota(c, s, N.D6, t + .24, .4, .2); },  // seta de renovar gira
     'erro': function (c, s, t) { nota(c, s, N.Fs4, t, .3, .22); nota(c, s, N.D4, t + .15, .4, .22); },                         // grave, sem buzina
-    'tv-aviso': function (c, s, t) { nota(c, s, N.D5, t, .5, .14); nota(c, s, N.A5, t + .16, .6, .13); }
+    'tv-aviso': function (c, s, t) { nota(c, s, N.D5, t, .5, .14); nota(c, s, N.A5, t + .16, .6, .13); },
+    /* 23/12/2026 (gestor: "coloca um barulho melhor, pra cada coisa"): os 5 sons dos avisos animados, mais cheios e bem diferentes entre si */
+    'av-lead': function (c, s, t) {                       // campainha "din-don", 2x
+      [0, .42].forEach(function (o) { sino(c, s, N.E6, t + o, .5, .32); sino(c, s, N.B5 * 1.0595, t + o + .17, .65, .3); });
+    },
+    'av-reuniao': function (c, s, t) {                    // marimba subindo + acorde de "confirmado"
+      [N.D5, N.Fs5, N.A5, N.D6].forEach(function (f, i) { marimba(c, s, f, t + i * .11, .55, .42); });
+      [N.D5, N.A5, N.Fs6].forEach(function (f) { sino(c, s, f, t + .56, 1.0, .16); });
+      pad(c, s, [N.D4, N.A4, N.Fs5], t + .5, .9, .07);
+    },
+    'av-venda': function (c, s, t) {                      // caixa registradora "tcha-tchim", moedas e toque de festa
+      chiado(c, s, t, .06, 2500, .5); chiado(c, s, t + .09, .05, 4200, .45);
+      sino(c, s, N.A6, t + .17, .9, .34); sino(c, s, N.D7, t + .25, 1.0, .3);
+      semente = 41; for (var i = 0; i < 16; i++) sino(c, s, 1900 + Math.abs(rnd()) * 2400, t + .34 + i * .045, .2, .09 * (1 - i / 22));
+      bumbo(c, s, t + .5, .5);
+      [N.D5, N.Fs5, N.A5].forEach(function (f) { metal(c, s, f, t + .5, .16, .12); metal(c, s, f * 1.3348, t + .72, .55, .12); });
+    },
+    'av-passou': function (c, s, t) {                     // "vruum" subindo e duas cornetas: passou na frente
+      sopro(c, s, t, .5, 250, 5200, .5);
+      metal(c, s, N.A4, t + .36, .16, .2); metal(c, s, N.E5, t + .54, .5, .22); metal(c, s, N.A5, t + .54, .5, .14);
+      bumbo(c, s, t + .54, .45); brilhos(c, s, t + .66, 8, .12);
+    },
+    'av-meta': function (c, s, t) {                       // fanfarra "ta-ta-ta-TAAA" e palmas
+      [0, .17, .34].forEach(function (o) { metal(c, s, N.D5, t + o, .14, .2); metal(c, s, N.A4, t + o, .14, .14); bumbo(c, s, t + o, .3); });
+      [N.D4, N.D5, N.Fs5, N.A5, N.D6].forEach(function (f, i) { metal(c, s, f, t + .54, 1.3, .13 - i * .008); });
+      bumbo(c, s, t + .54, .6); chiado(c, s, t + .54, .5, 7000, .16); brilhos(c, s, t + .7, 14, .14);
+      semente = 53; for (var j = 0; j < 90; j++) { var q = Math.abs(rnd()); chiado(c, s, t + 1.0 + j * .02 + q * .02, .03, 900 + Math.abs(rnd()) * 2200, .22 * Math.sin(Math.PI * (j + 6) / 102)); }
+    }
   };
 
   function renderizar(c, destino, t, nome, perfil, vol) {
@@ -155,7 +211,7 @@
     var A = audio(); if (!A || A.state !== 'running') return false;
     ultimo = Date.now(); try { localStorage.setItem(KT, String(ultimo)); } catch (e) {}
     var nm = cfg.perfil === 'tv' && L[nome].cat === 'info' && !PADRAO_TV[nome] ? 'tv-aviso' : nome;
-    return renderizar(A, A.destination, A.currentTime + .03, nm, cfg.perfil, cfg.volume);
+    return /^av-/.test(nm) ? renderizar(A, A.destination, A.currentTime + .03, nome, 'padrao', 1.3) : renderizar(A, A.destination, A.currentTime + .03, nm, cfg.perfil, cfg.volume);
   }
   function tocar(nome, o) {
     o = o || {}; var m = L[nome]; if (!m || cfg.mudo) return false;
