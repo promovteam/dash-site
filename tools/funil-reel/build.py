@@ -358,7 +358,11 @@ def tel_ok(t8):
 
 def rotulos(r):
     inv = norm(r.get('investimento')).replace(' ', '')
+    inv = re.sub(r'(\d)\.000(?!\d)', r'\1mil', inv)   # 23/12/2026: "2.000" e "2 mil" são a mesma faixa
     if 'disponib' in inv: inv_l = 'Sem disponibilidade'
+    elif re.search(r'500a(r\$)?1mil', inv): inv_l = 'R$ 500–1 mil'
+    elif re.search(r'(^|[^\d])1(mil)?a(r\$)?2mil', inv): inv_l = 'R$ 1–2 mil'   # 23/12/2026: sem isto, "1 mil a 2 mil" caía em 2–3 mil (high ticket)
+    elif re.search(r'(^|[^\d])2(mil)?a(r\$)?3mil', inv): inv_l = 'R$ 2–3 mil'
     elif '2mila' in inv or 'r$2mil' in inv: inv_l = 'R$ 2–3 mil'
     elif '3mila' in inv or 'r$3mil' in inv or 'r$4mil' in inv: inv_l = 'R$ 3–4 mil'
     elif 'r$1milpor' in inv: inv_l = 'R$ 1 mil'

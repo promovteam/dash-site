@@ -450,9 +450,12 @@ def montar(F, agora=None, meses=True):
         if not v['ag']: continue
         c = carimbo(v); q = B.sdr_nome(v['v'].get('SDR'))
         if not q or c is None or not (i0t <= c < amanha): continue
+        sd.setdefault(q, {'marc': 0, 'acont': 0, 'comp': 0})['marc'] += 1
+    for v in vm:   # 23/12/2026 (gestor: "em um tá com 108, em outro 97"): compareceu = reunião DO MÊS em que o lead veio, marcada em qualquer dia (a conta do dash principal)
+        q = B.sdr_nome(v['v'].get('SDR'))
+        if not q or not v['ag'] or v['sn'] not in RG.REAL: continue
         o = sd.setdefault(q, {'marc': 0, 'acont': 0, 'comp': 0})
-        o['marc'] += 1
-        if v['sn'] in RG.REAL: o['acont'] += 1
+        o['acont'] += 1
         if v['sn'] in RG.COMP: o['comp'] += 1
     t_cl = sum(o['comp'] for o in cl.values()); p_cl = (sum(o['f'] for o in cl.values()) / t_cl) if t_cl else 0.0
     for o in cl.values():
@@ -530,6 +533,28 @@ def filtrar(DD, nivel):
     return D
 
 
+CALC_FUNCOES = ('v2norm', '_v2num', 'v2valorLer', 'v2valor', 'ldCSV', 'ldTel8', '_cxDin', '_cxParcela', 'pagCashCollect', 'pagVinculado', '_cxFormDe', 'v2CaixaLinha', '_fsRealizada', 'plPessoa', 'plDataMarcacao', 'foraDoSdr', 'foraDoDash')
+CALC_VARS = ('V2_SHEET', 'V2_GID', 'V2_GID_PAG', 'CC_INICIO', 'FORA_DO_DASH', 'FORA_DO_SDR', 'PL_CLOSER_E_SDR')
+
+
+def calc_dash(html):
+    """23/12/2026: copia do index.html (dash principal) as regras de valor, coletado e reembolso que o placar ao vivo usa (vivo.js).
+    Se uma delas sumir ou mudar de nome, o build para aqui em vez de publicar um placar com conta diferente."""
+    out = []
+    for n in CALC_VARS:
+        m = re.search(r'^var %s *=[^\n]*' % n, html, re.M)
+        if not m: raise RuntimeError('placar ao vivo: não achei a variável %s no index.html' % n)
+        out.append(m.group(0))
+    for n in CALC_FUNCOES:
+        m = re.search(r'^function %s\(.*$' % n, html, re.M)
+        if not m: raise RuntimeError('placar ao vivo: não achei a função %s no index.html' % n)
+        linha = m.group(0)
+        if linha.count('{') and linha.count('{') == linha.count('}'): out.append(linha); continue   # função de uma linha
+        f = html.find('\n}', m.start())
+        out.append(html[m.start():f + 2])
+    return '\n'.join(out)
+
+
 def compor_template():
     """template_dash.html + o CSS do "Chame agora"/KPIs da Pré-venda v2 (v2_brasa.html, parte <!--CSS-->), para o Dash usar as MESMAS classes
     (#bz .bz-ag, .bz-kp, .bz-kpi, .bz-bp, .bz-bs). Montado a cada build, como canal.abordagem monta o template_v2.html."""
@@ -537,6 +562,10 @@ def compor_template():
     ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
     css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]
     assert tv.count('/*__BRASA__*/') == 1
+    assert tv.count('/*__VIVO__*/') == 1
+    vivo = open(os.path.join(B.AQUI, 'vivo.js'), encoding='utf-8').read()
+    idx = open(os.path.join(C.RAIZ, 'index.html'), encoding='utf-8').read()
+    tv = tv.replace('/*__VIVO__*/', vivo.replace('/*__CALC_DASH__*/', calc_dash(idx), 1), 1)
     return tv.replace('/*__BRASA__*/', css, 1)
 
 
