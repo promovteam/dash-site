@@ -1242,6 +1242,19 @@ def abordagem(F, pessoas, senha, at):
         if l2.startswith('<script>(function(){var emb=false'): tv = tv.replace(l2 + '\n', '', 1)   # a v2 não leva para o Time sozinha
         assert tv.count('/*__DESIGN__*/') == 1 and tv.count('<section class="sec" id="nv-sec" hidden>') == 1
         tv = tv.replace('/*__DESIGN__*/', '/*__DESIGN__*/\n' + css, 1).replace('<section class="sec" id="nv-sec" hidden>', htm + '<section class="sec" id="nv-sec" hidden>', 1)
+        try:   # 23/12/2026 (gestor: "coloca isso no sdr também"): venda, reunião marcada, meta e ultrapassagem no canto da tela Hoje
+            import dash as _D
+            idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
+            vivo = open(os.path.join(B.AQUI, 'vivo.js'), encoding='utf-8').read().replace('/*__CALC_DASH__*/', _D.calc_dash(idx), 1)
+            hj_mes = datetime.now(B.BRT).strftime('%Y-%m')
+            D.setdefault('meta', {})['mt'] = next(e for d0, e in METAS_ESCADA if hj_mes >= d0)
+            av = open(os.path.join(B.AQUI, 'avisos.js'), encoding='utf-8').read()
+            js += ("\n;(function(){if(!document.documentElement.classList.contains('v2')||/[?&]soficha=1/.test(location.search))return;\n" + vivo + '\n' + av + '''
+const AV=AVISOS({alvo:()=>typeof TV!=='undefined'&&TV.on?null:document.body,mini:true,mt:()=>(D.meta||{}).mt,nivel:()=>'gestao',av:()=>(D.meta||{}).av||{},sb:()=>null,sons:['venda','reuniao','meta','passou'],chave:'sdr-avisos'});
+window.__sdrFx=AV.poe;
+const ler=async()=>{if(document.hidden)return;try{await VIVO.ler()}catch(e){return}const h=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),d=VIVO.mes(h.slice(0,7),h);if(d)AV.confere(h,d,VIVO.eventos(h))};
+AV.carrega();setTimeout(ler,5000);setInterval(ler,90000)})();''')
+        except Exception as e: print('aviso: avisos animados da Pré-venda (%s)' % e)
         i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
         tv = re.sub(r'<title>[^<]*</title>', '<title>Promov · Pré-venda</title>', tv, count=1)   # 20/12/2026 (marca): a aba nunca diz "Brasa"
         tv = tv.replace('<title>', '<base href="../"><title>', 1)   # a página fica em funil-v2/prevenda/: os links ../funil-x/ precisam partir de um nível acima (equipe · front-end)

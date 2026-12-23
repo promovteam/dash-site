@@ -69,6 +69,11 @@ function mes(m,hoje){if(!V)return null;
 function dataVenda(r,F){const dT=r.date?r.date.getTime():null;if(r.vendaT&&(dT==null||r.vendaT>=dT-864e5))return r.vendaT;
   const perto=L=>{const ok=(L||[]).filter(x=>x.t>=dT-30*864e5&&x.t<=dT+90*864e5);return ok.length?ok.reduce((a,b)=>Math.abs(b.t-dT)<Math.abs(a.t-dT)?b:a):null};
   const t8=ldTel8(r.telefone),f=dT==null?null:(t8&&perto(F.tel[t8]))||perto(F.nome[v2nomeChave(r.nome)]);return f&&f.t>=dT-864e5?f.t:dT}
+// o que aconteceu HOJE (para os avisos animados): vendas pela data da venda e reuniões pelo carimbo de agendamento
+function eventos(d){if(!V)return{vendas:[],marcadas:[]};const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
+  const quem=r=>ldTel8(r.telefone)||v2nomeChave(r.nome||'');
+  return {vendas:V.filter(r=>{if(r.sn!=='vendido')return false;const t=dataVenda(r,F);return t!=null&&ymd(new Date(t))===d}).map(r=>({k:quem(r)+'|'+(r.produto||'')+'|'+Math.round(r.valor||0),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),vl:r.valor||0,pr:r.produto||''})),
+    marcadas:V.filter(r=>{const m=plDataMarcacao(r);return m!=null&&ymd(new Date(m))===d&&r.sn.indexOf('agendada')!==-1}).map(r=>({k:quem(r)+'|'+(r.date?r.date.getTime():''),sd:plPessoa(r.sdr),cl:plPessoa(r.closer),ld:curto(r.nome),quando:r.date?ymd(r.date):'',o:OG_NOME[OG_L(r.origem)]||'',oc:OG_CORL[OG_L(r.origem)]||'org'}))}}
 function diaDe(d){if(!V)return null;
   const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
   const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0});
@@ -81,5 +86,5 @@ function diaDe(d){if(!V)return null;
       if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
     if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&ymd(new Date(t))===d){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0}if(s){s.vd++;s.vdV+=r.valor||0}}}});
   return {d,T,cl:C,sd:S}}
-return {ler,mes,dia:diaDe,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+return {ler,mes,dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();

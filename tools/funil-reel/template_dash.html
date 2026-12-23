@@ -279,6 +279,7 @@ html.tv .eu{display:none!important}
 #tvs #dz-ag-pe i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px}
 #tvs #dinheiro{display:flex;flex-direction:column}#tvs #dz-din{flex:1;min-height:0;display:flex;flex-direction:column}
 #tvs #dz-din .prod{flex:1;margin:0;display:flex;flex-direction:column;justify-content:space-around}
+.tvu-som{margin-left:auto;padding:6px 16px;border:0;border-radius:999px;background:var(--tx);color:var(--bg);font:700 14px var(--f-tx);cursor:pointer}
 .tvu-tot{display:flex;justify-content:space-between;align-items:baseline;padding-top:8px;border-top:1px solid var(--ln2);font-size:13px;color:var(--tx2)}.tvu-tot b{font-size:22px;color:var(--tx)}
 .tvu-2{align-items:stretch!important;min-height:0;flex:1}
 .tvu-pl{display:flex;flex-direction:column}
@@ -1117,7 +1118,7 @@ const tvTroca=n=>{TVS=(n+2)%2;TVD=Date.now();tvPlacar()};
 setInterval(()=>{if(TVM&&!document.hidden&&Date.now()-TVD>TVT[TVS]*1000)tvTroca(TVS+1)},1000);
 addEventListener('keydown',e=>{if(!TVM)return;if(e.key==='ArrowRight')tvTroca(TVS+1);else if(e.key==='ArrowLeft')tvTroca(TVS-1)});
 const tvDados=()=>{const A=agora(),d=VIVO.pronto?VIVO.mes(DZ.m,A.ymd):null;return {A,d,D0:d?VIVO.dia(A.ymd):null,comR:(DZ.nivel||'gestao')!=='time'}};
-const vivoLer=async()=>{if(SHOT)return;try{await VIVO.ler();TVERR=0}catch(e){TVERR=1}try{desenha()}catch(e){}};   // lê a planilha e redesenha (a cada 3 min)
+const vivoLer=async()=>{if(SHOT)return;try{await VIVO.ler();TVERR=0}catch(e){TVERR=1}try{desenha()}catch(e){}try{tvConfere()}catch(e){}};   // lê a planilha e redesenha (a cada 3 min)
 function tvPlacar(){const el=$('tvu-pl');if(!el)return;const {d,D0,comR}=tvDados(),hj=!TVS;
   const tg=`<div class="tvu-tg" role="group" aria-label="Período do placar"><span class="${hj?'on':''}">Hoje</span><span class="${hj?'':'on'}">Mês</span></div>`;
   const cab=`<div class="tvu-pt"><h2>🏆 Placar ${hj?'de hoje':'do mês'}<small>${hj?'quem vendeu e quem marcou hoje':esc(mesNome(DZ.m))+', desde o dia 1'}</small></h2>${tg}</div>`;
@@ -1137,15 +1138,23 @@ function tvPlacar(){const el=$('tvu-pl');if(!el)return;const {d,D0,comR}=tvDados
   const tab=(tit,L,C)=>`<table class="tvu-tb"><thead><tr><th scope="col">${tit}</th>${C.map(c=>`<th scope="col">${c[0]}</th>`).join('')}</tr></thead><tbody>${L.slice(0,5).map((x,i)=>{const um=!i&&C[0][1](x)!=='—';
       return `<tr class="${um?'um':''}"><td><span class="tvu-pp"><i>${um?'👑':i+1+'º'}</i>${av(x.n)}<span class="tvu-nm"><b>${esc(x.n)}</b>${barra(x)}</span></span></td>${C.map(c=>{const v=c[1](x);return `<td class="${c[2]||''}${v==='—'?' z':''}">${v}</td>`}).join('')}</tr>`}).join('')||`<tr><td colspan="${C.length+1}">Ninguém ainda</td></tr>`}</tbody></table>`;
   el.innerHTML=cab+`<div class="tvu-2">${sds}<div>${tab('🤝 Closers',CL,colCl)}</div></div>`}
+// ── avisos animados (avisos.js, a mesma peça da tela do SDR) ──
+/*__AVISOS__*/
+const AV=AVISOS({alvo:()=>TVM?$('tvs'):null,mini:false,mt:()=>DZ.mt,nivel:()=>DZ.nivel||'gestao',av:()=>(D.meta||{}).av||{},sb:()=>(D.meta||{}).sb,sons:['venda','reuniao','lead','meta','passou'],chave:'tv-avisos'});
+window.__tvFx=AV.poe;   // para testar os avisos
+const tvConfere=()=>{if(!TVM)return;const {A,d}=tvDados();if(d&&VIVO.eventos)AV.confere(A.ymd,d,VIVO.eventos(A.ymd))};
+setInterval(()=>{if(TVM&&!document.hidden){vivoLer();AV.leads()}},60000);
+// o navegador só deixa tocar som depois de um toque: se a TV abriu sozinha, fica o botão "Ligar o som"
+document.addEventListener('click',e=>{if(!e.target.closest('[data-som]'))return;AV.destrava(true);setTimeout(()=>desenha(),400)});
 function tv(A,up,ut){const novo=!TVM;tvMonta();const {d,D0,comR}=tvDados(),[,mm,dd]=A.ymd.split('-');
   const lida=VIVO.quando?new Date(VIVO.quando).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'';
   const T=D0&&D0.T,chip=(c,n,t)=>`<span style="--c:${c}"><b>${n}</b>${t}</span>`;
-  $('tvu-h').innerHTML=`<h1>Hoje <em>${esc(DIAS[A.dow]||'')}, ${dd}/${mm}</em> · ${esc(A.hm)}<small>dia útil ${nf(Math.min(ut,Math.ceil(up)))} de ${ut}${lida?' · planilha lida às '+lida:''}${TVERR?' (sem resposta agora)':''}</small></h1>`
+  $('tvu-h').innerHTML=`<h1>Hoje <em>${esc(DIAS[A.dow]||'')}, ${dd}/${mm}</em> · ${esc(A.hm)}<small>dia útil ${nf(Math.min(ut,Math.ceil(up)))} de ${ut}${lida?' · planilha lida às '+lida:''}${TVERR?' (sem resposta agora)':''}</small></h1>`+(AV.somPronto()?'':'<button type="button" class="tvu-som" data-som="1">🔊 Ligar o som</button>')
     +(T?`<div class="tvu-k">${chip('var(--late)',nf(T.marc),T.marc===1?'marcada hoje':'marcadas hoje')}${chip('var(--info)',nf(T.comp),T.comp===1?'compareceu':'compareceram')}${chip('var(--risco)',nf(T.ns),'no-show')}${chip('var(--ok)',nf(T.vd),(T.vd===1?'venda':'vendas')+(comR&&T.vdV?' · '+esc(RSt(T.vdV)):''))}</div>`:'');
   tvPlacar();
   const din=$('dz-din');if(d&&comR&&din&&!din.querySelector('.tvu-tot'))din.insertAdjacentHTML('beforeend',`<div class="tvu-tot"><span>Total · ${nf(d.t.v)} vendas</span><b>${esc(RSt(d.t.fat))}</b></div>`);
   const pe=$('dz-ag-pe');if(pe)pe.innerHTML=[...new Map(AGL.map(a=>[AGOC[a.oc]?a.oc:'org',a.o||'Sem origem'])).entries()].map(([c,t])=>`<span><i style="--c:var(--o-${c})"></i>${esc(t)}</span>`).join('');
-  if(novo){$('dz-ag').__mexeu=0}agRola($('dz-ag'),$('dz-ag').scrollTop)}
+  if(novo){$('dz-ag').__mexeu=0;try{AV.carrega();tvConfere();AV.leads()}catch(e){}}agRola($('dz-ag'),$('dz-ag').scrollTop)}
 // ── F2 · 20/12/2026 · etapas do mês: 6 cards e o interno de cada etapa (só leitura; o que o dash antigo grava fica travado com "fase 3") ──
 let ET=DZ.et||null;   // 22/12/2026: let (o seletor de mês troca o mês desenhado: mesTroca)
 const ETK=[   // [chave, nome, ícone PICO, cor (rampa do funil), chave na coorte, definição do "?"]
@@ -1379,7 +1388,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-folha]');i
   const f=e.target.closest('.dw.lf');if(f&&(e.target===f||e.target.closest('[data-fecha]')))folhaFecha(f)});
 addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dw.lf:not([hidden])').forEach(folhaFecha)});
 // ── botões do alto: TV e tema (o tema só aparece com a página sozinha; dentro da moldura vale o botão da moldura) ──
-$('dz-tvb').onclick=()=>{const R=document.documentElement;R.classList.toggle('tv');try{history.replaceState(null,'',R.classList.contains('tv')?'#tv':location.pathname+location.search)}catch(e){}desenha()};
+$('dz-tvb').onclick=()=>{const R=document.documentElement;R.classList.toggle('tv');if(R.classList.contains('tv'))try{AV.destrava()}catch(e){}try{history.replaceState(null,'',R.classList.contains('tv')?'#tv':location.pathname+location.search)}catch(e){}desenha()};
 addEventListener('hashchange',()=>{document.documentElement.classList.toggle('tv',/(^|[#&])tv\b/.test(location.hash));desenha()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.documentElement.classList.contains('tv'))$('dz-tvb').click()});
 try{if(window.top===window){const b=$('dz-tema'),R=document.documentElement,lb=()=>{b.lastChild.textContent=R.dataset.tema==='claro'?'Escuro':'Claro'};b.hidden=false;lb();

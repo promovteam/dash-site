@@ -566,14 +566,24 @@ def compor_template():
     vivo = open(os.path.join(B.AQUI, 'vivo.js'), encoding='utf-8').read()
     idx = open(os.path.join(C.RAIZ, 'index.html'), encoding='utf-8').read()
     tv = tv.replace('/*__VIVO__*/', vivo.replace('/*__CALC_DASH__*/', calc_dash(idx), 1), 1)
+    tv = tv.replace('/*__AVISOS__*/', open(os.path.join(B.AQUI, 'avisos.js'), encoding='utf-8').read(), 1)
     return tv.replace('/*__BRASA__*/', css, 1)
+
+
+def _sb():
+    """Endereço e chave PÚBLICA da base do site (os mesmos que o navegador usa), para a TV ver o lead que acabou de chegar."""
+    try:
+        m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", open(os.path.join(B.AQUI, '..', '..', 'index.html'), encoding='utf-8').read())
+        return {'url': m.group(1), 'key': m.group(2)} if m else None
+    except Exception:
+        return None
 
 
 def publicar(F, senha):
     """Escreve funil-v2/dash/index.html criptografado (mesma trava e mesmos usuários das outras páginas da v2)."""
     DD = montar(F)
     open(os.path.join(B.AQUI, 'template_dash_v2.html'), 'w', encoding='utf-8').write(compor_template())
-    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time(), 'gas': B.gas_url()}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time) · gas: o robô, só para LER a agenda da semana (getCalendarEvents)
+    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time(), 'gas': B.gas_url(), 'sb': _sb()}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time) · gas: o robô, só para LER a agenda da semana (getCalendarEvents)
     # F1: um cofre só (a tabela PERM_DASH está vazia: todos no PADRAO). Com níveis diferentes, um escrever() por nível, cada um com so=[pessoas].
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-v2', 'dash', 'index.html'), senha, template='template_dash_v2.html')
     print('Dash novo (v2): funil-v2/dash/ %s' % ('atualizado' if novo else 'sem mudança'))
