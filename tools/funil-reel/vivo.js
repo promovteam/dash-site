@@ -24,15 +24,18 @@ function pagamentos(txt){const L=ldCSV(txt);if(!L.length)return[];const h=L[0].m
   const g=(r,j)=>j<0?'':String(r[j]==null?'':r[j]).trim(),rows=[];
   for(let k=1;k<L.length;k++){const r=L[k];if(!g(r,c.nome))continue;rows.push({date:dia(g(r,c.data)),nome:g(r,c.nome),celular:g(r,c.cel),valor:v2valor(g(r,c.valor)),forma:g(r,c.forma),obs:g(r,c.obs)})}
   return rows}
-let V=null,quando=0,cheio=false,lendo=null;
+let V=null,quando=0,cheio=false,lendo=null,pagEm=0;
+// muda quando algo que aparece na tela mudou (para só redesenhar quando precisa)
+const marca=()=>V?V.map(r=>r.sn+r.valor+(r.date?r.date.getTime():'')+r.closer+r.sdr+r.produto+r.origem).join('|')+PAG.rows.length+(CH?CH.n+':'+CH.o:''):'';
 // uma leitura das duas abas; o pagamento vem pelo CSV bruto (o gviz apaga o valor escrito como texto); sem ele, o gviz serve e o coletado fica marcado como incompleto
 function ler(){if(lendo)return lendo;lendo=(async()=>{
   const v=vendas(await texto(BASE()+'/gviz/tq?tqx=out:csv&headers=1&gid='+V2_GID+'&_t='+Date.now()));
   if(v.length<200||(V&&v.length<V.length*0.6))throw new Error('planilha de vendas veio cortada');   // nunca troca um mês bom por uma leitura pela metade
+  if(PAG.carregado&&Date.now()-pagEm<3*60000){V=v;quando=Date.now();return true}   // pagamentos: a cada 3 min bastam
   let p=null,ok=true;
   try{p=pagamentos(await texto(BASE()+'/export?format=csv&gid='+V2_GID_PAG+'&_t='+Date.now()))}catch(e){ok=false}
   if(!p||!p.length){ok=false;try{p=pagamentos(await texto(BASE()+'/gviz/tq?tqx=out:csv&headers=1&gid='+V2_GID_PAG+'&_t='+Date.now()))}catch(e){p=null}}
-  V=v;if(p){PAG={rows:p,carregado:true};cheio=ok}quando=Date.now();return true})().finally(()=>{lendo=null});return lendo}
+  V=v;if(p){PAG={rows:p,carregado:true};cheio=ok;pagEm=Date.now()}quando=Date.now();return true})().finally(()=>{lendo=null});return lendo}
 const curto=n=>{const w=String(n||'').replace(/\bl\s*-?\s*\d{3,}\b/gi,'').trim().split(/\s+/).filter(Boolean);return w.length?w[0]+(w.length>1?' '+w[w.length-1][0]+'.':''):'—'};
 // o funil pela ORIGEM escrita na aba Vendas (porta de regras.orig_linha) com os mesmos nomes e cores da agenda do build (dash.py ORIG_REU / OG_COR)
 const OG_L=s=>{const n=v2norm(s);if(!n)return '';if(/(^|[^a-z])ads([^a-z]|$)/.test(n))return 'pago';if(/mchat|manychat/.test(n))return 'org';if(/(^|[^a-z])org([^a-z]|$)/.test(n))return 'bio';
@@ -102,5 +105,8 @@ async function chegaram(sb){if(!sb||!sb.url)return CH;const B=brt(),h0=Date.pars
   if(!r.ok)throw new Error('HTTP '+r.status);const H=new Set(),O=new Set();
   (await r.json()).forEach(x=>{const t=Date.parse(x.created_at),k=String(x.whatsapp||'').replace(/\D/g,'').slice(-8)||x.created_at;if(t>=h0)H.add(k);else if(t<lim)O.add(k)});
   CH={dia:B.dia,n:H.size,o:O.size};return CH}
-return {ler,mes,chegaram,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+// linhas do mês que precisam de correção (mesmas regras dos avisos do Dash)
+function probs(m){if(!V)return null;const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),x=r=>({nm:curto(r.nome),d:ymd(r.date),cl:plPessoa(r.closer),t8:ldTel8(r.telefone)}),ag=r=>r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show';
+  return {valor:M.filter(r=>r.sn==='vendido'&&!r.valor).map(x),origem:M.filter(r=>ag(r)&&!String(r.origem||'').trim()).map(x),produto:M.filter(r=>r.sn==='vendido'&&!String(r.produto||'').trim()).map(x)}}
+return {ler,mes,chegaram,marca,probs,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();

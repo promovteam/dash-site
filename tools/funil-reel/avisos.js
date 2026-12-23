@@ -60,14 +60,52 @@ const CSS=`.tvfx{position:absolute;inset:0;z-index:60;display:flex;pointer-event
 @keyframes tvfx-sino{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}
 @keyframes tvfx-pula{from{opacity:0;transform:translateY(130px) scale(.6)}}
 @keyframes tvfx-salto{0%,100%{transform:translateY(0)}45%{transform:translateY(-26px)}}
-@media (prefers-reduced-motion:reduce){.tvfx,.tvfx *,.tvfx::before{animation:none!important}.tvfx-cf{display:none}}`;
+@media (prefers-reduced-motion:reduce){.tvfx,.tvfx *,.tvfx::before{animation:none!important}.tvfx-cf{display:none}}
+/* comemoração clara: venda, meta e ultrapassagem */
+.tvfx-venda::before,.tvfx-meta::before,.tvfx-passou::before{background:radial-gradient(120% 90% at 50% 45%,#fff 0%,#fff7ea 45%,#ffe3d4 100%);opacity:1}
+.tvfx-sol{position:absolute;left:50%;top:50%;width:2200px;height:2200px;margin:-1100px 0 0 -1100px;border-radius:50%;background:repeating-conic-gradient(rgba(245,163,0,.16) 0 7deg,transparent 7deg 18deg);-webkit-mask:radial-gradient(circle,#000 0 28%,transparent 62%);mask:radial-gradient(circle,#000 0 28%,transparent 62%);animation:tvfx-gira 9.5s linear both}
+.tvfx-festa .tvfx-c{background:none!important;box-shadow:none;color:#1b1310;border-radius:0;min-width:0;max-width:1400px;width:1400px;padding:0;gap:6px}
+.tvfx-tit{font-size:86px;font-weight:900;letter-spacing:-.025em;line-height:1;background:linear-gradient(180deg,#F2463A,#C4160C);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(196,22,12,.14));animation:tvfx-pop .7s cubic-bezier(.22,1.4,.36,1) backwards}
+.tvfx-2col{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:end;gap:56px;margin-top:4px}
+.tvfx-gente{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:0 40px}
+.tvfx-gente::after,.tvfx-time::after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:44px;border-radius:50%;background:radial-gradient(closest-side,rgba(120,60,20,.28),transparent);z-index:-1}
+.tvfx-gente img{display:block;width:auto;filter:drop-shadow(0 18px 14px rgba(90,40,10,.22))}
+.tvfx-gente .g1{height:470px;animation:tvfx-pula .8s .2s cubic-bezier(.22,1.5,.36,1) backwards,tvfx-salto .6s 1.3s ease-in-out 3}
+.tvfx-gente .g2{height:330px;animation:tvfx-pula .8s .45s cubic-bezier(.22,1.5,.36,1) backwards,tvfx-salto .6s 1.5s ease-in-out 3}
+.tvfx-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:12px;padding-bottom:40px}
+.tvfx-txt .tvfx-n{font-size:64px;font-weight:900;color:#1b1310}
+.tvfx-txt .tvfx-v{font-size:142px;color:#078A55;text-shadow:0 8px 0 rgba(7,138,85,.14)}
+.tvfx-festa .tvfx-chip{background:#fff;color:#1b1310;box-shadow:0 10px 24px -12px rgba(90,40,10,.45),inset 0 0 0 2px rgba(245,163,0,.55);font-size:30px;font-weight:800;padding:10px 28px;opacity:1}
+.tvfx-festa .tvfx-s{font-size:30px;color:#5a463c;font-weight:700;opacity:1}
+.tvfx-meta .tvfx-tit{background-image:linear-gradient(180deg,#F5A300,#B96A00)}
+.tvfx-festa .tvfx-v{animation:tvfx-pop .7s .35s cubic-bezier(.22,1.4,.36,1) backwards}
+.tvfx-meta.tvfx-festa .tvfx-v{font-size:120px;color:#078A55}
+.tvfx-festa .tvfx-time{position:relative;margin-top:6px;gap:0}
+.tvfx-festa .tvfx-time figure{max-width:158px;color:#1b1310}
+.tvfx-festa .tvfx-time img{height:340px;filter:drop-shadow(0 16px 12px rgba(90,40,10,.22))}
+.tvfx-festa .tvfx-time figcaption{font-size:24px;font-weight:900}
+.tvfx-passou .tvfx-gente .g2{opacity:.8}
+.tvfx-bl{position:absolute;bottom:-190px;left:var(--x);width:92px;height:112px;border-radius:50% 50% 50% 50%/46% 46% 54% 54%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.9) 0 7%,var(--c) 34%);animation:tvfx-balao var(--t) var(--d) cubic-bezier(.3,.1,.6,1) both}
+.tvfx-bl::after{content:"";position:absolute;left:50%;top:110px;width:2px;height:70px;background:rgba(90,60,40,.35)}
+@keyframes tvfx-gira{from{transform:rotate(0)}to{transform:rotate(36deg)}}
+@keyframes tvfx-balao{from{transform:translate3d(0,0,0) rotate(-4deg)}to{transform:translate3d(var(--dx),-1150px,0) rotate(6deg)}}
+.tvfx.mini .tvfx-sol,.tvfx.mini .tvfx-bl{display:none}
+.tvfx.mini.tvfx-festa .tvfx-c{background:linear-gradient(180deg,#fff,#fff3e6)!important;border-radius:40px;box-shadow:0 40px 90px -30px rgba(0,0,0,.55);padding:26px 30px;width:1400px;zoom:.34}
+/* o Dash força letra fina em tudo (peso 400): nos avisos a letra é grossa */
+html .tvfx :is(.tvfx-tit,.tvfx-k,.tvfx-n,.tvfx-v){font-weight:900!important}
+html .tvfx :is(.tvfx-chip,.tvfx-s,figcaption,.tvfx-vs span){font-weight:800!important}
+@media (max-width:700px){.tvfx.mini.tvfx-festa .tvfx-c{zoom:.26;padding:22px 0}}
+@media (prefers-reduced-motion:reduce){.tvfx-bl{display:none}}
+`;
 let cssOk=false;const poeCss=()=>{if(cssOk)return;cssOk=true;const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)};
-const confete=()=>'<div class="tvfx-cf" aria-hidden="true">'+Array.from({length:70},(_,i)=>`<i style="--x:${(Math.random()*100).toFixed(1)}%;--dx:${Math.round(Math.random()*240-120)}px;--r:${Math.round(Math.random()*900-450)}deg;--t:${(2+Math.random()*1.8).toFixed(2)}s;--d:${(Math.random()*.7).toFixed(2)}s;--c:${['#FFD45C','#FF5B4D','#2FD39A','#5AA2FF','#fff'][i%5]}"></i>`).join('')+'</div>';
+const confete=()=>'<div class="tvfx-cf" aria-hidden="true">'+Array.from({length:130},(_,i)=>`<i style="--x:${(Math.random()*100).toFixed(1)}%;--dx:${Math.round(Math.random()*240-120)}px;--r:${Math.round(Math.random()*900-450)}deg;--t:${(2+Math.random()*1.8).toFixed(2)}s;--d:${(Math.random()*.7).toFixed(2)}s;--c:${['#FFD45C','#FF5B4D','#2FD39A','#5AA2FF','#fff'][i%5]}"></i>`).join('')+'</div>';
+const festa=()=>'<div class="tvfx-sol" aria-hidden="true"></div><div aria-hidden="true">'+[[1,'#F2463A',0,7.5,20],[5,'#F5B301',.9,8.2,-20],[9,'#2B7BFF',.3,9,10],[89,'#10A36B',.2,8,20],[93,'#F2463A',1.1,8.8,20],[96,'#7C4DFF',.5,7.8,-5]].map(([x,c,d,t,dx])=>`<i class="tvfx-bl" style="--x:${x}%;--c:${c};--d:${d}s;--t:${t}s;--dx:${dx}px"></i>`).join('')+'</div>';
+const corpo=(n,cls)=>{const u=boneco(n);return u?`<img class="${cls}" src="${u}" alt="">`:''};
 function html(e){const comR=o.nivel()!=='time',p=n=>esc(String(n||'').split(' ')[0]);
-  if(e.tipo==='venda')return confete()+`<div class="tvfx-c"><div class="tvfx-k">💰 VENDA FECHADA!</div><div class="tvfx-av">${rosto(e.cl,210)}${e.sd?rosto(e.sd,110):''}</div><div class="tvfx-n">${p(e.cl)}</div>${comR&&e.vl?`<div class="tvfx-v">${esc(RSt(e.vl))}</div>`:''}${e.pr?`<span class="tvfx-chip">${esc(e.pr)}</span>`:''}${e.sd?`<div class="tvfx-s">reunião marcada por ${p(e.sd)}</div>`:''}</div>`;
+  if(e.tipo==='venda')return festa()+`<div class="tvfx-c"><div class="tvfx-tit">VENDA FECHADA! 🎉</div><div class="tvfx-2col"><div class="tvfx-gente">${corpo(e.cl,'g1')}${e.sd&&e.sd!==e.cl?corpo(e.sd,'g2'):''}</div><div class="tvfx-txt"><div class="tvfx-n">${p(e.cl)}</div>${comR&&e.vl?`<div class="tvfx-v">${esc(RSt(e.vl))}</div>`:''}${e.pr?`<span class="tvfx-chip">${esc(e.pr)}</span>`:''}${e.sd?`<div class="tvfx-s">reunião marcada por ${p(e.sd)}</div>`:''}</div></div></div>`+confete();
   if(e.tipo==='meta'){const A=o.av()||{},visto=new Set(),todos=Object.keys(A).filter(k=>/^data:image\/(webp|png|jpeg);base64,/.test(A[k])&&!visto.has(A[k])&&visto.add(A[k]));   // na meta vem o time INTEIRO, de corpo inteiro
-    return confete()+`<div class="tvfx-c tvfx-todos"><div class="tvfx-k">🏆 BATEMOS A META ${esc(e.k)}!</div>${comR?`<div class="tvfx-v">${esc(RSt(e.v))}</div>`:''}<div class="tvfx-time">${todos.map((k,i)=>`<figure style="--d:${(.35+i*.14).toFixed(2)}s"><img src="${A[k]}" alt=""><figcaption>${esc(String(k).split(/[ -]/)[0].replace(/^./,c=>c.toUpperCase()))}</figcaption></figure>`).join('')}</div><div class="tvfx-n">Parabéns, time!</div></div>`}
-  if(e.tipo==='passou')return `<div class="tvfx-c"><div class="tvfx-k">🔥 ${p(e.n).toUpperCase()} PASSOU ${p(e.alvo).toUpperCase()}!</div><div class="tvfx-vs"><div class="ganha">${rosto(e.n,200)}<span>${e.pos}º ${p(e.n)}</span></div><em aria-hidden="true">⬆️</em><div class="perde">${rosto(e.alvo,130)}<span>${p(e.alvo)}</span></div></div><div class="tvfx-n">${esc(e.val||'')}</div><div class="tvfx-s">${e.lado==='sd'?'comparecimentos no mês':'vendido no mês'}</div></div>`;
+    return festa()+`<div class="tvfx-c tvfx-todos"><div class="tvfx-tit">🏆 BATEMOS A META ${esc(e.k)}!</div>${comR?`<div class="tvfx-v">${esc(RSt(e.v))}</div>`:''}<div class="tvfx-time">${todos.map((k,i)=>`<figure style="--d:${(.35+i*.14).toFixed(2)}s"><img src="${A[k]}" alt=""><figcaption>${esc(String(k).split(/[ -]/)[0].replace(/^./,c=>c.toUpperCase()))}</figcaption></figure>`).join('')}</div><div class="tvfx-n">Parabéns, time!</div></div>`+confete()}
+  if(e.tipo==='passou')return festa()+`<div class="tvfx-c"><div class="tvfx-tit">🔥 ${p(e.n).toUpperCase()} PASSOU ${p(e.alvo).toUpperCase()}!</div><div class="tvfx-2col"><div class="tvfx-gente">${corpo(e.n,'g1')}${corpo(e.alvo,'g2')}</div><div class="tvfx-txt"><div class="tvfx-n">${e.pos}º ${p(e.n)}</div><div class="tvfx-v">${esc(e.val||'')}</div><div class="tvfx-s">${e.lado==='sd'?'comparecimentos no mês':'vendido no mês'}</div></div></div></div>`;
   if(e.tipo==='reuniao')return `<div class="tvfx-c"><div class="tvfx-k">📅 Reunião marcada!</div><div class="tvfx-av">${rosto(e.sd,130)}${e.cl?rosto(e.cl,84):''}</div><div class="tvfx-n">${p(e.sd)}${e.cl?' marcou com '+p(e.cl):' marcou'}</div><div class="tvfx-s">${esc(e.ld||'')}${e.quando?' · '+esc(e.quando.slice(8,10)+'/'+e.quando.slice(5,7)):''}</div>${e.o?`<span class="tvfx-chip">${esc(e.o)}</span>`:''}</div>`;
   return `<div class="tvfx-c"><span class="tvfx-sino" aria-hidden="true">🔔</span><div><div class="tvfx-k">Lead novo chegou</div><div class="tvfx-n">${esc(e.ld||'')}</div></div><div class="tvfx-chips">${e.o?`<span class="tvfx-chip">${esc(e.o)}</span>`:''}${e.inv?`<span class="tvfx-chip ouro">💰 ${esc(e.inv)}</span>`:''}${e.no?`<span class="tvfx-chip">nota ${esc(e.no)}</span>`:''}</div></div>`}
 // os bonecos andando (cenas da moldura) e o som da Promov: carregados uma vez, só quando precisa
@@ -75,9 +113,9 @@ let LIB=null;
 const carrega=()=>LIB||(LIB=(o.mini?['som-promov']:['personagem','rumo-time','rumo-anim','transforma','cena-time','som-promov']).reduce((pr,n)=>pr.then(()=>new Promise(ok=>{if(document.querySelector('script[src*="/'+n+'.js"]'))return ok();const j=document.createElement('script');j.src=new URL('../lib/'+n+'.js',location.href).href;j.onload=j.onerror=ok;document.head.appendChild(j)})),Promise.resolve()).then(()=>{try{if(window.SomPromov)SomPromov.destravar()}catch(x){}try{if(window.PromovCena&&!o.mini)PromovCena.config({avatar:boneco,naTV:()=>true})}catch(x){}}));
 const CENA={venda:['venda','cl'],reuniao:['reuniao-marcada','sd'],lead:['lead-novo'],passou:['venda','n']};
 const SOM={venda:'av-venda',reuniao:'av-reuniao',lead:'av-lead',meta:'av-meta',passou:'av-passou'};
-const junto=e=>carrega().then(()=>{try{const m=CENA[e.tipo];if(m&&!o.mini&&window.PromovCena)PromovCena.cena(m[0],{pessoa:m[1]?String(e[m[1]]||''):''})}catch(x){}try{if(o.sons.includes(e.tipo)&&window.SomPromov)SomPromov.tocar(SOM[e.tipo],{forcar:true})}catch(x){}});
+const junto=e=>carrega().then(()=>{try{const m=CENA[e.tipo];if(m&&!o.mini&&e.tipo!=='venda'&&e.tipo!=='passou'&&window.PromovCena)PromovCena.cena(m[0],{pessoa:m[1]?String(e[m[1]]||''):''})}catch(x){}try{if(o.sons.includes(e.tipo)&&window.SomPromov)SomPromov.tocar(SOM[e.tipo],{forcar:true})}catch(x){}});
 const fila=[];let ativo=false;
-function prox(){const alvo=o.alvo();if(ativo||!alvo)return;const e=fila.shift();if(!e)return;ativo=true;poeCss();const el=document.createElement('div');el.className='tvfx '+(o.mini?'mini ':'')+'tvfx-'+e.tipo;el.setAttribute('role','status');el.innerHTML=html(e);alvo.appendChild(el);junto(e);
+function prox(){const alvo=o.alvo();if(ativo||!alvo)return;const e=fila.shift();if(!e)return;ativo=true;poeCss();const el=document.createElement('div');el.className='tvfx '+(o.mini?'mini ':'')+'tvfx-'+e.tipo+(/venda|meta|passou/.test(e.tipo)?' tvfx-festa':'');el.setAttribute('role','status');el.innerHTML=html(e);alvo.appendChild(el);junto(e);
   setTimeout(()=>{el.classList.add('sai');setTimeout(()=>{el.remove();ativo=false;prox()},450)},o.mini?6000:e.tipo==='lead'||e.tipo==='reuniao'?7000:9000)}
 const poe=e=>{if(!o.alvo())return;if(fila.length<12)fila.push(e);prox()};
 // compara com a leitura anterior: só o que é NOVO vira aviso (a 1ª leitura do dia não toca nada)

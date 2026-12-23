@@ -488,7 +488,8 @@ def montar(F, agora=None, meses=True):
     vd_ruim = sum(1 for v in vend if not B.valor_ler(v['v'].get('Valor'))[1] or not v['vl'])
     vd_sp = sum(1 for v in vend if not (v['v'].get('Produtos') or '').strip())
     al = {'sem_res': len(sem_res), 'sem_res_ont': sum(1 for v in sem_res if v['t'] >= on0), 'sem_org': sem_org, 'vd_ruim': vd_ruim, 'vd_sp': vd_sp,
-          'qd': len((getattr(B, 'QD', None) or {}).get('avisos') or [])}
+          'qd': len((getattr(B, 'QD', None) or {}).get('avisos') or []),
+          'qd_l': [str(x)[:240] for x in ((getattr(B, 'QD', None) or {}).get('avisos') or [])[:20]]}
     fer = sorted(d for d in C.FERIADOS_BR if d[:7] == m)
     return {'m': m, 'pm': pi.strftime('%Y-%m'), 'hoje': hjs, 'at': agora.strftime('%H:%M'), 'atd': agora.strftime('%d/%m'),
             'du': {'U': U, 'ut': ut, 'up': round(up, 3), 'n': n_du, 'fer': fer, 'sem_ano': str(i0.year) not in {d[:4] for d in C.FERIADOS_BR}},
