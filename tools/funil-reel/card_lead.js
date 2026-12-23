@@ -190,22 +190,22 @@ function cdPaHtml(o,p,r,est){if(!p)return {top:'',bt:''};const ct=o.ct||{},w=ct.
   const cam=p.et>0?`<div class="cd-cam${p.et===4?' fim':''}" role="img" aria-label="Caminho do lead: ${p.x>=0?'não veio na reunião':CD_ET[p.et]}, etapa ${p.et+1} de 5">${CD_ET.map((t,i)=>`<i class="${i===p.x?'x':i<p.et||p.et===4?'f':i===p.et?'at':''}"></i>`).join('')}<span>${p.x>=0?'Não veio':CD_ET[p.et]} · ${p.et+1} de 5</span></div>`:'';
   return {top:(p.fr?`<p class="cd-fr${p.tom?' '+p.tom:''}${p.cls?' '+p.cls:''}${est&&est.k==='esp'&&!r?' esp':''}"${est&&est.k==='esp'?' role="status"':''}>${p.fr}</p>`:'')+cam,bt:p.k&&mk[p.k]?mk[p.k]():''}}
 // 🚦 22/12/2026 (gestor de vendas aprovou o "Novo 2 · semáforo"): card comum do lead com faixa de prioridade no topo, nota num quadrado,
-// "Pode investir" grande numa régua de 6 faixas (R$ 500 → R$ 20 mil+), barra dos 5 min, origem e anúncio/post como etiquetas.
+// "Pode investir" grande numa régua de 4 faixas (23/12/2026: as faixas do formulário, 500–1 · 1–2 · 2–3 · 3–4 mil), barra dos 5 min, origem e anúncio/post como etiquetas.
 // Só vale quando a página passa os campos novos: o.inv (texto da faixa, pode vir '') e o.chegada (ms da chegada; null = sem hora ou sem meta de 5 min).
 // Opcionais: o.no (nota A–D; senão vem da etiqueta da nota) e o.env (lead enviado para você). Sem esses campos, ou fora da moldura v2 (html.v2), o card é o de sempre. CSS: design.css (fim).
 function csInvI(s){s=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(!s||/disponib|nao tenho|nenhum|sem resposta/.test(s))return -1;
   const m=s.replace(/\./g,'').match(/(\d+(?:,\d+)?)\s*(mil\b|k\b)?/);if(!m)return -1;let v=parseFloat(m[1].replace(',','.'));if(m[2]||(v<100&&/mil/.test(s)))v*=1000;if(/\bate\b/.test(s))v-=1;
-  return v<1000?0:v<2000?1:v<5000?2:v<10000?3:v<20000?4:5}   // 0 = R$ 500 · 1 = R$ 1 mil · 2 = R$ 2 a 5 mil · 3 = R$ 5 a 10 mil · 4 = R$ 10 a 20 mil · 5 = R$ 20 mil ou mais
+  return v<1000?0:v<2000?1:v<3000?2:3}   // 0 = R$ 500 a 1 mil · 1 = 1 a 2 mil · 2 = 2 a 3 mil · 3 = 3 a 4 mil
 function csParte(o,orgT,pa){
   const bd=o.badges||[];let no=String(o.no||'').toUpperCase();const nb=bd.findIndex(b=>/class="t [ABCD]"/.test(b));if(!no&&nb>=0)no=(bd[nb].match(/class="t ([ABCD])"/)||[])[1]||'';
   o.badges=bd.filter((b,i)=>i!==nb);if(/^[ABCD]$/.test(no))o.badges.push(`<span class="cs-nt ${no}" role="img" aria-label="Nota ${no}" title="Nota ${no}"><b>${no}</b></span>`);
   const inv=String(o.inv||'').trim(),ii=csInvI(inv),ch=+o.chegada||0,min=ch?Math.max(0,(Date.now()-ch)/6e4):0,bar=!!ch&&!o.dono,pas=bar&&min>=5;
   if(ch)o.sub=(o.sub?o.sub+' · ':'')+'chegou há '+cdDurMin(min);
   o.tags=(o.tags||[]).filter(t=>!/class="t[^"]*\b(or|inv)\b/.test(t)&&!(bar&&/class="t (nv5|nvx|st-sem)"[^>]*>\s*(⚡|⏱️|🆕)/.test(t)));
-  const s=(no==='A'?2:no==='B'?1:0)+(ii>=3?2:ii===2?1:0)+(o.env?1:0)+(pas?1:0),k=s>=4?'max':s>=2?'alta':'norm',luz=k==='max'?'r':k==='alta'?'a':'v';
-  const pq=[no?'Nota '+no:'',ii>=3?'investe alto':ii===2?'investe médio':ii>=0?'investe pouco':inv?'sem verba':'',o.env?'📨 enviado para você':'',pas?'⚠ 5 min':''].filter(Boolean).join(' · ');
+  const s=(no==='A'?2:no==='B'?1:0)+(ii>=2?2:ii===1?1:0)+(o.env?1:0)+(pas?1:0),k=s>=4?'max':s>=2?'alta':'norm',luz=k==='max'?'r':k==='alta'?'a':'v';
+  const pq=[no?'Nota '+no:'',ii>=2?'investe alto':ii===1?'investe médio':ii>=0?'investe pouco':inv?'sem verba':'',o.env?'📨 enviado para você':'',pas?'⚠ 5 min':''].filter(Boolean).join(' · ');
   const band=`<div class="cs-pr ${k}"><span class="sm" aria-hidden="true"><i class="r${luz==='r'?' on':''}"></i><i class="a${luz==='a'?' on':''}"></i><i class="v${luz==='v'?' on':''}"></i></span><b>${k==='max'?'Prioridade máxima':k==='alta'?'Prioridade alta':'Prioridade normal'}</b>${pq?`<span>· ${esc(pq)}</span>`:''}</div>`;
-  const rg=`<div class="cs-rg" role="img" aria-label="${ii>=0?'Faixa '+(ii+1)+' de 6, de R$ 500 a R$ 20 mil ou mais':'Sem faixa de investimento'}">${[0,1,2,3,4,5].map(i=>`<i class="${i<=ii?'on':''}${i===ii?' aqui':''}"></i>`).join('')}</div><div class="cs-rl" aria-hidden="true"><span>R$ 500</span><span>R$ 5 mil</span><span>R$ 20 mil+</span></div>`;
+  const rg=`<div class="cs-rg" role="img" aria-label="${ii>=0?'Faixa '+(ii+1)+' de 4, de R$ 500 a R$ 4 mil':'Sem faixa de investimento'}">${[0,1,2,3].map(i=>`<i class="${i<=ii?'on':''}${i===ii?' aqui':''}"></i>`).join('')}</div><div class="cs-rl" aria-hidden="true"><span>500–1 mil</span><span>1–2 mil</span><span>2–3 mil</span><span>3–4 mil</span></div>`;
   const ivH=`<div class="cs-inv${ii<0?' no':''}"><div class="h"><small>💰 Pode investir</small><b>${inv?esc(inv):'Não respondeu'}</b></div>${rg}</div>`;
   const tb=bar?`<div class="cs-tb${pas?' tarde':min>=3?' meio':''}"><div class="h"><span>⏱ Esperando <b>${cdDurMin(min)}</b></span><span>${pas?'passou dos 5 min':'faltam '+Math.max(1,Math.ceil(5-min))+' min'}</span></div><div class="br"><i style="transform:scaleX(${Math.min(1,min/5).toFixed(2)})"></i></div></div>`:'';
   let fx='';try{if(typeof ADU!=='undefined'&&cdAdOk(o)){ADU.css&&ADU.css();fx=`<button type="button" class="cs-x" data-adv="${esc(o.ad)}" title="Ver o anúncio: ${esc(o.ad)}">📣 ${esc(o.ad)}</button>`}
