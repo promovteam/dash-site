@@ -7,20 +7,22 @@ var _v2normMemo=new Map(),V2_VALOR_RUIM=[],PAG={rows:[],carregado:false},_cxIdx=
 const BASE=()=>'https://docs.google.com/spreadsheets/d/'+V2_SHEET;
 async function texto(url){const ac=typeof AbortController==='function'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),45000):0;
   try{const r=await fetch(url,ac?{signal:ac.signal}:{});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();if(/^\s*</.test(t))throw new Error('não veio a planilha');return t}finally{clearTimeout(tm)}}
+const SIN_ST={noshow:'no show',naovendido:'nao vendido','nao compareceu':'no show'},REAL_ST=/^(entrada|bloqueio de oferta|nao vendido|vendido|no show|estorno)$/;
 const dia=s=>{const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(!m)return null;let y=+m[3];if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);return isNaN(d.getTime())?null:d};
 const ymd=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
 function colunas(cab){const heads=cab.map(c=>v2norm(c).replace(/ /g,'_'));return function(){for(let a=0;a<arguments.length;a++){const alvo=arguments[a];let i=heads.indexOf(alvo);if(i<0)i=heads.findIndex(h=>h.indexOf(alvo)!==-1);if(i>=0)return i}return -1}}
 function vendas(txt){const L=ldCSV(txt);if(!L.length)return[];const idx=colunas(L[0]);
-  const c={nome:idx('nome','coluna_1','lead','cliente'),tel:idx('telefone','celular','whatsapp'),prod:idx('produto'),st:idx('status'),cl:idx('closer','vendedor'),val:idx('valor'),data:idx('data'),sdr:idx('sdr'),ori:idx('origem','fonte','canal'),forma:idx('forma'),obs:idx('observacao','obs'),car:idx('carimbo_agendamento','carimbo')};
+  const c={nome:idx('nome','coluna_1','lead','cliente'),tel:idx('telefone','celular','whatsapp'),prod:idx('produto'),st:idx('status'),cl:idx('closer','vendedor'),val:idx('valor'),data:idx('data'),sdr:idx('sdr'),ori:idx('origem','fonte','canal'),forma:idx('forma'),obs:idx('observacao','obs'),car:idx('carimbo_agendamento','carimbo'),cv:idx('carimbo_venda')};
   if(c.car>=0&&/venda/.test(v2norm(L[0][c.car])))c.car=-1;
-  const g=(r,i)=>i<0?'':String(r[i]==null?'':r[i]).trim(),rows=[];
+  const g=(r,i)=>i<0?'':String(r[i]==null?'':r[i]).trim(),rows=[],hj0=new Date();hj0.setHours(0,0,0,0);
   for(let k=1;k<L.length;k++){const r=L[k],st=g(r,c.st),ds=g(r,c.data);if(!st&&!ds)continue;const d=dia(ds),car=dia(g(r,c.car));
-    rows.push({nome:g(r,c.nome),telefone:g(r,c.tel),produto:g(r,c.prod),sn:v2norm(st),closer:g(r,c.cl),sdr:g(r,c.sdr),origem:g(r,c.ori),forma:g(r,c.forma),obs:g(r,c.obs),valor:v2valor(g(r,c.val)),date:d,carimboT:car?car.getTime():null})}
+    let sn=v2norm(st);sn=SIN_ST[sn]||sn;const dr=d&&REAL_ST.test(sn)&&d>hj0?hj0:d;   // resultado lançado com data futura conta hoje (regra do dash)
+    rows.push({nome:g(r,c.nome),telefone:g(r,c.tel),produto:g(r,c.prod),sn,closer:g(r,c.cl),sdr:g(r,c.sdr),origem:g(r,c.ori),forma:g(r,c.forma),obs:g(r,c.obs),valor:v2valor(g(r,c.val)),date:dr,carimboT:car?car.getTime():null,vendaT:(dia(g(r,c.cv))||{getTime:()=>0}).getTime()})}
   return rows}
 function pagamentos(txt){const L=ldCSV(txt);if(!L.length)return[];const h=L[0].map(x=>v2norm(x)),i=n=>h.findIndex(x=>x.indexOf(n)!==-1);
   const c={data:i('carimbo'),nome:i('nome completo do mentorado'),cel:i('celular'),valor:i('valor total'),forma:i('forma de pagamento'),obs:i('observacao')};
   const g=(r,j)=>j<0?'':String(r[j]==null?'':r[j]).trim(),rows=[];
-  for(let k=1;k<L.length;k++){const r=L[k];if(!g(r,c.nome))continue;rows.push({date:dia(g(r,c.data)),celular:g(r,c.cel),valor:v2valor(g(r,c.valor)),forma:g(r,c.forma),obs:g(r,c.obs)})}
+  for(let k=1;k<L.length;k++){const r=L[k];if(!g(r,c.nome))continue;rows.push({date:dia(g(r,c.data)),nome:g(r,c.nome),celular:g(r,c.cel),valor:v2valor(g(r,c.valor)),forma:g(r,c.forma),obs:g(r,c.obs)})}
   return rows}
 let V=null,quando=0,cheio=false,lendo=null;
 // uma leitura das duas abas; o pagamento vem pelo CSV bruto (o gviz apaga o valor escrito como texto); sem ele, o gviz serve e o coletado fica marcado como incompleto
@@ -32,6 +34,11 @@ function ler(){if(lendo)return lendo;lendo=(async()=>{
   if(!p||!p.length){ok=false;try{p=pagamentos(await texto(BASE()+'/gviz/tq?tqx=out:csv&headers=1&gid='+V2_GID_PAG+'&_t='+Date.now()))}catch(e){p=null}}
   V=v;if(p){PAG={rows:p,carregado:true};cheio=ok}quando=Date.now();return true})().finally(()=>{lendo=null});return lendo}
 const curto=n=>{const w=String(n||'').replace(/\bl\s*-?\s*\d{3,}\b/gi,'').trim().split(/\s+/).filter(Boolean);return w.length?w[0]+(w.length>1?' '+w[w.length-1][0]+'.':''):'—'};
+// o funil pela ORIGEM escrita na aba Vendas (porta de regras.orig_linha) com os mesmos nomes e cores da agenda do build (dash.py ORIG_REU / OG_COR)
+const OG_L=s=>{const n=v2norm(s);if(!n)return '';if(/(^|[^a-z])ads([^a-z]|$)/.test(n))return 'pago';if(/mchat|manychat/.test(n))return 'org';if(/(^|[^a-z])org([^a-z]|$)/.test(n))return 'bio';
+  if(/(^|[^a-z])ild([^a-z]|$)|imers/.test(n))return 'pres';if(/call ?meet/.test(n)||(n.indexOf('workshop')!==-1&&/(^|[^a-z])(pre|pos)([^a-z]|$)/.test(n)))return 'pp';if(n.indexOf('workshop')!==-1)return 'ws';if(n.indexOf('social')!==-1)return 'ss';if(n.indexOf('indica')!==-1)return 'ind';return 'out'};
+const OG_NOME={pago:'Anúncio',org:'ManyChat',bio:'Bio (orgânico)',pres:'Imersão / ILD',pp:'Call meet',ws:'Workshop',ss:'Social selling',ind:'Indicação',out:'Outra'};
+const OG_CORL={pago:'ad',org:'com',bio:'bio',pres:'ev',pp:'org',ws:'ev',ss:'ss',ind:'ind',out:'org'};
 const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de oferta')?'mesa':sn==='nao vendido'?'nv':sn==='no show'?'ns':sn==='estorno'?'est':(sn.indexOf('agendada')!==-1||/^remarcada/.test(sn))?(d&&ymd(d)<hoje?'pass':'ag'):'out';
 // mês 'aaaa-mm' e hoje 'aaaa-mm-dd'. Vendido = status Vendido, pela data da reunião. Coletado = o que entrou no caixa dessas vendas.
 // Compareceram (SDR) = reuniões do mês em que o lead veio, não importa quando foi marcada (a mesma conta da Visão Geral do dash principal).
@@ -53,9 +60,26 @@ function mes(m,hoje){if(!V)return null;
   const closers=new Set(Object.keys(C).map(k=>k.split(' ')[0]));
   V.forEach(r=>{const mT=plDataMarcacao(r);if(mT==null||ymd(new Date(mT)).slice(0,7)!==m||/^remarcada/.test(r.sn))return;const s=sd(r.sdr);if(!s)return;const p=v2norm(s.n).split(' ')[0];if(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)return;s.marc++});
   let pr=Object.values(prod).sort((a,b)=>b[1]-a[1]);if(pr.length>6)pr=pr.slice(0,5).concat([['Outros',pr.slice(5).reduce((a,x)=>a+x[1],0),pr.slice(5).reduce((a,x)=>a+x[2],0)]]);
-  const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show'))
-    .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
+  const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
+    .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
   return {m,t,cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
     sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
-return {ler,mes,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+// ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
+// vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
+function dataVenda(r,F){const dT=r.date?r.date.getTime():null;if(r.vendaT&&(dT==null||r.vendaT>=dT-864e5))return r.vendaT;
+  const perto=L=>{const ok=(L||[]).filter(x=>x.t>=dT-30*864e5&&x.t<=dT+90*864e5);return ok.length?ok.reduce((a,b)=>Math.abs(b.t-dT)<Math.abs(a.t-dT)?b:a):null};
+  const t8=ldTel8(r.telefone),f=dT==null?null:(t8&&perto(F.tel[t8]))||perto(F.nome[v2nomeChave(r.nome)]);return f&&f.t>=dT-864e5?f.t:dT}
+function diaDe(d){if(!V)return null;
+  const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
+  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0});
+  const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=v2norm(n);return C[k]||(C[k]=novo(n))};
+  const sd=n=>{n=plPessoa(n);if(!n||foraDoDash(n)||foraDoSdr(n))return null;const k=v2norm(n);return S[k]||(S[k]=novo(n))};
+  const closers=new Set(V.filter(r=>r.date&&ymd(r.date).slice(0,7)===d.slice(0,7)).map(r=>v2norm(plPessoa(r.closer)).split(' ')[0]).filter(Boolean));
+  V.forEach(r=>{const mT=plDataMarcacao(r);
+    if(mT!=null&&ymd(new Date(mT))===d&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
+    if(r.date&&ymd(r.date)===d){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
+      if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
+    if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&ymd(new Date(t))===d){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0}if(s){s.vd++;s.vdV+=r.valor||0}}}});
+  return {d,T,cl:C,sd:S}}
+return {ler,mes,dia:diaDe,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();

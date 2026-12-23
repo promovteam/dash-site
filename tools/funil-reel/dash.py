@@ -533,7 +533,7 @@ def filtrar(DD, nivel):
     return D
 
 
-CALC_FUNCOES = ('v2norm', '_v2num', 'v2valorLer', 'v2valor', 'ldCSV', 'ldTel8', '_cxDin', '_cxParcela', 'pagCashCollect', 'pagVinculado', '_cxFormDe', 'v2CaixaLinha', '_fsRealizada', 'plPessoa', 'plDataMarcacao', 'foraDoSdr', 'foraDoDash')
+CALC_FUNCOES = ('v2norm', '_v2num', 'v2valorLer', 'v2valor', 'ldCSV', 'ldTel8', '_cxDin', '_cxParcela', 'pagCashCollect', 'pagVinculado', '_cxFormDe', 'v2CaixaLinha', '_fsRealizada', 'plPessoa', 'plDataMarcacao', 'foraDoSdr', 'foraDoDash', 'v2nomeChave')
 CALC_VARS = ('V2_SHEET', 'V2_GID', 'V2_GID_PAG', 'CC_INICIO', 'FORA_DO_DASH', 'FORA_DO_SDR', 'PL_CLOSER_E_SDR')
 
 
