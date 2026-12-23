@@ -1249,7 +1249,9 @@ function tvPlacar(){const el=$('tvu-pl');if(!el)return;const {d,D0,comR}=tvDados
 const AV=AVISOS({alvo:()=>TVM?$('tvs'):null,mini:false,mt:()=>DZ.mt,nivel:()=>DZ.nivel||'gestao',av:()=>(D.meta||{}).av||{},sb:()=>(D.meta||{}).sb,sons:['venda','reuniao','lead','meta','passou'],chave:'tv-avisos',prepara:()=>{if(!TVM)$('dz-tvb').click()}});
 window.__tvFx=AV.poe;   // para testar os avisos
 const tvConfere=()=>{if(!TVM)return;const {A,d}=tvDados();if(d&&VIVO.eventos)AV.confere(A.ymd,d,VIVO.eventos(A.ymd))};
-setInterval(()=>{if(TVM&&!document.hidden){AV.leads();tvChegou()}},20000);
+// 23/12/2026 (gestor: "tem que ser simultâneo"): lead novo a cada 8 s; quem assumiu, 4 s depois de cada resposta enquanto há lead da última hora esperando (senão, 20 s)
+setInterval(()=>{if(TVM&&!document.hidden){AV.leads();tvChegou()}},8000);
+let tvUlt='';setInterval(()=>{const V=(D.meta||{}).sb;if(!TVM||document.hidden||!V||SHOT)return;fetch(V.url+'/rest/v1/diagnostico_v3?select=created_at&order=created_at.desc&limit=1',{headers:{apikey:V.key,Authorization:'Bearer '+V.key}}).then(r=>r.ok?r.json():null).then(x=>{const u=x&&x[0]&&x[0].created_at||'';if(u&&u!==tvUlt){const p=!tvUlt;tvUlt=u;if(!p){AV.leads();tvChegou()}}}).catch(()=>{})},2000);setInterval(()=>{if(TVM&&!document.hidden)tvDonos()},1000);
 // 23/12/2026 (gestor: "um lugar que mostra que eles chegaram"): faixa fixa com quem chegou hoje; os qualificados (nota A ou R$ 2 mil+) ficam na frente
 // 23/12/2026 (gestor: "o lead chega, entra numa fila, com quanto tempo ainda não foi chamado; se um humano mandou mensagem no Lead Center ou assumiu,
 // aparece 'João assumiu' e ele desaparece"): a fila "Esperando chamada". Sai quem foi ASSUMIDO (registro da Pré-venda, na hora) ou CHAMADO por uma pessoa
@@ -1265,12 +1267,27 @@ async function lcLer(){if(Date.now()-TVLCem<9e4||SHOT)return;TVLCem=Date.now();
     if(it<0||ie<0)return;const ms=v=>{const x=String(v||'');let m=/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?/.exec(x);if(m)return Date.UTC(+m[1],+m[2],+m[3],+(m[4]||0)+3,+(m[5]||0));
       m=/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(x);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0)+3,+(m[5]||0));const n=+x;return n>1e12?n:n>1e9?n*1000:0};
     const O={};T.rows.forEach(r=>{const V=i=>i>=0&&r.c[i]?r.c[i].v:null,t8=String(V(it)||'').replace(/\D/g,'').slice(-8),em=ms(V(ie));if(t8.length===8&&em&&(!O[t8]||em>O[t8].em))O[t8]={em,por:String(V(ip)||'')}});TVLC=O}catch(e){}}
-async function tvChegou(){const [L,A]=await Promise.all([AV.hoje(),pvLer(),lcLer()]);if(L)TVCH=L;if(A){const m={},dq={};A.lista.forEach(x=>{if(x&&x.t&&x.q)m[String(x.t).slice(-8)]=x.q});(A.desq||[]).forEach(x=>{if(x&&x.t)dq[String(x.t).slice(-8)]=x.por||x.q||'O time'});TVPV={m,dq}}tvFila();tvChegouPoe()}
+// ⚡ recado ao vivo da tela do SDR (build.canal_tv): mostra na hora e pede o registro em seguida; se ele não confirmar em 25 s, o lead volta para a fila
+const hx=x=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (b>>>0).toString(36)+(a>>>0).toString(36)};
+const TVREC=new Map();
+function tvCanal(){const V=(D.meta||{}).tvc;if(!V||SHOT||tvCanal.w)return;let bate=0;try{const w=tvCanal.w=new WebSocket(V.u.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(V.k)+'&vsn=1.0.0');let n=1;
+    const cai=()=>{clearInterval(bate);if(tvCanal.w===w){tvCanal.w=null;tvCanal.ok=0;setTimeout(()=>{if(TVM)tvCanal()},3000)}};
+    w.onopen=()=>{w.send(JSON.stringify({topic:'realtime:'+V.t,event:'phx_join',payload:{config:{broadcast:{self:false,ack:false},presence:{key:''}}},ref:'1',join_ref:'1'}));bate=setInterval(()=>{try{w.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++n)}))}catch(e){}},25000)};
+    w.onclose=cai;w.onerror=()=>{try{w.close()}catch(e){}};
+    w.onmessage=e=>{let x;try{x=JSON.parse(e.data)}catch(err){return}if(x.event==='phx_reply'&&x.ref==='1')tvCanal.ok=x.payload&&x.payload.status==='ok'?1:0;if(x.event!=='broadcast'||!x.payload||x.payload.event!=='fila')return;tvRecado(x.payload.payload||{})}}catch(e){tvCanal.w=null}}
+function tvRecado(p){const V=(D.meta||{}).tvc,t=(TVCH||[]).map(x=>x.t8).find(t=>hx(V.s+t)===p.h);if(!t)return;
+  if(p.a==='desfez')TVREC.delete(t);else TVREC.set(t,{q:String(p.q||'').slice(0,30),dq:p.a==='desq',em:Date.now()});
+  tvFila();tvChegouPoe();TVPVem=Date.now()-16000;setTimeout(()=>{tvFila();tvChegouPoe()},26000)}
+setInterval(()=>{if(TVM&&!tvCanal.w)tvCanal()},2000);
+let TVPVem=0,TVPVv=false;
+async function tvChegou(){const [L]=await Promise.all([AV.hoje(),lcLer()]);if(L)TVCH=L;tvFila();tvChegouPoe()}
+async function tvDonos(){if(TVPVv)return;const quente=!TVPV||[...TVESP.values()].some(x=>Date.now()-x.ts<36e5);if(Date.now()-TVPVem<(quente?4000:20000))return;TVPVv=true;let A=null;try{A=await pvLer()}finally{TVPVv=false;TVPVem=Date.now()}
+  if(A){const m={},dq={};A.lista.forEach(x=>{if(x&&x.t&&x.q)m[String(x.t).slice(-8)]=x.q});(A.desq||[]).forEach(x=>{if(x&&x.t)dq[String(x.t).slice(-8)]=x.por||x.q||'O time'});TVPV={m,dq};tvFila();tvChegouPoe()}}
 // quem está esperando agora; quem saiu porque foi assumido ou chamado ganha a despedida ("João assumiu")
 function tvFila(){if(!TVCH||!TVPV)return;const um=new Map();TVCH.forEach(x=>{if(x.t8&&x.t8.length===8&&!um.has(x.t8))um.set(x.t8,x)});   // a lista vem do mais novo: fica o último formulário
   const prim=n=>{n=String(n||'').trim().split(/\s+/)[0];return n||'O time'},agora=new Map();
-  um.forEach((x,t)=>{const q=TVPV.m[t],lc=TVLC&&TVLC[t],ch=lc&&lc.em>=x.ts-12e4;
-    const dq=TVPV.dq[t];if(!dq&&!q&&!ch){agora.set(t,x);return}   // desqualificou, assumiu ou chamou: sai da fila
+  um.forEach((x,t)=>{let q=TVPV.m[t];const rec=TVREC.get(t),vale=rec&&Date.now()-rec.em<25000;if(vale&&!rec.dq)q=q||rec.q||'O time';const lc=TVLC&&TVLC[t],ch=lc&&lc.em>=x.ts-12e4;
+    const dq=TVPV.dq[t]||(vale&&rec.dq?rec.q||'O time':'');if(!dq&&!q&&!ch){agora.set(t,x);return}   // desqualificou, assumiu ou chamou: sai da fila
     if(TVESP.has(t)){TVSAI.set(t,{x,dq:!!dq,txt:dq?prim(dq)+' desqualificou':q?prim(q)+' assumiu':prim(lc.por)+' chamou',em:Date.now()});try{if(window.SomPromov)SomPromov.tocar('lead-assumido',{forcar:true})}catch(e){}setTimeout(()=>{TVSAI.delete(t);tvChegouPoe()},SAI_MS)}});
   TVESP.clear();agora.forEach((x,t)=>TVESP.set(t,x))}
 function tvChegouPoe(){const el=$('tvu-ch');if(!el)return;if(!TVCH||!TVPV){el.hidden=true;return}el.hidden=false;
