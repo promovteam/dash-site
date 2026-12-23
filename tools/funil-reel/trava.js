@@ -34,7 +34,7 @@ async function abrir(nome,senha){
   KB=[u.s,bits];
   const kd=await crypto.subtle.importKey('raw',bruta,{name:'AES-GCM'},false,['decrypt']);
   const b=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(C.i)},kd,b64(C.c)));
-  return JSON.parse(new TextDecoder().decode(C.z==='gzip'?await inflar(b):b));
+  const dd=JSON.parse(new TextDecoder().decode(C.z==='gzip'?await inflar(b):b));try{if(dd.meta&&dd.meta.tvc)window.__TVC=dd.meta.tvc}catch(e){}return dd;
 }
 // 29/11/2026: o acesso fica guardado no aparelho por 30 dias (antes era só na aba: ao trocar de painel ou abrir outra aba pedia login de novo)
 const GUARDA='funilAcesso',DIAS30=30*86400000;

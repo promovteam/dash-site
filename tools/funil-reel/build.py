@@ -9,7 +9,7 @@ O resto vem da planilha do dash (abas IG Posts, IG Pedidos, Vendas e, se existir
 A senha nunca fica no repositório: vem da variável FUNIL_SENHA.
 """
 import functools
-import argparse, base64, csv, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
+import argparse, base64, csv, hashlib, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 INICIO = '2025-07'   # primeiro mês com dados (aba de leads da planilha)
@@ -870,6 +870,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
         print('aviso: anúncios/posts da página fora (%s)' % e); D = {k: v for k, v in D.items() if not k.startswith('_')}
     try: D = _C.dono_pagina(D, os.path.basename(os.path.dirname(os.path.abspath(saida))), template, FG)   # 🆕 20/12/2026 (painel do dono do funil): D.fd = dono, meta, feriados e a velocidade (Lead Center SDR) dos telefones da página
     except Exception as e: print('aviso: painel do dono do funil (%s)' % e)
+    if template != 'template.html' and isinstance(D.get('meta'), dict): D = dict(D, meta=dict(D['meta'], tvc=canal_tv()))   # canal ao vivo SDR → TV (só dentro dos dados cifrados)
     dados = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     _pasta = os.path.basename(os.path.dirname(os.path.abspath(saida)))
@@ -1047,6 +1048,16 @@ _SAIS = {}
 
 # 29/11/2026: implantação do robô com o PreVenda.gs (o "Abordei"); o resto do dash segue no APPS_SCRIPT_URL do index.html
 ROBO_PV = 'https://script.google.com/macros/s/AKfycbzlHd_D7WicVK539E0aViRkBNftEU9PniPc6qnsEPULhhO6rdKk3vHD5aLJLicpaw9O/exec'
+
+
+def canal_tv():
+    """⚡ 23/12/2026 (gestor: "queria que fosse imediato"): canal ao vivo (Supabase Realtime, só recado, nada é gravado) por onde a tela do SDR avisa a TV na hora do
+    clique. O nome do canal e o sal saem da chave mestra e só vão dentro dos dados cifrados da página; o telefone nunca vai no recado (só um código dele)."""
+    try:
+        m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read())
+        h = hashlib.sha256(('canal-tv|' + os.environ.get('FUNIL_MESTRE', '')).encode()).hexdigest()
+        return {'u': m.group(1), 'k': m.group(2), 't': 'tv-' + h[:24], 's': h[24:40]} if m and os.environ.get('FUNIL_MESTRE') else None
+    except Exception as e: print('aviso: canal ao vivo da TV fora (%s)' % e); return None
 
 
 def abordagem_js():
