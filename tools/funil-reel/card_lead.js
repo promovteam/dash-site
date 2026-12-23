@@ -1137,7 +1137,7 @@ function funilD2Html(cam,o,anim,id){o=o||{};const esc=v2Esc,F=n=>Number(n||0).to
   BI=[...new Set(BI)].filter(i=>i>=0&&i<n-1&&sab(cam[i])&&(Number(cam[i].n)||0)>0&&(i===0||cam.slice(i+1).every(x=>(Number(x.n)||0)<=(Number(cam[i].n)||0))));   // só vira base a etapa que contém as de depois (nada passa de 100%)
   let base=BI.length?BI[0]:-1;try{const k=localStorage.getItem(cvChave(o));const j=k==null?-1:cam.findIndex(x=>x.k===k);if(BI.includes(j))base=j}catch(e){}
   const rB=base>=0?R[base]:null,bOk=rB&&rB.v>=NMIN,bNm=rB?String(rB.x.rot||'').toLowerCase():'';
-  const cmp=BI.length>1?`<div class="cv-cmp" role="group" aria-label="Comparar com"><span>Comparar com:</span>${BI.map(i=>`<button type="button" data-cvb="${esc(cam[i].k)}" aria-pressed="${i===base}">${esc(i===0?'Início ('+String(cam[0].rot||'').toLowerCase()+')':cam[i].rot)}</button>`).join('')}</div>`:'';
+  const cmp=BI.length>1?`<div class="cv-cmp" role="group" aria-label="Comparar com"><span>Porcentagem em relação a:</span>${BI.map(i=>`<button type="button" data-cvb="${esc(cam[i].k)}" aria-pressed="${i===base}">${esc(i===0?'Início ('+String(cam[0].rot||'').toLowerCase()+')':cam[i].rot)}</button>`).join('')}</div>`:'';
   const nota=t=>o.notaCurta?String(t).replace(/ de leads de antes.*$/,' de antes'):t;
   // ligação que afina até a próxima etapa (fica no fim do tubo desta etapa e estica até a próxima), com a % de quem seguiu
   const lig=i=>{if(i>=n-1)return '';const r=R[i+1],a=R[i],mp=r.i===mx,na=String(F3N(a.x)).length,nb=String(F3N(r.x)).length;
