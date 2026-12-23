@@ -9,7 +9,7 @@ O resto vem da planilha do dash (abas IG Posts, IG Pedidos, Vendas e, se existir
 A senha nunca fica no repositório: vem da variável FUNIL_SENHA.
 """
 import functools
-import argparse, base64, csv, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
+import argparse, base64, csv, hashlib, io, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 INICIO = '2025-07'   # primeiro mês com dados (aba de leads da planilha)
@@ -1057,7 +1057,7 @@ def canal_tv():
         m = re.search(r"TRF_SB *= *\{ *url: *'([^']+)', *key: *'([^']+)'", open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read())
         h = hashlib.sha256(('canal-tv|' + os.environ.get('FUNIL_MESTRE', '')).encode()).hexdigest()
         return {'u': m.group(1), 'k': m.group(2), 't': 'tv-' + h[:24], 's': h[24:40]} if m and os.environ.get('FUNIL_MESTRE') else None
-    except Exception: return None
+    except Exception as e: print('aviso: canal ao vivo da TV fora (%s)' % e); return None
 
 
 def abordagem_js():
