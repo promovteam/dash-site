@@ -1253,7 +1253,7 @@ def abordagem(F, pessoas, senha, at):
 const AV=AVISOS({alvo:()=>typeof TV!=='undefined'&&TV.on?null:document.body,mini:true,mt:()=>(D.meta||{}).mt,nivel:()=>'gestao',av:()=>(D.meta||{}).av||{},sb:()=>null,sons:['venda','reuniao','meta','passou'],chave:'sdr-avisos'});
 window.__sdrFx=AV.poe;
 const ler=async()=>{if(document.hidden)return;try{await VIVO.ler()}catch(e){return}const h=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),d=VIVO.mes(h.slice(0,7),h);if(d)AV.confere(h,d,VIVO.eventos(h))};
-AV.carrega();setTimeout(ler,5000);setInterval(ler,90000)})();''')
+AV.carrega();setTimeout(ler,5000);setInterval(ler,30000);document.addEventListener('visibilitychange',ler)})();''')
         except Exception as e: print('aviso: avisos animados da Pré-venda (%s)' % e)
         i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
         tv = re.sub(r'<title>[^<]*</title>', '<title>Promov · Pré-venda</title>', tv, count=1)   # 20/12/2026 (marca): a aba nunca diz "Brasa"
