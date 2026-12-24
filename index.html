@@ -3123,7 +3123,7 @@ document.querySelectorAll('.nav-item[data-s]').forEach(function(item){
 // vendo a versão antiga e as novidades "não apareciam" — foi o que aconteceu
 // com a Sarah em 20/08/2026. Agora o dash confere sozinho se saiu versão nova
 // e avisa na tela, com um botão para pegar a nova na hora.
-var VERSAO_DASH = '2026-12-23-2142';
+var VERSAO_DASH = '2026-12-23-2153';
 // ⚡ 03/10/2026 (Bruno: "ainda não mudou, ainda está a animação minha" / a busca antiga): a página abre da cópia guardada no
 // aparelho (gv-sw.js, para abrir na hora) e por isso podia ficar UMA versão atrás. Agora, logo na abertura, pergunta ao site
 // a versão do ar; se a cópia estiver velha, recarrega já com a nova — ainda na tela de abertura, antes de a pessoa mexer.
@@ -3661,6 +3661,26 @@ function v2calc(rows) {
 // (lista vazia = "Todos")
 var FILTRO = { mes:'atual', prod:[], closer:[], sdr:[], origem:[], forma:[], status:[], de:null, ate:null };
 
+// 24/12/2026 (Bruno: "na origem, acrescenta o SCP e certifica que se refere ao último toque antes da venda"): o chip SCP não vem da coluna
+// Origem da planilha: entra a reunião/venda de quem COMPROU o SCP antes e cujo último toque antes dela foi o SCP — nenhum formulário de
+// diagnóstico nem comentário pedindo diagnóstico depois da compra (esses são outro funil). O workshop que o SCP dá de bônus faz parte do SCP.
+function v2UltimoToqueScp(r) {
+  if (!r || !(r.date instanceof Date) || typeof WSL === 'undefined' || !WSL.carregado) return false;
+  var t8 = ldTel8(r.telefone || ''); if (!t8) return false;
+  var x = WSL.porTel[t8], mc = (WSL.mcpEm || {})[t8];
+  var dS = mc instanceof Date ? mc : (x && /mcp|scp/i.test(x.prog || '') && x.ing instanceof Date ? x.ing : null); if (!dS) return false;
+  var ts = dS.getTime(), tr = new Date(r.date.getFullYear(), r.date.getMonth(), r.date.getDate()).getTime() + 864e5;
+  if (ts >= tr) return false;
+  var depois = function(t) { return t && t > ts + 36e5 && t < tr; }, l0 = null;
+  var outro = (typeof LD !== 'undefined' && LD.rows || []).some(function(l) { if (l.tel8 !== t8) return false; l0 = l0 || l; return l.date && depois(l.date.getTime()); });
+  if (!outro && l0 && typeof igPedidoDoLead === 'function') { try { var pg = igPedidoDoLead(l0); if (pg && pg.quando && depois(new Date(pg.quando).getTime())) outro = true; } catch (e) {} }
+  return !outro;
+}
+function _fPassaOrigem(r) {
+  var sel = FILTRO.origem; if (!sel || !sel.length) return true;
+  var vn = v2norm(r.origem || '');
+  return sel.some(function(s) { return s === '__scp' ? v2UltimoToqueScp(r) : vn === s; });
+}
 function _fPassa(grupo, valorDaLinha) {
   var sel = FILTRO[grupo];
   if (!sel || !sel.length) return true; // nada marcado = todos
@@ -3755,7 +3775,7 @@ function v2fRows(rows) {
     if (!_fPassa('prod', r.produto)) return false;
     if (!_fPassa('closer', r.closer)) return false;
     if (!_fPassa('sdr', r.sdr)) return false;
-    if (!_fPassa('origem', r.origem)) return false;
+    if (!_fPassaOrigem(r)) return false;
     if (!_fPassa('forma', r.forma)) return false;
     if (FILTRO.status.length && FILTRO.status.indexOf(r.sn) === -1) return false;
     return true;
@@ -4255,6 +4275,7 @@ function montarFiltros() {
     if (!vals.length) return;
     h += '<div class="dtl-card"><div class="g-label">' + g[1] + '</div><div class="chart-chips">' + _chipF(g[0], 'todos', 'Todos');
     vals.forEach(function(v){ h += _chipF(g[0], v2norm(v), v); });
+    if (g[0] === 'origem') h += _chipF('origem', '__scp', '🛒 SCP') + '<div class="hint" style="flex-basis:100%;margin-top:4px;">SCP = comprou o SCP antes da reunião e o último toque foi o SCP (sem formulário ou comentário novo depois). As outras origens são as da planilha.</div>';
     h += '</div></div>';
   });
 
