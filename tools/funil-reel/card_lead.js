@@ -544,14 +544,10 @@ function reEditar(r,depois){document.getElementById('reed')?.remove();const m=do
   setTimeout(()=>{try{m.querySelector('select,input').focus()}catch(e){}},50)}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dedit]');if(!b)return;ev.preventDefault();ev.stopPropagation();const x=(window._dEd||[])[+b.dataset.dedit];if(!x)return;
   if(x.reu&&x.reu.nm&&x.reu.dt){try{const fx=document.getElementById('ficha');if(fx)fx.hidden=true}catch(e){}reEditar(Object.assign({t:x.t},x.reu));return}
-  // sem a linha da planilha no painel (ex.: reunião que ainda não entrou na atualização): usa a ficha do dash
-  try{const fx=document.getElementById('ficha');if(fx)fx.hidden=true}catch(e){}
-  let reg=null,old=null;
-  dashUsa((w,st)=>{const abre=r=>{reg=r;old=dmReu(w,r);const k=w.v2reg(r);w.abrirLead(k);setTimeout(()=>{try{if(!w._modoEdicao)w.alternarEdicao()}catch(e){}},250)};
-    const busca=evx=>{let n=0;(function vai(){n++;let r=null;try{if(w.V2&&w.V2.rows&&w.V2.rows.length)r=w.leadDoEvento(evx)}catch(e){}
-      if(r){try{abre(r)}catch(e){st.textContent='⚠️ Não abriu a ficha no dash'}return}if(n<30)return setTimeout(vai,500);st.textContent='⚠️ Não achei esta reunião na planilha do dash'})()};
-    if(x.ev&&x.ev.id)dmAcha(w,x.ev,i=>busca(w._v2evs[i]),{set textContent(t){busca(x.ev)}});else busca(x.ev||{title:x.n,tel8:x.t,date:x.dt})},
-   w=>dmMudou(w,reg,old))},true);
+  // 24/12/2026: sem a linha no painel, lê a planilha na hora (antes abria a ficha do dash antigo)
+  try{const fx=document.getElementById('ficha');if(fx)fx.hidden=true}catch(e){}dmAviso('Buscando a reunião na planilha…');const U=MR.u,t=U.t8(x.t),n=U.nn(x.n);
+  U.planilha(1).then(L=>{dmAviso('');const C=L.filter(r=>(t&&U.t8(r.t)===t)||(!t&&n&&U.nn(r.n)===n)),r=C.find(r=>U.isoBr(r.dt)===x.dt)||C[C.length-1];if(!r){dmAviso('⚠️ Não achei esta reunião na aba Vendas');setTimeout(()=>dmAviso(''),4500);return}
+    reEditar({t:U.t8(r.t),nm:r.n,s:r.st,dt:U.isoBr(r.dt),p:r.pr,vl:reNum(r.vl),c:r.cl,q:r.sd,ob:r.ob,fp:r.fp,og:r.og})},()=>{dmAviso('⚠️ A planilha não respondeu. Tente de novo.');setTimeout(()=>dmAviso(''),4500)})},true);
 // 🎯 08/12/2026 (pedido: "o closer score também na ficha do lead"): a página diz a nota de cada reunião (window.scoreReu)
 const lscN=v=>v==null||v===''?'—':(+v).toFixed(1).replace('.',','),lscCor=v=>v>=8?'#3FBF7F':v>=6?'#E0C068':'#EF5B5B';
 function lscDe(reu){try{return window.scoreReu?window.scoreReu(reu):null}catch(e){return null}}
@@ -1271,10 +1267,9 @@ function listaAos(A,F,n0){n0=n0||40;const tk=listaAos.tk=(listaAos.tk||0)+1;if(A
 
 // ⏰ 12/12/2026 (auditoria, item 8): "Abrir e lançar →" no card da reunião que já passou: abre a ficha do lead (o mesmo toque do card) e vai para a aba
 // Reunião, onde o resultado já é lançado pelo dash. Daqui não grava nada.
-document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-lancar]');if(!b)return;ev.preventDefault();ev.stopPropagation();
-  const cd=b.closest('.cd,article');if(!cd)return;const nm=cd.querySelector('button.nm');(nm||cd).click();let n=0;
-  const ds=[document];try{if(window.parent!==window&&window.parent.document)ds.push(window.parent.document)}catch(e){}   // nos Números a ficha abre na página de cima
-  (function vai(){n++;for(const d of ds){const t=d.querySelector('#ficha:not([hidden]) [data-flt="reuniao"],.dw:not([hidden]) [data-flt="reuniao"],[role="dialog"] [data-flt="reuniao"]');if(t){t.click();return}}if(n<20)setTimeout(vai,150)})()},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-lancar]');if(!b)return;ev.preventDefault();ev.stopPropagation();   // 24/12/2026: abre a tela de resultado deste painel (resultado.js)
+  const cd=b.closest('.cd,article,.fcx,.dw,.kb-1');if(!cd)return;const e=cd.querySelector('[data-tel],[data-lct]'),nm=cd.querySelector('.cd-nm,button.nm,h3,b'),tel=e?(e.dataset.tel||e.dataset.lct):((cd.querySelector('a[href*="#marcar="]')||{href:''}).href.match(/marcar=(\d+)/)||[])[1]||'';
+  if(tel)rsLead({tel,nome:nm?nm.textContent.trim():''});else(nm||cd).click()},true);
 
 // 📱 12/12/2026 (auditoria 2, itens 12 e 13, aprovados pelo gestor): no celular o card fica compacto (Assumir + WhatsApp e "⋯ mais", que mostra os outros
 // botões e as etiquetas extras ali mesmo; a origem e o resto também estão na ficha) e a barra de baixo da ficha mostra só Assumir e WhatsApp, grandes,

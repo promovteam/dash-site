@@ -134,7 +134,7 @@ const A={cfg:null,aba:'',P:{},el:{},bar:null,ind:null,lst:null,lstAb:0,re:0,rq:0
 const acha=s=>{const c=A.el[s];if(c&&c.isConnected)return c;const x=typeof s==='function'?s():document.querySelector(s);if(x&&typeof s==='string')A.el[s]=x;return x||null};   // guarda o elemento: depois de movido o seletor pode não achar mais (".hero .dica")
 function arruma(){A.rq=0;const c=A.cfg;if(!c)return;
   c.abas.forEach(a=>{const p=A.P[a.k],L=[];(a.s||[]).forEach(s=>{const x=acha(s);if(x&&!(A.lstAqui&&(x===A.lst||x.id==='fa-et'))&&!L.includes(x)&&!x.contains(p)&&!x.contains(A.bar))L.push(x)});
-    L.forEach((x,i)=>{if(p.children[i]!==x)p.insertBefore(x,p.children[i]||null)})});piso();   // só move o que está fora do lugar (mover um iframe recarrega o vídeo)
+    const fixo=()=>[...p.children].filter(y=>!(A.lstAqui&&(y===A.lst||y.id==='fa-et'||y.id==='fa-aqui')));L.forEach((x,i)=>{const F=fixo();if(F[i]!==x)p.insertBefore(x,F[i]||null)})});piso();   // só move o que está fora do lugar (mover um iframe recarrega o vídeo)
   (c.cascas||[]).forEach(s=>{document.querySelectorAll(s).forEach(x=>{x.hidden=![...x.querySelectorAll('*')].some(y=>(y.textContent||'').trim()||/^(svg|img|iframe|canvas|video)$/i.test(y.tagName))})});   // a casca que ficou vazia (".hero") some; se sobrar algo nela, ela continua na tela
   conta()}
 function piso(){if(A.pq)return;A.pq=setTimeout(()=>{A.pq=0;const R=[A.P[A.aba],document.querySelector('.wrap > .cab'),A.bar,A.per,document.querySelector('#ficha:not([hidden])')].filter(Boolean),vs=new Set(),C=[];   // letra mínima de 13 px no que está na tela (pedido do gestor: "letras legíveis para dash"); cada elemento é medido uma vez
@@ -165,11 +165,12 @@ addEventListener('message',e=>{if(!MOLD||e.origin!==location.origin||e.source!==
 //   formulário do dash abre por cima deste painel (dashUsa do card_lead.js, o mesmo do SDR e do Closer)
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href*="#marcar="]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||typeof dashUsa!=='function')return;
   e.preventDefault();e.stopPropagation();const h=a.getAttribute('href').split('#')[1]||'';dashUsa(w=>{w.location.hash='';w.location.hash=h},null,'../#'+h)},true);
-function ir(k,o){o=o||{};const c=A.cfg;if(!c)return;if(!A.P[k])k=c.abas[0].k;if(A.lstAqui&&k!==A.aba){const ab=A.lstAqui;lstVolta();if(k==='leads'&&ab)A.lstAb=1}const mud=A.aba!==k;A.aba=k;
+function ir(k,o){o=o||{};const c=A.cfg;if(!c)return;if(!A.P[k])k=c.abas[0].k;if(A.aba==='leads'&&k!=='leads'&&A.lst&&!A.lst.hidden&&!A.lstAqui){A.lstAb=0;A.volta=c.lista&&c.lista.atual?c.lista.atual():'';A.lst.hidden=true}   // saiu da aba Leads: a lista fecha, para a etapa do funil poder abrir de novo
+  if(A.lstAqui&&k!==A.aba){const ab=A.lstAqui;lstVolta();if(k==='leads'&&ab)A.lstAb=1}const mud=A.aba!==k;A.aba=k;
   c.abas.forEach(a=>{const on=a.k===k;A.P[a.k].hidden=!on;const b=A.bar.querySelector('[data-fa="'+a.k+'"]');b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});
   ls('fa:'+c.chave,k);indPos(o.sem);document.documentElement.setAttribute('data-fa',k);
   if(o.hash){try{history.replaceState(null,'',location.pathname+location.search+'#aba='+k)}catch(e){}}
-  if(k==='leads'&&A.lst&&!A.lstAb&&c.lista){try{c.lista.abrir(c.lista.padrao)}catch(e){console.error('abas: lista',e)}}
+  if(k==='leads'&&A.lst&&!A.lstAb&&c.lista){try{c.lista.abrir(A.volta||c.lista.padrao)}catch(e){console.error('abas: lista',e)}}
   if(k==='conteudo')mesa.pinta();if(k==='vendas')vendas();if(k==='leads')etPinta();piso();
   if(mud&&o.rolar){const t0=FORA?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--v2-topo'))||0:0,y=(FORA?A.P[k]:A.bar).getBoundingClientRect().top;if(y<t0)window.scrollTo(0,Math.max(0,window.scrollY+y-t0-8))}
   try{window.dispatchEvent(new CustomEvent('fa-aba',{detail:k}))}catch(e){}avisaMoldura()}
@@ -177,7 +178,8 @@ function ir(k,o){o=o||{};const c=A.cfg;if(!c)return;if(!A.P[k])k=c.abas[0].k;if(
 function lstVolta(){const l=A.lst;if(!l||!A.lstAqui)return;A.lstAqui=0;const x=document.getElementById('fa-aqui');if(x)x.remove();l.classList.remove('fa-aqui-l');const et=document.getElementById('fa-et');if(A.P.leads){if(et)A.P.leads.prepend(et);A.P.leads.appendChild(l)}A.lstAb=0;if(!A.rq)A.rq=requestAnimationFrame(arruma)}
 function lstAqui(){const l=A.lst,f=A.fnl;if(!l||!f||!f.isConnected||f.closest('.fa-p')!==A.P[A.aba])return false;
   let x=document.getElementById('fa-aqui');if(!x){x=document.createElement('div');x.id='fa-aqui';x.className='fa-aqui';x.innerHTML='<span>Leads desta etapa</span><button type="button" data-faaq="leads">Abrir na aba Leads</button><button type="button" data-faaq="x" aria-label="Fechar a lista">Fechar ✕</button>'}
-  const et=document.getElementById('fa-et');f.after(x);if(et){x.after(et);et.after(l);etPinta()}else x.after(l);l.classList.add('fa-aqui-l');A.lstAqui=1;A.lstAb=1;document.body.style.overflow='';
+  // 24/12/2026 (inspeção, item 7): a lista entra depois do BLOCO do funil, não dentro dele; dentro, trocar o mês redesenhava o funil e apagava a lista (as etapas paravam de abrir)
+  let bl=f;while(bl.parentElement&&bl.parentElement!==A.P[A.aba])bl=bl.parentElement;const et=document.getElementById('fa-et');bl.after(x);if(et){x.after(et);et.after(l);etPinta()}else x.after(l);l.classList.add('fa-aqui-l');A.lstAqui=1;A.lstAb=1;document.body.style.overflow='';
   try{const y=x.getBoundingClientRect().top;window.scrollTo(0,Math.max(0,scrollY+y-(FORA?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--v2-topo'))||0)+60:A.bar?A.bar.getBoundingClientRect().height+150:220)))}catch(e){}return true}
 function lstMudou(){const l=A.lst;if(!l)return;
   if(l.hidden){if(A.lstAqui){lstVolta();return}if(A.lstAb){A.re=1;l.hidden=false}return}   // na aba Leads a lista não fecha (o ✕ e o Esc da janela antiga)
@@ -203,7 +205,9 @@ function monta(cfg){if(!V2||A.cfg)return;A.cfg=cfg;{const ch=cfg.abas.find(x=>x.
   bar.addEventListener('click',e=>{const b=e.target.closest('[data-fa]');if(b)ir(b.dataset.fa,{hash:1})});
   bar.addEventListener('keydown',e=>{if(!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key))return;const ks=cfg.abas.map(a=>a.k);let i=ks.indexOf(A.aba);
     i=e.key==='Home'?0:e.key==='End'?ks.length-1:(i+(e.key==='ArrowRight'?1:-1)+ks.length)%ks.length;e.preventDefault();ir(ks[i],{hash:1});bar.querySelector('[data-fa="'+ks[i]+'"]').focus()});
-  document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('.cv-l[data-e],.seg[data-e]');if(g){A.fnl=g.closest('.f3d')||g.closest('.cv-ls')||g.parentElement;if(A.lstAqui&&A.lst&&!A.lst.hidden){setTimeout(()=>{if(A.fnl&&A.fnl.nextElementSibling!==document.getElementById('fa-aqui'))lstAqui();A.fnl=null},0)}}},true);
+  document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('.cv-l[data-e],.seg[data-e]');if(g){A.fnl=g.closest('.f3d')||g.closest('.cv-ls')||g.parentElement;if(A.lstAqui&&A.lst&&!A.lst.hidden){setTimeout(()=>{if(A.fnl)lstAqui();A.fnl=null},0)}}
+    // trocou o mês ou a edição com a lista aberta: refaz a lista no período novo (ficava com as pessoas do mês antigo)
+    if(A.lst&&!A.lst.hidden&&cfg.lista&&cfg.lista.abrir&&A.per&&e.target.closest&&A.per.contains(e.target)&&e.target.closest('button,a,select')){const at=cfg.lista.atual?cfg.lista.atual():'';clearTimeout(A.rf);A.rf=setTimeout(()=>{try{if(!A.lst.hidden){cfg.lista.abrir(at||cfg.lista.padrao);etPinta()}}catch(x){console.error(x)}},250)}},true);
   document.addEventListener('click',e=>{const q=e.target.closest&&e.target.closest('[data-faaq]');if(q){if(q.dataset.faaq==='x'){A.lst.hidden=true}else{ir('leads',{rolar:1,hash:1})}return}});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-faet]');if(b&&cfg.lista){cfg.lista.abrir(b.dataset.faet);etPinta()}});
   const mo=new MutationObserver(ms=>{for(const m of ms)if(m.type==='attributes'&&m.target===A.lst)lstMudou();if(!A.rq)A.rq=requestAnimationFrame(arruma)});
