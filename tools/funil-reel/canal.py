@@ -584,7 +584,7 @@ def montar(F, canal, mes, n, senha):
         # 20/12/2026 (auditoria, aquisição 4): a visão Dia/Semana usa AS MESMAS linhas do funil do mês (ROWS: a ORIGEM deste painel; antes eram todas as
         #   reuniões dos telefones da página, de qualquer origem). Com resultado, Compareceu, Entrou e Faturado somam igual ao mês; Marcada conta só a
         #   reunião marcada (regra do dash) pelo dia em que foi marcada (sem carimbo, pelo dia da reunião)
-        dd = {}; lim = (datetime.now(B.BRT) - timedelta(days=200)).strftime('%Y-%m-%d'); vistos_ = set()
+        dd = {}; lim = '2025-07-01'; vistos_ = set()   # 24/12/2026 (gestor: "puxado de tudo"): eram os últimos 200 dias
         for v in ROWS:
             if v['i'] in vistos_: continue
             vistos_.add(v['i'])
@@ -600,7 +600,7 @@ def montar(F, canal, mes, n, senha):
                 if v['sn'] in RG.REAL: o[1] += 1
                 if v['sn'] in RG.COMP: o[2] += 1
                 if v['sn'] == 'vendido': o[3] += 1; o[4] += round(v['vl'] or 0)
-        D['rdia'] = dd
+        D['rdia'] = dd; D['sv'] = RG.meses_vendas(F)
     except Exception as e: print('aviso: reuniões por dia (%s)' % e)   # 📇 11/12/2026: a ficha igual à da Pré-venda (abas Reunião e Caminho, evento)
     novo = B.escrever(D, os.path.join(RAIZ, pasta, 'index.html'), senha, template='template_canal.html')
     print('%s: %d pessoas, %d grupos, %s' % (titulo, len(out), len(grupos), 'atualizado' if novo else 'sem mudança'))

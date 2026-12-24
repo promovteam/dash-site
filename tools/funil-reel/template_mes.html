@@ -649,19 +649,32 @@ function funil(c,cam0,alvo){   // 10/12/2026: funil completo (funilRico em card_
 function igZ(ms){const I=D.ig;if(!I||!ms.length)return null;const z={v:0,nv:0,np:0};for(const m of ms){const r=I[m];if(!r||!r[4]||r[3]<r[4]*.9)return null;z.v+=r[0];z.nv+=r[3];z.np+=r[4]}return z.v?z:null}
 // 📈 12/12/2026 (aprovado pelo gestor): "Evolução de cada etapa por mês" embaixo do funil (evoPinta em card_lead.js). Cada mês = as pessoas daquele mês
 // (pessoas() com só aquele mês) e a MESMA conta do funil (Comentários: conta(); Social selling: as filas do funil do direct), nos últimos 6 meses.
-function evoMes(){const el=document.getElementById('evo');if(!el)return;
+// 24/12/2026 (gestor: "aqui tem que estar do mesmo jeito"): nos Comentários, Marcada → Faturado saem das linhas da aba Vendas com ORIGEM ManyChat pela data da reunião (a mesma conta
+//   do topo da página; antes só contava quem foi achado nos comentários do mês), e a evolução ganha Mês | Semana | Dia como no Diagnóstico pago
+function evoMc(de,ate){const T=D.mcr;if(!Array.isArray(T))return null;const P=new Map(),o={marc:0,real:0,apar:0,vend:0,fat:0};
+  for(const z of T){const k=z[10]||'';if(k<de||k>ate)continue;const q=z[1]||String(z[2]||'').toLowerCase(),b=P.get(q)||0,sn=vvNorm(z[7]);P.set(q,b|1|(LV_REAL.has(sn)?2:0)|(z[3]&2?4:0)|(z[3]&4?8:0));o.fat+=z[3]&4?z[4]||0:0}
+  P.forEach(b=>{o.marc++;o.real+=b&2?1:0;o.apar+=b&4?1:0;o.vend+=b&8?1:0});return o}
+function evoMesCurto(el,GR){const MR=EVO.mref&&MS.some(m=>m[0]===EVO.mref)?EVO.mref:'',U=GR==='d'?'dia':'semana',mN=MR?(MS.find(m=>m[0]===MR)||['',MR])[1]:'';
+  evoPinta(el,evoMemo('mes|'+GR+'|'+MR,60000,()=>{const B=evoBaldes(GR,MR),iso=t=>new Date(t).toLocaleDateString('sv-SE'),tod=MS.map(m=>m[0]),ms0=S.ms;let L;try{S.ms=[];L=pessoas()}finally{S.ms=ms0}
+    const cs=B.map(b=>{const x={},em=t=>{t=(t||0)*1000;return t>=b.a&&t<b.b},F=L.filter(g=>g.e[IX.ini]&&em(g.fts));x.pal=L.filter(g=>em(g.cts)).length;['ini','comp','mql'].forEach(k=>x[k]=F.filter(g=>g.e[IX[k]]).length);return Object.assign(x,evoMc(iso(b.a),iso(b.b-1))||{})});
+    const passos=['pal','ini','comp','mql','marc','real','apar','vend'].map(k=>({k,rot:NOME[k],aux:k==='marc'||k==='ini'?1:0,v:cs.map(x=>x[k]==null?null:x[k])}));
+    passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:cs.map(x=>x.fat||0)},{k:'fpr',rot:'💵 Faturado por quem compareceu',rs:1,aux:1,v:cs.map(x=>x.apar?(x.fat||0)/x.apar:null)});
+    return {id:'mes',cols:B.map((b,j)=>({k:'b'+j,rot:b.rot,sub:b.hoje?'':b.sub,hoje:b.hoje})),un:U,gr:GR,mopts:MS.slice().reverse(),msel:MR,tit:'Evolução de cada etapa por '+U+(mN?' · '+mN:''),passos,sub:(MR?(GR==='d'?'Cada dia de '+mN:'Cada semana de '+mN+' (segunda a domingo, cortada no mês)'):GR==='d'?'Os últimos 30 dias':'As últimas 12 semanas (segunda a domingo)')+'.',
+      nota:'Por '+U+': pediram a análise pelo dia do comentário, formulário pelo dia em que chegou, e da Marcada ao Faturado pelo dia da reunião (ORIGEM ManyChat na aba Vendas). Visualizações e todos os comentários só em Mês.'}}))}
+window.evoRecalc=()=>{try{evoMes()}catch(e){console.error('evolução',e)}};
+function evoMes(){const el=document.getElementById('evo');if(!el)return;const MC=!SSM&&!TF&&Array.isArray(D.mcr),GR=MC?EVO.gran||'m':'';if(MC&&GR!=='m'){evoMesCurto(el,GR);return}
   const C=evoMeses(240,MS.length?MS[MS.length-1][0]:undefined).filter(c=>MS.some(m=>m[0]===c.k));if(!C.length){el.hidden=true;return}
   // 🔧 16/12/2026 (teste dos painéis): no Social selling a evolução usa a MESMA base do funil (pessoas().filter(ssOk)) e as mesmas etapas (comentaram →
   // palavra → abordados → responderam → reunião → compareceram → compraram; as 3 últimas pela ORIGEM na aba Vendas, como os anéis)
   const o=evoMemo('mes'+TF,SSM?30000:60000,()=>{const ms0=S.ms,cs=[];try{C.forEach(c=>{S.ms=[c.k];const L=SSM?pessoas().filter(ssOk):pessoas(),x=conta(L);
-      if(SSM){const n=k=>((FILA[k].L&&FILA[k].L())||L.filter(FILA[k].f)).length;x.ss_ab=n('ss_ab');x.ss_resp=n('ss_resp');x.ss_reu=n('ss_dreu');x.ss_apar=n('ss_dapar');x.ss_vend=n('ss_dvend')}x.fat=(SSM?L.filter(FILA.ss_dvend.f):L.filter(g=>g.e[ET.indexOf('vend')])).reduce((t,g)=>t+((g.rv&&g.rv.vl)||0),0);cs.push(x)})}finally{S.ms=ms0}   // 20/12/2026 (auditoria, aquisição 6/12/13): Iniciou sobre quem comentou, MQL sobre quem iniciou; evolução com a mesma fonte do funil (abordados no direct / quem comentou)
+      if(SSM){const n=k=>((FILA[k].L&&FILA[k].L())||L.filter(FILA[k].f)).length;x.ss_ab=n('ss_ab');x.ss_resp=n('ss_resp');x.ss_reu=n('ss_dreu');x.ss_apar=n('ss_dapar');x.ss_vend=n('ss_dvend')}x.fat=(SSM?L.filter(FILA.ss_dvend.f):L.filter(g=>g.e[ET.indexOf('vend')])).reduce((t,g)=>t+((g.rv&&g.rv.vl)||0),0);if(MC)Object.assign(x,evoMc(c.k+'-01',c.k+'-31'));cs.push(evoSemV(x,c.k))})}finally{S.ms=ms0}   // 20/12/2026 (auditoria, aquisição 6/12/13): Iniciou sobre quem comentou, MQL sobre quem iniciou; evolução com a mesma fonte do funil (abordados no direct / quem comentou)
     const st=SSM?[['com','Comentaram no post'],['pal','Comentaram a palavra'],['ss_ab','Abordados no direct'],['ss_resp','Responderam'],['ss_reu','Marcaram reunião'],['ss_apar','Compareceram'],['ss_vend','Compraram']]
       :['com','pal','ini','comp','mql','marc','real','apar','vend'].map(k=>[k,NOME[k]]);
     const passos=st.map(([k,rot])=>({k,rot,v:cs.map(x=>x[k])}));
     evoGrana(passos,C,cs.map(x=>x.fat),cs.map(x=>SSM?x.ss_apar:x.apar));   // 💵 12/12/2026
     if(!SSM&&!TF){const ig=C.map(c=>igZ([c.k]));if(ig.some(Boolean))passos.unshift({k:'igv',rot:'Visualizações',mt:1,v:ig.map(z=>z?z.v:null)})}
-    return {id:'mes',cols:C,passos,sub:'As mesmas etapas do funil acima, mês a mês (cada mês: quem comentou nos posts daquele mês). A escolha de mês do funil não muda esta tabela.',
-      nota:(SSM?'':'Visualizações: soma dos posts publicados no mês (Instagram); — = sem os números de quase todos os posts daquele mês. ')+'Reuniões como no funil; Compraram e 💵 Faturado pela ORIGEM do canal na aba Vendas (mês da reunião), como o Resultado do mês.'}});
+    return {id:'mes',cols:C,gr:MC?'m':undefined,passos,sub:'As mesmas etapas do funil acima, mês a mês (cada mês: quem comentou nos posts daquele mês). A escolha de mês do funil não muda esta tabela.',
+      nota:(SSM?'':'Visualizações: soma dos posts publicados no mês (Instagram); — = sem os números de quase todos os posts daquele mês. ')+''+(MC?'Marcada, Com resultado, Compareceu, Entrou e 💵 Faturado: ORIGEM ManyChat na aba Vendas, pelo mês da reunião, a mesma conta do Resultado no topo.':'Reuniões, vendas e faturado de quem comentou nesses posts.')}});
   evoPinta(el,o)}
 // 💰 12/12/2026 (auditoria dos agentes): vendas e faturado do canal = ORIGEM na aba Vendas + data da reunião (Social selling: 'Social selling';
 // Comentários: ManyChat) — o mesmo do Resultado do mês, cada venda num canal só. ORV(meses) -> [vendas, faturado]

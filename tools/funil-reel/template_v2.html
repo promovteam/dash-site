@@ -1946,6 +1946,9 @@ html.janela #noti{right:auto;left:16px}@media(max-width:700px){html.janela #noti
 /* 📨 o lead enviado para a pessoa continua piscando até ela tocar (pisca aprovado pelo gestor: só a opacidade do anel) */
 :is(#noti .nt,#notiG .ng-p).nt-pisca::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px var(--c,var(--nt-act)),0 0 0 4px color-mix(in srgb,var(--c,var(--nt-act)) 45%,transparent);opacity:0}
 @media (prefers-reduced-motion:no-preference){:is(#noti .nt,#notiG .ng-p).nt-pisca::after{animation:ntPisca 1s ease-in-out .25s infinite}}@keyframes ntPisca{50%{opacity:1}}
+/* ⏱ 24/12/2026 (gestor: "piscar quando estiver acabando o tempo também é legal"): no último minuto dos 5, o aviso pisca em vermelho; passou, para e fica vermelho */
+#noti .nt.nt-fim::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px var(--nt-act),0 0 0 4px color-mix(in srgb,var(--nt-act) 40%,transparent);opacity:.55}#noti .nt.nt-fim [data-ntr]{color:var(--nt-act)}
+@media (prefers-reduced-motion:no-preference){#noti .nt.nt-fim::after{animation:ntFim 1s ease-in-out infinite}}@keyframes ntFim{0%,100%{opacity:0}50%{opacity:1}}
 #notiV{position:fixed;inset:0;z-index:2147483001;background:var(--nt-veu);opacity:0;pointer-events:none;transition:opacity 200ms linear}#notiV.on{opacity:1;pointer-events:auto;transition-duration:280ms}
 #notiG{position:fixed;top:0;right:0;bottom:0;z-index:2147483002;width:440px;max-width:100vw;box-sizing:border-box;display:flex;flex-direction:column;background:var(--nt-g);color:var(--nt-tx);font:450 15px/1.5 var(--nt-f);
   -webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);box-shadow:inset 1px 0 0 var(--nt-ln2),var(--nt-gsb);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums lining-nums;
@@ -2084,7 +2087,7 @@ function notiGav(troca,entra){const c=notiDoc().getElementById('noti'),g=notiG()
 // relógios: ⏱ do aviso do canto, pílulas, anel dos 5 min (verde → amarelo aos 3 min → vermelho depois dos 5) e o pisca do título da aba (lead enviado ainda não visto)
 function notiTempo(){const d=notiDoc(),c=d.getElementById('noti');if(!c||!c._F)return;const ag=Date.now(),g=notiG(),ab=g&&g.classList.contains('on'),C=2*Math.PI*32;
   c._F.forEach(x=>{const s=x.t0?Math.max(0,Math.floor((ag-x.t0)/1000)):0,late=!!x.t0&&s>=300&&!x.ass;
-    if(x.el){const r=x.el.querySelector('[data-ntr]');if(r){r.hidden=!!x.ass;r.lastChild.textContent=notiMmss(s);r.classList.toggle('tarde',late)}}
+    if(x.el){const r=x.el.querySelector('[data-ntr]');if(r){r.hidden=!!x.ass;r.lastChild.textContent=notiMmss(s);r.classList.toggle('tarde',late)}x.el.classList.toggle('nt-fim',!!x.t0&&!x.ass&&s>=240&&s<300)}
     if(!ab)return;const q=CSS.escape(x.id),mi=Math.floor((ag-x.em)/6e4);
     g.querySelectorAll(`[data-ngr="${q}"]`).forEach(e=>{e.textContent=x.t0?(x.ass?'✓':notiMmss(s)):(mi<1?'agora':'há '+mi+' min');e.classList.toggle('tarde',late)});
     g.querySelectorAll(`[data-ngq="${q}"]`).forEach(e=>e.textContent=mi<1?'agora':'há '+mi+' min');
@@ -3639,7 +3642,7 @@ const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de 
 const FPG=f=>{const t=v2norm(f||'');if(!t)return 'Não informada';const e=/entrada/.test(t),b=/boleto/.test(t);return e&&b?'Entrada + boleto':e?'Entrada + cartão':/recorren/.test(t)?'Recorrente':b?'Boleto':/vista|pix|dinheiro|transfer/.test(t)?'À vista':/cart|credito/.test(t)?'Cartão de crédito':'Outras'};
 function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{const t=ldTel8(p.celular);if(t&&p.forma)pg[t]=p.forma});
   const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),C={},S={},prod={};
-  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={};
+  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={},lst=[],lstE=[];
   const novo=n=>({n,vd:0,vdV:0,re:0,reu:0,cx:0,cxV:0,est:0,estV:0,marc:0});
   const chaveN=n=>v2norm(n);
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=chaveN(n);return C[k]||(C[k]=novo(n))};
@@ -3647,10 +3650,11 @@ function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{co
   M.forEach(r=>{const c=cl(r.closer),s=sd(r.sdr),reuniao=r.sn.indexOf('agendada')!==-1||_fsRealizada(r.sn)||r.sn==='no show';
     if(c&&reuniao)c.reu++;
     if(_fsRealizada(r.sn)){t.comp++;if(c)c.re++;if(s)s.re++}
-    if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}}
+    if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}lstE.push({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx:String(r.forma||pg[ldTel8(r.telefone)]||'').trim(),vl:r.valor||0,cx:null})}
     if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}{const k=FPG(r.forma||pg[ldTel8(r.telefone)]),o=pag[k]||(pag[k]=[k,0,0]);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
       let cash=0;if(PAG.carregado&&r.date.getTime()>=CC_INICIO)cash=v2CaixaLinha(r).cash;t.cx+=cash;
-      if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}}});
+      if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}
+      const fx=String(r.forma||pg[ldTel8(r.telefone)]||'').trim();lst.push({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx,vl:r.valor||0,cx:PAG.carregado&&r.date.getTime()>=CC_INICIO?cash:null})}});   // 24/12/2026 (gestor: "quando eu clicar, abre quem pagou à vista"): as vendas do mês, uma por linha
   // marcadas no mês: pelo dia em que marcou (remarcada não conta de novo; closer não entra no placar de SDR)
   const closers=new Set(Object.keys(C).map(k=>k.split(' ')[0]));
   V.forEach(r=>{const mT=plDataMarcacao(r);if(mT==null||ymd(new Date(mT)).slice(0,7)!==m||/^remarcada/.test(r.sn))return;const s=sd(r.sdr);if(!s)return;const p=v2norm(s.n).split(' ')[0];if(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)return;s.marc++});
@@ -3662,7 +3666,7 @@ function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{co
   const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
     .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
   return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),pag:Object.values(pag).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
-    sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
+    lst,lstE,sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
 // ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
 // vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
 function dataVenda(r,F){const dT=r.date?r.date.getTime():null;if(r.vendaT&&(dT==null||r.vendaT>=dT-864e5))return r.vendaT;
@@ -3676,14 +3680,14 @@ function eventos(d){if(!V)return{vendas:[],marcadas:[]};const F={tel:{},nome:{}}
 function diaDe(d,ate){if(!V)return null;const em=x=>ate?x>=d&&x<=ate:x===d;   // 24/12/2026 (gestor: "dia, semana e mês"): com ate = o período de d até ate
 
   const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
-  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0,cx:0});
+  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0,cx:0,est:0,estV:0});
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=v2norm(n);return C[k]||(C[k]=novo(n))};
   const sd=n=>{n=plPessoa(n);if(!n||foraDoDash(n)||foraDoSdr(n))return null;const k=v2norm(n);return S[k]||(S[k]=novo(n))};
   const closers=new Set(V.filter(r=>r.date&&ymd(r.date).slice(0,7)===d.slice(0,7)).map(r=>v2norm(plPessoa(r.closer)).split(' ')[0]).filter(Boolean));
   V.forEach(r=>{const mT=plDataMarcacao(r);
     if(mT!=null&&em(ymd(new Date(mT)))&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
     if(r.date&&em(ymd(r.date))){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
-      if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
+      if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}if(r.sn==='estorno'&&c){c.est++;c.estV+=r.valor||0}}
     if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&em(ymd(new Date(t)))){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0;if(PAG.carregado&&r.date&&r.date.getTime()>=CC_INICIO)c.cx+=v2CaixaLinha(r).cash}if(s){s.vd++;s.vdV+=r.valor||0}}}});
   const on=new Date(d+'T12:00:00');on.setDate(on.getDate()-1);const od=ymd(on),lim=brt().min;
   T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&!/^remarcada/.test(r.sn)&&(r.hora==null||r.hora<lim)&&sd(r.sdr)}).length;
@@ -3699,9 +3703,11 @@ async function chegaram(sb){if(!sb||!sb.url)return CH;const B=brt(),h0=Date.pars
   (await r.json()).forEach(x=>{const t=Date.parse(x.created_at),k=String(x.whatsapp||'').replace(/\D/g,'').slice(-8)||x.created_at;if(t>=h0)H.add(k);else if(t<lim)O.add(k)});
   CH={dia:B.dia,n:H.size,o:O.size};return CH}
 // linhas do mês que precisam de correção (mesmas regras dos avisos do Dash)
+// 24/12/2026 (gestor: "onde que estão essas reuniões sem lançar resultado? Não deveria aparecê-las?"): as reuniões dos últimos 14 dias que passaram e ninguém lançou
+function semRes(hoje){if(!V)return null;const x=new Date(hoje+'T12:00:00');x.setDate(x.getDate()-14);const i=x.toLocaleDateString('sv-SE');return V.filter(r=>r.date&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao')&&ymd(r.date)<hoje&&ymd(r.date)>=i).sort((a,b)=>b.date-a.date).map(r=>({nm:curto(r.nome),nome:r.nome,d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),t8:ldTel8(r.telefone),pr:r.produto||''}))}
 function probs(m){if(!V)return null;const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),x=r=>({nm:curto(r.nome),d:ymd(r.date),cl:plPessoa(r.closer),t8:ldTel8(r.telefone)}),ag=r=>r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show';
   return {valor:M.filter(r=>r.sn==='vendido'&&!r.valor).map(x),origem:M.filter(r=>ag(r)&&!String(r.origem||'').trim()).map(x),produto:M.filter(r=>r.sn==='vendido'&&!String(r.produto||'').trim()).map(x)}}
-return {ler,mes,chegaram,marca,probs,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+return {ler,mes,chegaram,marca,probs,semRes,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();
 
 // 23/12/2026 (gestor: "animações na TV: reunião marcada, vendido, lead que chegou, meta batida, alguém passou o outro" · "com os bonecos" ·

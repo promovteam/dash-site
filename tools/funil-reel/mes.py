@@ -213,7 +213,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
                 1 | (2 if v['sn'] in RG.COMP else 0) | (4 if v['sn'] == 'vendido' else 0), round(v['vl'] or 0) if v['sn'] == 'vendido' else 0,
                 (x.get('Data') or '').strip()[:5], (x.get('Closer') or '').strip()[:40], (x.get('Status') or '').strip()[:40], (x.get('Produtos') or '').strip()[:60] if v['sn'] == 'vendido' else '',
                 B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d')])
-        out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
+        out['sv'] = C.RG.meses_vendas(F); out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')

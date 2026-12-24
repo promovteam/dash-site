@@ -80,6 +80,11 @@ def _teste_nome(r):
     return 'teste' in j
 
 
+def meses_vendas(F):
+    """Os meses em que a aba Vendas tem alguma linha: fora deles a evolução mostra "—" (sem registro), e não zero."""
+    return sorted({datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m') for v in preparar(F)['V'] if v['t']})
+
+
 def preparar(F):
     """Marca cada formulário com a pessoa (k), o tipo (anúncio ou orgânico) e a fonte, e lê a aba Vendas como o dash. Uma vez só."""
     if F.get('_R'): return F['_R']

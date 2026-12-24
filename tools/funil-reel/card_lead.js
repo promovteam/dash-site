@@ -1291,6 +1291,15 @@ if(!window.__facMais){window.__facMais=1;const liga=()=>{const m=document.getEle
 // toque/mouse). Cada página calcula o funil de cada mês com a MESMA função do seu funil (nada de dado novo; o Workshop usa as edições).
 // o = {id, tit, sub, cols:[{k, rot, hoje}], passos:[{k, rot, v:[número ou null por coluna], mt (número compacto)}], nota}
 const EVO={o:{},sel:{}};
+// 24/12/2026: mês sem NENHUMA linha na aba Vendas (ex.: dez/25) = sem registro ("—"), e não zero
+const evoSemV=(x,k)=>{let sv=null;try{sv=D.sv}catch(e){}if(Array.isArray(sv)&&sv.length&&!sv.includes(k)){['marc','real','apar','vend','fat'].forEach(q=>x[q]=null);x._sv=1}return x};
+// os períodos de Semana e Dia (a mesma regra do Diagnóstico pago): com um mês escolhido, as semanas cortadas no mês ou os dias dele; sem mês, 12 semanas ou 30 dias
+function evoBaldes(GR,MR){const h=new Date(),h0=new Date(h.getFullYear(),h.getMonth(),h.getDate()),B=[],p2=n=>String(n).padStart(2,'0'),dm=d=>p2(d.getDate())+'/'+p2(d.getMonth()+1),DS=['dom','seg','ter','qua','qui','sex','sáb'],mais=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+  const dia=d=>B.push({a:d.getTime(),b:mais(d,1).getTime(),rot:dm(d),sub:DS[d.getDay()],hoje:d.getTime()===h0.getTime()});
+  if(MR){const y=+MR.slice(0,4),m=+MR.slice(5,7),fm=new Date(y,m,1),lim=fm>h0?mais(h0,1):fm;let d=new Date(y,m-1,1);while(d<lim){if(GR==='d'){dia(d);d=mais(d,1)}else{const s=mais(d,7-((d.getDay()+6)%7)),f=s<lim?s:lim;B.push({a:d.getTime(),b:f.getTime(),rot:dm(d)+' a '+dm(mais(f,-1)),sub:(B.length+1)+'ª semana',hoje:h0>=d&&h0<f});d=f}}}
+  else if(GR==='d')for(let i=29;i>=0;i--)dia(mais(h0,-i));
+  else{const s=mais(h0,-((h0.getDay()+6)%7));for(let i=11;i>=0;i--){const d=mais(s,-7*i);B.push({a:d.getTime(),b:mais(d,7).getTime(),rot:dm(d)+' a '+dm(mais(d,6)),sub:'seg a dom',hoje:i===0})}}
+  return B}
 const evoRotMes=(k)=>{const M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];return M[+k.slice(5,7)-1]+'/'+k.slice(2,4)};
 function evoMeses(n,ate){const h=new Date(),a=ate||(h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')),hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');let y=+a.slice(0,4),m=+a.slice(5,7);const out=[];
   for(let i=0;i<(n||6);i++){const k=y+'-'+String(m).padStart(2,'0');out.unshift({k,rot:evoRotMes(k),hoje:k===hj});m--;if(!m){m=12;y--}}return out}
@@ -1338,8 +1347,8 @@ function evoDU(d){const w=d.getDay();return w>0&&w<6&&!EVO_FER.has(d.getFullYear
 function metaPas(t0,t1,ag){ag=ag||Date.now();let tot=0,pas=0;const d=new Date(t0);d.setHours(12,0,0,0);const h=new Date(ag),fh=Math.max(0,Math.min(1,(h.getHours()+h.getMinutes()/60-9)/9));
   for(let g=0;d.getTime()<t1&&g<400;g++,d.setDate(d.getDate()+1)){if(!evoDU(d))continue;tot++;const i0=new Date(d);i0.setHours(0,0,0,0);const di=i0.getTime();if(di+864e5<=ag)pas++;else if(di<=ag)pas+=fh}
   return {tot,pas,fr:tot?Math.min(1,pas/tot):0,rest:Math.max(0,Math.ceil(tot-pas-1e-9))}}
-function evoGrana(passos,cols,fat,apar){if(!fat||!fat.some(v=>v))return passos;passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:fat.map(v=>v||0)},{k:'fpr',rot:'💵 Faturado por quem compareceu',rs:1,aux:1,v:fat.map((f,j)=>apar&&apar[j]?(f||0)/apar[j]:null)});
-  if(cols.every(c=>/^\d{4}-\d{2}$/.test(c.k)))passos.push({k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:cols.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){if(evoDU(new Date(y,m-1,d)))du++}return du?(fat[j]||0)/du:null})});
+function evoGrana(passos,cols,fat,apar){if(!fat||!fat.some(v=>v))return passos;passos.push({k:'fat',rot:'💵 Faturado',rs:1,aux:1,v:fat.map(v=>v===null?null:v||0)},{k:'fpr',rot:'💵 Faturado por quem compareceu',rs:1,aux:1,v:fat.map((f,j)=>apar&&apar[j]?(f||0)/apar[j]:null)});
+  if(cols.every(c=>/^\d{4}-\d{2}$/.test(c.k)))passos.push({k:'fdu',rot:'💵 Por dia útil',rs:1,aux:1,v:cols.map((c,j)=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),h=new Date(),ult=c.hoje?h.getDate():new Date(y,m,0).getDate();let du=0;for(let d=1;d<=ult;d++){if(evoDU(new Date(y,m-1,d)))du++}return du&&fat[j]!==null?(fat[j]||0)/du:null})});
   return passos}
 function evoCorpo(o){const C=o.cols,sel=EVO.sel[o.id],es=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const head=`<tr><th scope="col" class="evo-e">Etapa</th>${C.map(c=>`<th scope="col"${c.hoje?' class="hj"':''}>${es(c.rot)}${c.hoje?'<small>até hoje</small>':c.sub?'<small>'+es(c.sub)+'</small>':''}</th>`).join('')}</tr>`;
@@ -1381,11 +1390,12 @@ function evoV2Ser(o){const S=[];let A=null;
     if(!lado)A=P});
   return S}
 function evoV2Fmt(x,s){if(x==null||!isFinite(x))return '—';if(s.rs)return 'R$ '+evoNum(x,1);if(s.pcm)return ev2Pc(x);return evoNum(x,s.mt)}
-// a série do gráfico: em "%" (etapa com anterior) só os períodos com 20 ou mais na etapa anterior; senão o número
-function ev2GSer(s,pcm){const p=pcm&&s.pc;return Object.assign({},s,{pcm:p,pts:s.pts.map(q=>Object.assign({},q,{g:p?(q.m>=20?q.pv:null):q.n}))})}
-function evoV2Graf(o,s,W,H){const es=v2Esc,pts=s.pts,n=pts.length,vs=pts.map(p=>p.g),ok=vs.filter(v=>v!=null),U=evoU(o);
-  if(ok.length<2)return `<p class="ev2-vz">${s.mt&&!ok.length&&o.gr&&o.gr!=='m'?'A Meta manda este número só por mês: escolha <b>Mês</b> para ver a evolução.':s.pcm?'Cedo para dizer: menos de 2 '+U.pl+' com 20 ou mais na etapa anterior.':'Poucos '+U.pl+' com número.'}</p>`;
-  const lo=Math.min(...ok),hi=Math.max(...ok),pad=Math.max((hi-lo)*.18,s.pcm?2:Math.max(1,hi*.04)),y0=Math.max(0,lo-pad),y1=hi+pad,pl=10,pr=22,pt=24,pb=28;
+// a série do gráfico. 24/12/2026 (gestor: "Entrou não tem nada, Compareceu só poucos meses… cadê o valor?"): TODO período com número aparece, com o valor escrito em cada ponto
+//   (o número e a %); antes a % sumia quando a etapa anterior tinha menos de 20 pessoas. Base menor que 20 = ponto vazado e valor mais claro
+function ev2GSer(s,pcm){const p=pcm&&s.pc;return Object.assign({},s,{pcm:p,pts:s.pts.map(q=>Object.assign({},q,{g:p?q.pv:q.n}))})}
+function evoV2Graf(o,s,W0,H){const es=v2Esc,pts=s.pts,n=pts.length,W=Math.max(W0,32+(n-1)*(s.rs?60:46)),vs=pts.map(p=>p.g),ok=vs.filter(v=>v!=null),U=evoU(o);
+  if(ok.length<2)return `<p class="ev2-vz">${s.mt&&!ok.length&&o.gr&&o.gr!=='m'?'A Meta manda este número só por mês: escolha <b>Mês</b> para ver a evolução.':s.pcm?'Ainda não há 2 '+U.pl+' com número nesta etapa.':'Poucos '+U.pl+' com número.'}</p>`;
+  const lo=Math.min(...ok),hi=Math.max(...ok),pad=Math.max((hi-lo)*.18,s.pcm?2:Math.max(1,hi*.04)),y0=Math.max(0,lo-pad),y1=hi+pad,pl=24,pr=26,pt=26,pb=48;
   const x=j=>pl+(n===1?(W-pl-pr)/2:j*(W-pl-pr)/(n-1)),y=v=>pt+(1-(v-y0)/(y1-y0||1))*(H-pt-pb);
   let d='',pen=0;vs.forEach((v,j)=>{if(v==null){pen=0;return}d+=(pen?'L':'M')+x(j).toFixed(1)+','+y(v).toFixed(1);pen=1});
   let med=null;if(s.pcm){let a=0,b=0;pts.forEach(p=>{if(p.g!=null){a+=p.n;b+=p.m}});med=b?a/b*100:null}else med=ok.reduce((a,b)=>a+b,0)/ok.length;   // % = taxa somada (não média dos %)
@@ -1394,11 +1404,14 @@ function evoV2Graf(o,s,W,H){const es=v2Esc,pts=s.pts,n=pts.length,vs=pts.map(p=>
   const lw=t=>String(t).length*6.6+8,mw=Math.max(...pts.map(p=>lw(p.c.rot))),gap=n>1?(W-pl-pr)/(n-1):W,passo=Math.max(1,Math.ceil((mw+14)/gap)),LB=new Set();
   const lx=j=>{const w=lw(pts[j].c.rot),cx=x(j);return cx-w/2<2?[2,'start',2,2+w]:cx+w/2>W-2?[W-2,'end',W-2-w,W-2]:[cx,'middle',cx-w/2,cx+w/2]};
   {let lim=1e9;for(let j=n-1;j>=0;j-=passo){const b=lx(j);if(b[3]+10<=lim){LB.add(j);lim=b[2]}}}   // da direita para a esquerda: pula o rótulo que encostaria no vizinho
-  return `<svg class="ev2-g" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="${es(s.rot)} ${U.aa}: ${pts.map(p=>es(p.c.rot)+' '+evoV2Fmt(p.g,s)).join(', ')}">`
+  // o valor de cada ponto: em cima o que o gráfico mostra; embaixo (menor) o outro (número ↔ %). Só pula rótulo se não couber (nunca o último, o maior e o escolhido)
+  const vt=p=>s.rs?evoNum(p.g,1):evoV2Fmt(p.g,s),vb=p=>s.rs?'':s.pcm?evoNum(p.n,s.mt):s.pc&&p.pv!=null?ev2Pc(p.pv):'',imx=vs.indexOf(Math.max(...ok));
+  const pv=Math.max(1,Math.ceil((Math.max(...pts.map(p=>p.g==null?0:vt(p).length*7.4))+6)/gap)),mos=j=>j===ult||j===sel||j===imx||(ult-j)%pv===0&&(pv===1||Math.abs(j-imx)>=pv);
+  return `<div class="ev2-sc"><svg class="ev2-g"${W>W0?` style="width:${W}px"`:''} viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="${es(s.rot)} ${U.aa}: ${pts.map(p=>es(p.c.rot)+' '+evoV2Fmt(p.g,s)).join(', ')}">`
     +(med!=null&&med>=y0&&med<=y1?`<line class="ev2-md" x1="${pl}" x2="${W-pr}" y1="${y(med).toFixed(1)}" y2="${y(med).toFixed(1)}"/><text class="ev2-mt" x="${pl}" y="${(y(med)-5).toFixed(1)}">média ${evoV2Fmt(med,s)}</text>`:'')
     +`<g class="ev2-dr"><path class="ev2-ln" d="${d}"/>`
-    +pts.map((p,j)=>p.g==null?'':`<g class="ev2-p${j===ult?' ult':''}${sel===j?' sel':''}" data-ev2pt="${es(o.id)}|${j}" tabindex="0" role="button" aria-label="${es(p.c.rot)}: ${evoV2Fmt(p.g,s)}${s.pcm?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}"><circle class="ev2-hit" cx="${x(j).toFixed(1)}" cy="${y(p.g).toFixed(1)}" r="14"/><circle cx="${x(j).toFixed(1)}" cy="${y(p.g).toFixed(1)}" r="${j===ult||sel===j?4.5:3}"/>${j===ult||sel===j?`<text x="${Math.min(W-24,Math.max(pl+20,x(j))).toFixed(1)}" y="${(y(p.g)-10).toFixed(1)}" text-anchor="middle">${evoV2Fmt(p.g,s)}</text>`:''}<title>${es(p.c.rot)}${p.c.hoje?' (até hoje)':''}: ${evoV2Fmt(p.g,s)}${s.pcm?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}</title></g>`).join('')+'</g>'
-    +pts.map((p,j)=>{if(!LB.has(j))return '';const [tx,an]=lx(j);return `<text class="ev2-mx${p.c.hoje?' hj':''}" x="${tx.toFixed(1)}" y="${H-6}" text-anchor="${an}">${es(p.c.rot)}</text>`}).join('')+'</svg>'}
+    +pts.map((p,j)=>{if(p.g==null)return '';const X=x(j),Y=y(p.g),b=vb(p),m=mos(j);return `<g class="ev2-p${j===ult?' ult':''}${sel===j?' sel':''}${p.cedo?' ced':''}" data-ev2pt="${es(o.id)}|${j}" tabindex="0" role="button" aria-label="${es(p.c.rot)}: ${evoV2Fmt(p.g,s)}${b?' · '+b:''}"><circle class="ev2-hit" cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="14"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${j===ult||sel===j?4.5:3}"/>${m?`<text x="${X.toFixed(1)}" y="${(Y-10).toFixed(1)}" text-anchor="middle">${vt(p)}</text>${b?`<text class="ev2-vb" x="${X.toFixed(1)}" y="${(Y+18).toFixed(1)}" text-anchor="middle">${b}</text>`:''}`:''}<title>${es(p.c.rot)}${p.c.hoje?' (até hoje)':''}: ${evoV2Fmt(p.g,s)}${s.pc&&p.m!=null?' · '+evoNum(p.n)+' de '+evoNum(p.m):''}</title></g>`}).join('')+'</g>'
+    +pts.map((p,j)=>{if(!LB.has(j))return '';const [tx,an]=lx(j);return `<text class="ev2-mx${p.c.hoje?' hj':''}" x="${tx.toFixed(1)}" y="${H-6}" text-anchor="${an}">${es(p.c.rot)}</text>`}).join('')+'</svg></div>'}
 const ev2Var=(a,b,x)=>{if(a==null||b==null||!isFinite(a)||!isFinite(b))return '';if(x.rs?!(b>0):(a<20||b<20))return '';const r=(a-b)/b;
   if(Math.abs(r)<.005)return '<span class="ev2-d eq">= igual</span>';const q=Math.abs(r*100),neu=x.k==='inv';
   return `<span class="ev2-d ${neu?'eq':r>0?'up':'dn'}">${r>0?'▲':'▼'} ${q>=1000?'+999':q<10?q.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(q)}%</span>`};
@@ -1406,7 +1419,7 @@ function evoV2(el,o){
   {const pr=o.passos.filter(P=>!P.aux);let z=o.cols.findIndex((c,j)=>pr.some(P=>P.v[j]));if(z>0)o=Object.assign({},o,{cols:o.cols.slice(z),passos:o.passos.map(P=>Object.assign({},P,{v:P.v.slice(z)}))})}
   EVO.o[o.id]=o;el.hidden=false;el.classList.add('evo','ev2');el.dataset.evoid=o.id;
   const es=v2Esc,S=evoV2Ser(o);if(!S.length){el.innerHTML='';return}
-  let si=S.findIndex(s=>s.k===EV2.st[o.id]);if(si<0){let q=S.findIndex(s=>/mql/i.test(s.k));if(q<0)q=S.findIndex(s=>s.pc&&!s.mt&&!s.lado);si=q>=0?q:Math.min(S.length-1,1)}const s=S[si],pcm=EV2.mo!=='n',g=ev2GSer(s,pcm);
+  let si=S.findIndex(s=>s.k===EV2.st[o.id]);if(si<0){let q=S.findIndex(s=>/mql/i.test(s.k));if(q<0)q=S.findIndex(s=>s.pc&&!s.mt&&!s.lado);si=q>=0?q:Math.min(S.length-1,1)}const s=S[si],pcm=EV2.mo==='p',g=ev2GSer(s,pcm);
   const cw=el.clientWidth||o._w||680;o._w=cw;const mob=cw<640,W=Math.round(Math.max(260,Math.min(2400,cw-(mob?28:44)))),H=mob?170:Math.round(Math.min(260,Math.max(200,W*.16))),U=evoU(o);
   const sel=EV2.pt[o.id],detalhe=sel!=null&&g.pts[sel]?g.pts[sel]:null,nC=o.cols.length;
   const cel=(x,p,j)=>{const ant=j?x.pts[j-1]:null,num=x.rs?(p.n==null?'—':'R$ '+evoNum(p.n,1)):evoNum(p.n,x.mt);
@@ -1422,14 +1435,14 @@ function evoV2(el,o){
     <div class="ev2-ch" role="tablist" aria-label="Etapa do gráfico">${S.map(x=>`<button type="button" role="tab" aria-selected="${x===s}" data-ev2s="${es(o.id)}|${es(x.k)}"${x.rs?' class="ev2-crs"':''}>${es(x.rot)}</button>`).join('')}</div>
     <div class="ev2-gw"><p class="ev2-gt"><b>${es(s.rot)}</b> · ${g.pcm?'% sobre '+es(s.ant)+', '+es(U.mesmo):s.rs?'em reais, '+es(U.aa):'quantos, '+es(U.aa)}</p>${evoV2Graf(o,g,W,H)}</div>
     <p class="ev2-dt" aria-live="polite">${detalhe?`<b>${es(detalhe.c.rot)}</b> · ${s.rs?evoV2Fmt(detalhe.n,s):evoNum(detalhe.n,s.mt)}${s.pc&&detalhe.m!=null?' · '+ev2Pc(detalhe.pv)+' de '+evoNum(detalhe.m)+' ('+es(s.ant)+')':''}`:'toque num ponto para ver '+(fem?'a ':'o ')+es(U.u)}</p>
-    ${tab}<p class="ev2-n">Em cada célula: o número; embaixo, a % sobre a etapa anterior ${es(U.mesmo)} (em cinza mais claro quando a base é menor que 20); ▲▼ = o número contra ${es(U.ant)} (só com 20 ou mais nos dois; no dinheiro, sempre)${o.cols.some(c=>c.hoje)?' · o atual vai até hoje':''}.${o.nota?' '+o.nota:''}</p>`;
+    ${tab}<p class="ev2-n">Em cada célula: o número; embaixo, a % sobre a etapa anterior ${es(U.mesmo)} (mais clara quando a base é menor que 20); ▲▼ = o número contra ${es(U.ant)} (só com 20 ou mais nos dois; no dinheiro, sempre)${o.cols.some(c=>c.hoje)?' · o atual vai até hoje':''}.${o.nota?' '+o.nota:''}</p>`;
   const tw0=el.querySelector('.ev2-tw'),gk=(o.gr||'')+'|'+(o.msel||'')+'|'+nC,sl=tw0&&el.__gk===gk&&el.__ev2us&&tw0.clientWidth?tw0.scrollLeft:null,trocou=el.__ev2k!=null&&el.__ev2k!==s.k+'|'+pcm+'|'+gk;
   if(el.__h===h)return;evoV2Css();if(el.__gk!==gk)el.__ev2us=0;el.innerHTML=h;el.__h=h;el.__gk=gk;el.__ev2k=s.k+'|'+pcm+'|'+gk;
   const tz=el.querySelector('.ev2-tz'),tw=el.querySelector('.ev2-tw');
   if(tw){const upd=()=>{const m=tw.scrollWidth-tw.clientWidth;tz.classList.toggle('sl',tw.scrollLeft>2);tz.classList.toggle('sr',m>2&&tw.scrollLeft<m-2)};el.__ev2up=()=>{if(!el.__ev2us)tw.scrollLeft=tw.scrollWidth;upd()};tw.scrollLeft=sl==null?tw.scrollWidth:sl;upd();tw.addEventListener('scroll',upd,{passive:true});   // começa no período atual (à direita); só guarda a rolagem se a pessoa rolou
     ['pointerdown','wheel','touchstart','keydown'].forEach(n=>tw.addEventListener(n,()=>{el.__ev2us=1},{passive:true}))}
   const ch=el.querySelector('.ev2-ch'),on=ch&&ch.querySelector('[aria-selected="true"]');if(on&&ch.scrollWidth>ch.clientWidth)ch.scrollLeft=Math.max(0,on.offsetLeft-ch.clientWidth/2+on.offsetWidth/2);   // a etapa escolhida sempre à vista nos chips
-  const gw=el.querySelector('.ev2-gw');
+  const gw=el.querySelector('.ev2-gw'),sc=el.querySelector('.ev2-sc');if(sc)sc.scrollLeft=sc.scrollWidth;
   if(!el.__ev2a){if(window.IntersectionObserver){gw.classList.add('ev2-pre');if(!el.__ev2io){el.__ev2io=new IntersectionObserver(es2=>{if(!es2.some(e=>e.isIntersecting))return;el.__ev2a=1;el.__ev2io.disconnect();const g2=el.querySelector('.ev2-gw.ev2-pre');if(g2){g2.classList.remove('ev2-pre');g2.classList.add('ev2-in')}},{threshold:.25});el.__ev2io.observe(el)}}else el.__ev2a=1}
   else if(trocou)gw.classList.add('ev2-fd');
   if(!el.__ev2ro&&window.ResizeObserver){el.__ev2ro=new ResizeObserver(()=>{const w=el.clientWidth;if(!w){el.__ev2hid=1;return}if(el.__ev2hid){el.__ev2hid=0;if(el.__ev2up)el.__ev2up()}if(Math.abs(w-(el.__ev2w||0))<8)return;const pri=!el.__ev2w;el.__ev2w=w;if(pri&&Math.abs(w-(EVO.o[el.dataset.evoid]||{})._w)<8){if(el.__ev2up)el.__ev2up();return}const oo=EVO.o[el.dataset.evoid];if(oo){el.__h='';evoV2(el,oo)}});el.__ev2ro.observe(el)}}   // gráfico na largura real (aba escondida → aparece; janela muda)
@@ -1450,7 +1463,7 @@ html.claro-real[data-tema="claro"] .ev2-gr button[aria-pressed="true"],html.clar
 .ev2-ch{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .ev2-ch button{box-shadow:inset 0 0 0 1px var(--ev2-ln);border-radius:999px;padding:8px 13px}.ev2-ch button.ev2-crs{font-weight:500}
 .ev2-gw{min-width:0}.ev2-gt{margin:0 0 2px;font:500 13px/1.3 var(--f-tx,Inter),sans-serif;color:var(--tx2,var(--text2))}.ev2-gt b{color:var(--tx,var(--text));font-weight:600}
-.ev2-g{display:block;width:100%;height:auto;overflow:visible}
+.ev2-sc{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--ev2-ln) transparent}.ev2-g{display:block;width:100%;height:auto;overflow:visible}.ev2-p text.ev2-vb{font-weight:500;font-size:12px;fill:var(--tx3,var(--text2))}.ev2-p.ced text{fill:var(--tx2,var(--text2))}.ev2-p text{paint-order:stroke;stroke:var(--ev2-st);stroke-width:4px;stroke-linejoin:round}
 .ev2-ln{fill:none;stroke:var(--tx,var(--text));stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .ev2-md{stroke:var(--tx3,var(--text2));stroke-width:1;stroke-dasharray:3 4}.ev2-mt{font:500 12px var(--f-tx,Inter),sans-serif;fill:var(--tx3,var(--text2))}
 .ev2-p circle{fill:var(--bg,#000);stroke:var(--tx,var(--text));stroke-width:1.6}.ev2-p.ult circle:not(.ev2-hit),.ev2-p.sel circle:not(.ev2-hit){fill:var(--tx,var(--text))}.ev2-p .ev2-hit{fill:transparent;stroke:none;cursor:pointer}
