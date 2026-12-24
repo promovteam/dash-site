@@ -24,7 +24,7 @@ const MR=(()=>{
   function semana(wk,denovo){if(AG[wk]&&!denovo&&Date.now()-AG[wk].em<12e4)return Promise.resolve(AG[wk].d);if(BUSCA[wk])return BUSCA[wk];
     return BUSCA[wk]=fetch(gas()+'?action=getCalendarEvents&weekStart='+wk+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(d=>{if(!d||!d.success)throw new Error((d&&d.error)||'sem resposta');AG[wk]={d,em:Date.now()};return d}).finally(()=>{delete BUSCA[wk]})}
   function planilha(){if(PL&&Date.now()-PLt<12e4)return Promise.resolve(PL);return fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?tqx=out:csv&headers=1&gid='+GID+'&_='+Date.now()).then(r=>r.text()).then(t=>{const L=vvCSV(t);if(!L.length||!/^nome/i.test(Object.keys(L[0])[0].trim()))throw new Error('planilha');
-      const c=(o,n)=>{const k=Object.keys(o).find(k=>nn(k)===nn(n));return k?o[k]:''};PL=L.map(o=>({n:(o[Object.keys(o)[0]]||'').trim(),t:c(o,'Telefone'),st:c(o,'Status'),cl:c(o,'Closer'),dt:c(o,'Data'),pr:c(o,'Produtos'),sd:c(o,'SDR'),ob:c(o,'Observação'),id:c(o,'ID')}));PLt=Date.now();return PL})}
+      const c=(o,n)=>{const k=Object.keys(o).find(k=>nn(k)===nn(n));return k?o[k]:''};PL=L.map(o=>({n:(o[Object.keys(o)[0]]||'').trim(),t:c(o,'Telefone'),st:c(o,'Status'),cl:c(o,'Closer'),dt:c(o,'Data'),pr:c(o,'Produtos'),sd:c(o,'SDR'),vl:c(o,'Valor'),fp:c(o,'Forma de pagamento'),og:c(o,'ORIGEM'),ob:c(o,'Observação'),id:c(o,'ID')}));PLt=Date.now();return PL})}
   const isoBr=d=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(d||'');return m?m[3]+'-'+m[2]+'-'+m[1]:''};
   function leadId(tel,nome){let mx=0,ac='';(PL||[]).forEach(r=>{const m=/^L-?(\d+)$/i.exec(r.id||'');if(m)mx=Math.max(mx,+m[1]);if(tel&&!ac&&r.id&&r.t&&String(r.t).replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'')===tel)ac=r.id});return ac||(mx?'L-'+String(mx+1).padStart(3,'0'):'')}
   // ── horários ──
@@ -80,7 +80,7 @@ const MR=(()=>{
   #mr .mr-l{height:auto;background:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#mr .mr-h{position:static;min-height:48px;width:auto!important}#mr span.mr-h{display:none}#mr .mr-l .nd{grid-column:1/-1;font-size:14px;color:var(--tx3)}
   #mr .mr-b{display:block}#mr .mr-f{overflow:visible;padding:22px 16px 8px}#mr .mr-k{padding:20px 16px}#mr .mr-r{position:sticky;bottom:0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));background:var(--sf2)}#mr .mr-fim{padding:22vh 20px 40px}}
 @media(prefers-reduced-motion:reduce){#mr,#mr *{animation:none!important;transition:none!important}}`;document.head.appendChild(st)}
-  const foco=v=>{if(window.top!==window)try{window.top.postMessage({v2foco:v},location.origin)}catch(e){}};
+  const foco=v=>{if(window.top!==window)try{window.top.postMessage({v2foco:v?2:0},location.origin)}catch(e){}};
   const avisos=v=>{try{const n=notiDoc().getElementById('noti');if(n)n.style.visibility=v?'hidden':''}catch(e){}};   // os avisos de canto esperam a pessoa terminar de marcar
   function fecha(){avisos(0);const m=document.getElementById('mr');if(m)m.remove();document.removeEventListener('keydown',tecla,true);foco(0);const f=S&&S.fim;S=null;if(f)try{f()}catch(e){}}
   function tecla(e){if(e.key==='Escape'&&S&&!S.gravando){e.stopPropagation();fecha()}}
@@ -146,5 +146,5 @@ const MR=(()=>{
   function doLink(url,fim){const h=String(url||'').split('#')[1]||'',g=k=>{const m=h.match(new RegExp('(?:^|&)'+k+'=([^&]*)'));try{return m?decodeURIComponent(m[1]).trim():''}catch(e){return ''}},w=g('marcar').replace(/\D/g,''),t=t8(w),u=g('insta').replace(/^@/,'');let p=null;
     try{const c=window._fichaBt;if(c&&((c.ct&&t8(c.ct.w)===t)||(u&&nn(c.u)===nn(u))))p=c}catch(e){}try{const V=(typeof VIVO!=='undefined'?VIVO:[]).concat(typeof P!=='undefined'?P:[]),q=V.find(x=>x&&x.ct&&t&&t8(x.ct.w)===t);if(q)p=Object.assign({},p||{},q)}catch(e){}p=p||{};
     abre({lead:{w,n:g('nome')||g('marcarnome')||p.n||'',u:u||p.u||'',e:/@/.test(p.em||'')?p.em:'',inv:p.inv||'',org:p.org||'',no:p.no||'',ad:p.ad_ult||p.ad||'',lk:(p.ct||{}).lk||'',ct:p.ct||{w}},fim})}
-  return {abre,doLink,fecha,_p:()=>pedido()}})();window.__mr=MR;
+  return {abre,doLink,fecha,_p:()=>pedido(),u:{css,semana,planilha:novo=>{if(novo)PLt=0;return planilha()},manda,iso,isoBr,br,seg,nn,t8,p1,nomeC,e2,cara,foco,avisos,mesPl,diaTx,CL,GID,entrou,zera:dia=>{PLt=0;if(dia)delete AG[seg(dia)]}}}})();window.__mr=MR;
 const mrAbre=MR.abre,mrDoLink=MR.doLink;

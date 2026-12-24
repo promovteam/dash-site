@@ -298,7 +298,7 @@ var ADU = (function() {
   }
   function etapa(m, k, ini) {
     if (!ini && k && k === m._k) k = '';
-    m._k = k; var L = (m._L || []).filter(function(g) { return naEtapa(g, k); }), mx = 60, rot = (m._rot || {})[k] || k; m._Lv = L;
+    m._k = k; var L = (m._L || []).filter(function(g) { return naEtapa(g, k); }), mx = 60, rot = (m._rot || {})[k] || k; m._Lv = L; window.__aduLv = L;
     var sv = m.querySelector('.adu-fn svg'); if (sv) { sv.classList.toggle('adu-son', !!k); [].forEach.call(sv.querySelectorAll('[data-adfe]'), function(s) { var on = !!k && s.getAttribute('data-adfe') === k; s.classList.toggle('on', on); s.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
     var h = '<div class="adu-lh"><p class="adu-m5">' + (k ? E(rot) + ': ' + N(L.length) + (L.length === 1 ? ' lead' : ' leads') : E(m._t || 'Leads') + ' (' + N(L.length) + ')') + '</p>'
       + (k ? '<button type="button" class="chip" data-adfe="' + E(k) + '">✕ Ver todos</button>' : (m._L || []).length ? '<small class="adu-dica">Toque numa etapa do funil para ver quem está nela.</small>' : '') + '</div>';

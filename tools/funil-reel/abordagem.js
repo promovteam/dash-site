@@ -255,7 +255,10 @@ const PV=(()=>{
     const b=document.createElement('button');b.type='button';b.className='ab';b.dataset.dashf=tel;b.textContent=V2()?'📇 Ficha completa':'📇 Ficha completa do dash';b.onclick=e=>{e.stopPropagation();fichaDash(tel,nome)};w.after(b)})}
   function clique(b){
     const row=b.closest('.cd'),lis=window._lista||[];let o=null;const u=b.dataset.ch;
-    if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];if(!o)return;
+    if(u)o=lis.find(x=>(x.u||'')===u);if(!o&&row&&row.dataset.i!=null)o=lis[+row.dataset.i];
+    // 24/12/2026 (inspeção, item 8): card dentro da janela do anúncio: o lead é o do próprio card (antes o Assumir não fazia nada)
+    if(!o){const w=b.closest('[data-adl]'),g=w&&(window.__aduLv||[])[+w.dataset.adl],r=g&&(g.ref||g);if(r)o=Object.assign({},r,{u:g.u||r.u||'',n:g.n||r.n||'',ct:r.ct||{w:r.w||'',lk:r.cid?'/contacts/'+r.cid:''}})}
+    if(!o){aviso('Não achei este lead aqui. Abra a ficha dele para assumir.',1);return}
     cliqueO(b,o)}
   // 16/12/2026 (gestor mandou o aviso "Ainda carregando quem está com cada lead"): tocar antes de a lista chegar não dá mais aviso: o botão mostra
   // "Carregando…" e a ação segue sozinha quando a lista chega (igual ao Assumir do card)
