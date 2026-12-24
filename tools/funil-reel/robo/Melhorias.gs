@@ -8,7 +8,7 @@
 // Os prints ficam numa pasta PRIVADA do Drive da conta do robô; só saem pelo robô, para quem pediu e para o gestor.
 var ML_ABA = 'Melhorias', ML_PASTA = 'Prints das melhorias (painel)', ML_CACHE = 'ml_lista_v1';
 var ML_CAB = ['Id', 'Quando', 'Quem pediu', 'Tipo', 'Tela', 'Situação', 'Conversa', 'Também querem', 'Print', 'Resposta não lida'];
-var ML_GESTOR = ['Admin', 'PV', 'Bruno Pardim'];   // quem responde e muda a situação
+var ML_GESTOR = ['Admin', 'Bruno Pardim'];   // quem responde, muda a situação e vê os prints: só o gestor de vendas (os dois acessos dele)
 var ML_TIPOS = ['Ideia', 'Erro', 'Dúvida'], ML_SIT = ['rec', 'ana', 'faz', 'ok', 'nao'];   // recebido, em análise, fazendo, pronto, agora não
 var ML_DIA = 20;   // pedidos por pessoa por dia
 
