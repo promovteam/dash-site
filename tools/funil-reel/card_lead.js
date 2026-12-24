@@ -480,7 +480,7 @@ function dashUsa(acao,fechou,url){DM.uso=Date.now();dashMiniPrep();if(!DM.ok&&!D
     [...d.body.children].forEach(x=>{x.removeAttribute('data-dmx');try{const c=w.getComputedStyle(x);if(c.position==='fixed'&&c.display!=='none'&&!x.classList.contains('modal-overlay')&&!x.classList.contains('lead-menu'))x.setAttribute('data-dmx','1')}catch(e){}});
     // a parte visível da página: dentro do painel do Time, a barra de abas de cima cobre o começo; o formulário fica só na área que se vê
     {let y0=0,h=innerHeight;try{const fe=window.frameElement;if(fe&&window.parent!==window){const r=fe.getBoundingClientRect(),pd=window.parent.document,tb=pd.querySelector('.top,header');
-        const hb=tb&&getComputedStyle(tb).position.match(/fixed|sticky/)?tb.getBoundingClientRect().bottom:0;y0=Math.max(0,hb-r.top);h=Math.min(r.bottom,window.parent.innerHeight)-r.top-y0}}catch(e){}
+        const hb=tb&&getComputedStyle(tb).position.match(/fixed|sticky/)?tb.getBoundingClientRect().bottom:0;const Z=window.parent.__Z||1;y0=Math.max(0,hb-r.top)/Z;h=(Math.min(r.bottom,window.parent.innerHeight)-r.top)/Z-y0}}catch(e){}   // __Z: a v2 ampliada pela largura da tela
       f.style.top=y0+'px';f.style.height=Math.max(320,Math.min(innerHeight-y0,h))+'px';f.style.bottom='auto'}
     H.classList.add('mini');f.style.visibility='visible';f.style.pointerEvents='auto';f.removeAttribute('aria-hidden');
     try{acao(w,st)}catch(x){console.error(x)}

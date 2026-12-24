@@ -24,7 +24,8 @@ const PV=(()=>{
   // ⚡ 23/12/2026 (gestor: "na hora que assumir tem que subir na TV também, simultâneo"): no clique, um recado ao vivo para a TV (build.canal_tv). Não grava nada;
   // sem o canal, tudo segue igual e a TV vê pelo registro em alguns segundos. O robô recusou: outro recado desfaz.
   const hx=x=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (b>>>0).toString(36)+(a>>>0).toString(36)};
-  const tvDiz=(p,ok)=>{try{const V=window.__TVC,t=String(p.t||'').slice(-8);if(!V||t.length!==8||p.negar||p.manut)return;
+  const tvDiz=(p,ok)=>{try{const V=window.__TVC,t0=String(p.t||'').slice(-8),t=t0.length===8?t0:String(p.k||'');if(!V||!t||p.negar||p.manut)return;   // sem telefone: vale o @ do Instagram (a chave do lead)
+   
     const a=p.action==='pvAbordar'||p.action==='pvTransferir'?'assumiu':p.action==='pvDesfazer'&&!p.pedir&&!p.aprovar?(p.desq?'desq':ok?'desfez':''):'';if(!a)return;
     fetch(V.u+'/realtime/v1/api/broadcast',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:V.k,Authorization:'Bearer '+V.k},
       body:JSON.stringify({messages:[{topic:V.t,event:'fila',payload:{h:hx(V.s+t),q:p.action==='pvTransferir'?p.para:p.n,a:ok?a:'desfez'}}]})}).catch(()=>{})}catch(e){}};
@@ -52,13 +53,16 @@ const PV=(()=>{
   function guardarDq(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x){if(x.q)x.q=nomeTime(x.q);if(x.por)x.por=nomeTime(x.por)}});DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
   // 29/11/2026: as chaves de cada lead (@, telefone, contato) ficam guardadas: ordenar 55 mil leads pelo "Assumir" chamava as expressões regulares milhões de vezes
   const KC=new WeakMap(),chs=o=>{let v=KC.get(o);if(!v){v=[chave(o),t8(o),cid(o)];KC.set(o,v)}return v};
-  function dq(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&DM.k[k])return DM.k[k];if(t&&DM.t[t])return DM.t[t];return(c&&DM.c[c])||null}
+  // ⚡ 23/12/2026 (gestor: "quando alguém assumir um lead, suma de todos os lugares"): o recado ao vivo de quem assumiu/desqualificou vale na hora em toda tela aberta
+  // (só um código do telefone viaja). Vale 45 s, até a leitura do robô confirmar; se o robô recusou, o recado "desfez" devolve o lead.
+  const HV=new Map(),hvDe=(o,q)=>{if(!HV.size||!o)return null;const V=window.__TVC,t=t8(o)||String(o.t||'').replace(/\D/g,'').slice(-8);if(!V)return null;const kk=chave(o)||String(o.k||''),x=(t.length===8&&HV.get(hx(V.s+t)))||(kk&&HV.get(hx(V.s+kk)));return x&&x.a===q&&Date.now()-x.em<45000?{q:nomeTime(x.q)||'O time',por:nomeTime(x.q)||'O time',t,k:chave(o),c:cid(o),em:new Date(x.em).toISOString(),vivo:1}:null};
+  function dq(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&DM.k[k])return DM.k[k];if(t&&DM.t[t])return DM.t[t];return(c&&DM.c[c])||hvDe(o,'desq')}
   function pedido(o){if(!o)return null;const [k,t,c]=chs(o);return PD.find(x=>(k&&x.k===k)||(t&&x.t===t)||(c&&x.c===c))||null}
   // 14/12/2026 (gestor: "que não dê para duas pessoas assumir"): a mesma pessoa em 2 entradas sem chave em comum (uma com o @, outra com o telefone) conta como UMA:
   // a página que conhece todos os leads (Pré-venda) diz quem são as outras entradas com o mesmo nome completo (window._pvAlias); o robô continua barrando a mesma entrada
   function de(o){if(!o)return null;const [k,t,c]=chs(o);if(k&&M.k[k])return M.k[k];if(t&&M.t[t])return M.t[t];if(c&&M.c[c])return M.c[c];
     if(typeof window._pvAlias==='function'){try{for(const x of window._pvAlias(o)||[]){if(!x||x===o)continue;const [k2,t2,c2]=chs(x);const m=(k2&&M.k[k2])||(t2&&M.t[t2])||(c2&&M.c[c2]);if(m)return m}}catch(e){}}
-    return reu(o)}
+    return hvDe(o,'assumiu')||reu(o)}
   let VER=0;
   // 23/12/2026 (gestor: "vou clicar e dá errado"): a tela não se refaz com o dedo/mouse apertado (o clique se perdia); espera soltar
   let ptr=0,ptrQ=[];addEventListener('pointerdown',()=>{ptr=Date.now()},{capture:true,passive:true});const ptrSolta=()=>setTimeout(()=>{ptr=0;const q=ptrQ;ptrQ=[];q.forEach(f=>{try{f()}catch(e){console.error(e)}})},80);
@@ -310,13 +314,14 @@ const PV=(()=>{
     document.getElementById('pv-menu')?.remove();
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
-    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${jeito(c)}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')}${resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${jeito(c)}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')}${resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>${avHtml(c,a)}
       <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
       <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button>${c.r?'':'<button type="button" class="ab" id="pvm-lib">Liberar o lead</button>'}<button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
     document.body.appendChild(m);
     const fecha=()=>m.remove();
     m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    avLiga(m,o,a,c,fecha);
     m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();enviar(b,o,a,{action:'pvTransferir',para:p})};
     const mt=m.querySelector('#pvm-mt');if(mt)mt.onclick=()=>{fecha();menuTempo(b,o,a,c)};
     m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');dqForm(box,'Desqualificar',a.n==='Admin'?'Por quê? O lead sai da pessoa e fica na lista de desqualificados, para outra pessoa poder recuperar.':'Por quê? O pedido vai para o Admin aprovar. Até lá, o lead continua com você.',
@@ -474,12 +479,13 @@ const PV=(()=>{
   // passa o lead pelo painel (pvTransferir: a pessoa recebe o aviso "📨 Lead enviado para você") e/ou manda o resumo pelo WhatsApp
   function menuEnviarLead(b,o,a,c){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const es=t=>String(t||'').replace(/[<>&"]/g,'');
     const nome=es(o.n||o.nome||(o.u?'@'+o.u:'este lead')),pode=(!!c&&(c.q===a.n||a.n==='Admin')&&!c.pm)||(!c&&a.n==='Admin');   /* 16/12/2026: o Admin passa lead livre (robô v501) */   /* lead livre: o robô instalado ainda não aceita (só pelo WhatsApp até a atualização) */
-    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, escreva uma anotação.${!c&&!pode?' <b>Lead livre:</b> só o Admin passa lead livre pelo painel; mande pelo WhatsApp.':''}</p>
+    m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, escreva uma anotação.${!c&&!pode?' <b>Lead livre:</b> só o Admin passa lead livre pelo painel; mande pelo WhatsApp.':''}</p>${avHtml(c,a)}
       <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>!c||x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
       <label>Anotação para quem recebe (opcional)<textarea id="pvm-rec" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit" placeholder="Ex.: ele pediu para falar hoje à tarde"></textarea></label>
       <div class="pvm-b">${pode?'<button type="button" class="ab ok" id="pvm-aqui">📲 Passar aqui (ela recebe o aviso)</button>':''}<button type="button" class="ab" id="pvm-wa" style="color:var(--ok,#3FBF7F)">💬 Mandar pelo WhatsApp</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>${pode?'"Passar aqui" muda o dono no painel e no Lead Center. ':''}"Mandar pelo WhatsApp" manda um link com prévia: quem recebe toca e abre a ficha do lead no painel.</small></div>`;
     document.body.appendChild(m);const fecha=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
+    avLiga(m,o,a,c,fecha);
     const para=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return ''}return p},rec=()=>m.querySelector('#pvm-rec').value.trim();
     // 10/12/2026: sem emoji (o WhatsApp mostrava "�"), com o link do lead no painel, e abre no WhatsApp Web no computador
     // 10/12/2026 (pedido: "mandar um link do painel com prévia, não os dados do lead"): a mensagem leva só o primeiro nome, a nota e o valor;
@@ -489,8 +495,8 @@ const PV=(()=>{
       return ['*Lead para você'+(p?', '+p.split(' ')[0]:'')+'*',nm+(det?' · '+det:''),/#[tuc]:./.test(ln)?ln:'',rec()?'Anotação: '+rec():'','Enviado por '+a.n+' pelo painel'].filter(Boolean).join('\n')};
     m.querySelector('#pvm-wa').onclick=()=>{const p=para();if(!p)return;const tx=encodeURIComponent(texto(p)),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);window.open(cel?'https://wa.me/?text='+tx:'https://web.whatsapp.com/send?text='+tx,'_blank','noopener');try{if(typeof registrar==='function')registrar(o,{tipo:'Anotação',texto:'Enviado pelo WhatsApp para '+p+(rec()?': '+rec():'')})}catch(e){}fecha();aviso('💬 WhatsApp aberto com o link do lead para '+p+'.')};
     const aq=m.querySelector('#pvm-aqui');if(aq)aq.onclick=()=>{const p=para();if(!p)return;const r=rec();fecha();
-      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r},x=>{if(x==='ok')tvToca(p)})}catch(e){}cartaEnviou(1,p)}};
-      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+r},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
+      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o)},x=>{if(x==='ok')tvToca(p)})}catch(e){}cartaEnviou(1,p)}};
+      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o)},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),k:chave(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
   // 📨 16/12/2026 (gestor: "como seria uma forma de enviar mais de um para a pessoa" / "copiar e enviar"): vários leads de uma vez (marcados nos cards).
   // textoVarios = UMA mensagem de WhatsApp com todos, numerados (sem emoji: o WhatsApp mostrava "�"); enviarVarios = passa um por vez (pvTransferir), na fila;
   // menuVarios = escolhe a pessoa e a anotação uma vez só e mostra "Enviando 3 de 5…" e o resumo no fim
@@ -511,46 +517,77 @@ const PV=(()=>{
   function carta(){try{cartaCss();const c=document.createElement('div');c.className='cartav';c.setAttribute('aria-hidden','true');
     c.innerHTML='<svg viewBox="0 0 96 64"><rect x="2" y="2" width="92" height="60" rx="8" fill="#F4EBD9" stroke="#C9B88F" stroke-width="2"/><path d="M4 6 L48 38 L92 6" fill="none" stroke="#C9B88F" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="38" r="8" fill="#3FBF7F"/></svg>';
     c.style.setProperty('--dx',(innerWidth/2-60)+'px');c.style.setProperty('--dy',(innerHeight*.55-60)+'px');document.body.appendChild(c);setTimeout(()=>c.remove(),1300)}catch(e){}}
+  // 📇 23/12/2026 (gestor: "no recado do gestor tem que aparecer os dados do lead também"): os dados vão junto, no fim do recado gravado
+  const ldDados=o=>{o=o||{};const w=String((o.ct||{}).w||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,''),tel=w.length>=10?w.replace(/^(\d{2})(\d+)(\d{4})$/,'($1) $2-$3'):'',lim=(x,n)=>String(x==null?'':x).replace(/<[^>]*>/g,'').replace(/[|\n]+/g,' ').trim().slice(0,n),org=o.org||(((o.tags||[]).join('').match(/📍 ([^<]+)/)||[])[1]||'');
+    return [['Investe',lim(o.inv,30)],['Origem',lim(org,40)],['Nota',lim(o.no,3)],['Renda',lim(o.rd,40)],['Instagram',o.u?'@'+lim(o.u,30).replace(/^@/,''):''],['Telefone',tel],['Seguidores',lim(o.sgf,24)],['O que faz',lim(o.at,60)],['Modelo',lim(o.mod,50)]].filter(x=>x[1]).map(x=>x.join(': ')).join(' | ')};
+  const comDados=(r,o)=>{const d=ldDados(o);return String(r).slice(0,560)+(d?'\n— Lead: '+d:'')};
   // 📌 23/12/2026 (gestor: "quando eu mando um lead, a informação que eu coloquei fique destacada, ele receba na tela na hora… e fique na tela até ele resolver"):
   // o recado de quem enviou aparece grande na tela de quem recebeu (na moldura v2, por cima de qualquer aba) e só sai com "Já resolvi", que fica gravado no
   // histórico do lead (o gestor vê). Dá para encolher, nunca fechar. Chega na hora pelo canal ao vivo; sem ele, na leitura de 20 em 20 s.
-  const RC0=Date.parse('2026-12-23T21:00:00Z'),RCX=/^Recado de (.+?) ao enviar para (.+?): ([\s\S]+)$/,rcOkL=()=>{try{return JSON.parse(localStorage.getItem('rcOk')||'{}')||{}}catch(e){return {}}};
+  const RC0=Date.parse('2026-12-23T21:00:00Z'),RCX=/^(?:Recado|Aviso) de (.+?) (?:ao enviar )?para (.+?): ([\s\S]+)$/,rcOkL=()=>{try{return JSON.parse(localStorage.getItem('rcOk')||'{}')||{}}catch(e){return {}}};
   function recados(){const a=acesso();if(!a||a.n==='Admin')return [];const T=todas(),ok=rcOkL(),fim=new Set();T.forEach(x=>{const m=/^✓ Recado resolvido \[(\w+)\]/.exec(x.tx||'');if(m)fim.add(m[1])});
-    return T.map(x=>{const m=x.tp==='Anotação'?RCX.exec(x.tx||''):null;return m&&m[2]===a.n&&(Date.parse(x.em)||0)>=RC0&&!fim.has(x.i)&&!ok[x.i]?{x,de:m[1],tx:m[3]}:null}).filter(Boolean)
+    return T.map(x=>{const m=x.tp==='Anotação'?RCX.exec(x.tx||''):null;return m&&m[2]===a.n&&(Date.parse(x.em)||0)>=RC0&&!fim.has(x.i)&&!ok[x.i]?(()=>{const [tx,ld]=m[3].split(/\s*— Lead: /);return {x,de:m[1],tx,av:/^Aviso/.test(x.tx),ld:(ld||'').split(' | ').map(y=>{const i=y.indexOf(': ');return i>0?[y.slice(0,i),y.slice(i+2)]:null}).filter(Boolean)}})():null}).filter(Boolean)
       .filter(r=>{const d=(r.x.t&&M.t[String(r.x.t).slice(-8)])||(r.x.k&&M.k[r.x.k])||(r.x.c&&M.c[r.x.c]);return !d||d.q===a.n||Date.now()-Date.parse(r.x.em)<12e4}).sort((p,q)=>String(q.x.em).localeCompare(String(p.x.em)))}
   const rcDoc=()=>{try{if(V2()&&window.top!==window&&window.top.document.body)return window.top.document}catch(e){}return document};
   function rcCss(d){if(d.getElementById('rc-css'))return;const st=d.createElement('style');st.id='rc-css';st.textContent=`
 #rc-cx{position:fixed;z-index:9996;right:16px;top:calc(76px + env(safe-area-inset-top));width:min(420px,calc(100vw - 32px));font-family:"Inter Tight",Inter,system-ui,sans-serif;color:#fff}
-#rc-cx .rc{border-radius:22px;padding:16px;background:linear-gradient(160deg,#F0392F,#B5150D);box-shadow:0 24px 60px -18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
-#rc-cx .rc.ent{animation:rcEnt .32s cubic-bezier(.22,1,.36,1) both}@keyframes rcEnt{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+#rc-cx .rcbx{border-radius:22px;padding:16px;background:linear-gradient(160deg,#F0392F,#B5150D);box-shadow:0 24px 60px -18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+#rc-cx .rcbx.ent{animation:rcEnt .32s cubic-bezier(.22,1,.36,1) both}@keyframes rcEnt{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
 #rc-cx .rc-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;line-height:1.25}#rc-cx .rc-h span{flex:1;min-width:0}#rc-cx .rc-h small{display:block;font-size:13px;font-weight:500;opacity:.9}
 #rc-cx .rc-m{flex:none;width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:none;color:#fff;font-size:22px;font-weight:700;line-height:1;cursor:pointer;border-radius:50%}
-#rc-cx .rc-t{margin:12px 0;padding:14px 16px;border-radius:16px;background:#fff;color:#1b1310;font-size:19px;font-weight:700;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto}
+#rc-cx .rc-t{margin:12px 0;padding:14px 16px;border-radius:16px;background:#fff;color:#1b1310;font-size:19px;font-weight:700;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-height:calc(30vh/var(--z,1));overflow:auto}
+#rc-cx .rc-n{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}#rc-cx .rc-n b{font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}#rc-cx .rc-n em{font-style:normal;font-size:20px;font-weight:800;line-height:1;padding:8px 14px;border-radius:999px;background:linear-gradient(180deg,#FFD45C,#F0A81A);color:#1b1200;white-space:nowrap}#rc-cx .rc-n+.rc-t{margin-top:8px}
+#rc-cx .rc-d{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}#rc-cx .rc-d>div{padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.2)}#rc-cx .rc-d>div.f{background:rgba(0,0,0,.36)}#rc-cx .rc-d>div:last-child:nth-child(odd){grid-column:1/-1}
+#rc-cx .rc-d dt{font-size:12px;font-weight:600;opacity:.9}#rc-cx .rc-d dd{margin:1px 0 0;font-size:15px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}#rc-cx .rc-d .f dd{font-size:17px;font-weight:800}
+#rc-cx .rcbx{max-height:calc((100vh - 96px)/var(--z,1));overflow:auto}
 #rc-cx .rc-b{display:flex;gap:8px}#rc-cx .rc-b button,#rc-cx .rc-p{min-height:46px;border:0;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;line-height:1.1;cursor:pointer;padding:0 16px}
 #rc-cx .rc-b button{flex:1}#rc-cx .rc-ab{background:#1b1310;color:#fff}#rc-cx .rc-ok{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
 #rc-cx .rc-p{display:block;margin-left:auto;background:linear-gradient(160deg,#F0392F,#B5150D);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
 #rc-cx button:active{transform:scale(.97)}#rc-cx button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-width:760px){#rc-cx{left:12px;right:12px;width:auto;top:calc(64px + env(safe-area-inset-top))}}
-@media (prefers-reduced-motion:reduce){#rc-cx .rc.ent{animation:none}}`;d.head.appendChild(st)}
+@media (prefers-reduced-motion:reduce){#rc-cx .rcbx.ent{animation:none}}`;d.head.appendChild(st)}
   let rcSig='',rcMin=null,rcVis=new Set();
   function rcPinta(){let d;try{d=rcDoc()}catch(e){return}const L=recados(),sig=L.map(r=>r.x.i).join()+'|'+rcMin;let el=d.getElementById('rc-cx');if(sig===rcSig&&(!L.length||el))return;rcSig=sig;
     if(!L.length){if(el&&(el.__w===window||!el.__w||el.__w.closed))el.remove();return}
     rcCss(d);if(!el){el=d.createElement('section');el.id='rc-cx';el.setAttribute('aria-live','assertive');el.setAttribute('aria-label','Recados para você');d.body.appendChild(el)}el.__w=window;
-    const r=L[0],novo=L.some(y=>!rcVis.has(y.x.i));if(novo){rcMin=null;rcSig=L.map(y=>y.x.i).join()+'|null'}L.forEach(y=>rcVis.add(y.x.i));const es=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const r=L[0],novo=L.some(y=>!rcVis.has(y.x.i));if(novo){rcMin=null;rcSig=L.map(y=>y.x.i).join()+'|null'}if(novo&&rcVis.somOk&&window.somP)try{window.somP(L[0].av?'lead-a-sem-dono':'lead-enviado',{forcar:true})}catch(e){}rcVis.somOk=1;L.forEach(y=>rcVis.add(y.x.i));const es=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     if(rcMin){el.innerHTML=`<button type="button" class="rc-p">📌 ${L.length===1?'1 recado':L.length+' recados'} para resolver</button>`;el.querySelector('.rc-p').onclick=()=>{rcMin=null;rcPinta()};return}
     const h=Math.max(0,Math.floor((Date.now()-Date.parse(r.x.em))/6e4)),ha=h<1?'agora':h<60?'há '+h+' min':h<1440?'há '+Math.floor(h/60)+' h':'há '+Math.floor(h/1440)+(h<2880?' dia':' dias');
-    el.innerHTML=`<div class="rc${novo?' ent':''}"><div class="rc-h"><span>📌 Recado ${r.de==='Admin'?'do gestor':'de '+es(r.de)}${L.length>1?' · 1 de '+L.length:''}<small>${es(r.x.nm||'Lead enviado para você')} · ${ha}</small></span><button type="button" class="rc-m" aria-label="Encolher o recado">–</button></div>
-      <div class="rc-t">${es(r.tx)}</div><div class="rc-b"><button type="button" class="rc-ab">Abrir o lead</button><button type="button" class="rc-ok">✓ Já resolvi</button></div></div>`;
+    el.innerHTML=`<div class="rcbx${novo?' ent':''}"><div class="rc-h"><span>${r.av?'🔔 Presta atenção neste lead':'📌 Recado '+(r.de==='Admin'?'do gestor':'de '+es(r.de))}${L.length>1?' · 1 de '+L.length:''}<small>${r.av?'aviso '+(r.de==='Admin'?'do gestor':'de '+es(r.de))+' · ':''}${ha}</small></span><button type="button" class="rc-m" aria-label="Encolher o recado">–</button></div>
+      <div class="rc-n"><b>${es(r.x.nm||'Lead enviado para você')}</b>${(i=>i?`<em>💰 ${es(i[1])}</em>`:'')(r.ld.find(y=>y[0]==='Investe'))}</div><div class="rc-t">${es(r.tx)}</div>${r.ld.length?`<dl class="rc-d">${r.ld.filter(y=>y[0]!=='Investe').map(([k,v])=>`<div${/Origem|Nota/.test(k)?' class="f"':''}><dt>${es(k)}</dt><dd>${es(v)}</dd></div>`).join('')}</dl>`:''}<div class="rc-b"><button type="button" class="rc-ab">Abrir o lead</button><button type="button" class="rc-ok">✓ Já resolvi</button></div></div>`;
     el.querySelector('.rc-m').onclick=()=>{rcMin=1;rcPinta()};
     el.querySelector('.rc-ab').onclick=()=>{rcMin=1;rcPinta();if(r.x.t)fichaDash('00'+r.x.t,r.x.nm);else try{document.getElementById('env-sec').scrollIntoView()}catch(e){}};
     el.querySelector('.rc-ok').onclick=()=>{const m=rcOkL();m[r.x.i]=Date.now();try{localStorage.setItem('rcOk',JSON.stringify(m))}catch(e){}
-      registrar({u:/^@/.test(r.x.k||'')?r.x.k.slice(1):'',n:r.x.nm,ct:{w:r.x.t||'',lk:r.x.c?'/contacts/'+r.x.c:''}},{tipo:'Anotação',texto:'✓ Recado resolvido ['+r.x.i+']: '+r.tx.slice(0,200)});rcPinta()}}
-  window.addEventListener('pv',()=>setTimeout(()=>{try{rcPinta()}catch(e){}},0));addEventListener('storage',e=>{if(e.key==='rcOk')try{rcPinta()}catch(x){}});
+      registrar({u:/^@/.test(r.x.k||'')?r.x.k.slice(1):'',n:r.x.nm,ct:{w:r.x.t||'',lk:r.x.c?'/contacts/'+r.x.c:''}},{tipo:'Anotação',texto:'✓ Recado resolvido ['+r.x.i+']: '+r.tx.slice(0,200)},z=>{if(z==='ok')tvToca(r.de)});rcPinta()}}
+  // quem mandou fica sabendo quando a pessoa tocou em "Já resolvi" (uma vez, só as últimas 24 h)
+  function rcVoltou(){const a=acesso();if(!a)return;const T=todas(),meus=new Map();T.forEach(x=>{const m=x.tp==='Anotação'?RCX.exec(x.tx||''):null;if(m&&m[1]===a.n)meus.set(x.i,m[2])});if(!meus.size)return;let V=null;try{V=JSON.parse(localStorage.getItem('rcVolta')||'null')}catch(e){}const prim=!V;V=V||{};let mudou=false;
+    T.forEach(x=>{const m=/^✓ Recado resolvido \[(\w+)\]/.exec(x.tx||'');if(!m||!meus.has(m[1])||V[m[1]]||Date.now()-Date.parse(x.em)>864e5)return;V[m[1]]=Date.now();mudou=true;if(!prim||Date.now()-Date.parse(x.em)<36e5)avisoCanto('✅',String(x.q||meus.get(m[1])).split(' ')[0]+' resolveu o seu recado',x.nm||'lead')});
+    if(mudou||prim){Object.keys(V).forEach(k=>{if(Date.now()-V[k]>2*864e5)delete V[k]});try{localStorage.setItem('rcVolta',JSON.stringify(V))}catch(e){}}}
+  // 🔔 23/12/2026 (gestor: "se o lead já é da Selina e ela não está respondendo, como é que eu dou um aviso para ela?"): chama a atenção de quem está com o lead, sem trocar o dono.
+  // Aparece na tela dela como o recado (com os dados do lead) e fica até "Já resolvi".
+  const AVF=['Está sem resposta, chame agora','O lead respondeu, responda agora','Retome este lead hoje','Confirme a reunião'];
+  const avHtml=(c,a)=>!c||!c.q||c.q===a.n||c.q==='Time'?'':(n=>`<div class="pvm-av" style="margin:10px 0 14px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--act,#E5261C) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act,#E5261C) 45%,transparent)"><b style="display:block;margin-bottom:8px;font-size:17px;line-height:1.25">🔔 Chamar a atenção de ${n}</b>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${AVF.map(x=>`<button type="button" class="ab" data-avf>${x}</button>`).join('')}</div>
+      <textarea id="pvm-avt" rows="2" maxlength="400" aria-label="Aviso para ${n}" placeholder="Escolha uma frase ou escreva o aviso" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px 10px;background:rgba(127,127,127,.1);color:inherit;border:1px solid rgba(127,127,127,.35);font:inherit;resize:vertical"></textarea>
+      <button type="button" class="ab ok" id="pvm-avb" style="margin-top:8px;width:100%;min-height:46px;justify-content:center;background:#E5261C!important;color:#fff!important;border-color:transparent!important;font-size:15px;font-weight:700">🔔 Avisar ${n} agora</button><small style="display:block;margin-top:6px">O lead continua com ${n}. O aviso fica na tela até a pessoa tocar em "Já resolvi".</small></div>`)(String(c.q).split(' ')[0].replace(/[<>&"]/g,''));
+  function avLiga(m,o,a,c,fecha){const bt=m.querySelector('#pvm-avb');if(!bt)return;const tx=m.querySelector('#pvm-avt');m.querySelectorAll('[data-avf]').forEach(x=>x.onclick=()=>{tx.value=x.textContent+'.';tx.focus()});
+    bt.onclick=()=>{const v=tx.value.trim();if(!v){tx.focus();return}fecha();registrar(o,{tipo:'Anotação',texto:'Aviso de '+a.n+' para '+c.q+': '+comDados(v,o)},r=>{if(r==='ok'){tvToca(c.q);avisoCanto('🔔','Aviso enviado para '+String(c.q).split(' ')[0],String(o.n||o.nome||'')+' · você fica sabendo quando resolver')}})}}
+  window.addEventListener('pv',()=>setTimeout(()=>{try{rcPinta()}catch(e){}try{rcVoltou()}catch(e){}},0));addEventListener('storage',e=>{if(e.key==='rcOk')try{rcPinta()}catch(x){}});
+  // o card do lead mostra quem pegou por 1,3 s e some da lista (nas telas dos outros)
+  function hvCss(){if(document.getElementById('hv-css'))return;const st=document.createElement('style');st.id='hv-css';st.textContent=`
+.hv-saiu{position:relative!important;overflow:hidden;pointer-events:none;animation:hvSai 1.3s ease-in both}.hv-saiu::after{content:attr(data-hv);position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;border-radius:inherit;background:#0B8A55;color:#fff;font:800 17px/1.2 "Inter Tight",Inter,system-ui,sans-serif;animation:hvOk .2s ease-out both}
+.hv-saiu.dq::after{background:#5b5350}@keyframes hvOk{from{opacity:0}to{opacity:1}}@keyframes hvSai{0%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(24px)}}
+@media (prefers-reduced-motion:reduce){.hv-saiu,.hv-saiu::after{animation:none}}`;document.head.appendChild(st)}
+  window.__pvVivo=p=>{const V=window.__TVC,a=acesso();if(!V||!p||!p.h)return;const h=String(p.h);if(p.a==='desfez')HV.delete(h);else HV.set(h,{q:String(p.q||'').slice(0,40),a:p.a==='desq'?'desq':'assumiu',em:Date.now()});
+    let n=0;if(p.a!=='desfez'&&a&&p.q!==a.n){hvCss();const vis=new Set();document.querySelectorAll('[data-tel],[data-lct],[data-ch],[data-hvt]').forEach(e=>{const t=e.dataset.hvt?e.dataset.hvt:e.dataset.ch?'@'+e.dataset.ch.replace(/^@/,'').toLowerCase():String(e.dataset.tel||e.dataset.lct||'').replace(/\D/g,'').slice(-8);if(t.length<2||hx(V.s+t)!==h)return;const c=e.closest('.cd,.luo-c,li,tr,#bz-ag');if(!c||vis.has(c)||c.closest('#ficha')||!c.getClientRects().length)return;vis.add(c);n++;
+      c.dataset.hv=(p.a==='desq'?'✕ ':'✓ ')+String(p.q||'O time').split(' ')[0]+(p.a==='desq'?' desqualificou':' assumiu');c.classList.add('hv-saiu');if(p.a==='desq')c.classList.add('dq')})}
+    if(n){setTimeout(avisa,1300);setTimeout(()=>document.querySelectorAll('.hv-saiu').forEach(c=>c.classList.remove('hv-saiu','dq')),2600)}else avisa();
+    clearTimeout(window.__pvVivo.r);window.__pvVivo.r=setTimeout(()=>{if(window.__pvPausa||document.hidden)return;voa=0;carregar()},3500+Math.random()*2500);setTimeout(()=>{if(HV.has(h)&&Date.now()-HV.get(h).em>44000){HV.delete(h);avisa()}},45500)};   // o robô confirma em alguns segundos (cada tela num instante diferente, para não pesar)
   // o toque ao vivo: uma ligação só por tela (a primeira página do painel que abrir; se ela sair, outra assume)
-  function rcLiga(){const V=window.__TVC,a=acesso();if(!V||!a||a.n==='Admin'||document.hidden)return;let T=window;try{if(V2()&&window.top.document)T=window.top}catch(e){}
+  function rcLiga(){const V=window.__TVC,a=acesso();if(!V||!a||document.hidden)return;let T=window;try{if(V2()&&window.top.document)T=window.top}catch(e){}
     const g=T.__rcWS;if(g&&g.dono&&!g.dono.closed&&g.w&&g.w.readyState<2&&g.n===a.n)return;let w;try{w=new WebSocket(V.u.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(V.k)+'&vsn=1.0.0')}catch(e){return}
     T.__rcWS={dono:window,w,n:a.n};const eu=hx(V.s+a.n);let i=1,b=0;w.onopen=()=>{w.send(JSON.stringify({topic:'realtime:'+V.t,event:'phx_join',payload:{config:{broadcast:{self:false,ack:false},presence:{key:''}}},ref:'1',join_ref:'1'}));b=setInterval(()=>{try{w.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++i)}))}catch(e){}},25000)};
-    w.onclose=()=>clearInterval(b);w.onmessage=e=>{let x;try{x=JSON.parse(e.data)}catch(er){return}const p=x.event==='broadcast'&&x.payload;if(p&&p.event==='recado'&&p.payload&&p.payload.p===eu){voa=0;carregar();setTimeout(()=>carregar(),4000)}}}
+    w.onclose=()=>clearInterval(b);w.onmessage=e=>{let x;try{x=JSON.parse(e.data)}catch(er){return}const p=x.event==='broadcast'&&x.payload;if(p&&p.event==='fila'&&p.payload){const vai=(j,n)=>{try{if(j.__pvVivo)j.__pvVivo(p.payload);if(n<3)for(let i=0;i<j.frames.length;i++)vai(j.frames[i],n+1)}catch(er){}};vai(T,0);return}if(p&&p.event==='recado'&&p.payload&&p.payload.p===eu){voa=0;carregar();setTimeout(()=>carregar(),4000)}}}
   setInterval(rcLiga,5000);
   function avisoCanto(ic,tit,sub,bt,fn){try{cartaCss();let box=document.querySelector('.avcanto');if(!box){box=document.createElement('div');box.className='avcanto';box.setAttribute('role','status');box.setAttribute('aria-live','polite');document.body.appendChild(box)}
     const es=t=>String(t||'').replace(/[<>&"]/g,''),a=document.createElement('div');a.className='avc';
@@ -569,7 +606,7 @@ const PV=(()=>{
   function enviarVarios(ls,p,nota,prog,fim){const a=acesso();if(!a){fim([],ls.map(o=>[o,'entre com o seu nome']));return}const okL=[],noL=[];let ult=null,i=0;
     const vai=()=>{if(i>=ls.length){if(ult)guardar(ult);avisa();fim(okL,noL);return}const o=ls[i++];try{prog(i,ls.length)}catch(e){}const m=naoDa(o,a,p);if(m){noL.push([o,m]);setTimeout(vai,0);return}
       grava({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{d=d||{};if(d.lista){ult=d.lista;guardar(d.lista)}if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
-        if(d.success){okL.push(o);if(nota)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+nota},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else noL.push([o,motivoTr(d)]);vai()})};vai()}
+        if(d.success){okL.push(o);if(nota)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+comDados(nota,o)},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else noL.push([o,motivoTr(d)]);vai()})};vai()}
   // modo: 'env' (só passa no painel) ou 'cpenv' (copia a mensagem com todos e passa); fim(okL,noL) quando terminar
   function menuVarios(ls,modo,fim){const a=acesso();if(!a||!ls.length)return;document.getElementById('pv-menu')?.remove();const es=t=>String(t||'').replace(/[<>&"]/g,''),n=ls.length,cp=modo==='cpenv';
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';let rodando=false;
