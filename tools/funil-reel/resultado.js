@@ -2,7 +2,8 @@
 // Grava direto no robô (agenda + aba Vendas), lê a resposta e só diz que salvou quando salvou. O formulário de pagamento é a página formulario.html de sempre
 // (contrato, comprovante, aviso da entrega), vestida com o visual do painel.
 // rsAbre({ev,v}) ev = evento da agenda (_k,id,date,title…) · rsLead({tel,nome}) acha a última reunião sem resultado · rsRetornos(el,quem) lista os retornos vencidos
-const RS=(()=>{const U=MR.u,{e2,nn,t8,br,isoBr,iso,p1,nomeC,cara}=U;let S=null,BL=null;
+const RESULT_PV=(()=>{   // nome só desta peça: 'RS' já é o formatador de reais do Dash e de Criativos
+ const U=MR.u,{e2,nn,t8,br,isoBr,iso,p1,nomeC,cara}=U;let S=null,BL=null;
   const OP=[['vendido','Vendido','fechou e pagou','#34D399'],['naovendido','Não vendido','compareceu e não fechou','#FF6A5E'],['noshow','Faltou','não apareceu (no-show)','#A3A3A3'],['entrada','Entrada','pagou uma parte','#FBBF24'],['bloqueio','Bloqueio de oferta','reservou o valor','#A78BFA'],['agendada','Ainda não aconteceu','volta para agendada','#8FB0E0']],
     PL={agendada:'Reunião agendada',vendido:'Vendido',entrada:'Entrada',bloqueio:'Bloqueio de oferta',naovendido:'Não vendido',noshow:'No-Show'},
     MOT=['Achou caro','Vai falar com alguém','Vai pensar','Sem dinheiro agora','Esperando receber','Não é o momento'],
@@ -133,4 +134,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--grad-main)!important;
   function adia(x,el){monta({nome:x.r.n},{date:isoBr(x.r.dt),title:x.r.n,_k:(U.CL.find(c=>nn(x.r.cl).includes(c[0]))||[])[0]});S.v='adia';const D=[[mais(1),'Amanhã'],[mais(3),'Em 3 dias'],[mais(7),'Em 1 semana'],[mais(30),'Em 1 mês']],vai=async d=>{if(S.ocup)return;S.ocup=1;erro('');try{const L=await U.planilha(1),r=L.find(r=>r.n===x.r.n&&r.dt===x.r.dt&&t8(r.t)===t8(x.r.t));if(!r)throw new Error('não achei a linha na planilha');await cel(r,'observacao',(r.ob?r.ob+' | ':'')+(d==='nao'?'Encerrado':'Retorno adiado')+' em '+br(iso(new Date())).slice(0,5)+' ##FUP:'+d+'##');RT.L=(RT.L||[]).filter(y=>y!==x);U.zera();el.__p();S.ocup=0;acaba(d==='nao'?'Retorno encerrado':'Retorno adiado',e2(p1(x.r.n))+(d==='nao'?' não aparece mais aqui.':' volta em '+br(d).slice(0,5)+'.'))}catch(e){S.ocup=0;erro('Não salvou: '+e.message+'.')}};
     tela(cab('Quando falar com '+e2(p1(x.r.n))+'?')+`<div class="rs-k">${D.map(([d,t])=>`<button type="button" data-ad="${d}">${t}</button>`).join('')}<input type="date" class="rs-dt" data-adt="1" aria-label="Outro dia" min="${iso(new Date())}"><button type="button" data-ad="nao">Não tentar mais</button></div><p class="rs-er" role="alert"></p>`);const c=$('.rs-c');c.addEventListener('click',e=>{const b=e.target.closest('[data-ad]');if(b)vai(b.dataset.ad)});c.addEventListener('change',e=>{if(e.target.dataset.adt&&e.target.value){e.stopPropagation();vai(e.target.value)}})}
   return {abre,doLead,retornos,fecha,vencidos}})();
-const rsAbre=RS.abre,rsLead=RS.doLead,rsRetornos=RS.retornos;window.__rs=RS;
+const rsAbre=RESULT_PV.abre,rsLead=RESULT_PV.doLead,rsRetornos=RESULT_PV.retornos;window.__rs=RESULT_PV;
