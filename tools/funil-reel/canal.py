@@ -1377,6 +1377,16 @@ FERIADOS_BR = {'2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-05-
                '2027-01-01', '2027-03-26', '2027-04-21', '2027-05-01', '2027-05-24', '2027-09-07', '2027-10-12', '2027-10-24', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-25'}
 
 
+def _familia_produto(nome):
+    """Produto da venda em famílias (as linhas do Desempenho Anual do dash antigo); a "+ 2ª cadeira" conta no produto."""
+    n = B.norm(nome or '')
+    if 'club' in n: return 'Legado Club'
+    if 'legado' in n: return 'Legado Digital'
+    if 'growth' in n: return 'Growth'
+    if 'spark' in n: return 'Spark Semestral' if 'semestr' in n else 'Spark Ultra' if 'ultra' in n else 'Spark Black' if 'black' in n else 'Spark Pro' if 'pro' in n.split() else 'Spark Anual'
+    return 'Outros'
+
+
 def resultado_mes(F, ult=None):
     """📊 12/12/2026 (gestor: "card do resultado do mês… isso você tem no dash principal"): o mês até hoje, com as regras do dash/painéis:
     reuniões da aba Vendas pela data (regras.preparar: resultado com data futura conta hoje), compareceu = COMP, vendas = Vendido, faturado = Valor
@@ -1389,7 +1399,9 @@ def resultado_mes(F, ult=None):
     pd_ = calendar.monthrange(pi.year, pi.month)[1] if ult else min(hj.day, calendar.monthrange(pi.year, pi.month)[1]); pf = pi.replace(day=pd_) + timedelta(days=1)
     def conta(a, b):
         a, b = a.timestamp(), b.timestamp(); V = [v for v in R['V'] if v['t'] is not None and a <= v['t'] < b]
-        vd = [v for v in V if v['sn'] == 'vendido']; ks = {}
+        vd = [v for v in V if v['sn'] == 'vendido']; ks = {}; pd = {}
+        for v in vd:   # 24/12/2026 (gestor: juntar o Desempenho Anual): vendas e faturado por produto
+            o = pd.setdefault(_familia_produto(F['vendas'][v['i']].get('Produtos')), [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
         for v in vd:   # 12/12/2026: "Outras origens" pelo nome real da ORIGEM (Venda sem reunião, Recuperação, MEET…)
             k = v['ko'] if v['ko'] != 'out' else 'out:' + (B.norm((F['vendas'][v['i']].get('ORIGEM') or '').strip()) or 'sem origem')
             o = ks.setdefault(k, [0, 0.0]); o[0] += 1; o[1] += v['vl'] or 0
@@ -1397,7 +1409,7 @@ def resultado_mes(F, ult=None):
         return {'l': len({r['_k'] for r in L}), 'mql': len({r['_k'] for r in L if RG.mql(r.get('investimento'))}),
                 'marc': sum(1 for v in V if v['ag']), 'canc': sum(1 for v in V if not v['ag']),   # 20/12/2026 (auditoria, dados R1): marcadas = regra do dash (sem cancelada); canc = as outras linhas
                 'apar': sum(1 for v in V if v['sn'] in RG.COMP), 'real': sum(1 for v in V if v['sn'] in RG.REAL), 'ns': sum(1 for v in V if v['sn'] == 'no show'),
-                'v': len(vd), 'f': round(sum(v['vl'] or 0 for v in vd), 2), 'k': {k: [n, round(f, 2)] for k, (n, f) in ks.items()}}
+                'v': len(vd), 'f': round(sum(v['vl'] or 0 for v in vd), 2), 'k': {k: [n, round(f, 2)] for k, (n, f) in ks.items()}, 'pd': {k: [n, round(f, 2)] for k, (n, f) in pd.items()}}
     for nm, c in (('mês', conta(i0, fim)),) if not ult else ():   # 🧪 20/12/2026 (auditoria, dados S10): soma das origens = total
         if sum(x[0] for x in c['k'].values()) != c['v'] or abs(sum(x[1] for x in c['k'].values()) - c['f']) > 1: B.qd_aviso('Resultado do mês: a soma das origens não bate com o total de vendas')
         if c['apar'] > c['marc'] or c['v'] > c['apar']: B.qd_aviso('Resultado do mês: vendas ≤ compareceram ≤ marcadas não vale (%d · %d · %d)' % (c['v'], c['apar'], c['marc']))

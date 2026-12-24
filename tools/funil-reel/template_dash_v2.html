@@ -783,6 +783,13 @@ html.v2 body .dzv:not(#a):not(#b) .dzf button{font-size:var(--tp-6)!important}
 .dzv #bz .bz-ag p{max-width:none}
 .dzv .most{flex-wrap:wrap;overflow:visible}
 @media (max-width:700px){.dzv .most{flex-wrap:nowrap;overflow-x:auto}}
+/* 24/12/2026 (gestor: "o funil do formulário à venda, ela maior, contemplando toda a tela"): o funil completo usa a largura toda e a altura da janela */
+@media(min-width:1000px){html.v2 #dz-fu .cv2{--fn-tubo:3.1fr;--fn-h:clamp(48px,6.4vh,76px);--fn-cg:clamp(34px,4.4vh,54px);--fn-gap:36px;--fn-nfs:clamp(20px,2.4vh,30px)}html.v2 #dz-fu .cv-i,html.v2 #dz-fu .cv-i>b{font-size:19px}html.v2 #dz-fu .cv-i em,html.v2 #dz-fu .cv-i small,html.v2 #dz-fu .cv-tz>span{font-size:16px}#dz-fu-n{max-width:none!important}}
+.dzr-cx{display:block;font-size:14px;line-height:1.35;color:var(--tx2)}.dzr-cx b{color:var(--tx);font-weight:600}
+.vd3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap-g,12px);margin-bottom:var(--gap-g,12px)}.vd3>.card{margin:0}.vd3 .ch{flex-wrap:wrap}.vd3 .prod{gap:12px;margin-top:12px!important}
+.vd3 .prod li{grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:15px}.vd3 .prod .b{grid-column:1/-1;grid-row:2;height:7px}.vd3 .prod .v{grid-column:2;grid-row:1}
+.dz-rkc{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}#dz-efi:empty{display:none}
+@media(max-width:1000px){.vd3{grid-template-columns:minmax(0,1fr)}.dz-rkc{margin-left:0;width:100%}}
 </style>
 <div class="wrap">
 <script>document.querySelector(".wrap").classList.add("dzv")</script>
@@ -979,9 +986,11 @@ const OG_CORL={pago:'ad',org:'com',bio:'bio',pres:'ev',pp:'org',ws:'ev',ss:'ss',
 const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de oferta')?'mesa':sn==='nao vendido'?'nv':sn==='no show'?'ns':sn==='estorno'?'est':(sn.indexOf('agendada')!==-1||/^remarcada/.test(sn))?(d&&ymd(d)<hoje?'pass':'ag'):'out';
 // mês 'aaaa-mm' e hoje 'aaaa-mm-dd'. Vendido = status Vendido, pela data da reunião. Coletado = o que entrou no caixa dessas vendas.
 // Compareceram (SDR) = reuniões do mês em que o lead veio, não importa quando foi marcada (a mesma conta da Visão Geral do dash principal).
-function mes(m,hoje){if(!V)return null;
+// 24/12/2026 (gestor: "também por forma de pagamento"): as escritas da coluna juntas em poucos nomes; vazia = a do formulário de pagamento, quando existe
+const FPG=f=>{const t=v2norm(f||'');if(!t)return 'Não informada';const e=/entrada/.test(t),b=/boleto/.test(t);return e&&b?'Entrada + boleto':e?'Entrada + cartão':/recorren/.test(t)?'Recorrente':b?'Boleto':/vista|pix|dinheiro|transfer/.test(t)?'À vista':/cart|credito/.test(t)?'Cartão de crédito':'Outras'};
+function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{const t=ldTel8(p.celular);if(t&&p.forma)pg[t]=p.forma});
   const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),C={},S={},prod={};
-  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={};
+  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={};
   const novo=n=>({n,vd:0,vdV:0,re:0,reu:0,cx:0,cxV:0,est:0,estV:0,marc:0});
   const chaveN=n=>v2norm(n);
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=chaveN(n);return C[k]||(C[k]=novo(n))};
@@ -990,7 +999,7 @@ function mes(m,hoje){if(!V)return null;
     if(c&&reuniao)c.reu++;
     if(_fsRealizada(r.sn)){t.comp++;if(c)c.re++;if(s)s.re++}
     if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}}
-    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
+    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}{const k=FPG(r.forma||pg[ldTel8(r.telefone)]),o=pag[k]||(pag[k]=[k,0,0]);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
       let cash=0;if(PAG.carregado&&r.date.getTime()>=CC_INICIO)cash=v2CaixaLinha(r).cash;t.cx+=cash;
       if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}}});
   // marcadas no mês: pelo dia em que marcou (remarcada não conta de novo; closer não entra no placar de SDR)
@@ -1003,7 +1012,7 @@ function mes(m,hoje){if(!V)return null;
   let pr=Object.values(prod).sort((a,b)=>b[1]-a[1]);if(pr.length>6)pr=pr.slice(0,5).concat([['Outros',pr.slice(5).reduce((a,x)=>a+x[1],0),pr.slice(5).reduce((a,x)=>a+x[2],0)]]);
   const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
     .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
-  return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
+  return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),pag:Object.values(pag).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
     sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
 // ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
 // vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
@@ -1015,20 +1024,21 @@ function eventos(d){if(!V)return{vendas:[],marcadas:[]};const F={tel:{},nome:{}}
   const quem=r=>ldTel8(r.telefone)||v2nomeChave(r.nome||'');
   return {vendas:V.filter(r=>{if(r.sn!=='vendido')return false;const t=dataVenda(r,F);return t!=null&&ymd(new Date(t))===d}).map(r=>({k:quem(r)+'|'+(r.produto||'')+'|'+Math.round(r.valor||0),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),vl:r.valor||0,pr:r.produto||''})),
     marcadas:V.filter(r=>{const m=plDataMarcacao(r);return m!=null&&ymd(new Date(m))===d&&r.sn.indexOf('agendada')!==-1}).map(r=>({k:quem(r)+'|'+(r.date?r.date.getTime():''),sd:plPessoa(r.sdr),cl:plPessoa(r.closer),ld:curto(r.nome),quando:r.date?ymd(r.date):'',o:OG_NOME[OG_L(r.origem)]||'',oc:OG_CORL[OG_L(r.origem)]||'org'}))}}
-function diaDe(d){if(!V)return null;
+function diaDe(d,ate){if(!V)return null;const em=x=>ate?x>=d&&x<=ate:x===d;   // 24/12/2026 (gestor: "dia, semana e mês"): com ate = o período de d até ate
+
   const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
-  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0});
+  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0,cx:0});
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=v2norm(n);return C[k]||(C[k]=novo(n))};
   const sd=n=>{n=plPessoa(n);if(!n||foraDoDash(n)||foraDoSdr(n))return null;const k=v2norm(n);return S[k]||(S[k]=novo(n))};
   const closers=new Set(V.filter(r=>r.date&&ymd(r.date).slice(0,7)===d.slice(0,7)).map(r=>v2norm(plPessoa(r.closer)).split(' ')[0]).filter(Boolean));
   V.forEach(r=>{const mT=plDataMarcacao(r);
-    if(mT!=null&&ymd(new Date(mT))===d&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
-    if(r.date&&ymd(r.date)===d){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
+    if(mT!=null&&em(ymd(new Date(mT)))&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
+    if(r.date&&em(ymd(r.date))){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
       if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
-    if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&ymd(new Date(t))===d){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0}if(s){s.vd++;s.vdV+=r.valor||0}}}});
+    if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&em(ymd(new Date(t)))){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0;if(PAG.carregado&&r.date&&r.date.getTime()>=CC_INICIO)c.cx+=v2CaixaLinha(r).cash}if(s){s.vd++;s.vdV+=r.valor||0}}}});
   const on=new Date(d+'T12:00:00');on.setDate(on.getDate()-1);const od=ymd(on),lim=brt().min;
   T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&!/^remarcada/.test(r.sn)&&(r.hora==null||r.hora<lim)&&sd(r.sdr)}).length;
-  T.mesa=V.filter(r=>r.date&&ymd(r.date)===d&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
+  T.mesa=V.filter(r=>r.date&&em(ymd(r.date))&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
   return {d,T,cl:C,sd:S}}
 // leads que chegaram hoje (e ontem até a mesma hora): a base pública do site, só a contagem por telefone
 let CH=null;
@@ -1093,6 +1103,14 @@ return {ler,mes,chegaram,marca,probs,get cheg(){return CH},dia:diaDe,eventos,cal
 
   <section class="andar" id="a5" aria-labelledby="a5-t">
     <header class="an-h"><span class="t-kicker">O detalhe</span><h2 id="a5-t">Agenda do dia, meta, produtos e placar</h2></header>
+    <div class="vd3">
+      <section class="card" id="dinheiro">
+        <div class="ch"><h2><i data-ic="wallet"></i>Vendido por produto</h2><small id="dz-din-s"></small></div>
+        <div class="din" id="dz-din"></div>
+      </section>
+      <section class="card" id="dz-orc"><div class="ch"><h2><i data-ic="git-branch"></i>Vendido por origem</h2></div><div class="din" id="dz-org"></div></section>
+      <section class="card" id="dz-pgc"><div class="ch"><h2><i data-ic="credit-card"></i>Vendido por forma de pagamento</h2></div><div class="din" id="dz-pag"></div></section>
+    </div>
     <div class="a-row dz-r5">
       <section class="card" id="agenda">
         <div class="ch"><h2><i data-ic="calendar-days"></i>Agenda do dia</h2><button type="button" class="ag-inf" id="dz-ag-i" aria-label="Sobre a agenda" aria-describedby="dz-ag-tip">i<span class="ag-tip" role="tooltip" id="dz-ag-tip">Só leitura. Agendar, remarcar e lançar continuam no Time › Venda. O horário de cada reunião vem da agenda dos closers (Google Agenda), lida ao vivo. Toque numa reunião para abrir a ficha.</span></button><small id="dz-ag-s">pelo dia da reunião</small></div>
@@ -1108,12 +1126,8 @@ return {ler,mes,chegaram,marca,probs,get cheg(){return CH},dia:diaDe,eventos,cal
         <table class="rev" id="rev"></table>
         <div class="spark"><svg id="dz-spark" viewBox="0 0 800 150" preserveAspectRatio="none" role="img" aria-label="Vendido acumulado por dia útil"></svg><div class="leg" id="dz-leg"></div></div>
       </section>
-      <section class="card" id="dinheiro">
-        <div class="ch"><h2><i data-ic="wallet"></i>Vendido por produto</h2><small id="dz-din-s"></small></div>
-        <div class="din" id="dz-din"></div>
-      </section>
       <section class="card" id="placar">
-        <div class="ch"><h2><i data-ic="trophy"></i>Placar do mês</h2><div class="seg dz-seg" id="dz-rk-q" role="group" aria-label="Quem"><button type="button" data-q="cl" aria-pressed="true">Closers</button><button type="button" data-q="sdr" aria-pressed="false">SDRs</button></div></div>
+        <div class="ch"><h2><i data-ic="trophy"></i>Placar</h2><div class="dz-rkc"><div class="seg dz-seg" id="dz-rk-p" role="group" aria-label="Período"><button type="button" data-p="dia">Hoje</button><button type="button" data-p="sem">Semana</button><button type="button" data-p="mes">Mês</button></div><div class="seg dz-seg" id="dz-rk-q" role="group" aria-label="Quem"><button type="button" data-q="cl" aria-pressed="true">Closers</button><button type="button" data-q="sdr" aria-pressed="false">SDRs</button></div></div></div>
         <div id="dz-rk"></div>
         <div class="efi" id="dz-efi"></div>
       </section>
@@ -1389,9 +1403,11 @@ function desenha(){
   // ── vendido por produto (ticket, por reunião e coletado ficam nos cards do mês: cada número num lugar só) ──
   if(DN){
     $('dz-din-s').textContent=mesNome(DZ.m)+(FECH?' (mês fechado)':' até hoje')+' · R$ e vendas';
-    const pm=DN.prod||[],mx=Math.max(1,...pm.map(x=>x[1]));
-    $('dz-din').innerHTML=pm.length?`<ul class="prod">${pm.map((x,i)=>`<li><span class="t-1l">${esc(x[0])}</span><span class="b"><i style="transform:scaleX(${(x[1]/mx).toFixed(4)});animation-delay:${i*60}ms"></i></span><span class="v"><b>${esc(rs(x[1]).join(''))}</b> · ${nf(x[2])}</span></li>`).join('')}</ul>`:'<div class="ep-vz"><b>Nenhuma venda no mês ainda</b>os produtos aparecem aqui quando a 1ª venda for lançada.</div>';
-  }else{$('dz-din-s').textContent='';$('dz-din').innerHTML='<div class="vazio" style="grid-column:1/-1"><b>Valores visíveis para quem tem acesso a venda</b>o seu nível mostra o mês em % da meta.</div>'}
+    const VM=VIVO.pronto?VIVO.mes(DZ.m,A.ymd):null,tot=L=>Math.max(1,L.reduce((a,x)=>a+x[1],0));   // com a planilha lida ao vivo os três quadros usam as mesmas linhas (fecham entre si); sem ela, os números do build
+    const lista=(L,oc)=>{L=(L||[]).filter(x=>x[1]||x[2]);if(L.length>6)L=L.slice(0,5).concat([['Outros',L.slice(5).reduce((a,x)=>a+x[1],0),L.slice(5).reduce((a,x)=>a+x[2],0),'org']]);const mx=Math.max(1,...L.map(x=>x[1])),T=tot(L);
+      return L.length?`<ul class="prod">${L.map((x,i)=>`<li title="${esc(x[0])}: ${Math.round(x[1]/T*100)}% do vendido"><span class="t-1l">${esc(x[0])}</span><span class="b"><i style="transform:scaleX(${(x[1]/mx).toFixed(4)});animation-delay:${i*60}ms${oc&&x[3]?`;background:var(--o-${x[3]})`:''}"></i></span><span class="v"><b>${esc(rs(x[1]).join(''))}</b> · ${nf(x[2])}</span></li>`).join('')}</ul>`:'<div class="ep-vz"><b>Nenhuma venda no mês ainda</b>aparece aqui quando a 1ª venda for lançada.</div>'};
+    $('dz-din').innerHTML=lista(VM?VM.prod:DN.prod);$('dz-org').innerHTML=lista(VM?VM.orig:DN.orig,1);$('dz-pag').innerHTML=lista(VM?VM.pag:DN.pag);$('dz-orc').hidden=$('dz-pgc').hidden=false;
+  }else{$('dz-orc').hidden=$('dz-pgc').hidden=true;$('dz-din-s').textContent='';$('dz-din').innerHTML='<div class="vazio" style="grid-column:1/-1"><b>Valores visíveis para quem tem acesso a venda</b>o seu nível mostra o mês em % da meta.</div>'}
   // ── rotina do gestor ──
   rotina(A,hjUtil);
   // ── rodapé ──
@@ -1402,16 +1418,17 @@ function desenha(){
   icones();if(!desenha.ja)dzEntra();desenha.ja=1;setTimeout(()=>document.body.classList.remove('anim'),1200);   // movimento só na 1ª vez: o relógio de 1 min redesenha parado
 }
 // ── funil inteiro do mês (Conversão F2: funilConv do card_lead.js) · 22/12/2026: segue o filtro de funil (coorte do funil escolhido) ──
-function fuDesenha(){const G=EF(FN),FU=G.fu||{},nm=fnNome(FN),todos=G.fn==='todos';
-  $('dz-fu-s').textContent=`leads que chegaram em ${mesNome(DZ.m)}, até a venda`+(todos?'':' · funil '+nm);
-  const cam=[{k:'l',rot:'Leads',n:FU.l,desc:'pessoas com formulário no mês'},{k:'mql',rot:'MQL',n:FU.mql,desc:'disseram quanto investiriam'},
-    {k:'marc',rot:'Marcaram reunião',n:FU.marc,desc:'MQL com reunião marcada (sem canceladas)'},
-    {k:'acont',rot:'Reunião já aconteceu',n:FU.acont,nota:FU.fut?nf(FU.fut)+' ainda vão acontecer (coorte aberta)':''},
-    {k:'comp',rot:'Compareceram',n:FU.comp,nota:FU.ns?nf(FU.ns)+' no-show':''},{k:'vend',rot:'Vendidos',n:FU.vend}];
-  if(typeof funilConv==='function')funilConv($('dz-fu'),cam,{titulo:'Do formulário à venda',nc:!ET});   // 22/12/2026 (gestor: "cada funil deve abrir os leads ali, com filtros"): tocar numa etapa abre a lista com Filtros
+function fuDesenha(){const G=EF(FN),FU=G.fu||{},nm=fnNome(FN),todos=G.fn==='todos',N=NMF[G.fn];
+  $('dz-fu-s').textContent=`${N?(G.fn==='ss'?'quem comentou':'quem se inscreveu'):'leads que chegaram'} em ${mesNome(DZ.m)}, até a venda`+(todos?'':' · funil '+nm);
+  const cam=[{k:'l',rot:N?N.rl||N.l:'Leads',n:FU.l,desc:N?N.dl:'pessoas com formulário no mês'},{k:'mql',rot:N?N.mql:'MQL',n:FU.mql,desc:N?N.dm:'disseram quanto investiriam'},
+    {k:'marc',rot:'Marcaram reunião',n:FU.marc,desc:N?'com reunião marcada depois disso':'MQL com reunião marcada (sem canceladas)'},
+    {k:'acont',rot:'Reunião já aconteceu',n:FU.acont,desc:'o dia da reunião já passou',nota:FU.fut?nf(FU.fut)+' ainda vão acontecer (coorte aberta)':''},
+    {k:'comp',rot:'Compareceram',n:FU.comp,desc:'o lead entrou na reunião',nota:FU.ns?nf(FU.ns)+' no-show':''},{k:'vend',rot:'Vendidos',n:FU.vend}];
+  if(typeof funilConv==='function')funilConv($('dz-fu'),cam,{titulo:N?N.ti:'Do formulário à venda',nc:!ET});   // 22/12/2026 (gestor: "cada funil deve abrir os leads ali, com filtros"): tocar numa etapa abre a lista com Filtros
   else $('dz-fu').innerHTML=cam.map(x=>`<div>${esc(x.rot)}: <b>${nf(x.n)}</b></div>`).join('');
   $('dz-fu-n').textContent='Coorte: os leads que chegaram no mês, seguidos até a venda (cada etapa é parte da anterior). % só com 20 ou mais na base.'+(ET?' Toque numa etapa para ver as pessoas, com busca e Filtros: Leads, MQL e Marcaram abrem as pessoas desta coorte; as outras abrem a etapa do mês (contada pela data da reunião).':'');
   if(!todos&&!FU.l){$('dz-fu').innerHTML='';$('dz-fu-n').textContent=`${nm} não tem formulário no mês: a coorte começa no formulário, então este funil completo fica vazio. As reuniões e vendas de ${nm} estão nos cards de cima (pela ORIGEM da aba Vendas).`}
+  else if(N)$('dz-fu-n').textContent=`Segue ${G.fn==='ss'?'quem comentou':'quem se inscreveu'} no mês até a venda (cada etapa é parte da anterior). % só com 20 ou mais na base. Toque numa etapa para ver as pessoas.`;
   else if(!todos)$('dz-fu-n').textContent+=` Funil ${nm}: os leads pelo formulário mais recente do mês.`}
 // 22/12/2026 (padrão v2): os cards entram UMA vez, só os 12 primeiros à vista (200 ms, 7 px + opacidade, 35 ms entre eles); o resto já está lá.
 function dzEntra(){if(SHOT||RM_||!document.body.classList.contains('anim'))return;const H=innerHeight;let n=0;
@@ -1436,20 +1453,24 @@ function spark(feito,up,ut,P){const c=DZ.mes.cum||[],cp=DZ.mes.cum_p||[],W=800,H
     +(c.length?`<path d="M0 ${Y(0)} ${pth(c,X).replace(/^M/,'L')} L${xu.toFixed(1)} ${yu.toFixed(1)}" fill="none" stroke="var(--tx)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`:'')
     +`<circle cx="${xu}" cy="${yu}" r="4" fill="var(--tx)"/>`;
   $('dz-leg').innerHTML=`<span><i style="background:var(--tx)"></i>vendido acumulado</span><span><i style="background:var(--tx3)"></i>linha da Meta M</span>${P&&!P.cedo?'<span><i style="background:var(--info)"></i>previsão e faixa</span>':''}<span><i style="background:repeating-linear-gradient(90deg,var(--tx3) 0 2px,transparent 2px 5px)"></i>${esc(mesNome(DZ.pm))}</span>`}
-let RKQ='cl';
+let RKQ='cl',RKP='mes';   // RKP: 24/12/2026 (gestor: "como no placar, dia, semana e mês")
 function placar(){const P=DZ.placar||{cl:[],sdr:[]},comR=(DZ.nivel||'gestao')!=='time';
   // 23/12/2026 (gestor: "reembolsado" e "o coletado de cada um"): com a planilha lida ao vivo, o placar usa as linhas dela (mesmas regras do dash principal)
   const Vv=VIVO.pronto?VIVO.mes(DZ.m,agora().ymd):null,doBuild=(L,n)=>(L||[]).find(r=>r[0]===n)||[];
-  const Lv=Vv?{cl:Vv.cl.filter(c=>c.vd||c.re||c.reu).map(c=>[c.n,c.vdV,c.vd,c.re,c.reu,null,c.cx,c.estV]),sdr:Vv.sd.filter(s=>s.re||s.marc).map(s=>[s.n,s.marc,s.vd,s.re])}:null;
+  const pf=fechado()?'mes':RKP,per=pf==='mes'?null:VIVO.pronto?(()=>{const h=agora().ymd;if(pf==='dia')return VIVO.dia(h);const x=new Date(h+'T12:00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);const i=x.toLocaleDateString('sv-SE');x.setDate(x.getDate()+6);return VIVO.dia(i,x.toLocaleDateString('sv-SE'))})():0;
+  {const w=$('dz-rk-p');w.hidden=fechado();w.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===pf)))}
+  if(per===0){$('dz-rk').innerHTML='<div class="ep-vz"><b>Lendo a planilha…</b>o placar aparece em alguns segundos.</div>';$('dz-rk').__k='';$('dz-efi').innerHTML='';return}
+  const Lv=per?{cl:Object.values(per.cl).filter(c=>c.vd||c.comp||c.reu).map(c=>[c.n,c.vdV,c.vd,c.comp,c.reu,null,c.cx]),sdr:Object.values(per.sd).filter(s=>s.comp||s.marc||s.vd).map(s=>[s.n,s.marc,s.vd,s.comp])}:Vv?{cl:Vv.cl.filter(c=>c.vd||c.re||c.reu).map(c=>[c.n,c.vdV,c.vd,c.re,c.reu,null,c.cx,c.estV]),sdr:Vv.sd.filter(s=>s.re||s.marc).map(s=>[s.n,s.marc,s.vd,s.re])}:null;
   document.querySelectorAll('#dz-rk-q button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.q===RKQ)));
   const n=v=>nf(v),rk=$('dz-rk');let T,rows;
   // 22/12/2026 (gestor): SDR é sempre pelo comparecimento (é por isso que ganha), nunca pelas marcadas. 4º item = posição do número na linha do build.
-  if(RKQ==='cl'){rows=Lv?Lv.cl:(P.cl||[]);T=(comR?[['💰','Vendido (R$)',v=>RSt(v),1]].concat(Lv&&Vv.t.cxOk?[['💵','Coletado (R$)',v=>RSt(v),6]]:[],Lv?[['↺','Reembolso (R$)',v=>v?RSt(v):'—',7]]:[]):[]).concat([['🤝','Vendas',n,2],['👥','Compareceram',n,3],['📅','Reuniões',n,4]])}
+  if(RKQ==='cl'){rows=Lv?Lv.cl:(P.cl||[]);T=(comR?[['💰','Vendido (R$)',v=>RSt(v),1]].concat(Lv&&Vv&&Vv.t.cxOk?[['💵','Coletado (R$)',v=>RSt(v),6]]:[],Lv&&!per?[['↺','Reembolso (R$)',v=>v?RSt(v):'—',7]]:[]):[]).concat([['🤝','Vendas',n,2],['👥','Compareceram',n,3],['📅','Reuniões',n,4]])}
   else{rows=Lv?Lv.sdr:(P.sdr||[]);T=[['👥','Compareceram',n,3],['📅','Marcadas (pelo dia em que marcou)',n,1],Lv?['🤝','Vendas',n,2]:['✅','Já aconteceram',n,2]]}
   const av=(q,t)=>typeof avPod==='function'?avPod(q,t):typeof avTime==='function'?avTime(q,t):`<span class="rk2-ini" style="width:${t}px;height:${t}px">${esc(String(q).split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`;   // 21/12/2026: ranking na v2 com o avatar do time (avPod, card_lead.js)
   const L=rows.map(r=>[r[0],+r[T[0][3]]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-  {const k0=RKQ;rk.innerHTML=dzRank({anim:!SHOT&&!RM_&&rk.__k!==k0,tit:RKQ==='cl'?'Closers':'SDRs',T,L,rows,av});rk.__k=k0}
-  // eficiência: taxa ajustada pelo volume, só com 20 ou mais casos
+  {const k0=RKQ+pf;rk.innerHTML=dzRank({per:{dia:'de hoje',sem:'desta semana (segunda a domingo)',mes:'do mês (desde o dia 1)'}[pf],pc:{dia:'de hoje',sem:'da semana',mes:'do mês'}[pf],anim:!SHOT&&!RM_&&rk.__k!==k0,tit:RKQ==='cl'?'Closers':'SDRs',T,L,rows,av,cx:RKQ==='cl'&&comR&&Lv&&Vv&&Vv.t.cxOk?new Map(rows.map(r=>[r[0],[+r[6]||0,+r[1]||0]])):null});rk.__k=k0}
+  // eficiência: taxa ajustada pelo volume, só com 20 ou mais casos (só no mês)
+  if(per){$('dz-efi').innerHTML='';try{if(typeof rkRumoV2==='function')rkRumoV2(rk)}catch(e){}icones();return}
   let ef='';
   if(RKQ==='cl'){const ok=(P.cl||[]).filter(r=>r[5]!=null).sort((a,b)=>b[5]-a[5]),cedo=(P.cl||[]).filter(r=>r[5]==null&&r[3]>0);
     ef=comR?(ok.length?`closer com mais R$ por reunião com o lead presente: <b>${esc(ok[0][0])} · ${esc(RSt(ok[0][5]))}</b> (${nf(ok[0][3])} reuniões)`:'nenhum closer com 20 reuniões com o lead presente ainda')
@@ -1468,19 +1489,21 @@ function dzRank(o){const T=o.T,L=o.L,f0=T[0][2],rows=o.rows,av=o.av,M=new Map(ro
   const mx=Math.max(1,...L.map(x=>x[1])),pos=L.filter(x=>x[1]>0),med=pos.length?pos.reduce((a,x)=>a+x[1],0)/pos.length:0;
   const chip=v=>!v||pos.length<3?'':v>=med*1.1?'<span class="dzr-ch ok">acima da média</span>':v<=med*.9?'<span class="dzr-ch ab">abaixo da média</span>':'<span class="dzr-ch">na média</span>';
   const bar=(v,i)=>`<span class="dzr-b" aria-hidden="true"><i style="--p:${(v/mx).toFixed(3)};--d:${Math.min(i,8)*40}ms"></i></span>`;
+  const cx=q=>{const c=o.cx&&o.cx.get(q);return c&&c[1]?`<span class="dzr-cx" title="Coletado = o que já entrou no caixa das vendas do período">coletado <b>${esc(RSt(c[0]))}</b> · ${Math.round(c[0]/c[1]*100)}%</span>`:''};   // 24/12/2026 (gestor: "e o coletado, nos closers?")
   const P3=L.slice(0,3).filter(x=>x[1]>0),o3=[P3[1],P3[0],P3[2]].filter(Boolean);
   const pod=P3.length?`<div class="dzr-pod n${P3.length}">${o3.map(([q,v])=>{const i=P3.findIndex(x=>x[0]===q);return `<div class="dzr-pd p${i+1}" style="--d:${[120,0,220][i]}ms">`
       +`<span class="dzr-ps">${POS[i]}º${emp(i)?' <small>empate</small>':''}</span><span class="dzr-av">${av(q,i?56:72)}</span><b class="dzr-nm" title="${esc(q)}">${esc(String(q).split(' ')[0])}</b>`
-      +`<b class="dzr-v">${esc(f0(v))}</b>${chip(v)}${bar(v,i)}</div>`}).join('')}</div>`:'<p class="dzr-vz">Ninguém pontuou neste mês ainda</p>';
-  const rest=L.slice(P3.length),lst=rest.length?`<ol class="dzr-l">${rest.map(([q,v],j)=>{const i=P3.length+j;return `<li><span class="dzr-ps">${POS[i]}º</span>${av(q,32)}<span class="dzr-q"><b>${esc(q)}</b>${chip(v)}</span>${bar(v,i)}<b class="dzr-v">${esc(f0(v))}</b></li>`}).join('')}</ol>`:'';
+      +`<b class="dzr-v">${esc(f0(v))}</b>${cx(q)}${chip(v)}${bar(v,i)}</div>`}).join('')}</div>`:`<p class="dzr-vz">Ninguém pontuou ainda ${esc(o.pc==='de hoje'?'hoje':o.pc==='da semana'?'nesta semana':'neste mês')}</p>`;
+  const rest=L.slice(P3.length),lst=rest.length?`<ol class="dzr-l">${rest.map(([q,v],j)=>{const i=P3.length+j;return `<li><span class="dzr-ps">${POS[i]}º</span>${av(q,32)}<span class="dzr-q"><b>${esc(q)}</b>${cx(q)}${chip(v)}</span>${bar(v,i)}<b class="dzr-v">${esc(f0(v))}</b></li>`}).join('')}</ol>`:'';
   const nm=t=>t.replace(/\s*\(.*\)/,''),sub=t=>(/\(/.test(t)?t.match(/\((.*)\)/)[1]:'');
   const mxk=bi=>Math.max(0,...rows.map(r=>+r[T[bi][3]]||0)),tot=bi=>rows.reduce((s,r)=>s+(+r[T[bi][3]]||0),0);
   const tab=`<div class="dzr-tw"><table class="dzr-tb"><thead><tr><th scope="col">Pessoa</th>${T.map(([ic,t],bi)=>`<th scope="col"${sub(t)?` title="${esc(sub(t))}"`:''} class="${bi?'':'prin'}">${esc(nm(t))}</th>`).join('')}</tr></thead><tbody>`
     +L.map(([q],i)=>`<tr><th scope="row"><span class="dzr-pp">${POS[i]}º</span>${av(q,24)}<span>${esc(q)}</span></th>${T.map(([ic,t,f,ix],bi)=>{const x=+((M.get(q)||[])[ix])||0;return `<td class="${bi?'':'prin'}${x>0&&x===mxk(bi)&&ic!=='↺'?' lid':''}${x?'':' z'}">${esc(x?f(x):'–')}</td>`}).join('')}</tr>`).join('')
     +`<tr class="tot"><th scope="row"><span class="dzr-pp">Σ</span><span>Time <small>total de todos</small></span></th>${T.map(([ic,t,f],bi)=>{const x=tot(bi);return `<td class="${bi?'':'prin'}">${esc(x?f(x):'–')}</td>`}).join('')}</tr></tbody></table></div>`;
-  return `<div class="dzr${o.anim?' dzr-anim':''}"><header class="dzr-h"><span class="dzr-k">Pódio</span><b>${esc(nm(T[0][1]))}</b><span>do mês (desde o dia 1)${pos.length>=3?' · média '+esc(f0(med)):''}</span></header>${pod}${lst}`
-    +`<header class="dzr-h dzr-h2"><span class="dzr-k">Placar</span><b>${esc(o.tit)}</b><span>todos os números do mês; em destaque, o maior de cada coluna</span></header>${tab}</div>`}
+  return `<div class="dzr${o.anim?' dzr-anim':''}"><header class="dzr-h"><span class="dzr-k">Pódio</span><b>${esc(nm(T[0][1]))}</b><span>${o.per||'do mês (desde o dia 1)'}${pos.length>=3?' · média '+esc(f0(med)):''}</span></header>${pod}${lst}`
+    +`<header class="dzr-h dzr-h2"><span class="dzr-k">Placar</span><b>${esc(o.tit)}</b><span>todos os números ${o.pc||'do mês'}; em destaque, o maior de cada coluna</span></header>${tab}</div>`}
 document.getElementById('dz-rk-q').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||b.dataset.q===RKQ)return;RKQ=b.dataset.q;placar();if(!RM_){const r=$('dz-rk');r.classList.remove('dzv-fd');void r.offsetWidth;r.classList.add('dzv-fd')}});
+document.getElementById('dz-rk-p').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b||b.dataset.p===RKP)return;RKP=b.dataset.p;placar()});
 let RTK=null;
 function rotina(A,hjUtil){const VR=VIVO.pronto&&!fechado()?VIVO.mes(DZ.m,A.ymd):null,HJ=dzHoje(VR,A),AL=dzAl(VR),MT=DZ.mt||{};
   const fimMes=(DZ.du.U||[]).slice(-2).includes(A.ymd);
@@ -1827,13 +1850,17 @@ const ETK=[   // [chave, nome, ícone PICO, cor (rampa do funil), chave na coort
 const ETI=Object.fromEntries(ETK.map((x,i)=>[x[0],i]));
 // 22/12/2026 (gestor: "coloque o filtro de funil"): FN = funil escolhido (localStorage); EF(fn) = os números e as listas daquele funil (o dash.py manda
 //   ET.fx[fn] com as mesmas contas; as listas pl/pr trazem o funil de cada pessoa em .f). 'todos' = exatamente o ET de sempre.
-let FNS=[['todos','Todos']].concat((ET&&ET.fn)||[]);const FNA={pago:'anúncio pago',mchat:'manychat',bio:'bio',ss:'social',ev:'evento',scp:'mcp',ind:'indicação',sem:'sem origem'};
+let FNS=[['todos','Todos']].concat((ET&&ET.fn)||[]);const FNA={pago:'anúncio pago',mchat:'manychat',bio:'bio',ss:'social',ws:'evento',ild:'evento',scp:'mcp',ind:'indicação',sem:'sem origem'};
+// 24/12/2026 (gestor): os funis que não começam no formulário têm nome próprio nas duas primeiras etapas. t = etapa · e = explicação do "?" · nq/q/v = textos da lista
+const EVT={l:'Inscritos',mql:'Aplicaram',le:'Pessoas que pagaram ou ganharam o ingresso no mês (pela data do ingresso).',me:'Quem preencheu a aplicação no mês, pagando ou não.',pe:'inscritos',pm:'quem aplicou',q:'Aplicou',nq:'Ainda não aplicou',v:'aplicou',ti:'Do ingresso à venda',dl:'ingressos do mês',dm:'preencheram a aplicação',ini:'inscritos'},
+  NMF={ws:EVT,ild:EVT,ss:{l:'Comentaram',mql:'Com potencial',le:'Pessoas que comentaram nos posts do mês e não iniciaram o formulário.',me:'Quem pediu a análise nos comentários e tem nota A ou B de potencial (histórico de quem pede e tamanho do perfil).',pe:'quem comentou',pm:'quem tem potencial',q:'Potencial',nq:'Só comentou',v:'tem potencial',ti:'Do comentário à venda',rl:'Quem comentou',dl:'comentaram e não iniciaram o formulário',dm:'pediram a análise, nota A ou B',ini:'quem comentou'}};
+const nmf=()=>NMF[(G||{}).fn]||null,etNome=(k,n)=>{const m=nmf();return m&&m[k]||n};
 const fnNome=f=>((FNS.find(x=>x[0]===f)||FNS[0])[1]);
 let FN=(()=>{try{const v=localStorage.getItem('dz-funil');return FNS.some(x=>x[0]===v)?v:'todos'}catch(e){return 'todos'}})();
 const EFc={};
 function EF(fn){fn=fn&&fn!=='todos'&&ET&&ET.fx&&ET.fx[fn]?fn:'todos';if(EFc[fn])return EFc[fn];
   if(fn==='todos')return EFc[fn]={fn,c:ET?ET.c:{},co:ET?ET.co:{},fu:DZ.fu||{},pl:ET?ET.pl:[],pr:ET?ET.pr:[]};
-  const g=ET.fx[fn];return EFc[fn]={fn,c:g.c,co:g.co,fu:g.co,pl:ET.pl.filter(x=>x.f===fn),pr:ET.pr.filter(x=>x.f===fn)}}
+  const g=ET.fx[fn];return EFc[fn]={fn,c:g.c,co:g.co,fu:g.co,pl:(ET.px&&ET.px[fn])||ET.pl.filter(x=>x.f===fn),pr:ET.pr.filter(x=>x.f===fn)}}
 let G=null;   // o funil que está sendo desenhado agora (etCards: FN; o interno: EP.fn)
 const S_AG=new Set(['vend','ent','blq','nv','ns','est','pass','ag']),S_REAL=new Set(['vend','ent','blq','nv','ns','est']),S_COMP=new Set(['vend','ent','blq','nv','est']);
 const STN={vend:['ok','Vendido'],ent:['late','Entrada · na mesa'],blq:['late','Bloqueio · na mesa'],nv:['','Não vendido'],ns:['risco','No-show'],est:['risco','Estorno'],pass:['risco','Passou · sem resultado'],ag:['pa','Marcada'],canc:['','Cancelada'],rem:['','Remarcada']};
@@ -1858,20 +1885,24 @@ function mesTroca(m){m=m||'';if(m===MESV)return;const B=m?(DZ.meses||[]).find(x=
   document.querySelectorAll('.dz-c>b,.et-v,#dz-k,#a2-k').forEach(e=>{e.classList.remove('dzv-fd');void e.offsetWidth;e.classList.add('dzv-fd');e.addEventListener('animationend',()=>e.classList.remove('dzv-fd'),{once:true})})}
 $('dz-mes').addEventListener('change',e=>mesTroca(e.target.value));
 document.addEventListener('click',e=>{if(e.target.closest('[data-mesv]')){e.preventDefault();mesTroca('')}});
-function etConv(k){const C=G.c,X=C[k].x||{},co=G.co||{};
+function etConv(k){const C=G.c,X=C[k].x||{},co=G.co||{},m=nmf();
   const du=Math.max(1,(DZ.du||{}).n||1);   // F4: "chegaram hoje" fica só no Hoje
+  if(m&&k==='mql')return [`<b>${cedo(co.mql,co.l)}</b> de ${G.fn==='ss'?'quem comentou':'quem se inscreveu no mês'}`,`${nf(co.mql)} de ${nf(co.l)} (o número grande conta pela data)`];
+  if(m&&k==='marc')return [`<b>${cedo(co.marc,co.mql)}</b> de ${m.pm} já marcaram`,`dos ${nf(co.mql)} do mês, ${nf(co.marc)} marcaram reunião (o número grande é pela data da reunião)`];
   return {l:[`<b>${nf(C.l.n/du,1)}</b> por dia útil`,`${nf(C.l.n)} pessoas em ${nf(du)} dias úteis`],
     mql:[`<b>${cedo(C.mql.n,C.l.n)}</b> dos leads`,`${nf(C.mql.n)} de ${nf(C.l.n)} leads do mês`],
     marc:[`<b>${cedo(co.marc,co.mql)}</b> dos MQL do mês já marcaram`,`coorte: dos ${nf(co.mql)} MQL que chegaram no mês, ${nf(co.marc)} marcaram reunião (o número grande é pelo dia da reunião, por isso não é parte do MQL)`],
     res:[`<b>${cedo(C.res.n,X.base)}</b> das marcadas que já passaram`,`${nf(C.res.n)} de ${nf(X.base)} reuniões cujo dia já passou (as futuras ficam fora da base)`],
     comp:[`<b>${cedo(C.comp.n,C.res.n)}</b> das com resultado`,`${nf(C.comp.n)} de ${nf(C.res.n)}`],
     vend:[`<b>${cedo(C.vend.n,C.comp.n)}</b> de quem compareceu`,`${nf(C.vend.n)} de ${nf(C.comp.n)}`]}[k]}
-function etInicio(k){const co=G.co||{},kk=ETK[ETI[k]][4];return k==='l'?'o início do funil':`do início: ${nf(co[kk])} de ${nf(co.l)} leads do mês (${cedo(co[kk],co.l)}) · coorte: cada etapa é parte da anterior`}
+function etInicio(k){const co=G.co||{},kk=ETK[ETI[k]][4],m=nmf();return k==='l'?'o início do funil':`do início: ${nf(co[kk])} de ${nf(co.l)} ${m?m.ini:'leads'} do mês (${cedo(co[kk],co.l)}) · coorte: cada etapa é parte da anterior`}
 function etVs(k){const C=G.c[k],a=k==='marc'?C.ah:C.n,b=C.ant,U=DZ.du||{};
   const s=b>=10?` <span class="${a>=b?'ok':'risco'}">${a>=b?'▲':'▼'} ${nf(Math.abs(a-b)/b*100)}%</span>`:'';   // ▲▼ só com base ≥ 10
   return `${esc(mesNome(DZ.pm))} no dia útil ${nf(U.n)}: <b>${nf(b)}</b>${s}${k==='marc'?` <span title="as futuras não entram na comparação">· até hoje ${nf(a)}</span>`:''}`}
-function etLinhas(k){const C=G.c,X=C[k].x||{},R=comRS();const L=[];const li=(t,v,c)=>L.push(`<li class="${c||''}"><span>${t}</span><b>${v}</b></li>`);   // F4: cada número num lugar só (o "hoje" mora no Hoje; R$, ticket e por reunião, no Mês e no Dinheiro)
+function etLinhas(k){const C=G.c,X=C[k].x||{},R=comRS(),m_=nmf();const L=[];const li=(t,v,c)=>L.push(`<li class="${c||''}"><span>${t}</span><b>${v}</b></li>`);   // F4: cada número num lugar só (o "hoje" mora no Hoje; R$, ticket e por reunião, no Mês e no Dinheiro)
   const pr=G.pr||[],n=f=>pr.filter(f).length;
+  if(m_&&k==='l'){li(G.fn==='ss'?'só comentaram':'ainda não aplicaram',nf(X.nq));return L.join('')}
+  if(m_&&k==='mql'){if(G.fn!=='ss')li('pagaram a aplicação',nf(X.pg),'g');li('ainda não marcaram <span class="mu">(do mês)</span>',nf(Math.max(0,X.c_mql-X.c_marc)),'w');return L.join('')}
   if(k==='l'){li('não MQL',nf(X.nq!=null?X.nq:C.l.n-C.mql.n));if(X.so!=null)li('sem origem',nf(X.so),X.so?'w':'')}
   if(k==='mql'){li('ainda não marcaram <span class="mu">(coorte)</span>',nf(Math.max(0,X.c_mql-X.c_marc)),'w')}
   if(k==='marc'){li('futuras <span class="mu">(ainda vão acontecer)</span>',nf(X.fut))}
@@ -1886,9 +1917,10 @@ function etBarras(k,A){const d=G.c[k].dia||[],hj=A.ymd.slice(0,7)===DZ.m?+A.ymd.
 function etCards(A){if(!ET){$('et').hidden=true;return}
   G=EF(FN);fnBarra();
   $('et-s').textContent=`${mesNome(DZ.m)}${fechado()?' (mês fechado)':' até hoje'} · toque numa etapa para ver as pessoas`;
-  $('et-row').innerHTML=ETK.map(([k,nome,ico,cor],i)=>{const C=G.c[k],cv=etConv(k);
+  $('a4-t').textContent=nmf()?nmf().ti:'Do formulário à venda';
+  $('et-row').innerHTML=ETK.map(([k,nome0,ico,cor],i)=>{const C=G.c[k],cv=etConv(k),nome=etNome(k,nome0);
     return `<article class="card et-c" role="button" tabindex="0" data-et="${k}" style="--c:${cor}" aria-label="${esc(nome)}: ${nf(C.n)}. Abrir a lista">`
-      +`<div class="et-k"><span class="n">${i+1}</span>${esc(nome)}<span class="q" title="${esc(ETK[i][5])}">?</span>${ic(ico)}</div>`
+      +`<div class="et-k"><span class="n">${i+1}</span>${esc(nome)}<span class="q" title="${esc(nmf()&&nmf()[k+'e']||k==='mql'&&nmf()&&nmf().me||ETK[i][5])}">?</span>${ic(ico)}</div>`
       +`<div class="et-v">${nf(C.n)}</div>`
       +`<div class="et-cv" title="${esc(cv[1])} · ${esc(etInicio(k))}">${cv[0]}</div>`
       +`<div class="et-vs">${etVs(k)}</div>${etBarras(k,A)}<ul class="et-li">${etLinhas(k)}</ul></article>`}).join('');
@@ -1906,6 +1938,7 @@ function fnBarra(){const w=$('dz-fn-w'),b=$('dz-fn');if(!w)return;if(!ET||FNS.le
   b.querySelectorAll('[data-fn]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fn===FN)));fnInd(!fnBarra.ja);fnBarra.ja=1;
   const n=$('dz-fn-n'),nm=fnNome(FN),c=G.c;
   if(FN==='todos'){n.hidden=true;n.innerHTML=''}
+  else if(nmf()){n.hidden=false;n.innerHTML=FN==='ss'?'<b>Social selling</b>: comentaram e não iniciaram o formulário; com potencial = pediram a análise e têm nota A ou B. Reuniões e vendas pela ORIGEM da aba Vendas.':`<b>${esc(nm)}</b>: inscritos pela data do ingresso e quem aplicou pela data da aplicação, pagando ou não. Reuniões e vendas pela ORIGEM da aba Vendas${FN==='ws'?' (com pré e pós workshop)':''}.`}
   else{n.hidden=false;n.innerHTML=`<b>${esc(nm)}</b>: Leads e MQL pelo formulário mais recente do mês; Marcada, Com resultado, Compareceu e Vendido pela ORIGEM da aba Vendas. Por isso a reunião não é sempre parte do MQL do mesmo funil.`
     +(!c.l.n?` ${esc(nm)} não tem formulário: Leads e MQL ficam em 0.`:'')}}
 function fnInd(sem){const b=$('dz-fn'),on=b&&b.querySelector('[aria-pressed="true"]'),el=b&&b.querySelector('.dzf-ind');if(!on||!el||!on.offsetWidth)return;
@@ -1934,8 +1967,9 @@ const DIM=[['o','Origem'],['s','SDR'],['c','Closer'],['p','Produto']];
 const EPG={pes:['Pessoa','users',[['s','SDR'],['c','Closer']]],p:['Produto','wallet',[['p','Produto']]]};   // 22/12/2026: os botões de filtro do interno (a Origem fica sempre à vista, em fichas com a cor)
 const TAXA={l:['virou MQL',x=>1,x=>x.q],mql:['marcou',x=>1,x=>x.m],marc:['com resultado',x=>S_REAL.has(x.st)||x.st==='pass',x=>S_REAL.has(x.st)],
   res:['compareceu',x=>S_REAL.has(x.st),x=>S_COMP.has(x.st)],comp:['vendeu',x=>S_COMP.has(x.st),x=>x.st==='vend'],vend:['ticket mediano']};
-const ehLead=k=>k==='l'||k==='mql';
-function epBase(k){const g=EF(EP.fn);return ehLead(k)?(k==='mql'?g.pl.filter(x=>x.q):g.pl):g.pr}
+const ehLead=k=>k==='l'||k==='mql',lead0=ehLead;
+function epBase(k){const g=EF(EP.fn);return ehLead(k)?(k==='mql'?g.pl.filter(x=>x.q):g.pl.filter(x=>x.li!==0)):g.pr}
+const epNm=t=>{const m=nmf();return m?({MQL:m.q,'Não MQL':m.nq,'virou MQL':m.v}[t]||t):t};
 function epDims(k){return ehLead(k)?DIM.slice(0,1):DIM}
 function epPassa(x,sem){if(EP.q){const q=EP.q.toLowerCase();if(![x.n,x.o,x.s,x.c,x.p,x.mo].join(' ').toLowerCase().includes(q))return false}
   for(const [d] of DIM){if(d===sem)continue;const f=EP.f[d];if(f&&f.length&&!f.includes(x[d]||'—'))return false}return true}
@@ -1960,11 +1994,11 @@ function fichaEspera(T,alvo,t,n){let d=null,w=null;try{const f=[...T.document.qu
   if(!n)return;
   setTimeout(()=>{try{const fi=d.getElementById('ficha'),vis=fi&&!fi.hidden&&w.getComputedStyle(fi).display!=='none';if(!vis&&!/lead=/.test(w.location.hash))w.location.hash='lead=t:'+t}catch(e){}},1500)}
 function mediaRS(a){a=a.filter(Boolean).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2}
-function epDesenha(){G=EF(EP.fn);const k=EP.k,i=ETI[k],[,nome,ico,cor,,def]=ETK[i],C=G.c[k],cv=etConv(k),R=comRS(),lead=ehLead(k),fnT=G.fn==='todos'?'':fnNome(G.fn);
+function epDesenha(){G=EF(EP.fn);const k=EP.k,i=ETI[k],[,nome0,ico,cor,,def0]=ETK[i],nome=etNome(k,nome0),def=lead0(k)&&nmf()?(k==='l'?nmf().le:nmf().me):def0,C=G.c[k],cv=etConv(k),R=comRS(),lead=ehLead(k),fnT=G.fn==='todos'?'':fnNome(G.fn);
   const B=epBase(k),fb=B.filter(x=>epPassa(x)),vf=epVis(k,EP.v),rows=fb.filter(vf),tot=B.filter(epVis(k,'all')).length;
   const dims=epDims(k),nF=Object.values(EP.f).reduce((s,a)=>s+(a?a.length:0),0);
-  const st=ETK.map(([kk,nn],j)=>`<button type="button" data-ep="${kk}" aria-pressed="${kk===k}" title="${esc(nn)}: ${nf(G.c[kk].n)}">${j+1}. ${esc(nn)}<b>${nf(G.c[kk].n)}</b></button>`).join('');
-  const vis=VIS[k].filter(x=>!(fechado()&&x[0]==='hj')).map(([id,rot,f,cl])=>`<button type="button" data-v="${id}" class="${cl||''}" aria-pressed="${id===EP.v}"><b>${nf(fb.filter(f).length)}</b>${esc(rot)}${FORA[id]?`<small title="${esc(FORA[id])}">${esc(FORA[id].split(':')[0])}</small>`:''}</button>`).join('');
+  const st=ETK.map(([kk,n0],j)=>{const nn=etNome(kk,n0);return `<button type="button" data-ep="${kk}" aria-pressed="${kk===k}" title="${esc(nn)}: ${nf(G.c[kk].n)}">${j+1}. ${esc(nn)}<b>${nf(G.c[kk].n)}</b></button>`}).join('');
+  const vis=VIS[k].filter(x=>!(fechado()&&x[0]==='hj')).map(([id,rot,f,cl])=>`<button type="button" data-v="${id}" class="${cl||''}" aria-pressed="${id===EP.v}"><b>${nf(fb.filter(f).length)}</b>${esc(epNm(rot))}${FORA[id]?`<small title="${esc(FORA[id])}">${esc(FORA[id].split(':')[0])}</small>`:''}</button>`).join('');
   // Filtros (22/12/2026, gestor: "dá para melhorar essa parte de filtros"): a Origem fica sempre à vista, em fichas com a cor da origem e a contagem;
   //   Pessoa (SDR e closer) e Produto abrem cada um a sua lista. Toda contagem já respeita os outros filtros (e a visão escolhida).
   const cnt=d=>{const c={};B.filter(x=>epPassa(x,d)).filter(vf).forEach(x=>{const v=x[d]||'—';c[v]=(c[v]||0)+1});(EP.f[d]||[]).forEach(v=>{if(!(v in c))c[v]=0});return Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))};
@@ -1983,15 +2017,15 @@ function epDesenha(){G=EF(EP.fn);const k=EP.k,i=ETI[k],[,nome,ico,cor,,def]=ETK[
   if(!tabs.some(t=>t[0]===EP.tab))EP.tab='lista';
   let corpo='';
   if(EP.tab==='lista'){const vis_=rows.slice(0,EP.lim);EP.vis=vis_;   // EP.vis: quem está na tela (o toque abre a ficha completa dessa pessoa)
-    corpo=vis_.length?`<ul class="ep-l">${vis_.map((x,j)=>{const s=lead?(x.q?['ok','MQL']:['','Não MQL']):(STN[x.st]||['',x.st]);
+    corpo=vis_.length?`<ul class="ep-l">${vis_.map((x,j)=>{const s=lead?(x.q||x.ap?['ok',epNm('MQL')+(x.pg?' e pagou':'')]:['',epNm('Não MQL')]):(STN[x.st]||['',x.st]);
       const meta=lead?[x.o,x.m?'marcou reunião':'']:[x.o,[x.s,x.c].filter(Boolean).join(' → '),x.p];
       const fc=!!x.t8;   // com telefone na base: o toque abre a ficha completa (a mesma do SDR/Closer); sem: o resumo aqui
-      const det=j===EP.ab?`<div class="det">${fc?`<button type="button" class="ab ep-fcb" data-fc="${j}">${ic('contact')}Abrir a ficha completa <small>caminho, origem, conversa, reuniões, venda</small></button>`:'<span class="mu">Sem telefone válido na base: a ficha completa não abre por aqui.</span>'}${lead?`<span>Chegou em <b>${ddmm(x.d)}</b> · origem <b>${esc(x.o)}</b></span><span>${x.q?'Disse quanto investiria (MQL)':'Não disse quanto investiria'} · ${x.m?'marcou reunião depois de chegar':'ainda sem reunião marcada'}</span>`
+      const det=j===EP.ab?`<div class="det">${fc?`<button type="button" class="ab ep-fcb" data-fc="${j}">${ic('contact')}Abrir a ficha completa <small>caminho, origem, conversa, reuniões, venda</small></button>`:'<span class="mu">Sem telefone válido na base: a ficha completa não abre por aqui.</span>'}${lead?`<span>Chegou em <b>${ddmm(x.d)}</b> · origem <b>${esc(x.o)}</b></span><span>${nmf()?(x.q||x.ap?epNm('MQL'):epNm('Não MQL')):x.q?'Disse quanto investiria (MQL)':'Não disse quanto investiria'} · ${x.m?'marcou reunião depois de chegar':'ainda sem reunião marcada'}</span>`
         :`<span>Reunião <b>${ddmm(x.d)}</b> · <b>${esc(s[1])}</b>${x.vl&&R?` · <b>${esc(RSt(x.vl))}</b>${x.st==='vend'?'':' (não soma)'}`:''}</span><span>Origem <b>${esc(x.o)}</b> · SDR <b>${esc(x.s||'—')}</b> · closer <b>${esc(x.c||'—')}</b> · produto <b>${esc(x.p||'—')}</b></span>${x.mo?`<span>Por que não fechou: <b>${esc(x.mo)}</b></span>`:''}${x.st==='ns'?`<span>${x.rm?'Remarcou depois do no-show':'Não remarcou depois do no-show'}</span>`:''}`}<span class="mu">Mudar status, lançar e corrigir: Time › Venda (aqui é fase 3, com o login com token).</span></div>`:'';
       return `<li><button type="button" class="ep-it${fc?' tem':''}" ${fc?`data-fc="${j}" aria-label="${esc(x.n)}: abrir a ficha completa"`:`data-ab="${j}" aria-expanded="${j===EP.ab}"`}><span class="rk2-ini" style="width:32px;height:32px">${esc(String(x.n).split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span><span class="nm">${esc(x.n)}<small>${esc(meta.filter(Boolean).join(' · '))}</small></span><span class="dir"><span>${ddmm(x.d)}${x.vl&&R?' · <b>'+esc(rs(x.vl).join(''))+'</b>':''}</span><span class="t ${s[0]}">${esc(s[1])}</span></span>${fc?`<span class="ep-go" aria-hidden="true">${ic('arrow-up-right')}</span>`:''}</button>`
         +(fc?`<button type="button" class="ep-rs" data-ab="${j}" aria-expanded="${j===EP.ab}" aria-label="Resumo de ${esc(x.n)} aqui">${ic('chevron-right')}</button>`:'')+`${det}</li>`}).join('')}</ul>`
       +(rows.length>EP.lim?`<div class="ep-mais"><button type="button" class="ab" data-mais="1">Mostrar mais ${nf(Math.min(80,rows.length-EP.lim))} · faltam ${nf(rows.length-EP.lim)}</button></div>`:'')
-      +(lead&&ET.pl_cort?`<p class="nota">A lista traz as ${nf(ET.pl.length)} pessoas mais recentes; o número do card conta o mês inteiro.</p>`:'')
+      +(lead&&nmf()?(B.length<G.c[k].n?`<p class="nota">A lista traz ${nf(B.length)} pessoas; o número do card conta todas do mês.</p>`:''):lead&&ET.pl_cort?`<p class="nota">A lista traz as ${nf(ET.pl.length)} pessoas mais recentes; o número do card conta o mês inteiro.</p>`:'')
       :`<div class="ep-vz"><b>Ninguém com esses filtros</b>Tire um filtro ou troque a visão.</div>`}
   else if(EP.tab==='dia'){const d=G.c[k].dia||[],mx=Math.max(1,...d);
     corpo=`<ul class="ep-q">${d.map((v,j)=>[v,j]).filter(([v,j])=>j<=(+DZ.hoje.slice(8,10)-1)).reverse().map(([v,j])=>`<li><button type="button" tabindex="-1"><span class="nm">${String(j+1).padStart(2,'0')}/${DZ.m.slice(5,7)}</span><span class="b"><i style="transform:scaleX(${(v/mx).toFixed(4)})"></i></span><span class="v"><b>${nf(v)}</b></span></button></li>`).join('')}</ul>`}

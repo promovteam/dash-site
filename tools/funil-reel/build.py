@@ -900,6 +900,10 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
         tpl = tpl.replace('</style>', open(os.path.join(AQUI, 'm3d.css'), encoding='utf-8').read() + '\n' + _vv + '\n</style>', 1)
         js = '<script>' + open(os.path.join(AQUI, 'm3d.js'), encoding='utf-8').read() + '</script>\n'
         tpl = tpl.rstrip('\n') + '\n' + js   # no fim do arquivo (há "</body>" dentro de textos do JS; procurar por ele quebrava a página)
+    # 📐 24/12/2026 (gestor: "quando eu vou para uma tela maior fica gigante… eu quero uma regra"): letra e espaço que crescem com a janela param no tamanho do
+    #   notebook de 1536 px (1vw = no máximo 15,36 px), em todas as páginas do v2. Larguras grandes (mais de 6vw) e a TV (.tv) ficam como estão.
+    _vw = lambda m: 'min(%svw,%.2fpx)' % (m[1], float(m[1]) * 15.36) if 0 < float(m[1]) <= 6 else m[0]
+    tpl = '\n'.join(l if '.tv' in l or 'vw' not in l else re.sub(r'(?<![\w.-])(\d*\.?\d+)vw\b', _vw, l) for l in tpl.split('\n'))
     D2 = dict(D, meta=dict(D.get('meta', {}), at=''))   # a hora da leitura não conta como mudança
     impressao = hashlib.sha256((json.dumps(D2, sort_keys=True, ensure_ascii=False) + senha + os.environ.get('FUNIL_MESTRE', '') + tpl + extra + '|'.join(USUARIOS + GCS) + '|so:' + ','.join(so or []) + open(os.path.join(AQUI, 'trava.js'), encoding='utf-8').read() + abordagem_js()).encode()).hexdigest()[:16]
     try: atual = open(saida, encoding='utf-8').read()

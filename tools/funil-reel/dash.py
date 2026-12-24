@@ -147,7 +147,7 @@ ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a conta
 #   reunião / venda = ORIGEM da aba Vendas (regras.orig_linha). SCP = lead do anúncio com campanha da família MCP/SCP (regras.fam) ou ORIGEM com MCP/SCP.
 #   Cada lead e cada reunião cai em UM funil só: a soma dos funis fecha com o Todos etapa a etapa.
 FUNIS_DZ = [('pago', 'Diagnóstico pago'), ('mchat', 'Comentários (ManyChat)'), ('bio', 'Link na bio'), ('ss', 'Social selling'),
-            ('ev', 'Eventos (Workshop/ILD)'), ('scp', 'SCP'), ('ind', 'Indicação e outros'), ('sem', 'Sem origem')]
+            ('ws', 'Workshop'), ('ild', 'ILD presencial'), ('scp', 'SCP'), ('ind', 'Indicação'), ('out', 'Outras origens'), ('sem', 'Sem origem')]
 _RX_SCP = re.compile(r'(^|[^a-z])(mcp|scp)([^a-z]|$)')
 
 
@@ -163,7 +163,124 @@ def fun_reu(og):
     og = (og or '').strip()
     if not og: return 'sem'
     if _RX_SCP.search(B.norm(og)): return 'scp'
-    return {'pago': 'pago', 'org': 'mchat', 'bio': 'bio', 'ss': 'ss', 'ws': 'ev', 'pp': 'ev', 'pres': 'ev', 'ind': 'ind'}.get(RG.orig_linha(og), 'ind')
+    return {'pago': 'pago', 'org': 'mchat', 'bio': 'bio', 'ss': 'ss', 'ws': 'ws', 'pp': 'ws', 'pres': 'ild', 'ind': 'ind'}.get(RG.orig_linha(og), 'out')   # 24/12/2026 (gestor): Workshop separado do ILD e Indicação separada das outras
+
+
+# ── 24/12/2026 (gestor: "aqui no leads pode ser o número de inscritos e MQL é quem aplicou, independente se pagou ou não" · "separar o workshop de ILD" ·
+#    "os leads do social selling são pessoas que comentaram e não iniciaram o formulário; MQL, os que têm mais potencial"): os funis que não começam no
+#    formulário ganham as duas primeiras etapas próprias. Cada etapa conta pela data em que aconteceu; o funil completo segue quem entrou no mês.
+_ENT = {}
+
+
+def entradas(F, V):
+    """{'ws'|'ild'|'ss': [{k, n, t, q (carimbo da 2ª etapa ou 0), pg, t8, o}]} de todo o período (lido uma vez por build)."""
+    if _ENT.get('id') == id(F): return _ENT['r']
+    out = {'ws': [], 'ild': [], 'ss': []}
+    ts = lambda s: (lambda d: d.timestamp() if d else 0)(_dt(s))
+    try:
+        P = {}
+        for r in B.aba('Workshop (Lovable)', 'Tel8') or []:
+            f = {'WLD': 'ws', 'ILD': 'ild'}.get(r.get('Programa')); t8 = B.tel8_col(r.get('Tel8')); a, b = ts(r.get('Ingresso pago em')), ts(r.get('Aplicou em'))
+            if not f or not (a or b): continue
+            k = t8 if B.tel_ok(t8) else 'n:' + B.norm(r.get('Nome'))
+            e = P.setdefault((f, k, (r.get('Workshop') or '')), {'k': k, 'n': r.get('Nome'), 't': a, 'q': b, 'pg': 0, 't8': t8 if B.tel_ok(t8) else '', 'o': 'Workshop' if f == 'ws' else 'ILD presencial', 'f': f})
+            e['t'] = min(x for x in (e['t'], a) if x) if (e['t'] or a) else 0; e['q'] = min(x for x in (e['q'], b) if x) if (e['q'] or b) else 0
+            if B.norm(r.get('Compra (aplicação)')).startswith('comprou'): e['pg'] = 1
+        for e in P.values(): out[e.pop('f')].append(e)
+    except Exception as e: print('aviso: Dash · inscritos dos eventos (%s)' % type(e).__name__)
+    try:   # quem comentou e não tem formulário; potencial = a nota pelo histórico que já aparece nos posts (build.potencial): A ou B
+        com = {B.handle(r.get('instagram')) for r in (F.get('leads') or [])} | set(F.get('tels') or {}); com.discard(''); com.discard(None)
+        seco = {re.sub(r'[._]', '', h) for h in com}; G = {}
+        for L, pal in ((F.get('pedidos') or [], 1), (F.get('comentaram') or [], 0)):
+            for r in L:
+                u = (r.get('Perfil') or '').lstrip('@').lower(); d = B.iso(r.get('Quando'))
+                if not u or not d or u in com or (len(u) > 5 and re.sub(r'[._]', '', u) in seco): continue
+                g = G.setdefault(u, {'d': [], 'p': []}); g['d'].append(d.timestamp())
+                if pal: g['p'].append((d.timestamp(), B.cod_post(r.get('Post'))))
+        out['ss'] = [{'k': 'u:' + u, 'n': '@' + u, 'ds': sorted(g['d']), 'ps': sorted(g['p']), 'seg': _seg(F, u), 't8': '', 'o': 'Social Selling', 'pg': 0} for u, g in G.items()]
+    except Exception as e: print('aviso: Dash · comentários sem formulário (%s)' % type(e).__name__)
+    _ENT.clear(); _ENT.update(id=id(F), r=out)
+    return out
+
+
+def _dt(s):
+    m = re.match(r'(\d{2})/(\d{2})/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?', str(s or '').strip())
+    try: return datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4] or 0), int(m[5] or 0), tzinfo=B.BRT) if m else B.iso(s) if s else None
+    except Exception: return None
+
+
+def _seg(F, u):
+    try: return int(float(str(F['perfis'][u].get('Seguidores'))))
+    except Exception: return None
+
+
+def _potencial(ps, seg):
+    """A mesma conta de build.potencial, no mês inteiro: pediu a análise 8,8% (x1,3 se pediu em mais de um post); só comentou 0,1%; seguidores multiplicam."""
+    e = (8.8 * (1.3 if len({c for _, c in ps}) > 1 else 1)) if ps else .1
+    if seg is not None: e *= 2.5 if seg >= 10000 else 1.5 if seg >= 1000 else 1.2
+    return e >= 8
+
+
+def _entr_mes(E, fk, a, b):
+    """Quem entrou (1ª etapa) e quem passou à 2ª etapa entre a e b: {k: pessoa com t e q}."""
+    l, q = {}, {}
+    for e in E.get(fk) or []:
+        if fk == 'ss':
+            ds = [d for d in e['ds'] if a <= d < b]
+            if not ds: continue
+            x = dict(e, t=ds[0]); l[e['k']] = x
+            if _potencial([p for p in e['ps'] if a <= p[0] < b], e['seg']): q[e['k']] = dict(x, tq=ds[0])
+        else:
+            if a <= e['t'] < b and (e['k'] not in l or e['t'] < l[e['k']]['t']): l[e['k']] = e
+            if a <= e['q'] < b: q[e['k']] = dict(e, tq=e['q'], pg=max(e['pg'], (q.get(e['k']) or {}).get('pg', 0)))
+    return l, q
+
+
+def _funil_ent(E, fk, C, i0t, amanha, pit, lim_p, nd, V, hj0t, cab):
+    """Troca as etapas 1 e 2 do bloco C e devolve (coorte, lista de pessoas) de um funil que não começa no formulário."""
+    l, q = _entr_mes(E, fk, i0t, amanha); lp, qp = _entr_mes(E, fk, pit, lim_p)
+    dia = lambda t: max(0, min(nd - 1, datetime.fromtimestamp(t, B.BRT).day - 1)); dl, dq = [0] * nd, [0] * nd
+    for x in l.values(): dl[dia(x['t'])] += 1
+    for x in q.values(): dq[dia(x['tq'])] += 1
+    fu = {k: 0 for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend', 'fut', 'ns')}; fu['l'] = len(l); por = {}
+    for v in V:
+        if v['t'] is None: continue
+        if v['t8']: por.setdefault(v['t8'], []).append(v)
+        if fk == 'ss':
+            m = re.search(r'Instagram:\s*(?:https?://(?:www\.)?instagram\.com/)?@?([\w.]+)', str(v['v'].get('Observação') or ''), re.I)
+            if m: por.setdefault('u:' + m[1].lower(), []).append(v)
+    pl = []
+    for k, x in list(l.items()) + [(k, x) for k, x in q.items() if k not in l]:
+        ap = bool(x.get('q')) if fk != 'ss' else k in q
+        t0 = datetime.fromtimestamp(x['t'] or x.get('tq') or 0, B.BRT).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        rs = [v for v in por.get(k, []) if v['ag'] and v['t'] >= t0]
+        if k in l and ap:
+            fu['mql'] += 1
+            if rs:
+                sc = max((5 if v['sn'] == 'vendido' else 4 if v['sn'] in RG.COMP else 3 if v['sn'] in RG.REAL else 2 if v['t'] < hj0t else 1) for v in rs)
+                fu['marc'] += 1; fu['acont' if sc >= 2 else 'fut'] += 1
+                if sc >= 4: fu['comp'] += 1
+                if sc == 5: fu['vend'] += 1
+                if sc == 3: fu['ns'] += 1
+        pl.append({'n': x['n'] if fk == 'ss' else nome_curto(x['n']), 'o': x['o'], 'd': datetime.fromtimestamp(x['t'] or x['tq'], B.BRT).strftime('%Y-%m-%d'), 'q': int(k in q), 'ap': int(ap), 'm': int(bool(rs)),
+                   'h': int((x['t'] or 0) >= hj0t), 'f': fk, 't8': x['t8'], 'li': int(k in l), 'pg': int(x.get('pg') or 0), '_s': (k in q, x.get('seg') or 0, x['t'] or 0) if fk == 'ss' else (k in q, 0, x['t'] or x['tq'])})
+    pl.sort(key=lambda x: x['_s'], reverse=True)
+    for x in pl: x.pop('_s')
+    C['l'] = {'n': len(l), 'ant': len(lp), 'dia': dl, 'x': {'nq': fu['l'] - fu['mql']}}
+    C['mql'] = {'n': len(q), 'ant': len(qp), 'dia': dq, 'x': {'c_mql': fu['mql'], 'c_marc': fu['marc'], 'pg': sum(1 for x in q.values() if x.get('pg'))}}
+    return fu, pl[:cab]
+
+
+def forma_pg(f):
+    """As escritas da coluna Forma de pagamento em poucos nomes (igual ao FPG do vivo.js)."""
+    t = B.norm(f or '')
+    if not t: return 'Não informada'
+    e, b = 'entrada' in t, 'boleto' in t
+    if e: return 'Entrada + boleto' if b else 'Entrada + cartão'
+    if 'recorren' in t: return 'Recorrente'
+    if b: return 'Boleto'
+    if re.search('vista|pix|dinheiro|transfer', t): return 'À vista'
+    return 'Cartão de crédito' if re.search('cart|credito', t) else 'Outras'
 
 
 def _bloco(pes, pes_p, pr, ant_c, nd, ate, fu):
@@ -213,7 +330,7 @@ def _cod_et(sn, t, hj0t):
 ET_AG = {'vend', 'ent', 'blq', 'nv', 'ns', 'est', 'pass', 'ag'}; ET_REAL = {'vend', 'ent', 'blq', 'nv', 'ns', 'est'}; ET_COMP = ET_REAL - {'ns'}
 
 
-def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
+def etapas(L, V, agora, fu, hoje, ag7, fu_f=None, E=None, cab=500):
     """Os 6 cards de etapa e o interno de cada um. Leads e MQL = pessoas que chegaram no mês (formulário); Marcada, Com resultado, Compareceu e
     Vendido = reuniões com a DATA DA REUNIÃO no mês (como os cards do dash antigo). "% da etapa anterior" só onde a etapa é parte da anterior;
     MQL → Marcada usa a coorte (fu). Mês passado = até o mesmo dia útil, janelas iguais."""
@@ -291,15 +408,17 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None):
                   'x': {'f': f, 'tk': mediana([x['vl'] for x in vd if x['vl']]), 'sim': len(vd) + mesa['ent'][0] + mesa['blq'][0], 'mesa': mesa,
                         'por_reu': round(f / comp, 2) if comp else None, 'hj': hoje['vend']}}}
     # 22/12/2026 (filtro de funil): só as contagens por funil (as listas pl/pr já levam o funil de cada pessoa em 'f'); só os funis com dado no mês
-    fx = {}
+    fx, px = {}, {}
     for fk, _ in FUNIS_DZ:
         P = [p for p in pes.values() if p['f'] == fk]; Pp = [p for p in pes_p.values() if p['f'] == fk]; Rr = [x for x in pr if x['f'] == fk]
         fuk = (fu_f or {}).get(fk) or {k: 0 for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend', 'fut', 'ns')}
-        if not (P or Pp or Rr or ant_f.get(fk)): continue
-        fx[fk] = {'c': _bloco(P, Pp, Rr, ant_f.get(fk, []), nd, ate, fuk), 'co': fuk}
+        if not (P or Pp or Rr or ant_f.get(fk) or (E or {}).get(fk)): continue
+        cc = _bloco(P, Pp, Rr, ant_f.get(fk, []), nd, ate, fuk)
+        if E is not None and fk in ('ws', 'ild', 'ss'): fuk, px[fk] = _funil_ent(E, fk, cc, i0t, amanha, pit, lim_p, nd, V, hj0t, cab)
+        fx[fk] = {'c': cc, 'co': fuk}
     return {'c': c, 'nd': nd, 'pl': pl[:ET_MAX], 'pl_cort': max(0, len(pl) - ET_MAX), 'pr': pr,
             'co': {k: fu[k] for k in ('l', 'mql', 'marc', 'acont', 'comp', 'vend')},
-            'fn': [[k, t] for k, t in FUNIS_DZ if k in fx], 'fx': fx}
+            'fn': [[k, t] for k, t in FUNIS_DZ if k in fx], 'fx': fx, 'px': px}
 
 
 MESES_ANT = 11      # 23/12/2026 (gestor: "quando a gente vai filtrar, só tem até agosto"): o ano inteiro · 22/12/2026 (gestor: "ter um filtro nessa tela geral para ver outros meses"): quantos meses fechados vão no seletor
@@ -471,6 +590,11 @@ def montar(F, agora=None, meses=True):
     for v in vm:
         k = 'ent' if v['sn'] == 'entrada' else 'blq' if v['sn'] == 'bloqueio de oferta' else None
         if k: mesa[k][0] += 1; mesa[k][1] = round(mesa[k][1] + B.valor_ler(v['v'].get('Valor'))[0], 2)
+    def por(f, cor=0):   # 24/12/2026 (gestor): vendido também por origem e por forma de pagamento
+        o = {}
+        for v in vend:
+            k = f(v); x = o.setdefault(k, [k, 0.0, 0] + ([OG_COR.get(RG.orig_linha(v['v'].get('ORIGEM')), 'org')] if cor else [])); x[1] = round(x[1] + (v['vl'] or 0), 2); x[2] += 1
+        return sorted(o.values(), key=lambda x: -x[1])
     prod = {}
     for v in vend:
         k = re.sub(r'\s+', ' ', (v['v'].get('Produtos') or '').strip())[:40] or 'Sem produto'
@@ -481,7 +605,7 @@ def montar(F, agora=None, meses=True):
     pa = RM['p'] if RM else None
     din = {'f': f_mes, 'v': n_mes, 'tk_med': tk_mes, 'tk_media': round(f_mes / n_mes, 2) if n_mes else None, 'apar': apar,
            'por_reu': round(f_mes / apar, 2) if apar else None, 'por_reu_p': round(pa['f'] / pa['apar'], 2) if pa and pa.get('apar') else None,
-           'mesa': mesa, 'prod': prod, 'cc': None}   # cc (coletado ÷ vendido): o build não lê a aba de pagamentos (fica para a F4)
+           'mesa': mesa, 'prod': prod, 'orig': por(lambda v: ORIG_REU.get(RG.orig_linha(v['v'].get('ORIGEM')), 'Outras') if (v['v'].get('ORIGEM') or '').strip() else 'Sem origem', 1), 'pag': por(lambda v: forma_pg(v['v'].get('Forma de pagamento'))), 'cc': None}   # cc (coletado ÷ vendido): o build não lê a aba de pagamentos (fica para a F4)
     # ── fazer agora (o que dá para saber no build; o resto mora ao vivo na Pré-venda e no Time) ──
     sem_res = [v for v in V if v['t'] is not None and hj0t - 14 * 86400 <= v['t'] < hj0t and v['ag'] and v['sn'] not in RG.REAL]
     sem_org = sum(1 for v in vm if v['ag'] and not (v['v'].get('ORIGEM') or '').strip())
@@ -497,7 +621,7 @@ def montar(F, agora=None, meses=True):
                     'rm': ({k: RM['a'].get(k) for k in ('l', 'mql', 'marc', 'apar', 'real', 'ns', 'v', 'f')} if RM else None)},
             'mt': metas, 'hist': {'rf': mediana(rf_h), 'rv': mediana(rv_h), 'tk': tk, 'comp': t_comp, 'conv': t_conv, 'n_real': real90, 'n_comp': comp90},
             'prev': prev, 'ag7': ag7, 'hj': hoje, 'agenda': ag[:40], 'fu': fu, 'placar': placar, 'din': din, 'al': al,
-            'et': etapas(L, V, agora, fu, hoje, ag7, fu_f),   # F2: os 6 cards de etapa e o interno de cada um
+            'et': etapas(L, V, agora, fu, hoje, ag7, fu_f, entradas(F, V), 700 if meses else 60),   # F2: os 6 cards de etapa e o interno de cada um
             'meses': meses_fechados(F, agora) if meses else []}   # 22/12/2026: os meses fechados do seletor de mês
 
 
