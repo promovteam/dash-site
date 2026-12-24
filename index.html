@@ -12779,13 +12779,21 @@ function _metaPedacos(ini, fim) {
 }
 var META_PED = {};        // pedaços (meses) já buscados nesta visita: 'desde_ate' → resposta do robô
 var _metaEmVoo = 0, _metaFilaPed = [];
+// 24/12/2026 (gestor, conferindo com o relatório do tráfego): desde 01/2026 a Meta cobra 12,15% de imposto em cima do gasto e o robô manda o valor sem ele.
+// O investido do dash inteiro passa a incluir o imposto (antes só o VSL Intelligence incluía). O que fica guardado no aparelho é o valor sem imposto.
+function _metaComImposto(d, desde) {
+  if (!d || !d.anuncios || String(desde) < '2026-01') return d;
+  var k = typeof VI_IMP_META_F === 'function' ? VI_IMP_META_F() : 1.1215, o = {}; for (var c in d) o[c] = d[c];
+  o.anuncios = d.anuncios.map(function(a) { var b = {}; for (var c in a) b[c] = a[c]; b.gasto = (+a.gasto || 0) * k; return b; }); if (d.gastoTotal != null) o.gastoTotal = (+d.gastoTotal || 0) * k;
+  return o;
+}
 function _metaPedacoLer(p) {
   var k = p.desde + '_' + p.ate, hoje = _metaFmt(new Date());
   if (META_PED[k]) return META_PED[k];
   try {
     var g = JSON.parse(localStorage.getItem('v2MetaGasto_' + k) || 'null');
     var vale = p.ate < hoje ? 7 * 86400000 : 3 * 3600000;   // mês que já fechou não muda mais
-    if (g && g.quando && Date.now() - g.quando < vale && g.dados) { META_PED[k] = g.dados; return g.dados; }
+    if (g && g.quando && Date.now() - g.quando < vale && g.dados) { META_PED[k] = _metaComImposto(g.dados, p.desde); return META_PED[k]; }
   } catch (e) {}
   return null;
 }
@@ -12804,7 +12812,7 @@ function _metaPedacoAndar() {
       var fim = function(d) {
         if (pronto) return; pronto = true; _metaEmVoo--;
         try { sc.remove(); } catch (e) {} try { delete window[nome]; } catch (e) {}
-        if (d && d.success) { META_PED[k] = d; try { localStorage.setItem('v2MetaGasto_' + k, JSON.stringify({ quando: Date.now(), dados: d })); } catch (e) {} }
+        if (d && d.success) { try { localStorage.setItem('v2MetaGasto_' + k, JSON.stringify({ quando: Date.now(), dados: d })); } catch (e) {} d = META_PED[k] = _metaComImposto(d, p.desde); }
         it.cb(d && d.success ? d : null, d);
         _metaPedacoAndar();
       };
@@ -46216,7 +46224,11 @@ function _trfDadosWsConta(semMeta) {
   // workshop não trazem a edição no nome (todos "WLD_JUL26_…"), então o gasto de cada edição é o do tempo de captação dela: do dia seguinte
   // ao início da edição anterior (do mesmo tipo) até o dia em que ela começa. Presencial = campanhas ILD/imersão/Goiânia.
   var amanha = dia0(new Date()) + 864e5, antTipo = {};
-  todasEd.forEach(function(e) { if (e.fixa) { e.jan = [e.d1 - 90 * 864e5, Math.min(e.d1 + 864e5, amanha)]; return; } var a = antTipo[e.pres]; e.jan = [a ? a.d1 + 864e5 : e.d1 - (e.pres ? 90 : 45) * 864e5, Math.min(e.d1 + 864e5, amanha)]; antTipo[e.pres] = e; });
+  // 24/12/2026 (gestor, conferindo com o relatório do tráfego: Workshop dez/26 = R$ 84.220,21, de 17/11 a 15/12): o Workshop de SÁBADO é outra série (campanhas
+  // WLD_SABADO…): antes o sábado de 05/12 cortava a captação do dez/26 (só 06/12 a 14/12). E o 2º dia do evento é da edição se ela ainda vendeu ingresso nele; senão, da próxima.
+  if (ok) Object.keys(WSL.porTel).forEach(function(t8) { var x = WSL.porTel[t8], e = x.ing instanceof Date && !/mcp|scp/i.test(x.prog || '') ? E[(ehIld(x) ? 'p:' : 'o:') + _wsMes(x)] : null, g = e ? dia0(x.ing) : 0; if (e && g > e.d1 && g <= e.d2) e.vd2 = true; });
+  var serEd = function(e) { return (e.pres ? 'p' : 'o') + (e.sab ? 's' : ''); }, fimCap = function(e) { return (e.vd2 && e.d2 > e.d1 ? e.d2 : e.d1) + 864e5; };
+  todasEd.forEach(function(e) { if (e.fixa) { e.jan = [e.d1 - 90 * 864e5, Math.min(e.d1 + 864e5, amanha)]; return; } var a = antTipo[serEd(e)]; e.jan = [a ? fimCap(a) : e.d1 - (e.pres ? 90 : 45) * 864e5, Math.min(fimCap(e), amanha)]; antTipo[serEd(e)] = e; });
   var hj0 = dia0(new Date()), edNaData = function(pres, dt) { for (var i = todasEd.length - 1; i >= 0; i--) if (todasEd[i].pres === pres && !todasEd[i].fixa && todasEd[i].d1 && todasEd[i].d1 <= dt) return todasEd[i]; return null; };
   var fantasma = function(e0, t8, x, e) { var k = t8 + '#', a = x.apl instanceof Date ? dia0(x.apl) : 0;
     return e0.pes[k] || (e0.pes[k] = { k: k, t8: t8, tel: x.tel || '', nome: String(x.nome || '').trim(), ini: true, semCad: false, movida: e.nome.replace(/^\S+\s/, ''), ck: e0.k, t: a || e0.d1,
@@ -46283,7 +46295,7 @@ function _trfDadosWsConta(semMeta) {
   if (!semMeta) L.forEach(function(e) {
     if (e.fixa) { z.gasto += ILD_SP_VENDAS.gasto || 0; if (cri[e.k]) cri[e.k].gasto = ILD_SP_VENDAS.gasto || 0; return; }   // SP: investido informado pelo time (a Meta não separa a captação daquela edição)
     if (!e.jan || e.jan[1] <= e.jan[0]) return; var M = _trfMeta({ ini: e.jan[0], fim: e.jan[1] }); if (TRF_R.wsJ) TRF_R.wsJ.push(e.jan[0], e.jan[1], M); if (!M) { temMeta = false; return; } if (M.erro) metaRuim = true;
-    var g = 0; (M.an || []).forEach(function(a) { var tp = metaTipoCampanha(a.campanha); if (e.pres ? tp !== 'imersao' : tp !== 'workshop') return; var ga = +a.gasto || 0; g += ga; z.imp += +a.impressoes || 0; z.cli += +a.cliques || 0;
+    var g = 0; (M.an || []).forEach(function(a) { var tp = metaTipoCampanha(a.campanha); if (e.pres ? tp !== 'imersao' : tp !== 'workshop' || /sabado/.test(v2norm(a.campanha || '')) !== !!e.sab) return; var ga = +a.gasto || 0; g += ga; z.imp += +a.impressoes || 0; z.cli += +a.cliques || 0;
       var ck = _chaveAnuncio(a.anuncio), x = adsWs[ck] || (adsWs[ck] = { k: ck, nome: a.anuncio, gasto: 0, imp: 0, cli: 0, res: 0, foto: '', adId: '', _m: -1 });
       x.gasto += ga; x.imp += +a.impressoes || 0; x.cli += +a.cliques || 0; x.res += +a.leadsMeta || 0; if (ga > x._m) { x._m = ga; x.nome = a.anuncio; if (a.foto) x.foto = a.foto; if (a.adId) x.adId = a.adId; } });
     z.gasto += g; if (cri[e.k]) cri[e.k].gasto = g;
@@ -46337,7 +46349,7 @@ function _trfRenderWs(el) {
       + '<div class="trf-pg-r">' + (c.vd ? '💰 ' + _trfRs(c.fat) + ' vendidos' : 'sem venda ainda') + (c.fixa ? '<br><small>vendas da planilha do evento · etapas do meio sem registro</small>' : '') + '</div></div>'; }).join('');
   el.innerHTML = _trfCanalHtml() + '<div class="trf-topo"><div><p>Eventos: Workshop on-line e ILD presencial, do ingresso até o pagamento · cada edição é o seu período · ' + _trfPerHtml(D.P) + '</p></div>'
     + '<div class="trf-filtros"><div class="pl-chips">' + tp('', 'Todos') + tp('on', '💻 Workshop on-line') + tp('pres', '📍 ILD presencial') + '</div></div></div>' + avisos + abas + pub
-    + '<div class="trf-kpis k6">' + _trfKpi('Investido', D.temMeta ? _trfRs(z.gasto) : '…', (D.um && D.um.fixa ? 'tráfego da captação · informado pelo time' : 'anúncios do evento na Meta' + (jan ? ' · ' + jan : '')), 'inv') + _trfKpi('Vendido', _trfRs(z.valor), 'mentorias vendidas a quem é da edição', 'vd')
+    + '<div class="trf-kpis k6">' + _trfKpi('Investido', D.temMeta ? _trfRs(z.gasto) : '…', (D.um && D.um.fixa ? 'tráfego da captação · informado pelo time' : 'anúncios na Meta, com imposto' + (jan ? ' · ' + jan : '')), 'inv') + _trfKpi('Vendido', _trfRs(z.valor), 'mentorias vendidas a quem é da edição', 'vd')
     + _trfKpi('Retorno', z.gasto ? ret.toFixed(1).replace('.', ',') + 'x' : '—', z.gasto ? 'vendido ÷ investido · ROI ' + Math.round((ret - 1) * 100) + '%' : 'vendido ÷ investido', ret >= 1 ? 'bom' : '') + _trfKpi('Vendas', _trfN(z.pag), 'pagaram tudo', '') + _trfKpi('Ticket médio', _trfTicket(z.valor, z.pag), 'vendido ÷ vendas', '')
     + _trfKpi('Custo por venda', z.pag && z.gasto ? _trfRs(z.gasto / z.pag) : '—', 'investido ÷ vendas', '') + '</div>' + _trfWsDifHtml(D) + _trfEfiHtml(TRF.wtipo === 'on' ? ['ws'] : TRF.wtipo === 'pres' ? ['pres'] : ['ws', 'pres'], _trfEfiPerWs(D), TRF.wtipo === 'on' ? 'Workshop on-line' : TRF.wtipo === 'pres' ? 'ILD presencial' : 'Eventos: Workshop on-line e ILD')
     + '<div class="trf-leads trf-mom">' + '<div class="trf-kpi l"><span>' + (D.soPres ? 'Participantes' : 'Inscritos') + '</span><b>' + _trfN(z.insc) + '</b><small>' + (D.soPres ? 'na lista do evento · ' + _trfN(z.part) + ' compareceram' : 'com ingresso pago') + (z.gasto && z.insc ? '<br>' + _trfRs(z.gasto / z.insc) + ' investidos por ' + (D.soPres ? 'participante' : 'ingresso') : '') + '</small></div>'
@@ -46347,7 +46359,7 @@ function _trfRenderWs(el) {
     +   _trfPagouHtml(D)
     +   (D.temPres ? '<p class="trf-nota">Presentes: inscritos que clicaram para entrar na sala em cada dia (registro da Central do workshop). O pitch é no 2º dia.</p>' : '')
     +   (D.some.length ? '<p class="trf-nota">Ficou de fora do desenho: ' + D.some.map(function(k) { return nomeSome[k]; }).join(', ') + ' — nesta seleção a planilha não tem esse dado completo (a presença só veio em algumas edições; no presencial a entrevista é marcada sem a aplicação do app).</p>' : '')
-    +   '<p class="trf-nota">Investido, impressões e cliques são dos anúncios do evento na Meta durante a captação de cada edição (do dia seguinte ao início da edição anterior até o dia em que ela começa). O retorno conta só as mentorias vendidas, sem a receita dos ingressos. Visitas à página do evento ainda não são registradas em nenhuma base.</p>'
+    +   '<p class="trf-nota">Investido, impressões e cliques são dos anúncios do evento na Meta durante a captação de cada edição (do fim da edição anterior da mesma série até o evento; Workshop da semana, de sábado e ILD contam cada um com as suas campanhas), com o imposto da Meta de 12,15%. O retorno conta só as mentorias vendidas, sem a receita dos ingressos. Visitas à página do evento ainda não são registradas em nenhuma base.</p>'
     +   (D.fora ? '<p class="trf-nota">' + _trfN(D.fora) + ' reuniões com origem de workshop são de antes da primeira edição que está no app (julho) e não entram aqui' + (D.foraV ? ': nelas há ' + _trfN(D.foraV) + ' vendas, ' + _trfRs(D.foraR) + '. No ranking da chave Todos elas contam, pelo mês da venda' : '') + '.</p>' : '') + '</div>'
     + _trfCriativosWs(D)
     + '<div class="panel trf-bloco" id="trf-cri"><div class="trf-bt"><h3>🎓 Edição por edição</h3><span class="trf-sub">clique num passo para ver as pessoas, ou no cartão para ver só aquela edição</span></div><div class="trf-pgs trf-orgs">' + cards + '</div></div>';
