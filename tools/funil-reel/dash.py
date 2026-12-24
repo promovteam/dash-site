@@ -387,7 +387,7 @@ def etapas(L, V, agora, fu, hoje, ag7, fu_f=None, E=None, cab=500):
         vl = v['vl'] if c == 'vend' else B.valor_ler(row.get('Valor'))[0] if c in ('ent', 'blq') else 0
         pr.append({'n': nome_curto(row.get('Nome ') or row.get('Nome')), 'o': ORIG_REU[RG.orig_linha(og)] if og else 'Sem origem', 's': (B.sdr_nome(row.get('SDR')) or '')[:30],
                    'c': (row.get('Closer') or '').strip()[:30], 'p': re.sub(r'\s+', ' ', (row.get('Produtos') or '').strip())[:40], 'd': datetime.fromtimestamp(t, B.BRT).strftime('%Y-%m-%d'),
-                   'st': c, 'vl': round(vl or 0, 2), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm)), 'f': fun_reu(og),
+                   'st': c, 'vl': round(vl or 0, 2), **({'fx': (row.get('Forma de pagamento') or '').strip()[:40], 'og': og[:60]} if c == 'vend' else {}), 'mo': mo[1].strip()[:80] if mo else '', 'rm': int(bool(rm)), 'f': fun_reu(og),
                    't8': v['t8'] if B.tel_ok(v['t8']) else ''})   # 22/12/2026: abre a ficha completa (#lead=t:) no Closer
     pr.sort(key=lambda x: (x['d'], x['n']), reverse=True)
     n = lambda f: sum(1 for x in pr if f(x))

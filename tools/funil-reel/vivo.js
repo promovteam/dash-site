@@ -49,7 +49,7 @@ const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de 
 const FPG=f=>{const t=v2norm(f||'');if(!t)return 'Não informada';const e=/entrada/.test(t),b=/boleto/.test(t);return e&&b?'Entrada + boleto':e?'Entrada + cartão':/recorren/.test(t)?'Recorrente':b?'Boleto':/vista|pix|dinheiro|transfer/.test(t)?'À vista':/cart|credito/.test(t)?'Cartão de crédito':'Outras'};
 function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{const t=ldTel8(p.celular);if(t&&p.forma)pg[t]=p.forma});
   const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),C={},S={},prod={};
-  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={};
+  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={},lst=[];
   const novo=n=>({n,vd:0,vdV:0,re:0,reu:0,cx:0,cxV:0,est:0,estV:0,marc:0});
   const chaveN=n=>v2norm(n);
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=chaveN(n);return C[k]||(C[k]=novo(n))};
@@ -60,7 +60,8 @@ function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{co
     if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}}
     if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}{const k=FPG(r.forma||pg[ldTel8(r.telefone)]),o=pag[k]||(pag[k]=[k,0,0]);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
       let cash=0;if(PAG.carregado&&r.date.getTime()>=CC_INICIO)cash=v2CaixaLinha(r).cash;t.cx+=cash;
-      if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}}});
+      if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}
+      const fx=String(r.forma||pg[ldTel8(r.telefone)]||'').trim();lst.push({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx,vl:r.valor||0,cx:PAG.carregado&&r.date.getTime()>=CC_INICIO?cash:null})}});   // 24/12/2026 (gestor: "quando eu clicar, abre quem pagou à vista"): as vendas do mês, uma por linha
   // marcadas no mês: pelo dia em que marcou (remarcada não conta de novo; closer não entra no placar de SDR)
   const closers=new Set(Object.keys(C).map(k=>k.split(' ')[0]));
   V.forEach(r=>{const mT=plDataMarcacao(r);if(mT==null||ymd(new Date(mT)).slice(0,7)!==m||/^remarcada/.test(r.sn))return;const s=sd(r.sdr);if(!s)return;const p=v2norm(s.n).split(' ')[0];if(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)return;s.marc++});
@@ -72,7 +73,7 @@ function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{co
   const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
     .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
   return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),pag:Object.values(pag).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
-    sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
+    lst,sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
 // ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
 // vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
 function dataVenda(r,F){const dT=r.date?r.date.getTime():null;if(r.vendaT&&(dT==null||r.vendaT>=dT-864e5))return r.vendaT;
@@ -109,7 +110,9 @@ async function chegaram(sb){if(!sb||!sb.url)return CH;const B=brt(),h0=Date.pars
   (await r.json()).forEach(x=>{const t=Date.parse(x.created_at),k=String(x.whatsapp||'').replace(/\D/g,'').slice(-8)||x.created_at;if(t>=h0)H.add(k);else if(t<lim)O.add(k)});
   CH={dia:B.dia,n:H.size,o:O.size};return CH}
 // linhas do mês que precisam de correção (mesmas regras dos avisos do Dash)
+// 24/12/2026 (gestor: "onde que estão essas reuniões sem lançar resultado? Não deveria aparecê-las?"): as reuniões dos últimos 14 dias que passaram e ninguém lançou
+function semRes(hoje){if(!V)return null;const x=new Date(hoje+'T12:00:00');x.setDate(x.getDate()-14);const i=x.toLocaleDateString('sv-SE');return V.filter(r=>r.date&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao')&&ymd(r.date)<hoje&&ymd(r.date)>=i).sort((a,b)=>b.date-a.date).map(r=>({nm:curto(r.nome),nome:r.nome,d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),t8:ldTel8(r.telefone),pr:r.produto||''}))}
 function probs(m){if(!V)return null;const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),x=r=>({nm:curto(r.nome),d:ymd(r.date),cl:plPessoa(r.closer),t8:ldTel8(r.telefone)}),ag=r=>r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show';
   return {valor:M.filter(r=>r.sn==='vendido'&&!r.valor).map(x),origem:M.filter(r=>ag(r)&&!String(r.origem||'').trim()).map(x),produto:M.filter(r=>r.sn==='vendido'&&!String(r.produto||'').trim()).map(x)}}
-return {ler,mes,chegaram,marca,probs,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+return {ler,mes,chegaram,marca,probs,semRes,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();
