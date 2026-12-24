@@ -658,7 +658,7 @@ const PV=(()=>{
   // 1ª mensagem de PESSOA do time (IA, robô e disparo não contam), última do lead, última da empresa, "lead sem resposta desde".
   // Lida por gviz (planilha: 0 chamadas ao robô), no máximo 1 vez a cada 4 min por tela; nas cópias escondidas só a 1ª leitura.
   // Sem a aba (erro, coluna faltando, sem login): LCB.ok=0 e tudo segue na regra de antes (só o R do robô) — nunca piora.
-  const LC_SH='1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg',LC_ABA='Lead Center SDR (base)',LCB={c:{},t:{},em:0,voa:0,ok:0,lido:0,fal:0,chk:0};   // chk: confere no máximo a cada 5 s (respC roda milhares de vezes por desenho)
+  const LC_SH='1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg',LC_ABA='2032296560'/* aba do Lead Center por SDR (hoje "Clint SDR (base)"): pelo número, que não muda se trocarem o nome */,LCB={c:{},t:{},em:0,voa:0,ok:0,lido:0,fal:0,chk:0};   // chk: confere no máximo a cada 5 s (respC roda milhares de vezes por desenho)
   const lcMs=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:0;const s=String(v);   // milissegundos (como o dash lê), segundos, Date(…) do gviz ou dd/mm/aaaa hh:mm (Brasília = UTC−3)
     let m=/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?/.exec(s);if(m)return Date.UTC(+m[1],+m[2],+m[3],+(m[4]||0)+3,+(m[5]||0),+(m[6]||0));
     m=/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(s);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0)+3,+(m[5]||0));const n=+s;return n>1e12?n:n>1e9?n*1000:0};
@@ -674,7 +674,7 @@ const PV=(()=>{
     return true}
   function lcLer(){const ag=Date.now();if(ag-LCB.chk<5000)return;LCB.chk=ag;if(LCB.voa&&ag-LCB.voa<40000)return;if(LCB.em&&ag-LCB.em<24e4)return;if(!acesso())return;
     if(LCB.em){if(document.hidden||window.__pvPausa)return;try{if(window.frameElement&&!window.frameElement.offsetParent)return}catch(e){}}
-    LCB.voa=ag;let feito=0;const base='https://docs.google.com/spreadsheets/d/'+LC_SH+'/gviz/tq?headers=1&sheet='+encodeURIComponent(LC_ABA)+'&_t='+ag;
+    LCB.voa=ag;let feito=0;const base='https://docs.google.com/spreadsheets/d/'+LC_SH+'/gviz/tq?headers=1&gid='+LC_ABA+'&_t='+ag;
     const fim=t=>{if(feito)return;feito=1;LCB.voa=0;LCB.em=Date.now();let ok=false;try{ok=!!t&&lcIndexa(t)}catch(e){ok=false}if(ok){LCB.ok=1;LCB.fal=0;avisa()}else LCB.fal++};   // falhou: fica a última leitura boa (ou a regra antiga)
     const porScript=()=>{if(feito)return;const nm='pvLc'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');window[nm]=d=>{try{delete window[nm]}catch(e){}fim(d&&d.status!=='error'?d.table:null)};
       sc.onerror=()=>fim(null);sc.src=base+'&tqx=out:json;responseHandler:'+nm;document.head.appendChild(sc);setTimeout(()=>{try{sc.remove()}catch(e){}fim(null)},15000)};

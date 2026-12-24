@@ -71,9 +71,9 @@ def norm(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def aba(nome, cab0):
+def aba(nome, cab0, gid=''):
     """Lê uma aba da planilha. Sem a aba, o Google devolve a primeira: confere o 1º cabeçalho."""
-    url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&sheet=%s' % (PLANILHA, urllib.parse.quote(nome))
+    url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&%s' % (PLANILHA, 'gid=' + gid if gid else 'sheet=' + urllib.parse.quote(nome))
     with urllib.request.urlopen(url, timeout=60) as r:
         txt = r.read().decode('utf-8')
     linhas = list(csv.DictReader(io.StringIO(txt)))
