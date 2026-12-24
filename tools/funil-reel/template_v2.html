@@ -3054,7 +3054,7 @@ function hj2(){if(!V2R)return;const eu=PV.eu(),R=document.documentElement;let el
   if(!el){el=document.createElement('section');el.id='hj2';el.className='hj2';el.setAttribute('aria-label','Números de hoje');const ref=document.getElementById('hoje');ref.parentNode.insertBefore(el,ref)}
   const o=aba==='sdr'?hj2Sdr(eu):hj2Closer(eu);el.hidden=false;
   setH(el,`<p class="hj2-tl">${esc(o.tl)}</p><div class="hj2-g">${o.k.map(hj2Card).join('')}</div>`);
-  {let rv=document.getElementById('rv-cl');if(aba==='cl'){if(!rv){rv=document.createElement('div');rv.id='rv-cl';rv.innerHTML='<button type="button" class="p" data-regv="">Registrar venda</button><button type="button" data-rvm="1">Marcar reunião</button>';rv.querySelector('[data-rvm]').onclick=()=>mrAbre({fim:agRecarrega});el.before(rv)}rv.hidden=false}else if(rv)rv.hidden=true}   // 💰 24/12/2026 (gestor: "lançar a venda mais fácil"): no alto do Hoje do closer
+  {let rv=document.getElementById('rv-cl');if(aba==='cl'||aba==='sdr'){if(!rv){rv=document.createElement('div');rv.id='rv-cl';rv.onclick=ev=>{if(ev.target.closest('[data-rvm]'))mrAbre({fim:agRecarrega})};el.before(rv)}if(rv.dataset.a!==aba){rv.dataset.a=aba;rv.innerHTML=aba==='sdr'?'<button type="button" class="p" data-rvm="1">Marcar reunião</button>':'<button type="button" class="p" data-regv="">Registrar venda</button><button type="button" data-rvm="1">Marcar reunião</button>'}rv.hidden=false}else if(rv)rv.hidden=true}   // 💰 24/12/2026 (gestor: "lançar a venda mais fácil"): no alto do Hoje do closer
   {let rt=document.getElementById('rt-cl');if(aba==='cl'){if(!rt){rt=document.createElement('div');rt.id='rt-cl';el.after(rt)}rt.hidden=false;try{rsRetornos(rt,eu)}catch(e){console.error(e)}}else if(rt)rt.hidden=true}   // ⏰ 24/12/2026 (inspeção, item 2): retornos do "Não vendido" que venceram
   const troca=HJ2.aba&&HJ2.aba!==aba;HJ2.aba=aba;hj2Anima(el,aba,troca);if(troca&&aba==='cl')hj2Anima(document.getElementById('ag-sec'),'cl',true)}
 // cartões que levam a algum lugar: só rolam a página até a lista (nada grava)
@@ -3623,9 +3623,11 @@ const OG_CORL={pago:'ad',org:'com',bio:'bio',pres:'ev',pp:'org',ws:'ev',ss:'ss',
 const COD=(sn,d,hoje)=>sn==='vendido'?'vend':(sn==='entrada'||sn==='bloqueio de oferta')?'mesa':sn==='nao vendido'?'nv':sn==='no show'?'ns':sn==='estorno'?'est':(sn.indexOf('agendada')!==-1||/^remarcada/.test(sn))?(d&&ymd(d)<hoje?'pass':'ag'):'out';
 // mês 'aaaa-mm' e hoje 'aaaa-mm-dd'. Vendido = status Vendido, pela data da reunião. Coletado = o que entrou no caixa dessas vendas.
 // Compareceram (SDR) = reuniões do mês em que o lead veio, não importa quando foi marcada (a mesma conta da Visão Geral do dash principal).
-function mes(m,hoje){if(!V)return null;
+// 24/12/2026 (gestor: "também por forma de pagamento"): as escritas da coluna juntas em poucos nomes; vazia = a do formulário de pagamento, quando existe
+const FPG=f=>{const t=v2norm(f||'');if(!t)return 'Não informada';const e=/entrada/.test(t),b=/boleto/.test(t);return e&&b?'Entrada + boleto':e?'Entrada + cartão':/recorren/.test(t)?'Recorrente':b?'Boleto':/vista|pix|dinheiro|transfer/.test(t)?'À vista':/cart|credito/.test(t)?'Cartão de crédito':'Outras'};
+function mes(m,hoje){if(!V)return null;const pg={};(PAG.rows||[]).forEach(p=>{const t=ldTel8(p.celular);if(t&&p.forma)pg[t]=p.forma});
   const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),C={},S={},prod={};
-  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={};
+  const t={fat:0,v:0,cx:0,cxOk:PAG.carregado,est:0,estV:0,comp:0},orig={},pag={};
   const novo=n=>({n,vd:0,vdV:0,re:0,reu:0,cx:0,cxV:0,est:0,estV:0,marc:0});
   const chaveN=n=>v2norm(n);
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=chaveN(n);return C[k]||(C[k]=novo(n))};
@@ -3634,7 +3636,7 @@ function mes(m,hoje){if(!V)return null;
     if(c&&reuniao)c.reu++;
     if(_fsRealizada(r.sn)){t.comp++;if(c)c.re++;if(s)s.re++}
     if(r.sn==='estorno'){t.est++;t.estV+=r.valor||0;if(c){c.est++;c.estV+=r.valor||0}if(s){s.est++;s.estV+=r.valor||0}}
-    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
+    if(r.sn==='vendido'){t.fat+=r.valor||0;t.v++;{const k=OG_L(r.origem),o=orig[k]||(orig[k]=[OG_NOME[k]||'Sem origem',0,0,OG_CORL[k]||'org']);o[1]+=r.valor||0;o[2]++}{const k=FPG(r.forma||pg[ldTel8(r.telefone)]),o=pag[k]||(pag[k]=[k,0,0]);o[1]+=r.valor||0;o[2]++}const p=(r.produto||'Sem produto').replace(/\s+/g,' ').slice(0,40);(prod[p]||(prod[p]=[p,0,0]));prod[p][1]+=r.valor||0;prod[p][2]++;
       let cash=0;if(PAG.carregado&&r.date.getTime()>=CC_INICIO)cash=v2CaixaLinha(r).cash;t.cx+=cash;
       if(c){c.vd++;c.vdV+=r.valor||0;c.cx+=cash}if(s){s.vd++;s.vdV+=r.valor||0;s.cx+=cash}}});
   // marcadas no mês: pelo dia em que marcou (remarcada não conta de novo; closer não entra no placar de SDR)
@@ -3647,7 +3649,7 @@ function mes(m,hoje){if(!V)return null;
   let pr=Object.values(prod).sort((a,b)=>b[1]-a[1]);if(pr.length>6)pr=pr.slice(0,5).concat([['Outros',pr.slice(5).reduce((a,x)=>a+x[1],0),pr.slice(5).reduce((a,x)=>a+x[2],0)]]);
   const ag=V.filter(r=>r.date&&ymd(r.date)===hoje&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao'||_fsRealizada(r.sn)||r.sn==='no show'))
     .map(r=>({ld:curto(r.nome),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),pr:r.produto,o:OG_NOME[OG_L(r.origem)]||'Sem origem',oc:OG_CORL[OG_L(r.origem)]||'org',st:COD(r.sn,r.date,hoje),vl:r.sn==='vendido'?r.valor:0,t8:ldTel8(r.telefone)}));
-  return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
+  return {m,t,ag7,orig:Object.values(orig).sort((a,b)=>b[1]-a[1]),pag:Object.values(pag).sort((a,b)=>b[1]-a[1]),cl:Object.values(C).filter(x=>x.vd||x.re||x.reu||x.est).sort((a,b)=>b.vdV-a.vdV||b.vd-a.vd||b.re-a.re),
     sd:Object.values(S).filter(x=>x.re||x.marc||x.vd).sort((a,b)=>b.re-a.re||b.marc-a.marc),prod:pr,ag}}
 // ── o DIA (placar de TV, como o "Placar hoje" do dash principal): marcada pelo dia em que marcou; compareceu e no-show pela data da reunião;
 // vendido = status Vendido pela data da venda (carimbo da venda; sem ele, o formulário de pagamento; sem os dois, a data da reunião)
@@ -3659,20 +3661,21 @@ function eventos(d){if(!V)return{vendas:[],marcadas:[]};const F={tel:{},nome:{}}
   const quem=r=>ldTel8(r.telefone)||v2nomeChave(r.nome||'');
   return {vendas:V.filter(r=>{if(r.sn!=='vendido')return false;const t=dataVenda(r,F);return t!=null&&ymd(new Date(t))===d}).map(r=>({k:quem(r)+'|'+(r.produto||'')+'|'+Math.round(r.valor||0),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),vl:r.valor||0,pr:r.produto||''})),
     marcadas:V.filter(r=>{const m=plDataMarcacao(r);return m!=null&&ymd(new Date(m))===d&&r.sn.indexOf('agendada')!==-1}).map(r=>({k:quem(r)+'|'+(r.date?r.date.getTime():''),sd:plPessoa(r.sdr),cl:plPessoa(r.closer),ld:curto(r.nome),quando:r.date?ymd(r.date):'',o:OG_NOME[OG_L(r.origem)]||'',oc:OG_CORL[OG_L(r.origem)]||'org'}))}}
-function diaDe(d){if(!V)return null;
+function diaDe(d,ate){if(!V)return null;const em=x=>ate?x>=d&&x<=ate:x===d;   // 24/12/2026 (gestor: "dia, semana e mês"): com ate = o período de d até ate
+
   const F={tel:{},nome:{}};(PAG.rows||[]).forEach(p=>{if(!p.date)return;const x={t:p.date.getTime()},t=ldTel8(p.celular),k=v2nomeChave(p.nome||'');if(t)(F.tel[t]=F.tel[t]||[]).push(x);if(k)(F.nome[k]=F.nome[k]||[]).push(x)});
-  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0});
+  const C={},S={},T={marc:0,reu:0,pend:0,comp:0,ns:0,vd:0,vdV:0},novo=n=>({n,marc:0,reu:0,comp:0,ns:0,vd:0,vdV:0,cx:0});
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=v2norm(n);return C[k]||(C[k]=novo(n))};
   const sd=n=>{n=plPessoa(n);if(!n||foraDoDash(n)||foraDoSdr(n))return null;const k=v2norm(n);return S[k]||(S[k]=novo(n))};
   const closers=new Set(V.filter(r=>r.date&&ymd(r.date).slice(0,7)===d.slice(0,7)).map(r=>v2norm(plPessoa(r.closer)).split(' ')[0]).filter(Boolean));
   V.forEach(r=>{const mT=plDataMarcacao(r);
-    if(mT!=null&&ymd(new Date(mT))===d&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
-    if(r.date&&ymd(r.date)===d){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
+    if(mT!=null&&em(ymd(new Date(mT)))&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
+    if(r.date&&em(ymd(r.date))){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
       if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}}
-    if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&ymd(new Date(t))===d){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0}if(s){s.vd++;s.vdV+=r.valor||0}}}});
+    if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&em(ymd(new Date(t)))){T.vd++;T.vdV+=r.valor||0;const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0;if(PAG.carregado&&r.date&&r.date.getTime()>=CC_INICIO)c.cx+=v2CaixaLinha(r).cash}if(s){s.vd++;s.vdV+=r.valor||0}}}});
   const on=new Date(d+'T12:00:00');on.setDate(on.getDate()-1);const od=ymd(on),lim=brt().min;
   T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&!/^remarcada/.test(r.sn)&&(r.hora==null||r.hora<lim)&&sd(r.sdr)}).length;
-  T.mesa=V.filter(r=>r.date&&ymd(r.date)===d&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
+  T.mesa=V.filter(r=>r.date&&em(ymd(r.date))&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
   return {d,T,cl:C,sd:S}}
 // leads que chegaram hoje (e ontem até a mesma hora): a base pública do site, só a contagem por telefone
 let CH=null;
