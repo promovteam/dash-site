@@ -408,7 +408,7 @@ html.v2-foco #bar,html.v2-foco nav,html.v2-foco .sub,html.v2-foco .tabs,html.v2-
     const va=visA().map(a=>a.k),pr=PRIMEIRA&&va.includes(PRIMEIRA)?[PRIMEIRA]:[],base=['dash','sdr','closer','funis','pos'];   // celular: a área de trabalho de quem entrou vem primeiro (SDR→SDR, closer→Closer, GC→Pós-venda)
     const tk=pr.concat(base.filter(k=>va.includes(k)&&!pr.includes(k))).slice(0,4);
     tabs.innerHTML='<span class="gota" aria-hidden="true"></span>'+tk.map(k=>{const a=A.find(x=>x.k===k);return `<button type="button" data-k="${k}"${k==='funis'?' aria-haspopup="dialog"':''}><svg viewBox="0 0 24 24">${IC[k]}</svg>${a.t}</button>`}).join('')+`<button type="button" data-mais="1"><svg viewBox="0 0 24 24">${IC.mais}</svg>Mais</button>`;
-    gotaM=tabs.querySelector('.gota');if(RA)marca(RA,true)}
+    gotaM=tabs.querySelector('.gota');if(RA)marca(RA,true);scAntes()}
   try{new ResizeObserver(()=>{const s0=document.getElementById('sub'),i0=document.getElementById('ind'),b0=s0&&s0.querySelector('button[aria-selected="true"]');if(b0&&i0&&!s0.hidden){flipGota(i0,b0,0,true);const i2=document.getElementById('ind2'),b2=[...s0.querySelectorAll('button[aria-selected="true"]')][1];if(i2&&b2)flipGota(i2,b2,0,true)}}).observe(document.getElementById('sub'))}catch(e){}   // 21/12/2026: barra centralizada muda de largura depois das fontes; o vidro acompanha
   function flipGota(el,alvo,dur,instant){if(!el)return;if(!alvo){el.style.opacity=0;el.__x=null;return}const sumida=el.style.opacity==='0';el.style.opacity=1;if(sumida&&!RM&&!instant&&el.__x==null)el.animate([{opacity:0},{opacity:1}],{duration:180,easing:OUT});const x=alvo.offsetLeft,w=alvo.offsetWidth,x0=el.__x,w0=el.__w;   // 20/12/2026 (motion v2): "gota" FLIP: põe left/width finais e anima só transform a partir do lugar antigo (a curva do canto não fica esticada no fim)
     el.style.left=x+'px';el.style.width=w+'px';if(el.classList.contains('ind')){el.style.top=alvo.offsetTop+'px';el.style.height=alvo.offsetHeight+'px'}el.__x=x;el.__w=w;if(RM||instant||x0==null||(x0===x&&w0===w))return;if(el.__an)el.__an.cancel();
@@ -541,13 +541,24 @@ html.v2-foco #bar,html.v2-foco nav,html.v2-foco .sub,html.v2-foco .tabs,html.v2-
     let n=null;if(!tudo){n=new Set();so.forEach(p=>PERF[p].forEach(x=>n.add(x)))}const pr=tudo?null:(so.map(p=>PRIM[p]).find(Boolean)||null);
     const ad=!!(ps&&ps.includes('admin'));const mudou=String(n&&[...n].sort())!==String(PERM&&[...PERM].sort())||pr!==PRIMEIRA||ad!==ADM;ADM=ad;PERM=n;PRIMEIRA=pr;if(!mudou)return;desenhaNav();
     if(RA&&!pode(RA.r))ir(PRIMEIRA||((visA()[0]||{}).k)||'dash')}
+  // ⚡ 24/12/2026 (gestor: "que o closer score puxe mais rápido"): a última resposta do robô fica guardada neste aparelho (some no Sair) e abre NA HORA; se tiver mais de 10 min, busca a nova por trás
+  const scRap=(url,id,ok,no)=>{let ant='';const D=f=>{try{const r=indexedDB.open('sc-z',1);r.onupgradeneeded=()=>r.result.createObjectStore('z');r.onsuccess=()=>f(r.result);r.onerror=()=>f(null)}catch(e){f(null)}},
+    get=cb=>D(db=>{if(!db)return cb(null);try{const g=db.transaction('z').objectStore('z').get(id);g.onsuccess=()=>{db.close();cb(g.result||null)};g.onerror=()=>{db.close();cb(null)}}catch(e){cb(null)}}),
+    put=z=>D(db=>{if(db)try{const t=db.transaction('z','readwrite');t.objectStore('z').put({z,em:Date.now()},id);t.oncomplete=()=>db.close()}catch(e){}}),
+    usa=z=>{if(z===ant)return;ant=z;const b=atob(z),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(t=>ok(JSON.parse(t))).catch(()=>{ant='';no()})},
+    pede=()=>{try{localStorage.setItem('sc-z-p',String(Date.now()))}catch(e){}const nm='scz'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');let f=0;const fim=d=>{if(f)return;f=1;try{sc.remove();localStorage.removeItem('sc-z-p')}catch(e){}if(d&&d.success&&d.z){put(d.z);usa(d.z)}else if(!ant)no()};
+      window[nm]=fim;sc.onerror=()=>fim(null);setTimeout(()=>fim(null),90000);sc.src=url.replace('=CB&','='+nm+'&');document.head.appendChild(sc)},
+    outro=()=>{try{return Date.now()-(+localStorage.getItem('sc-z-p')||0)<40000}catch(e){return false}},
+    vez=n=>get(c=>{const v=c&&Date.now()-c.em<7*864e5?c:null;if(v)usa(v.z);if(v&&Date.now()-v.em<6e5)return;if(outro()&&n<40)setTimeout(()=>vez(n+1),1000);else pede()});vez(0)};
+  const scAntes=()=>{const n=nomeGuardado();if(!n||scAntes.n===n||typeof DecompressionStream!=='function')return;scAntes.n=n;setTimeout(()=>fetch('../robo.txt').then(r=>r.ok?r.text():'').then(g=>{g=g.trim();if(!/^https:\/\/script\.google\.com\//.test(g))return;let tok='',pa=null;try{tok=localStorage.getItem('comPainelTok')||localStorage.getItem('scoreTok')||'';for(const k of ['sessionStorage','localStorage']){const v=JSON.parse(window[k].getItem(GUARDA)||'null');if(v&&v.n){pa=v;break}}}catch(e){}
+    if(tok||pa)scRap(g+'?callback=CB&payload='+encodeURIComponent(JSON.stringify(tok?{action:'scoreDados',token:tok,z:1}:{action:'pvScore',n:pa.n,s:pa.s,z:1})),tok?String(tok).slice(0,16):'p:'+pa.n,()=>{},()=>{})}).catch(()=>{}),1500)};
   function leQuem(){const n=nomeGuardado(),eu=document.getElementById('eu2');document.getElementById('eun').textContent=n;eu.hidden=!n;eu.title=n?'Entrou como '+n:'';
     let q=null;try{q=JSON.parse(sessionStorage.getItem('v2-quem')||'null')}catch(e){}if(q&&q.nome===n)aplicaPerm(q.perfis);else if(!n)aplicaPerm(null);if(RA)marca(RA,true)}
   addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||typeof d!=='object'||!d.v2quem||typeof d.v2quem!=='object')return;
     if(![...main.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source))return;pegaAv(e.source);
     const nome=String(d.v2quem.nome||'').slice(0,80),ps=(Array.isArray(d.v2quem.perfis)?d.v2quem.perfis:[]).map(String).filter(p=>/^(admin|vt|sdr|ss|closer|gc|contratos)$/.test(p));if(!nome)return;
     let q=null;try{q=JSON.parse(sessionStorage.getItem('v2-quem')||'null')}catch(x){}if(!q||q.nome!==nome)q={nome,perfis:[]};ps.forEach(p=>{if(!q.perfis.includes(p))q.perfis.push(p)});   // une o que cada painel sabe da mesma pessoa
-    try{sessionStorage.setItem('v2-quem',JSON.stringify(q))}catch(x){}document.getElementById('eun').textContent=nomeGuardado()||nome;document.getElementById('eu2').hidden=false;aplicaPerm(q.perfis);if(RA)marca(RA,true)});
+    try{sessionStorage.setItem('v2-quem',JSON.stringify(q))}catch(x){}document.getElementById('eun').textContent=nomeGuardado()||nome;document.getElementById('eu2').hidden=false;aplicaPerm(q.perfis);if(RA)marca(RA,true);scAntes()});
   addEventListener('storage',e=>{if(e.key===GUARDA||e.key===null)leQuem()});
   const OPCAO_RUMO={},AVS={},VISTO=new Map();   // OPCAO_RUMO: a opção do Rumo que cada pessoa escolher ({'tony-londe':2}); sem escolha = 1   // 20/12/2026 (gestor: "chegou um lead, ele faz uma ação… há uma transformação"): avisos dos painéis → o logo da barra vira o Rumo (ou o avatar da pessoa) e faz a ação; contrato-moldura.md §9
   const SLUG=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'-');
@@ -566,7 +577,7 @@ html.v2-foco #bar,html.v2-foco nav,html.v2-foco .sub,html.v2-foco .tabs,html.v2-
   addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||typeof d!=='object'||!d.v2aviso)return;let ok=false;try{ok=!!e.source&&e.source!==window&&e.source.top===window}catch(x){}if(!ok)return;   // só painéis desta moldura (e os de dentro deles)
     pegaAv(e.source);v2Aviso(d.v2aviso)});
   addEventListener('offline',()=>v2Aviso({tipo:'erro',id:'off-'+Math.floor(Date.now()/6e5)}));
-  function sair(){if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;for(const nm of ['localStorage','sessionStorage']){try{window[nm].removeItem(GUARDA)}catch(e){}}try{sessionStorage.removeItem('v2-quem')}catch(e){}location.reload()}   // o mesmo "Sair" da trava.js (apaga o acesso guardado neste aparelho)
+  function sair(){if(!confirm('Sair do painel neste aparelho? Vai precisar da senha para entrar de novo.'))return;for(const nm of ['localStorage','sessionStorage']){try{window[nm].removeItem(GUARDA)}catch(e){}}try{sessionStorage.removeItem('v2-quem');localStorage.removeItem('sc-z-p');indexedDB.deleteDatabase('sc-z')}catch(e){}location.reload()}   // o mesmo "Sair" da trava.js (apaga o acesso guardado neste aparelho)
   document.querySelector('#eu2 .eu2-sair').onclick=sair;
   // celular: folha "Mais" (o que não coube nas abas de baixo, os funis, Dash antigo, tema e sair)
   const folha=document.getElementById('folha'),fx=document.getElementById('fx');
