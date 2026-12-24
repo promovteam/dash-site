@@ -70,7 +70,7 @@ const PV=(()=>{
   const solto=f=>{if(ptr)ptrQ.push(f);else f()};
   const avisa=()=>{VER++;solto(()=>window.dispatchEvent(new Event('pv')))};   // ⚡ 11/12/2026: VER = versão dos dados do robô (as páginas guardam contas enquanto ela não muda)
   // recado rápido embaixo da tela depois de salvar (some sozinho)
-  function aviso(t){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(min(64px,8vh) + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(560px,calc(100% - 32px));background:var(--ok,#3FBF7F);color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false;
+  function aviso(t,mal){let e=document.getElementById('pv-toast');if(!e){e=document.createElement('div');e.id='pv-toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(min(64px,8vh) + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(560px,calc(100% - 32px));background:var(--ok,#3FBF7F);color:#03140c;font:700 14px/1.35 Inter,system-ui,sans-serif;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center';document.body.appendChild(e)}if(!t){e.hidden=true;return}e.style.background=mal?'#F2B33D':'var(--ok,#3FBF7F)';e.textContent=t;e.hidden=false;
     // 09/12/2026 ("adaptável"): no celular a ficha tem a barra de botões presa embaixo; o aviso sobe para cima dela em vez de cobrir Assumir/WhatsApp
     const pos=()=>{try{const fb=[...document.querySelectorAll('#ficha:not([hidden]) .fac')].map(x=>x.getBoundingClientRect()).find(r=>r.height&&r.bottom>=innerHeight-2&&r.top>innerHeight*.35);e.style.bottom=fb?(innerHeight-fb.top+8)+'px':'calc(min(64px,8vh) + env(safe-area-inset-bottom,0px))'}catch(x){}};pos();setTimeout(pos,60);setTimeout(pos,400);   /* de novo depois que a ficha redesenha */
     clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.hidden=true},4000)}
@@ -138,8 +138,10 @@ const PV=(()=>{
       else if(d&&d.recusado){filaTira(it.p.id);cb('recusado',d)}
       else{filaMarca(it.p.id,(d&&d.error)||'sem resposta');cb('fila',d||{})}})}
   // a cada leitura da lista: manda o que ficou no aparelho, um por vez; o primeiro que não vai para tudo (robô antigo ou fora do ar)
-  function atEnvia(){if(atEnv)return;const eu0=eu(),f=filaLer().filter(x=>x.q===eu0);if(!f.length)return;atEnv=1;let i=0,mudou=0;
-    const prox=()=>{if(i>=f.length){atEnv=0;if(mudou)avisa();return}atManda(f[i++],r=>{if(r==='fila'){atEnv=0;if(mudou)avisa();return}mudou=1;prox()})};prox()}
+  // 24/12/2026: o recado do gestor que ficou no aparelho vai primeiro; quando chega, a tela de quem recebe toca e quem mandou é avisado
+  const ehRec=it=>it&&it.p&&it.p.action==='pvAtividade'?RCX.exec(it.p.texto||''):null;
+  function atEnvia(){if(atEnv)return;const eu0=eu(),f=filaLer().filter(x=>x.q===eu0).sort((p,q)=>(ehRec(q)?1:0)-(ehRec(p)?1:0));if(!f.length)return;atEnv=1;let i=0,mudou=0;
+    const prox=()=>{if(i>=f.length){atEnv=0;if(mudou)avisa();return}const it=f[i++];atManda(it,r=>{if(r==='fila'){atEnv=0;if(mudou)avisa();return}mudou=1;const m=ehRec(it);if(m&&r==='ok')recChegou(m[2],it.p.nome);prox()})};prox()}
   // atividades do lead (robô + as guardadas no aparelho), mais nova primeiro
   function ativDe(o){if(!o)return [];const [k,t,c]=chs(o),by={};
     for(const [f,v] of [['k',k],['t',t],['c',c]])if(v)(AM[f][v]||[]).forEach(x=>by[x.i]=x);
@@ -158,8 +160,8 @@ const PV=(()=>{
       tipo:String(x.tipo||'').slice(0,40),resultado:String(x.resultado||'').slice(0,60),texto:String(x.texto||'').slice(0,1000),proximo:x.proximo||'',fecha:x.fecha||''};
     if(!p.k&&!p.t&&!p.c){cb('erro','Este lead não tem @, telefone nem contato do Lead Center.');return}if(!p.tipo){cb('erro','Escolha o tipo da atividade.');return}
     const it={p,q:a.n,em:Date.now()};filaPoe(it);avisa();   // primeiro no aparelho (nada se perde), depois para o robô
-    atManda(it,(r,d)=>{if(r==='ok'){aviso('✓ Atividade registrada.');cb('ok')}else if(r==='recusado'){alert('A atividade não foi aceita: '+((d&&d.error)||'erro'));cb('recusado',(d&&d.error)||'')}
-      else{const guard=filaLer().some(y=>y.p.id===p.id);if(!guard)filaPoe(it);const tx=FMEM?FILA_MEM:FILA_TX;aviso(tx);cb('fila',tx)}avisa()})}
+    atManda(it,(r,d)=>{if(r==='ok'){if(!x.quieto)aviso('✓ Atividade registrada.');cb('ok')}else if(r==='recusado'){alert('A atividade não foi aceita: '+((d&&d.error)||'erro'));cb('recusado',(d&&d.error)||'')}
+      else{const guard=filaLer().some(y=>y.p.id===p.id);if(!guard)filaPoe(it);const tx=FMEM?FILA_MEM:FILA_TX;if(!x.quieto)aviso(tx,1);cb('fila',tx)}avisa()})}
   // ✓ contato agendado feito (só quem registrou ou o Admin; o robô confere de novo)
   function feita(id,desf,cb){const a=acesso();cb=cb||function(){};if(!a){cb('erro');return}const x=todas().find(y=>y.i===id);
     if(x&&x.q!==a.n&&a.n!=='Admin'){alert('Só '+x.q+' (ou o Admin) pode marcar este contato.');cb('erro');return}
@@ -495,8 +497,8 @@ const PV=(()=>{
       return ['*Lead para você'+(p?', '+p.split(' ')[0]:'')+'*',nm+(det?' · '+det:''),/#[tuc]:./.test(ln)?ln:'',rec()?'Anotação: '+rec():'','Enviado por '+a.n+' pelo painel'].filter(Boolean).join('\n')};
     m.querySelector('#pvm-wa').onclick=()=>{const p=para();if(!p)return;const tx=encodeURIComponent(texto(p)),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);window.open(cel?'https://wa.me/?text='+tx:'https://web.whatsapp.com/send?text='+tx,'_blank','noopener');try{if(typeof registrar==='function')registrar(o,{tipo:'Anotação',texto:'Enviado pelo WhatsApp para '+p+(rec()?': '+rec():'')})}catch(e){}fecha();aviso('💬 WhatsApp aberto com o link do lead para '+p+'.')};
     const aq=m.querySelector('#pvm-aqui');if(aq)aq.onclick=()=>{const p=para();if(!p)return;const r=rec();fecha();
-      const fim=d=>{if(d&&d.success){if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o)},x=>{if(x==='ok')tvToca(p)})}catch(e){}cartaEnviou(1,p)}};
-      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{registrar(o,{tipo:'Anotação',texto:'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o)},x=>{if(x==='ok')tvToca(p)})}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),k:chave(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
+      const fim=d=>{if(d&&d.success){if(r)try{mandaRecado(o,p,'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o),'Recado entregue para '+p1(p))}catch(e){}cartaEnviou(1,p)}};
+      if(c){enviar(b,o,a,{action:'pvTransferir',para:p});cartaEnviou(1,p);if(r)try{mandaRecado(o,p,'Recado de '+a.n+' ao enviar para '+p+': '+comDados(r,o),'Recado entregue para '+p1(p))}catch(e){}}else{const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';tvDiz({action:'pvTransferir',n:a.n,t:t8(o),k:chave(o),para:p},1);jsonp({action:'pvTransferir',n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||'',para:p},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.success)fim(d);else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Use "Mandar pelo WhatsApp" ou peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}}
   // 📨 16/12/2026 (gestor: "como seria uma forma de enviar mais de um para a pessoa" / "copiar e enviar"): vários leads de uma vez (marcados nos cards).
   // textoVarios = UMA mensagem de WhatsApp com todos, numerados (sem emoji: o WhatsApp mostrava "�"); enviarVarios = passa um por vez (pvTransferir), na fila;
   // menuVarios = escolhe a pessoa e a anotação uma vez só e mostra "Enviando 3 de 5…" e o resumo no fim
@@ -509,7 +511,7 @@ const PV=(()=>{
 @keyframes cartaVoa{0%{opacity:0;transform:translate(0,20px) scale(.6)}18%{opacity:1;transform:translate(0,0) scale(1.15)}35%{transform:translate(0,0) scale(1) rotate(-6deg)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3) rotate(8deg)}}
 .avcanto{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9997;display:grid;gap:8px;width:min(340px,calc(100vw - 32px))}
 .avc{display:flex;gap:10px;align-items:flex-start;background:#1d2723;color:#e8efe9;border:1px solid #3FBF7F;border-radius:14px;padding:12px 12px 12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:avcEntra .25s ease-out both;font:14px/1.35 Inter,system-ui,sans-serif}
-.avc>i{font-style:normal;font-size:24px;line-height:1}.avc b{display:block}.avc small{color:#9aa8a0}
+.avc.mal{border-color:#F2B33D;background:#2b2413}.avc.mal b{color:#FFD98A}.avc>i{font-style:normal;font-size:24px;line-height:1}.avc b{display:block}.avc small{color:#9aa8a0}
 .avc .avc-b{margin-top:8px;padding:6px 12px;font:700 13px Inter,system-ui,sans-serif;border-radius:999px;border:0;background:#3FBF7F;color:#03140c;cursor:pointer}
 .avc .avc-x{margin:-10px -8px -10px auto;min-width:44px;min-height:44px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:10px;color:#9aa8a0;font-size:20px;padding:0;cursor:pointer;line-height:1;touch-action:manipulation}.avc .avc-x:focus-visible{outline:2px solid #3FBF7F;outline-offset:-4px}
 @keyframes avcEntra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -566,12 +568,19 @@ const PV=(()=>{
   // 🔔 23/12/2026 (gestor: "se o lead já é da Selina e ela não está respondendo, como é que eu dou um aviso para ela?"): chama a atenção de quem está com o lead, sem trocar o dono.
   // Aparece na tela dela como o recado (com os dados do lead) e fica até "Já resolvi".
   const AVF=['Está sem resposta, chame agora','O lead respondeu, responda agora','Retome este lead hoje','Confirme a reunião'];
+  // 24/12/2026 (gestor: consertar o "Chamar a atenção" que dizia que enviou mesmo sem gravar): só diz "enviado" quando o robô confirma; se não confirmar, aviso amarelo que
+  // fica na tela, e o painel tenta de novo a cada leitura da lista (atEnvia)
+  const p1=n=>String(n||'').split(' ')[0];
+  function recChegou(para,nome,tit){tvToca(para);document.querySelectorAll('.avcanto [data-rfal="'+p1(para)+'"]').forEach(e=>e.remove());avisoCanto('🔔',tit||'Agora sim: '+p1(para)+' recebeu o aviso',String(nome||'')+' · você fica sabendo quando resolver')}
+  function mandaRecado(o,para,texto,tit){registrar(o,{tipo:'Anotação',texto,quieto:1},(r,m)=>{const nome=String(o.n||o.nome||'');if(r==='ok')return recChegou(para,nome,tit||'Aviso enviado para '+p1(para));
+    if(r==='fila'){avisoCanto('⚠️',p1(para)+' ainda NÃO recebeu o aviso',(nome?nome+' · ':'')+'sem resposta do registro. O painel tenta de novo sozinho: deixe esta página aberta.');const e=document.querySelector('.avcanto .avc');if(e){e.dataset.rfal=p1(para);e.classList.add('mal')}}
+    else if(r==='erro')avisoCanto('⚠️','O aviso não foi enviado',m||'')})}
   const avHtml=(c,a)=>!c||!c.q||c.q===a.n||c.q==='Time'?'':(n=>`<div class="pvm-av" style="margin:10px 0 14px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--act,#E5261C) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act,#E5261C) 45%,transparent)"><b style="display:block;margin-bottom:8px;font-size:17px;line-height:1.25">🔔 Chamar a atenção de ${n}</b>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${AVF.map(x=>`<button type="button" class="ab" data-avf>${x}</button>`).join('')}</div>
       <textarea id="pvm-avt" rows="2" maxlength="400" aria-label="Aviso para ${n}" placeholder="Escolha uma frase ou escreva o aviso" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px 10px;background:rgba(127,127,127,.1);color:inherit;border:1px solid rgba(127,127,127,.35);font:inherit;resize:vertical"></textarea>
       <button type="button" class="ab ok" id="pvm-avb" style="margin-top:8px;width:100%;min-height:46px;justify-content:center;background:#E5261C!important;color:#fff!important;border-color:transparent!important;font-size:15px;font-weight:700">🔔 Avisar ${n} agora</button><small style="display:block;margin-top:6px">O lead continua com ${n}. O aviso fica na tela até a pessoa tocar em "Já resolvi".</small></div>`)(String(c.q).split(' ')[0].replace(/[<>&"]/g,''));
   function avLiga(m,o,a,c,fecha){const bt=m.querySelector('#pvm-avb');if(!bt)return;const tx=m.querySelector('#pvm-avt');m.querySelectorAll('[data-avf]').forEach(x=>x.onclick=()=>{tx.value=x.textContent+'.';tx.focus()});
-    bt.onclick=()=>{const v=tx.value.trim();if(!v){tx.focus();return}fecha();registrar(o,{tipo:'Anotação',texto:'Aviso de '+a.n+' para '+c.q+': '+comDados(v,o)},r=>{if(r==='ok'){tvToca(c.q);avisoCanto('🔔','Aviso enviado para '+String(c.q).split(' ')[0],String(o.n||o.nome||'')+' · você fica sabendo quando resolver')}})}}
+    bt.onclick=()=>{const v=tx.value.trim();if(!v){tx.focus();return}fecha();mandaRecado(o,c.q,'Aviso de '+a.n+' para '+c.q+': '+comDados(v,o))}}
   window.addEventListener('pv',()=>setTimeout(()=>{try{rcPinta()}catch(e){}try{rcVoltou()}catch(e){}},0));addEventListener('storage',e=>{if(e.key==='rcOk')try{rcPinta()}catch(x){}});
   // o card do lead mostra quem pegou por 1,3 s e some da lista (nas telas dos outros)
   function hvCss(){if(document.getElementById('hv-css'))return;const st=document.createElement('style');st.id='hv-css';st.textContent=`

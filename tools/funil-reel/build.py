@@ -876,7 +876,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     _pasta = os.path.basename(os.path.dirname(os.path.abspath(saida)))
     if _pasta in TITULOS: tpl = re.sub(r'<title>[^<]*</title>', '<title>%s</title>' % TITULOS[_pasta], tpl, count=1)
     _ads = open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read()   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
-    tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read() + '\n' + _ads).replace('/*__ADS_UI__*/', _ads)   # 03/12/2026: o card do lead é um só (card_lead.js)
+    tpl = tpl.replace('/*__CARD_LEAD__*/', open(os.path.join(AQUI, 'card_lead.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'marcar.js'), encoding='utf-8').read() + '\n' + _ads).replace('/*__ADS_UI__*/', _ads)   # 03/12/2026: o card do lead é um só (card_lead.js)
     tpl = tpl.replace('/*__FUNIL_DONO__*/', open(os.path.join(AQUI, 'funil_dono.js'), encoding='utf-8').read())   # 🆕 20/12/2026 (painel do dono do funil): o mesmo painel nas páginas de funil (só roda com ?v2=1)
     tpl = tpl.replace('/*__FUNIL_ABAS__*/', open(os.path.join(AQUI, 'funil_abas.js'), encoding='utf-8').read())   # 🗂️ 21/12/2026 (gestor: abas internas nos funis): a barra de abas e a mesa de análise do conteúdo (só roda com ?v2=1)
     _dz = open(os.path.join(AQUI, 'design.css'), encoding='utf-8').read()
