@@ -319,7 +319,7 @@ def extra_pagina(D, template, F):
                 if c not in cpi:
                     cpi[c] = len(cp); inf = F['info'][c]
                     cp.append([c, inf[0], inf[1], 1 if os.path.exists(os.path.join(RAIZ, 'funil-mes', c, 'index.html')) else 0])
-                o.append([cpi[c], ts // 3600] + ([tx] if tx else []))   # hora (ts ÷ 3600): a página fica menor
+                o.append([cpi[c], round(ts / 3600, 2)] + ([tx] if tx else []))   # hora (ts ÷ 3600), com 2 casas (24/12/2026: sem os minutos, o caminho mostrava hora cheia e às vezes trocava a ordem com o formulário)
             ci[u] = o
         if ci: D['cp'], D['ci'] = cp, ci
         try:   # 🎬 12/12/2026 (pedido do gestor: "Os posts devem abrir dentro do dash"): os posts que aparecem na página (Caminho, "veio do…", grade dos
@@ -1031,7 +1031,7 @@ def reus_ev(F, pessoas):
 def eventos_por_tel(linhas=None):
     """06/12/2026 (pedido: "todas as informações do lead do evento no dash"): a participação de cada pessoa nos eventos (aba Workshop (Lovable)),
     pelo telefone: [edição, ingresso pago em, dias presentes, aplicou em, situação da aplicação]. A mais recente de cada pessoa."""
-    out = {}
+    out = {}; DIAS = {}; SLUGS = {}   # 24/12/2026: {edição: [nome, 1º dia]} e as edições de cada telefone (coluna Edições), para o caminho mostrar todas
     try:   # 14/12/2026 (gestor: "o caminho mostra que comprou mas não a participação no workshop"): a planilha não tem a presença desde agosto; vem da Central (pr), como no painel Eventos
         import eventos as _EV, central as _CT
         CX = _CT.ler(os.environ.get('FUNIL_SENHA', '')) or {}
@@ -1042,6 +1042,9 @@ def eventos_por_tel(linhas=None):
             t8 = B.tel8_col(r.get('Tel8'))   # 20/12/2026 (auditoria, dados F2): zero da frente do Tel8
             if not B.tel_ok(t8): continue
             nome = re.sub(r'^(Workshop Legado Digital|Imersão Legado Digital)\s*[—-]?\s*', '', (r.get('Workshop') or '').strip()) or (r.get('Workshop') or '')
+            ke = ('p:' if r.get('Programa') == 'ILD' else 'o:') + ((_EV.mes_ed(r.get('Workshop'), _EV.data(r.get('2º dia')) or _EV.data(r.get('1º dia'))) if _EV else '') or '')
+            if (r.get('1º dia') or '')[:10]: DIAS.setdefault(ke, [('ILD ' if r.get('Programa') == 'ILD' else 'Workshop ') + nome, (r.get('1º dia') or '')[:10]])
+            if _EV: SLUGS[t8] = [k for k in (_EV.chave_slug(s) for s in (r.get('Edições') or '').split()) if k and k != 'mcp']
             pres = ''.join(str(i + 1) for i, k in enumerate(('Presença D1', 'Presença D2', 'Presença D3')) if B.norm(r.get(k)) == 'sim')
             cx = {}
             if CX and _EV and r.get('Programa') == 'WLD':
@@ -1060,7 +1063,24 @@ def eventos_por_tel(linhas=None):
             if any(ev[1:5]) and (t8 not in out or ev[5][6:10] + ev[5][3:5] + ev[5][:2] > out[t8][5][6:10] + out[t8][5][3:5] + out[t8][5][:2]): out[t8] = ev
     except Exception as e:
         print('aviso: eventos para a ficha indisponíveis (%s)' % e)
-    return {k: (v[:6] + [v[6]] if v[6] else v[:6]) for k, v in out.items()}   # 11/12/2026: + 1º dia (data do evento, para o caminho do lead)
+    # 24/12/2026 (gestor: "analise o caminho… ainda tem vários erros"): a aba guarda uma linha por telefone, a da edição mais nova, e as anteriores sumiam do caminho.
+    #   As outras edições vêm da coluna Edições e da Central (central.enc: ingresso, presença, aplicação e diagnóstico): v[7] = [[nome, ingresso, presença, aplicou, situação, 1º dia, detalhes]]
+    try:
+        pt = {}
+        for ke, M in CX.items():
+            for t8 in M: pt.setdefault(t8, set()).add(ke)
+        for t8, v in out.items():
+            mais = []
+            for ke in (set(SLUGS.get(t8) or []) | pt.get(t8, set())):
+                if ke not in DIAS or DIAS[ke][0] == v[0]: continue
+                nome, d1 = DIAS[ke]; x = (CX.get(ke) or {}).get(t8) or {}; tk, ap = x.get('tk') or {}, x.get('ap') or {}
+                pago = B.norm(tk.get('st')) in ('paga', 'pago', 'aprovada'); ano = int(d1[6:10]) if len(d1) == 10 else 0
+                comd = lambda s: '' if not re.match(r'\d{2}/\d{2}', str(s or '')) or not ano else '%s/%d%s' % (s[:5], ano - (1 if int(s[3:5]) > int(d1[3:5]) + 1 else 0), s[5:])
+                if not (pago or x.get('pr') or ap or ke in (SLUGS.get(t8) or [])): continue
+                mais.append([nome, comd(tk.get('pg')) if pago else '', '1' if x.get('pr') else '', comd(ap.get('em')), 'paga' if ap.get('pa') else ('aguardando pagamento' if ap else ''), d1, {k: ({a: (b[:160] if isinstance(b, str) else b) for a, b in x[k].items()} if isinstance(x[k], dict) else x[k]) for k in ('tk', 'pq', 'ap', 'dg') if x.get(k)}])
+            if mais: mais.sort(key=lambda m: m[5][6:10] + m[5][3:5] + m[5][:2]); v[:] = v[:6] + [v[6] or {}, mais]
+    except Exception as e: print('aviso: outras edições no caminho (%s: %s)' % (type(e).__name__, e))
+    return {k: (v if len(v) > 7 else v[:6] + [v[6]] if v[6] else v[:6]) for k, v in out.items()}   # 11/12/2026: + 1º dia (data do evento, para o caminho do lead)
 
 
 

@@ -451,6 +451,8 @@ def carregar(leads_path=None):
     try:
         q = url + '?payload=' + urllib.parse.quote(json.dumps({'action': 'pvScpCompradores', 'n': 'Admin', 's': os.environ.get('FUNIL_SENHA', ''), 'de': (datetime.now(BRT) - timedelta(days=175)).strftime('%Y-%m-%d')}))   # a Guru aceita no máximo 180 dias
         gc = json.loads(urllib.request.urlopen(q, timeout=180).read().decode('utf-8'))
+        import central as _ct
+        gc = {'success': True, 'linhas': _ct.copia('compradores do SCP (Guru)', (gc.get('linhas') or []) if gc.get('success') else [], os.environ.get('FUNIL_SENHA', ''), gc.get('error'))}
         global GURU_LINHAS
         if gc.get('success'): GURU_LINHAS = [x for x in (gc.get('linhas') or []) if isinstance(x, list)]; sys.modules.setdefault('build', sys.modules[__name__]).GURU_LINHAS = GURU_LINHAS   # 20/12/2026 (auditoria, dados F14): o painel do MCP reaproveita (sem 2ª chamada); fica só na memória
         for x in (gc.get('linhas') or []) if gc.get('success') else []:
@@ -459,6 +461,7 @@ def carregar(leads_path=None):
             if len(w) == 8 and re.match(r'\d{4}-\d{2}-\d{2}', q0):   # 20/12/2026 (auditoria): w = tel8 (sem ".0")
                 br = '%s/%s/%s %s' % (q0[8:10], q0[5:7], q0[:4], q0[11:16] or '12:00')
                 if w not in MCPG or q0 < MCPG[w][0]: MCPG[w] = (q0, br)
+        MCPG = {k: tuple(v) for k, v in (_ct.copia('data da compra do SCP por telefone', MCPG, os.environ.get('FUNIL_SENHA', ''), 'sem linhas da Guru') or {}).items()}
         print('Guru (SCP/MCP): %d compradores para o caminho' % len(MCPG))
     except Exception as e: print('aviso: compras do SCP na Guru (%s)' % type(e).__name__)
     sys.modules.setdefault('build', sys.modules[__name__]).MCPG = MCPG

@@ -287,7 +287,7 @@ def ingressos_ad(senha):
         q = B.ROBO_PV + '?payload=' + _up.quote(_j.dumps({'action': 'pvWsOrigem', 'n': 'Admin', 's': senha}))
         d = _j.load(_ur.urlopen(q, timeout=180))
         n = 0
-        for slug, M in ((d or {}).get('eds') or {}).items():
+        for slug, M in (central.copia('anúncio de cada ingresso (Central)', (d or {}).get('eds') or {}, senha, (d or {}).get('error')) or {}).items():
             k = chave_slug(slug)
             if not k: continue
             for t8, u in M.items():
