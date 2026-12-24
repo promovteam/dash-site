@@ -1450,6 +1450,7 @@ def hub(F, mes, senha, resumo):
 FD_PASTAS = {'funil-anuncios': ('anuncios',), 'funil-mcp': ('mcp',), 'funil-bio': ('bio',), 'funil-leads': ('leads', 'organico'), 'funil-mes': ('comentarios',),
              'funil-ss': ('ss',), 'funil-eventos': ('workshop', 'ild'), 'funil-reel': ('reel',)}
 LC_SDR_ABA = 'Lead Center SDR (base)'
+LC_SDR_GID = '2032296560'   # 23/12/2026: a aba virou "Clint SDR (base)"; o número dela não muda quando trocam o nome
 
 
 def _lc_seg(v):
@@ -1472,7 +1473,7 @@ def lc_sdr(F):
     if F is not None and '_lcsdr' in F: return F['_lcsdr']
     linhas = None
     try:
-        L = B.aba(LC_SDR_ABA, 'Negócio')
+        L = B.aba(LC_SDR_ABA, 'Negócio', LC_SDR_GID)
         if L is not None:
             linhas = []
             for r in L:
