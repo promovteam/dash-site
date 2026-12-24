@@ -1435,6 +1435,8 @@ def hub(F, mes, senha, resumo):
             if ult.strftime('%Y-%m') < '2025-05': break
             rm[ult.strftime('%Y-%m')] = resultado_mes(F, ult)
         resumo['resm'] = rm
+        try: import anual; resumo['an'] = anual.numeros(F)
+        except Exception as e: print('aviso: visão anual (%s)' % e)
         # ⚡ 16/12/2026 (gestor: "a atualização do valor do mês demora muito"): o que a entrada precisa para refazer, ao vivo, a parte de vendas do
         #   Resultado do mês (faturado, vendas, origens, reuniões, compareceram, no-show) lendo a aba Vendas como o build (build.carregar: a aba do dash,
         #   senão "Vendas"), com os mesmos conjuntos de status (regras.COMP/REAL) e feriados; nv = linhas lidas pelo build (a leitura ao vivo com

@@ -894,6 +894,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
            'var lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300&display=swap";document.head.appendChild(lk)}'   # 🔥 20/12/2026 (Lote 1): peso 300 da Inter Tight só na v2 (o link dos templates fica igual fora dela)
            'function t(){var v="";if(v2)try{v=localStorage.getItem("v2-tema")||""}catch(e){}if(v==="claro")document.documentElement.setAttribute("data-tema","claro");else document.documentElement.removeAttribute("data-tema")}'
            't();if(v2)addEventListener("storage",function(e){if(e.key==="v2-tema")t()})})()</script>\n') + tpl
+    tpl = tpl.replace('/*__ANUAL__*/', open(os.path.join(AQUI, 'anual.js'), encoding='utf-8').read())   # 📈 24/12/2026: Todos os funis › Visão anual
     tpl = tpl.replace('/*__META_UI__*/', open(os.path.join(AQUI, 'meta_ui.js'), encoding='utf-8').read())   # 💸 12/12/2026: bloco do investimento na Meta (meta_ui.js, MTA)
     # 🧊 11/12/2026 (pedido: "animações 3d em todo o dash"): camada 3D (m3d.css no <head>, m3d.js no fim) em todas as páginas do funil
     if '</style>' in tpl:
