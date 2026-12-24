@@ -1509,15 +1509,15 @@ def lc_sdr(F):
 
 
 def _lc_mes(F):
-    """24/12/2026 (gestor: "na evolução do funil, o número de pessoas abordadas"): por SDR e por mês, quantos leads tiveram a 1ª mensagem dela no Lead Center
-    e quantos desses responderam. {primeiro nome: {'2026-12': [abordadas, responderam]}}; '_de' = o primeiro dia com registro (antes disso a tela mostra "—")."""
+    """24/12/2026 (gestor: "na evolução do funil, o número de pessoas abordadas"): por SDR e por dia, quantos leads tiveram a 1ª mensagem dela no Lead Center
+    e quantos desses responderam. {primeiro nome: {'2026-12-24': [abordadas, responderam]}}; '_de' = o primeiro dia com registro (antes disso a tela mostra "—")."""
     O, de = {}, 0
     try:
         for x in lc_sdr(F) or []:
             if not x['em']: continue
             q = B.norm(x['por']).split(' ')[0] if x['por'] else ''
             if not q: continue
-            m = datetime.fromtimestamp(x['em'], B.BRT).strftime('%Y-%m'); de = min(de or x['em'], x['em'])
+            m = datetime.fromtimestamp(x['em'], B.BRT).strftime('%Y-%m-%d'); de = min(de or x['em'], x['em'])
             r = O.setdefault(q, {}).setdefault(m, [0, 0]); r[0] += 1; r[1] += 1 if x['re'] else 0
         if de: O['_de'] = datetime.fromtimestamp(de, B.BRT).strftime('%Y-%m-%d')
     except Exception as e: print('aviso: abordadas por mês não calculadas (%s: %s)' % (type(e).__name__, e))
