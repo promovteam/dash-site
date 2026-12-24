@@ -21,8 +21,9 @@ INICIO = '2026-10'   # RKO_INICIO do dash antigo: o ranking começou a valer nes
 JANELA = 400         # dias de comentários que vão para a página (13 meses: o "mês a mês" dos Seguidores e o histórico)
 QUEM = ['Admin']     # regra de acesso: rkoPode do dash antigo = admin ou Produção de conteúdo (perfil que a v2 não tem)
 
+# 24/12/2026 (gestor): a Victoria Luiza entra no lugar do Rafael Sabino, com as mesmas palavras e metas; a chave continua 'rafael' (é a mesma vaga)
 PESSOAS = {'rebeca': {'nome': 'Rebeca Zerpa', 'cor': '#e2647a'}, 'eduardo': {'nome': 'Eduardo Sousa', 'cor': '#6ea8ff'},
-           'rafael': {'nome': 'Rafael Sabino', 'cor': '#3ddc97'}, 'lilian': {'nome': 'Lilian', 'cor': '#ffd166'}}
+           'rafael': {'nome': 'Victoria Luiza', 'cor': '#3ddc97'}, 'lilian': {'nome': 'Lilian', 'cor': '#ffd166'}}
 _LEGADO = int(datetime(2026, 12, 8, tzinfo=B.BRT).timestamp() * 1000)
 FUNIS = [   # RKO_CFG.funis do dash antigo (mesmas palavras, metas e regra do comentário curto)
     {'k': 'diag', 'nome': 'Diagnóstico', 'ico': '🩺', 'metas': {'P': 700, 'M': 800, 'G': 1000}, 'mql': None, 'de': [
@@ -45,6 +46,16 @@ PROD = {'rebeca': {'meta': 6, 'tipos': ['VIDEO'], 'rotulo': 'reels', 'regra': '1
         'eduardo': {'meta': 10, 'tipos': ['CAROUSEL_ALBUM', 'IMAGE'], 'rotulo': 'cards', 'regra': '2 cards por dia'},
         'rafael': {'meta': 5, 'tipos': None, 'rotulo': 'posts', 'regra': '1 post por dia'}}
 _RX = {(f['k'], d['q']): re.compile(d['rx']) for f in FUNIS for d in f['de']}
+
+
+def fotos_conteudo():
+    """Fotos do time de conteúdo: as mesmas do ranking do dash antigo (RKO_FOTOS do index.html). Vão só dentro dos dados cifrados."""
+    try:
+        h = open(os.path.join(B.AQUI, '..', '..', 'index.html'), encoding='utf-8').read()
+        i = h.index('RKO_FOTOS = {'); bloco = h[i:h.index('};', i)]
+        return {PESSOAS[k]['nome']: v for k, v in re.findall(r"(\w+): *'(data:image/[a-z]+;base64,[A-Za-z0-9+/=]+)'", bloco) if k in PESSOAS}
+    except Exception as e:
+        print('aviso: fotos do conteúdo (%s)' % type(e).__name__); return {}
 
 
 def rnorm(t):
@@ -232,7 +243,7 @@ def montar(F, agora=None, extra=None):
     novo = {o: n for n, o in enumerate(usados)}
     for x in ped: x[1] = novo.get(x[1], x[1]) if x[1] >= 0 else x[1]
     cfg = {'pessoas': PESSOAS, 'funis': [{k: v for k, v in f.items() if k != 'de'} | {'de': [{k: v for k, v in d.items() if k != 'rx'} for d in f['de']]} for f in FUNIS], 'prod': PROD, 'inicio': INICIO}
-    return {'meta': {'at': agora.strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time()}, 'cfg': cfg, 'posts': [posts[i] for i in usados], 'ped': ped, 'vend': vend, 'seg': seg}
+    return {'meta': {'at': agora.strftime('%d/%m às %Hh%M'), 'ft': dict(B.fotos_time(), **fotos_conteudo())}, 'cfg': cfg, 'posts': [posts[i] for i in usados], 'ped': ped, 'vend': vend, 'seg': seg}
 
 
 def publicar(F, senha):
