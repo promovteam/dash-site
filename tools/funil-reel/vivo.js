@@ -112,7 +112,12 @@ async function chegaram(sb){if(!sb||!sb.url)return CH;const B=brt(),h0=Date.pars
 // linhas do mês que precisam de correção (mesmas regras dos avisos do Dash)
 // 24/12/2026 (gestor: "onde que estão essas reuniões sem lançar resultado? Não deveria aparecê-las?"): as reuniões dos últimos 14 dias que passaram e ninguém lançou
 function semRes(hoje){if(!V)return null;const x=new Date(hoje+'T12:00:00');x.setDate(x.getDate()-14);const i=x.toLocaleDateString('sv-SE');return V.filter(r=>r.date&&(r.sn==='reuniao agendada'||r.sn==='remarcada 2 reuniao')&&ymd(r.date)<hoje&&ymd(r.date)>=i).sort((a,b)=>b.date-a.date).map(r=>({nm:curto(r.nome),nome:r.nome,d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),t8:ldTel8(r.telefone),pr:r.produto||''}))}
+// 24/12/2026 (PV no dash principal, gestor: "pode pôr… mas deixa organicamente"): o mesmo período um ano antes (dia 1 até o mesmo dia; mês fechado = mês inteiro) e o que está em aberto
+//   (bloqueio de oferta + entrada, pela data da reunião). Mesmas contas dos quadros do dash principal. Em aberto nunca soma no faturado.
+function anoAnt(m,ate){if(!V)return null;const f=x=>(+x.slice(0,4)-1)+x.slice(4),mA=f(m),fim=ate?f(ate):'9999',M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===mA&&ymd(r.date)<=fim);if(!M.length)return null;
+  const vd=M.filter(r=>r.sn==='vendido'),ab=M.filter(r=>r.sn==='bloqueio de oferta'||r.sn==='entrada'),s=L=>L.reduce((a,r)=>a+(r.valor||0),0);return {m:mA,ate:ate?fim:'',fat:s(vd),v:vd.length,abV:s(ab),ab:ab.length}}
+function aberto(m){if(!V)return null;return V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m&&(r.sn==='bloqueio de oferta'||r.sn==='entrada')).map(r=>({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx:String(r.forma||'').trim(),vl:r.valor||0,cx:null,st:r.sn==='entrada'?'Entrada':'Bloqueio'}))}
 function probs(m){if(!V)return null;const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),x=r=>({nm:curto(r.nome),d:ymd(r.date),cl:plPessoa(r.closer),t8:ldTel8(r.telefone)}),ag=r=>r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show';
   return {valor:M.filter(r=>r.sn==='vendido'&&!r.valor).map(x),origem:M.filter(r=>ag(r)&&!String(r.origem||'').trim()).map(x),produto:M.filter(r=>r.sn==='vendido'&&!String(r.produto||'').trim()).map(x)}}
-return {ler,mes,chegaram,marca,probs,semRes,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+return {ler,mes,chegaram,marca,probs,semRes,anoAnt,aberto,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();
