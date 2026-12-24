@@ -159,6 +159,13 @@ def _limpa(a):   # só o que os painéis usam (o cache fica pequeno)
     return o
 
 
+# 💸 24/12/2026 (gestor, conferindo com o relatório do tráfego: "por que está puxando errado?"): desde 01/2026 a Meta cobra 12,15% de imposto em cima do gasto e o robô
+#   manda o valor sem ele. O investido dos painéis passa a ser gasto × 1,1215, igual ao relatório do tráfego e ao VSL Intelligence do dash (VI_IMP_META_PAD).
+IMPOSTO = 1.1215
+def fator(m): return IMPOSTO if str(m) >= '2026-01' else 1.0
+def _com_imposto(L, m): return [dict(a, gasto=round(a['gasto'] * fator(m), 4)) for a in L]
+
+
 def _aviso(t):
     print('aviso: ' + t); _EST['avisos'].append(t)
 
@@ -207,8 +214,49 @@ def ler(meses):
         C[m] = {'em': int(time.time()), 'ate': ate.isoformat(), 'anuncios': [_limpa(x) for x in L]}; mudou = True
         print('Facebook %s: %d anúncios, R$ %s' % (m, len(L), f"{sum(_num(x.get('gasto')) for x in L):,.0f}".replace(',', '.')))
     if mudou: _guarda(C)
-    _EST['C'] = {m: {'ate': C[m].get('ate'), 'em': C[m].get('em')} for m in C}   # 20/12/2026 (auditoria): idade da cópia (resumo_build)
-    return {m: C[m]['anuncios'] for m in meses if m in C}
+    _EST['C'] = {m: {'ate': C[m].get('ate'), 'em': C[m].get('em')} for m in C if m != 'dias'}   # 20/12/2026 (auditoria): idade da cópia (resumo_build)
+    return {m: _com_imposto(C[m]['anuncios'], m) for m in meses if m in C}
+
+
+def ler_dias(pedidos):
+    """24/12/2026: os anúncios dos DIAS EXATOS de cada janela [(ini, fim)] (datas, fim incluído), em pedaços de no máximo um mês, guardados em C['dias'].
+    Volta {(ini, fim): [anúncios]} só das janelas com todos os pedaços; a que faltar fica com a conta por mês (janela). Pedaço fechado há mais de 5 dias não é pedido de novo."""
+    from concurrent.futures import ThreadPoolExecutor
+    hoje = datetime.now(BRT).date()
+    try: C = _carrega()
+    except Exception: C = {}
+    G = C.setdefault('dias', {}); PED = {}
+    for ini, fim in pedidos:
+        u = min(fim, hoje); a = ini; L = []
+        while a <= u:
+            fm = min((datetime(a.year + (a.month == 12), a.month % 12 + 1, 1) - timedelta(days=1)).date(), u); L.append((a.isoformat(), fm.isoformat())); a = fm + timedelta(days=1)
+        PED[(ini, fim)] = L
+    agora = time.time()
+    def vale(k):
+        x = G.get('_'.join(k)); f = datetime.strptime(k[1], '%Y-%m-%d').date()
+        if not x: return False
+        return agora - x['em'] < VALE_ATUAL if f >= hoje else (datetime.fromtimestamp(x['em'], BRT).date() - f).days >= 5 or agora - x['em'] < 86400
+    falta = sorted({k for L in PED.values() for k in L if not vale(k)}, reverse=True)
+    if falta and not SEM_REDE and not _EST['bloq']:
+        def pega(k):
+            if _EST['bloq'] or time.time() - agora > 240: return k, None, 'tempo'
+            return (k,) + _buscar(*k)
+        with ThreadPoolExecutor(3) as ex:
+            for k, L, erro in ex.map(pega, falta):
+                if L is None:
+                    if _cota(erro): _EST['bloq'] = erro
+                    _aviso('Facebook: %s a %s sem resposta (%s)' % (k[0], k[1], str(erro)[:100])); continue
+                G['_'.join(k)] = {'em': int(time.time()), 'anuncios': [_limpa(x) for x in L if fam(x) in ('ws', 'pres')]}
+        usados = {'_'.join(k) for L in PED.values() for k in L}
+        for k in [k for k in G if k not in usados]: del G[k]   # pedaços de ontem (janela aberta) saem
+        _guarda(C)
+    out = {}
+    for j, L in PED.items():
+        if L and all('_'.join(k) in G for k in L): out[j] = [a for k in L for a in _com_imposto(G['_'.join(k)]['anuncios'], k[0][:7])]
+    return out
+
+
+def sabado(a): return 'sabado' in _norm(a.get('campanha'))   # as campanhas do Workshop de sábado trazem SABADO no nome (WLD_SABADO_…)
 
 
 def _soma(L, f=lambda a: True):
@@ -269,7 +317,7 @@ def do_grupo(nome, PA, ids):
     return PA.get(k) if k else None
 
 
-def janela(dados, fams, ini_ts, fim_ts):
+def janela(dados, fams, ini_ts, fim_ts, so=lambda a: True):
     """Gasto de uma janela de datas (a captação de uma edição, como e.jan no dash) com os totais por MÊS: cada mês entra na proporção dos
     dias da janela dentro dele (o robô devolve o mês inteiro; o dash pede a janela exata, então aqui é uma aproximação: supõe gasto igual
     em todos os dias do mês). Devolve [gasto, impressões, cliques, meses sem dados]."""
@@ -288,14 +336,14 @@ def janela(dados, fams, ini_ts, fim_ts):
         if dias > 0:
             if m not in dados: falta.append(m)
             else:
-                t = _soma(dados[m], lambda x: fam(x) in fams)
+                t = _soma(dados[m], lambda x: fam(x) in fams and so(x))
                 f = dias / dias_mes
                 g += t[0] * f; imp += t[1] * f; cli += t[2] * f
         a, mo = (a + 1, 1) if mo == 12 else (a, mo + 1)
     return [round(g, 2), int(round(imp)), int(round(cli)), falta]
 
 
-def janela_ads(dados, fams, ini_ts, fim_ts, n=40):
+def janela_ads(dados, fams, ini_ts, fim_ts, n=40, so=lambda a: True):
     """📣 12/12/2026: o mesmo rateio de `janela`, anúncio por anúncio (somado pelo nome, como por_anuncio): [[nome, gasto, impressões, cliques, leads da Meta]],
     os n que mais gastaram. Para a lista "Anúncios" de cada edição do Workshop."""
     hoje = datetime.now(BRT).date()
@@ -310,7 +358,7 @@ def janela_ads(dados, fams, ini_ts, fim_ts, n=40):
         if dias > 0 and m in dados:
             f = dias / ((u - p).days + 1)
             for x in dados[m]:
-                if fam(x) not in fams: continue
+                if fam(x) not in fams or not so(x): continue
                 k = chave(x['anuncio'])
                 if not k: continue
                 t = T.setdefault(k, [x['anuncio'], 0.0, 0.0, 0.0, 0.0])

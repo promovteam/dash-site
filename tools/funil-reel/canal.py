@@ -928,7 +928,8 @@ def vsl_dados():
             md = re.search(r'Date\((\d+),(\d+),(\d+)', str(c[0].get('v')))
             if not md: continue
             m = '%s-%02d' % (md[1], int(md[2]) + 1); ate = max(ate, '%s-%02d' % (m, int(md[3])))
-            g, cl, lp, im, cv, ck = n(c[2]), n(c[3]), n(c[4]), n(c[5]), n(c[6]), n(c[7])
+            import meta as MT
+            g, cl, lp, im, cv, ck = n(c[2]) * MT.fator(m), n(c[3]), n(c[4]), n(c[5]), n(c[6]), n(c[7])
             o = M.setdefault(m, [0.0, 0, 0, 0, 0, 0])
             for i, v in enumerate((g, im, cl, lp, ck, cv)): o[i] = round(o[i] + v, 2)
             ad = str(c[1].get('v') or '').strip()

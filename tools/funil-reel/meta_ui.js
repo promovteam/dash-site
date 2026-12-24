@@ -32,7 +32,7 @@ var MTA = (function() {
   //   "Vendido / reunião" virou "Vendido por reunião com resultado", diferente do "Faturado por quem compareceu" da Evolução (outra conta).
   function kpisVenda(z, v) {
     var gv = v.gV != null ? v.gV : z.g, ret = gv ? v.fat / gv : 0, pa = !!z.parc, sv = v.gV != null && v.subV ? ' · ' + v.subV : '';
-    return kpi('Investido', RS(z.g), pa ? 'só ' + E(z.com_txt || 'o que tem dados') + ' · ' + semFb(z) : (v.subInv || 'gasto na Meta'), 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
+    return kpi('Investido', RS(z.g), pa ? 'só ' + E(z.com_txt || 'o que tem dados') + ' · ' + semFb(z) : (v.subInv || 'gasto na Meta, com imposto'), 'inv') + kpi('Vendido', RS(v.fat), v.subVd || 'vendas fechadas no período', 'vd')
       + kpi('Retorno', pa ? '—' : gv && v.vend && v.fat ? X(ret) : '—', pa ? semFb(z) : 'vendido ÷ investido' + sv + (gv && v.fat && v.roi ? ' · ROI ' + Math.round((ret - 1) * 100) + '%' : ''), !pa && v.fat && ret >= 1 ? 'bom' : '') + kpi('Vendas', N(v.vend), 'pagaram tudo', '')
       + kpi('Ticket médio', v.vend ? RS(v.fat / v.vend) : '—', 'vendido ÷ vendas', '') + (v.real != null ? kpi('Vendido por reunião com resultado', v.real && v.vend && v.fat ? RS(v.fat / v.real) : '—', 'vendido ÷ reuniões com resultado', '') : '')
       + kpi('Custo por venda', pa ? '—' : v.vend && gv ? RS(gv / v.vend) : '—', pa ? semFb(z) : 'investido ÷ vendas' + sv, '');

@@ -183,37 +183,62 @@ def mcp_enriquecer(F, mcp, linhas, CX):
     return n
 
 
+def _ads_soma(L):
+    """os anúncios de uma janela somados pelo nome (chave do dash): [nome, gasto, impressões, cliques, leads da Meta]"""
+    import meta as MT
+    T = {}
+    for a in L:
+        k = MT.chave(a['anuncio'])
+        if not k: continue
+        t = T.setdefault(k, [a['anuncio'], 0.0, 0, 0, 0]); t[1] += a['gasto']; t[2] += a['impressoes']; t[3] += a['cliques']; t[4] += a['leadsMeta']
+    return [t for t in T.values() if t[1] >= 1 or t[2] >= 1]
+
+
 def meta_edicoes(todas, h0):
     """💸 12/12/2026 (pedido do gestor: "dados do Facebook em tudo", "como o da Gestão de funis"): o investido de cada edição, com a régua do dash
     (_trfDadosWsConta, e.jan): os anúncios do workshop não trazem a edição no nome, então o gasto da edição é o da captação dela — do dia seguinte
     ao 1º dia da edição anterior do MESMO tipo até o 1º dia dela (inclusive; no máximo até hoje). Sem edição anterior: 45 dias antes (on-line) ou
     90 (presencial). On-line = campanhas workshop/WLD; presencial = ILD/imersão/Goiânia/DF (meta.tipo = metaTipoCampanha do dash).
-    APROXIMAÇÃO: o robô é lido por MÊS (meta_cache.json), então cada mês entra na proporção dos dias da janela que caem nele (meta.janela).
+    24/12/2026 (gestor, conferindo com o relatório do tráfego: dez/26 = R$ 84.220,21, de 17/11 a 15/12): (1) o Workshop de SÁBADO é outra série: campanhas
+    WLD_SABADO contam só nele e as outras só no da semana (antes o sábado de 05/12 cortava a captação do dez/26); (2) os DIAS EXATOS, com MT.ler_dias; a conta
+    por mês, na proporção dos dias (MT.janela), fica só de reserva; (3) o 2º dia do evento é da edição se ela ainda vendeu ingresso nele (E['_v2']); senão, da próxima;
+    (4) com o imposto da Meta (MT.IMPOSTO).
     E['mt'] = {g: gasto, i: impressões, c: cliques, j: [início, fim) da janela em segundos, sem: meses da janela sem dados do Facebook}."""
     try:
         import meta as MT
         amanha = h0 + 86400; ant = {}; jan = {}
+        serie = lambda e: e['tipo'] + ('s' if 'sábado' in e['k'] else '')
+        fim_de = lambda e: (e['d2t'] if e.get('_v2') and e['d2t'] > e['d1t'] else e['d1t']) + 86400
         for e in todas:
             if not e['d1t']: continue
-            a = ant.get(e['tipo'])
-            ini = a['d1t'] + 86400 if a else e['d1t'] - (90 if e['tipo'] == 'p' else 45) * 86400
-            jan[e['k']] = (ini, min(e['d1t'] + 86400, amanha)); ant[e['tipo']] = e
+            a = ant.get(serie(e))
+            ini = fim_de(a) if a else e['d1t'] - (90 if e['tipo'] == 'p' else 45) * 86400
+            jan[e['k']] = (ini, min(fim_de(e), amanha)); ant[serie(e)] = e
         if not jan: return
         m0 = datetime.fromtimestamp(min(j[0] for j in jan.values()), B.BRT)
         hoje = datetime.fromtimestamp(h0, B.BRT); ms = []
         y, mo = m0.year, m0.month
         while (y, mo) <= (hoje.year, hoje.month):
             ms.append('%04d-%02d' % (y, mo)); y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
-        dados = MT.ler(ms)
+        dados = MT.ler(ms); dt = lambda s: datetime.fromtimestamp(s, B.BRT).date()
+        DIAS = MT.ler_dias([(dt(j[0]), dt(j[1] - 1)) for j in jan.values() if j[1] > j[0]])
         for e in todas:
             j = jan.get(e['k'])
             if not j or j[1] <= j[0]: continue
-            g, imp, cli, sem = MT.janela(dados, ('pres',) if e['tipo'] == 'p' else ('ws',), j[0], j[1])
+            fams = ('pres',) if e['tipo'] == 'p' else ('ws',); so = (lambda a: True) if e['tipo'] == 'p' else MT.sabado if serie(e) == 'os' else (lambda a: not MT.sabado(a))
+            X = DIAS.get((dt(j[0]), dt(j[1] - 1)))
+            if X is not None:
+                X = [a for a in X if MT.fam(a) in fams and so(a)]; s = MT._soma(X)
+                e['mt'] = {'g': s[0], 'i': s[1], 'c': s[2], 'j': [int(j[0]), int(j[1])]}
+                ads = sorted(([a[0], round(a[1], 2), a[2], a[3], a[4]] for a in _ads_soma(X)), key=lambda a: -a[1])[:40]
+                if ads: e['mt']['ads'] = ads
+                continue
+            g, imp, cli, sem = MT.janela(dados, fams, j[0], j[1], so)
             if sem and not (g or imp): continue   # nenhum mês da captação tem dados do Facebook: o painel diz "sem dados do Facebook"
             e['mt'] = {'g': g, 'i': imp, 'c': cli, 'j': [int(j[0]), int(j[1])]}
             if sem: e['mt']['sem'] = sem
             try:   # 📣 12/12/2026 (pedido: "coloque os anúncios nos dashs"): os anúncios da captação da edição (mesmo rateio por dias)
-                ads = MT.janela_ads(dados, ('pres',) if e['tipo'] == 'p' else ('ws',), j[0], j[1])
+                ads = MT.janela_ads(dados, fams, j[0], j[1], so=so)
                 if ads: e['mt']['ads'] = ads
             except Exception as ex: print('aviso: anúncios da edição %s (%s)' % (e.get('k'), ex))
     except Exception as ex:
@@ -325,13 +350,15 @@ def montar(F, senha):
         E = ed[k]
         if d1 and not E['d1t']: E['d1t'] = dia0(d1)
         if d2 and not E['d2t']: E['d2t'] = dia0(d2)
+        ig = data(r.get('Ingresso pago em'))
+        if ig and d1 and d2 and dia0(d1) < dia0(ig) <= dia0(d2): E['_v2'] = 1   # 24/12/2026: ainda vendeu ingresso desta edição no 2º dia (ver meta_edicoes)
     for E in ed.values():
         E['d1t'] = E['d1t'] or E['d2t']; E['d2t'] = E['d2t'] or E['d1t']
         E['d1'] = datetime.fromtimestamp(E['d1t'], B.BRT).strftime('%d/%m/%Y') if E['d1t'] else ''; E['ts'] = int(E['d1t'])
         E['fut'] = 1 if E['d1t'] and E['d1t'] > h0 else 0   # 06/12/2026: no dia do evento ele já conta (antes ficava "em breve" até o fim do último dia)
         E['um'] = 1 if E['d1t'] and E['d1t'] == E['d2t'] else 0   # evento de 1 dia: uma etapa de presença só
     todas = sorted(ed.values(), key=lambda e: e['d1t'])
-    meta_edicoes(todas, h0)   # 💸 12/12/2026: gasto da Meta na captação de cada edição (E['mt'])
+    meta_edicoes(todas, h0); [e.pop('_v2', None) for e in todas]   # 💸 12/12/2026: gasto da Meta na captação de cada edição (E['mt'])
     edt = [[e['k'], e['tipo'], int(e['d1t'])] for e in todas]   # 09/12/2026: para o ao vivo do painel (ver D['meta'])
     def ed_na_data(tipo, ts):
         for e in reversed(todas):
