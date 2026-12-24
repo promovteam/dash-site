@@ -1072,22 +1072,29 @@ function telaPessoa(p){const lado=st.area,P0=per(),A=antes(P0);
 //   (Assumidos e Responderam ficam de fora: o registro de abordagens só guarda quem AINDA está com a pessoa, então mês a mês o número não é confiável.)
 //   Cartão em vidro, seletor Números | % em vidro líquido (o indicador desliza: crmVidro), mês atual com "até hoje", variação em pílula, mini-linha de 6 meses em cada etapa,
 //   e um gráfico pequeno (160 px) da etapa escolhida (tocar numa linha troca). Movimento: a linha cresce uma vez (scaleX), troca de etapa = opacidade 180 ms.
+/*__VIVO__*/
+const CEVX={ok:0,ped:0};function cevxLer(){if(CEVX.ped)return;CEVX.ped=1;VIVO.ler().then(()=>{CEVX.ok=1;try{if(st.area!=='pre'&&st.who!=='todos')evoPessoa(P.find(p=>p.id===st.who),st.area)}catch(e){console.error('evolução: coletado',e)}}).catch(()=>{setTimeout(()=>{CEVX.ped=0},60000)})}
 const CEV={mo:'n',sel:{},vez:{}};
 function evoPessoa(p,lado){const el=document.getElementById('evo-p');if(!el)return;const C=evoMeses(6);
-  const o=evoMemo('cev|'+p.id+'|'+lado,30000,()=>{const ps=C.map(c=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),t0=new Date(y,m-1,1).getTime(),t1=Math.min(new Date(y,m,1).getTime(),HOJE0+DIA);return {t0,t1,l:c.rot,n:Math.max(1,Math.round((t1-t0)/DIA))}});
+  const o=evoMemo('cev|'+p.id+'|'+lado+(CEVX.ok?'x':''),30000,()=>{const ps=C.map(c=>{const y=+c.k.slice(0,4),m=+c.k.slice(5,7),t0=new Date(y,m-1,1).getTime(),t1=Math.min(new Date(y,m,1).getTime(),HOJE0+DIA);return {t0,t1,l:c.rot,n:Math.max(1,Math.round((t1-t0)/DIA))}});
     const ds=ps.map(P0=>lado==='pre'?mPre(p,P0):mCl(p,P0));
-    const st=lado==='pre'?[['mp','Marcadas no período',1],['marc','Reuniões no período'],['comp','Compareceram'],['vend','Compraram']]:[['reu','Reunião'],['comp','Compareceu'],['vend','Comprou']];
-    const pz=st.map(([k,rot,aux])=>({k,rot,aux:!!aux,v:ds.map(d=>d[k])}));
+    // 24/12/2026 (gestor: "também o no-show, o número de pessoas abordadas… todas as etapas, tanto do closer como do SDR… o closer tem o coletado"): o caminho inteiro de cada papel.
+    //   Abordadas e Responderam: 1ª mensagem no Lead Center por mês (M.lcm, do build; antes do 1º registro, "—"). de = de qual etapa sai a %; inv = subir é ruim
+    const st=lado==='pre'?[['mp','Marcadas',1,'ab'],['marc','Reuniões no período'],['comp','Compareceram'],['ns','No-show',1,'marc',1],['vend','Compraram']]:[['reu','Reunião'],['comp','Compareceu'],['ns','No-show',1,'reu',1],['vend','Comprou']];
+    const pz=st.map(([k,rot,aux,de,inv])=>({k,rot,aux:!!aux,de,inv,v:ds.map(d=>d[k])}));
+    if(lado==='pre'){const Q=(M.lcm||{})[kbN(p.n).split(' ')[0]]||{},d0=String((M.lcm||{})._de||'9').slice(0,7),ab=i=>C.map(c=>c.k<d0?null:((Q[c.k]||[0,0])[i]));if(Object.keys(Q).length)pz.unshift({k:'ab',rot:'Abordadas',aux:1,v:ab(0)},{k:'rs',rot:'Responderam',aux:1,de:'ab',v:ab(1)});pz.push({k:'fat',rot:'Vendido',aux:1,rs:1,v:ds.map(d=>d.fat||0)})}
     if(lado!=='pre'){const g=evoGrana([],C,ds.map(d=>d.fat||0),ds.map(d=>d.comp)).map(P=>Object.assign(P,{rot:P.rot.replace(/^💵\s*/,''),aux:1}));const gf=g.find(P=>P.k==='fat');
       pz.push(gf||{k:'fat',rot:'Faturado',aux:1,rs:1,v:ds.map(d=>d.fat||0)});
+      const cxM=CEVX.ok?C.map(c=>{const m=VIVO.mes(c.k,new Date().toLocaleDateString('sv-SE')),x=m&&m.cl.find(z=>kbN(z.n)===kbN(p.n));return [x?x.cx:0,x?x.estV:0]}):null;if(!cxM)cevxLer();
+      pz.push({k:'cx',rot:'Coletado',aux:1,rs:1,de:'fat',v:cxM?cxM.map(z=>z[0]):C.map(()=>null)},{k:'es',rot:'Estorno',aux:1,rs:1,de:'fat',inv:1,v:cxM?cxM.map(z=>z[1]):C.map(()=>null)});
       // ⭐ 14/12/2026 (gestor: "no closer, na evolução, coloque a nota do score"): média do Closer Score das reuniões do mês (notaDe, as notas do dash principal)
       const sc=ps.map(P0=>{const ns=H.filter(h=>ehCl(h,p)&&em(h.tdt,P0)).map(h=>{const k=notaDe(h);return k&&k.c&&k.c.fin!=null?+k.c.fin:null}).filter(v=>v!=null&&isFinite(v));return ns.length?ns.reduce((a,b)=>a+b,0)/ns.length:null});
       pz.push({k:'csc',rot:'Closer Score (média)',aux:1,dec:1,v:sc});pz.push(...g.filter(P=>P.k!=='fat'))}   // as linhas de dinheiro de antes continuam (faturado por quem compareceu, por dia útil)
-    return {id:'cev-'+lado+'-'+p.id+(SCN.ok?'s':''),cols:C,passos:pz,lado,nome:pnome(p)}});
+    return {id:'cev-'+lado+'-'+p.id+(SCN.ok?'s':'')+(CEVX.ok?'x':''),cols:C,passos:pz,lado,nome:pnome(p)}});
   crmEvo(el,o)}
 const cevF=(v,P)=>v==null||!isFinite(v)?'—':P.dec?n1(v):P.rs?(v>=1e4?'R$ '+fmt(Math.round(v/1e3))+' mil':brl(v)):P.pc?Math.round(v)+'%':fmt(Math.round(v));
-function cevPct(o){return o.passos.map((P,i)=>{if(P.aux)return P;let a=null;for(let q=i-1;q>=0;q--)if(!o.passos[q].aux){a=o.passos[q];break}if(!a)return P;
-  return Object.assign({},P,{pc:1,cn:P.v,ca:a.v,v:P.v.map((v,j)=>v!=null&&a.v[j]&&v/a.v[j]<=1.005?v/a.v[j]*100:null)})})}
+function cevPct(o){return o.passos.map((P,i)=>{if(P.aux&&!P.de)return P;let a=P.de?o.passos.find(z=>z.k===P.de):null;if(!a&&P.aux)return P;if(!a)for(let q=i-1;q>=0;q--)if(!o.passos[q].aux){a=o.passos[q];break}if(!a)return P;
+  return Object.assign({},P,{pc:1,rs:0,rs0:P.rs,cn:P.v,ca:a.v,v:P.v.map((v,j)=>v!=null&&a.v[j]&&v/a.v[j]<=1.005?v/a.v[j]*100:null)})})}
 function cevDif(v,a,P){if(v==null||a==null||!isFinite(v)||!isFinite(a))return '';if(P.pc){const d=Math.round(v)-Math.round(a);return d?`<i class="cev-p ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)} p.p.</i>`:'<i class="cev-p eq">=</i>'}
   if(P.dec){const d=v-a;return Math.abs(d)<.05?'<i class="cev-p eq">=</i>':`<i class="cev-p ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${n1(Math.abs(d))}</i>`}
   if(!a)return v?'<i class="cev-p up">▲ novo</i>':'';const z=Math.round((v-a)/a*100);return z?`<i class="cev-p ${z>0?'up':'dn'}">${z>0?'▲':'▼'} ${Math.abs(z)}%</i>`:'<i class="cev-p eq">=</i>'}
@@ -1104,16 +1111,16 @@ function cevGraf(o,P,W){const C=o.cols,v=P.v,H0=160,ml=10,mr=10,mt=24,mb=26,n=C.
     +`<g class="cev-pts">${v.map((q,j)=>q==null||!isFinite(q)?'':`<circle class="${C[j].hoje?'hj':''}" cx="${x(j).toFixed(1)}" cy="${y(q).toFixed(1)}" r="${C[j].hoje?4.5:3.5}"/><text x="${x(j).toFixed(1)}" y="${(y(q)-9).toFixed(1)}" text-anchor="${anc(j)}">${cevF(q,P)}</text>`).join('')}</g>`
     +C.map((c,j)=>`<text class="cev-mx${c.hoje?' hj':''}" x="${x(j).toFixed(1)}" y="${H0-7}" text-anchor="${anc(j)}">${esc(c.rot)}${c.hoje?' · até hoje':''}</text>`).join('')+'</svg>'}
 function crmEvo(el,o){if(!o||!o.passos||!o.passos.length){el.hidden=true;el.innerHTML='';return}el.hidden=false;
-  const pct=CEV.mo==='p',L=pct?cevPct(o):o.passos,C=o.cols;let si=CEV.sel[o.id];if(si==null||si>=L.length)si=CEV.sel[o.id]=o.lado==='pre'?1:L.findIndex(P=>P.k==='vend');if(si<0)si=0;
+  const pct=CEV.mo==='p',L=pct?cevPct(o):o.passos,C=o.cols;let si=CEV.sel[o.id];if(si==null||si>=L.length)si=CEV.sel[o.id]=o.lado==='pre'?L.findIndex(P=>P.k==='marc'):L.findIndex(P=>P.k==='vend');if(si<0)si=0;
   const head=`<tr><th scope="col" class="cev-e">Etapa</th>${C.map(c=>`<th scope="col"${c.hoje?' class="hj"':''}>${esc(c.rot)}${c.hoje?'<small>até hoje</small>':''}</th>`).join('')}</tr>`;
   const rows=L.map((P,i)=>`<tr class="cev-r${i===si?' on':''}${P.aux?' aux':''}" data-cevi="${i}" tabindex="0" role="button" aria-pressed="${i===si}" title="Ver ${esc(P.rot)} no gráfico"><th scope="row" class="cev-e"><div class="cev-ec"><span class="cev-nm">${esc(P.rot)}</span>${cevSpk(P.v)}</div></th>`
-    +C.map((c,j)=>`<td${c.hoje?' class="hj"':''}><b>${cevF(P.v[j],P)}</b>${P.pc&&P.cn[j]!=null&&P.ca[j]!=null?`<small>${fmt(P.cn[j])} de ${fmt(P.ca[j])}</small>`:''}${j?cevDif(P.v[j],P.v[j-1],P):''}</td>`).join('')+'</tr>').join('');
+    +C.map((c,j)=>`<td${c.hoje?' class="hj"':''}><b>${cevF(P.v[j],P)}</b>${P.pc&&P.cn[j]!=null&&P.ca[j]!=null?`<small>${P.rs0?cevF(P.cn[j],{rs:1}):fmt(P.cn[j])} de ${P.rs0?cevF(P.ca[j],{rs:1}):fmt(P.ca[j])}</small>`:''}${j?(z=>P.inv?z.replace(/cev-p (up|dn)/,(m,k)=>'cev-p '+(k==='up'?'dn':'up')):z)(cevDif(P.v[j],P.v[j-1],P)):''}</td>`).join('')+'</tr>').join('');
   const vez=!CEV.vez[o.id];CEV.vez[o.id]=1;
   el.innerHTML=`<div class="cev"><div class="cev-h"><div><span class="cev-k">Relatório · evolução</span><h3>Evolução do funil de ${esc(o.nome)} por mês</h3></div>
       <div class="seg" role="group" aria-label="Mostrar em" data-vd="cevmo"><button type="button" data-cevmo="n" aria-pressed="${!pct}">Números</button><button type="button" data-cevmo="p" aria-pressed="${pct}">%</button></div></div>
     <div class="cev-tw" tabindex="0" role="region" aria-label="Tabela da evolução por mês (role de lado no celular)"><table class="cev-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     <div class="cev-g"><div class="cev-gh"><b>${esc(L[si].rot)}</b><small>${pct&&L[si].pc?'quantos % seguiram da etapa anterior, ':''}mês a mês · toque numa etapa da tabela para trocar</small></div><div class="cev-gw${vez?' cev-1':''}"></div></div>
-    <p class="cev-n">${pct?'Em %: de cada etapa, quantos seguiram da etapa anterior no mesmo mês (embaixo, quantos de quantos); “Marcadas”, Faturado e Closer Score ficam em número.':'Pílula = comparado com o mês anterior.'} Reuniões pela data da reunião; o mês atual vai até hoje. O período escolhido em cima não muda esta tabela.</p></div>`;
+    <p class="cev-n">${pct?'Em %: de cada etapa, quantos seguiram da etapa anterior no mesmo mês (embaixo, quantos de quantos); Faturado e Closer Score ficam em número.':'Pílula = comparado com o mês anterior.'} Reuniões pela data da reunião; o mês atual vai até hoje. O período escolhido em cima não muda esta tabela.</p></div>`;
   const gw=el.querySelector('.cev-gw'),pinta=()=>{const W=Math.max(260,Math.round(gw.clientWidth||600));gw.innerHTML=cevGraf(o,L[si],W)};pinta();
   if(!el.__ro){el.__ro=new ResizeObserver(()=>{const g=el.querySelector('.cev-gw');if(g&&el.__o&&Math.abs((g.__w||0)-g.clientWidth)>4){g.__w=g.clientWidth;const o2=el.__o,L2=CEV.mo==='p'?cevPct(o2):o2.passos;g.innerHTML=cevGraf(o2,L2[CEV.sel[o2.id]]||L2[0],Math.max(260,Math.round(g.clientWidth)))}});el.__ro.observe(el)}
   el.__o=o;gw.__w=gw.clientWidth;try{crmVidro()}catch(e){}}

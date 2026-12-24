@@ -1363,7 +1363,7 @@ def acompanhamento(F, pessoas, senha, at):
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: gas = m.group(1)
     except Exception: pass
-    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
+    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lcm': _lc_mes(F), 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
     D['_axn'] = [r[18] for r in L if len(r) > 18 and r[18]]; D['_us'] = [r[1] for r in L if len(r) > 1 and r[1]]   # 📣💬 12/12/2026: anúncio e posts (extra_pagina); as linhas são listas
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')
@@ -1506,6 +1506,22 @@ def lc_sdr(F):
     except Exception as e: print('aviso: painel do dono: aba "%s" não lida (%s)' % (LC_SDR_ABA, e))
     if F is not None: F['_lcsdr'] = linhas
     return linhas
+
+
+def _lc_mes(F):
+    """24/12/2026 (gestor: "na evolução do funil, o número de pessoas abordadas"): por SDR e por mês, quantos leads tiveram a 1ª mensagem dela no Lead Center
+    e quantos desses responderam. {primeiro nome: {'2026-12': [abordadas, responderam]}}; '_de' = o primeiro dia com registro (antes disso a tela mostra "—")."""
+    O, de = {}, 0
+    try:
+        for x in lc_sdr(F) or []:
+            if not x['em']: continue
+            q = B.norm(x['por']).split(' ')[0] if x['por'] else ''
+            if not q: continue
+            m = datetime.fromtimestamp(x['em'], B.BRT).strftime('%Y-%m'); de = min(de or x['em'], x['em'])
+            r = O.setdefault(q, {}).setdefault(m, [0, 0]); r[0] += 1; r[1] += 1 if x['re'] else 0
+        if de: O['_de'] = datetime.fromtimestamp(de, B.BRT).strftime('%Y-%m-%d')
+    except Exception as e: print('aviso: abordadas por mês não calculadas (%s: %s)' % (type(e).__name__, e))
+    return O
 
 
 def _fd_t8s(D):
