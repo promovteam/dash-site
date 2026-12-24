@@ -1,5 +1,17 @@
 # Ligar as Melhorias no robô principal
 
+## Jeito rápido (Mac com o clasp já logado na conta dona do robô)
+
+No Terminal:
+
+```
+curl -fsSL https://promovteam.github.io/dash-site/tools/funil-reel/robo/publica_melhorias.sh | bash
+```
+
+Baixa o robô de agora, guarda uma cópia, junta o arquivo e a linha, publica a nova versão na implantação que já existe. Se algo não bater, para antes de enviar.
+
+## Jeito pelo navegador
+
 Precisa de um computador e da conta do Google dona do robô principal. É tudo pelo navegador. Nenhuma senha vai no código.
 
 1. Abra https://script.google.com e entre no **robô principal** (o projeto que já tem o arquivo `PreVenda`).
