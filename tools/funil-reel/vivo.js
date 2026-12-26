@@ -26,7 +26,7 @@ function pagamentos(txt){const L=ldCSV(txt);if(!L.length)return[];const h=L[0].m
   return rows}
 let V=null,quando=0,cheio=false,lendo=null,pagEm=0;
 // muda quando algo que aparece na tela mudou (para só redesenhar quando precisa)
-const marca=()=>V?V.map(r=>r.sn+r.valor+(r.date?r.date.getTime():'')+r.closer+r.sdr+r.produto+r.origem).join('|')+PAG.rows.length+(CH?CH.n+':'+CH.o:''):'';
+const marca=()=>V?V.map(r=>r.sn+r.valor+(r.date?r.date.getTime():'')+r.closer+r.sdr+r.produto+r.origem).join('|')+PAG.rows.length+(CH?CH.n+':'+CH.o:'')+(LM?LM.v:''):'';
 // uma leitura das duas abas; o pagamento vem pelo CSV bruto (o gviz apaga o valor escrito como texto); sem ele, o gviz serve e o coletado fica marcado como incompleto
 function ler(){if(lendo)return lendo;lendo=(async()=>{
   const v=vendas(await texto(BASE()+'/gviz/tq?tqx=out:csv&headers=1&gid='+V2_GID+'&_t='+Date.now()));
@@ -119,5 +119,40 @@ function anoAnt(m,ate){if(!V)return null;const f=x=>(+x.slice(0,4)-1)+x.slice(4)
 function aberto(m){if(!V)return null;return V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m&&(r.sn==='bloqueio de oferta'||r.sn==='entrada')).map(r=>({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(r.date),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx:String(r.forma||'').trim(),vl:r.valor||0,cx:null,st:r.sn==='entrada'?'Entrada':'Bloqueio'}))}
 function probs(m){if(!V)return null;const M=V.filter(r=>r.date&&ymd(r.date).slice(0,7)===m),x=r=>({nm:curto(r.nome),d:ymd(r.date),cl:plPessoa(r.closer),t8:ldTel8(r.telefone)}),ag=r=>r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn)||_fsRealizada(r.sn)||r.sn==='no show';
   return {valor:M.filter(r=>r.sn==='vendido'&&!r.valor).map(x),origem:M.filter(r=>ag(r)&&!String(r.origem||'').trim()).map(x),produto:M.filter(r=>r.sn==='vendido'&&!String(r.produto||'').trim()).map(x)}}
-return {ler,mes,chegaram,marca,probs,semRes,anoAnt,aberto,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
+// ⚡ 26/12/2026 (gestor: "quero o máximo on time"): o funil do mês AO VIVO. Os formulários vêm da base do site e as reuniões da aba Vendas (a mesma leitura do placar);
+//   as contas são as do dash.py (etapas, _bloco, fun_lead, fun_reu e a coorte fu). E0 = o funil do build: dele ficam só a comparação com o mês passado e as duas
+//   primeiras etapas de Workshop, ILD e Social selling (vêm da Central e dos comentários).
+let LM=null;
+async function leadsMes(sb,m){if(!sb||!sb.url)return LM;if(!LM||LM.m!==m)LM={m,R:[],ult:'',v:0};const L=LM,ini=new Date(m+'-01T00:00:00-03:00').toISOString();
+  for(let k=0;k<12;k++){const r=await fetch(sb.url+'/rest/v1/diagnostico_v3?select=created_at,whatsapp,nome,instagram,origem,utm_source,utm_campaign,utm_content,investimento&created_at='+(L.ult?'gt.'+encodeURIComponent(L.ult):'gte.'+encodeURIComponent(ini))+'&order=created_at.asc&limit=1000',{headers:{apikey:sb.key,Authorization:'Bearer '+sb.key}});
+    if(!r.ok)throw new Error('HTTP '+r.status);const x=await r.json();if(LM!==L)return LM;if(x.length){L.R=L.R.concat(x);L.ult=x[x.length-1].created_at;L.v++}if(x.length<1000){L.ok=1;break}}
+  return LM}
+const _nz=s=>String(s==null?'':s).normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().trim(),_W=(p,u)=>new RegExp('(^|[^a-z])('+p+')([^a-z]|$)').test(u),telBom=t=>t.length===8&&new Set(t).size>2&&t!=='12345678'&&t!=='87654321';
+const fnLead=r=>{const og=String(r.origem||''),src=String(r.utm_source||'').toLowerCase(),o=/^\s*https?:/i.test(og)?'t':/org/i.test(og)?'o':/^vsl/i.test(og)?'v':!og.trim()&&!r.utm_campaign&&!r.utm_content?'s':'t';
+  if(o==='s')return ['sem','Sem origem'];if(o==='o')return /manychat|mchat/.test(src)?['mchat','ManyChat']:/bio/.test(src)?['bio','Bio (orgânico)']:['sem','Sem origem'];
+  const c=String(r.utm_campaign||'').trim(),u=_nz(c),eMcp=_W('mcp|scp',u)||(!!c&&/conteudo pedag/.test(u)&&!(/wld|workshop/.test(u))&&!(!/diagnost/.test(u)&&(_W('ild',u)||_W('df',u)||/imersao|goiania/.test(u))));return [eMcp?'scp':'pago','Anúncio']};
+const fnReu=og=>{og=String(og||'').trim();if(!og)return 'sem';if(_W('mcp|scp',_nz(og)))return 'scp';return ({pago:'pago',org:'mchat',bio:'bio',ss:'ss',ws:'ws',pp:'ws',pres:'ild',ind:'ind'})[OG_L(og)]||'out'};
+const temInv=v=>{const t=_nz(v);return !!t&&!/nao tenho|sem disponib|sem_disponib|nenhum/.test(t)},EAG=new Set(['vend','ent','blq','nv','ns','est','pass','ag']),ERE=new Set(['vend','ent','blq','nv','ns','est']),ECO=new Set(['vend','ent','blq','nv','est']);
+const codEt=(sn,d,hj)=>sn==='vendido'?'vend':sn==='entrada'?'ent':sn==='bloqueio de oferta'?'blq':sn==='nao vendido'?'nv':sn==='no show'?'ns':sn==='estorno'?'est':(sn==='reuniao agendada'||sn==='remarcada 2 reuniao')?(d<hj?'pass':'ag'):/cancel|desmarc/.test(sn)?'canc':sn.indexOf('remarcad')===0?'rem':'out';
+function funil(E0,m,hoje){if(!V||!E0||!LM||LM.m!==m||!LM.ok)return null;const nd=E0.nd,P=new Map(),dBr=t=>new Date(t-108e5).toISOString().slice(0,10),nome=n=>{const p=String(n||'').trim().split(/\s+/).filter(Boolean);return p.length?p[0].slice(0,18)+(p.length>1&&/\p{L}/u.test(p[p.length-1][0])?' '+p[p.length-1][0].toUpperCase()+'.':''):'Lead'};
+  const T8=new Map();V.forEach(r=>{const t=ldTel8(r.telefone);if(t&&r.date)(T8.get(t)||T8.set(t,[]).get(t)).push({d:ymd(r.date),sn:r.sn,ag:EAG.has(codEt(r.sn,ymd(r.date),hoje))})});
+  LM.R.forEach(r=>{const t=Date.parse(r.created_at),t8=String(r.whatsapp||'').replace(/\D/g,'').slice(-8);const k=telBom(t8)?t8:'n:'+(_nz(r.nome)||'f'+t),[f,o]=fnLead(r),q=temInv(r.investimento);
+    let p=P.get(k);if(!p)P.set(k,p={t,n:r.nome,o,q:0,f,t8:telBom(t8)?t8:''});p.f=f;if(q)p.q=1;if(dBr(t)===hoje)p.h=1});
+  const zf=()=>({l:0,mql:0,marc:0,acont:0,comp:0,vend:0,fut:0,ns:0}),FU={},pl=[];
+  P.forEach(p=>{const d0=dBr(p.t),rs=p.t8?(T8.get(p.t8)||[]).filter(v=>v.ag&&v.d>=d0):[],m1=p.q&&rs.length?1:0,g=FU[p.f]=FU[p.f]||zf(),a=FU._=FU._||zf();[g,a].forEach(h=>{h.l++;if(p.q)h.mql++;if(m1){const sc=Math.max(...rs.map(v=>v.sn==='vendido'?5:_fsRealizada(v.sn)&&v.sn!=='no show'?4:v.sn==='no show'?3:v.d<hoje?2:1));h.marc++;h[sc>=2?'acont':'fut']++;if(sc>=4)h.comp++;if(sc===5)h.vend++;if(sc===3)h.ns++}});
+    pl.push({n:nome(p.n),o:p.o,d:d0,q:p.q?1:0,m:m1,h:p.h?1:0,f:p.f,t8:p.t8,_t:p.t})});pl.sort((a,b)=>b._t-a._t);
+  const pr=[];V.forEach(r=>{if(!r.date)return;const d=ymd(r.date);if(d.slice(0,7)!==m)return;const c=codEt(r.sn,d,hoje);if(c==='out')return;const t8=ldTel8(r.telefone)||'',og=String(r.origem||'').trim(),mo=/N[ãa]o fechou:\s*([^|#\n]+)/i.exec(r.obs||'');
+    pr.push(Object.assign({n:nome(r.nome),o:og?OG_NOME[OG_L(og)]:'Sem origem',s:plPessoa(r.sdr)||'',c:String(r.closer||'').trim().slice(0,30),p:String(r.produto||'').replace(/\s+/g,' ').trim().slice(0,40),d,st:c,vl:c==='vend'||c==='ent'||c==='blq'?r.valor||0:0,mo:mo?mo[1].trim().slice(0,80):'',rm:c==='ns'&&t8&&(T8.get(t8)||[]).some(w=>w.ag&&w.d>d)?1:0,f:fnReu(og),t8},c==='vend'?{fx:String(r.forma||'').trim().slice(0,40),og:og.slice(0,60)}:{}))});
+  pr.sort((a,b)=>a.d===b.d?(a.n<b.n?1:-1):a.d<b.d?1:-1);
+  const med=L=>{if(!L.length)return null;L=L.slice().sort((a,b)=>a-b);const k=L.length>>1;return L.length%2?L[k]:(L[k-1]+L[k])/2},dias=()=>Array(nd).fill(0),j=d=>Math.max(0,Math.min(nd-1,+d.slice(8,10)-1)),r2=v=>Math.round(v*100)/100;
+  // os 6 cards de um conjunto de pessoas e de reuniões; b = os mesmos cards do build (a comparação com o mês passado e os números de "hoje" ficam)
+  const bloco=(pes,re,fu,b,ent)=>{const dl=dias(),dq=dias(),D={marc:dias(),res:dias(),comp:dias(),vend:dias()};pes.forEach(p=>{dl[j(p.d)]++;if(p.q)dq[j(p.d)]++});re.forEach(x=>{const i=j(x.d);D.marc[i]+=EAG.has(x.st);D.res[i]+=ERE.has(x.st);D.comp[i]+=ECO.has(x.st);D.vend[i]+=x.st==='vend'});
+    const n=f=>re.filter(f).length,vd=re.filter(x=>x.st==='vend'),f=r2(vd.reduce((a,x)=>a+x.vl,0)),comp=n(x=>ECO.has(x.st)),mesa={};['ent','blq'].forEach(k=>mesa[k]=[n(x=>x.st===k),r2(re.filter(x=>x.st===k).reduce((a,x)=>a+x.vl,0))]);b=b||{};const u=(k,o,x)=>Object.assign({ant:0},b[k]||{},o,{x:Object.assign({},(b[k]||{}).x||{},x)});
+    return {l:ent?b.l:u('l',{n:pes.length,dia:dl},{nq:pes.filter(p=>!p.q).length,so:pes.filter(p=>p.o==='Sem origem').length}),mql:ent?b.mql:u('mql',{n:pes.filter(p=>p.q).length,dia:dq},{c_mql:fu.mql,c_marc:fu.marc}),
+      marc:u('marc',{n:n(x=>EAG.has(x.st)),ah:n(x=>EAG.has(x.st)&&x.d<=hoje),dia:D.marc},{fut:n(x=>x.st==='ag')}),res:u('res',{n:n(x=>ERE.has(x.st)),dia:D.res},{base:n(x=>ERE.has(x.st)||x.st==='pass'),ns:n(x=>x.st==='ns'),sem:n(x=>x.st==='pass'),canc:n(x=>x.st==='canc'),rem:n(x=>x.st==='rem')}),
+      comp:u('comp',{n:comp,dia:D.comp},{falt:n(x=>x.st==='ns')}),vend:u('vend',{n:vd.length,dia:D.vend},{f,tk:med(vd.map(x=>x.vl).filter(Boolean)),sim:vd.length+mesa.ent[0]+mesa.blq[0],mesa,por_reu:comp?r2(f/comp):null})}};
+  const fx={},co=g=>{const o={};['l','mql','marc','acont','comp','vend'].forEach(k=>o[k]=(g||{})[k]||0);return o},nomes=E0.fn||[];
+  nomes.forEach(([k])=>{const b=(E0.fx||{})[k]||{},ent=/^(ws|ild|ss)$/.test(k)&&(E0.px||{})[k],fu=FU[k]||zf();fx[k]={c:bloco(pl.filter(p=>p.f===k),pr.filter(x=>x.f===k),fu,b.c,!!ent),co:ent?b.co:fu}});
+  return {c:bloco(pl,pr,FU._||zf(),E0.c),nd,pl:pl.slice(0,4000),pl_cort:Math.max(0,pl.length-4000),pr,co:co(FU._),fn:nomes,fx,px:E0.px||{},vivo:1,fu:FU._||zf()}}
+return {ler,leadsMes,funil,get leads(){return LM},mes,chegaram,marca,probs,semRes,anoAnt,aberto,get cheg(){return CH},dia:diaDe,eventos,calc:{vendas,pagamentos},get quando(){return quando},get completo(){return cheio},get pronto(){return !!V}};
 })();

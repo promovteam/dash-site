@@ -997,7 +997,10 @@ function dzMetas(VV,rest){const MT=DZ.mt||{},H=DZ.hist||{};if(!VV)return MT;cons
   for(const k in MT){const falta=Math.max(0,MT[k].v-VV.t.fat),ok=H.tk&&H.comp&&H.conv,v=!falta?0:ok?Math.ceil(falta/H.tk):null,cp=v==null?null:v?Math.ceil(v/H.conv):0,reu=cp==null?null:cp?Math.ceil(cp/H.comp):0;
     o[k]=Object.assign({},MT[k],{rev:MT[k].rev?{falta,v,comp:cp,reu,dia:!falta?0:reu!=null&&rest>0?Math.round(reu/rest*10)/10:null}:MT[k].rev})}
   return o}
+// 26/12/2026 (gestor: "quero o máximo on time"): no mês atual, o funil é refeito com a planilha e a base do site a cada leitura (vivo.js funil). Não usa o robô.
+let ETVk='';function etVivo(){if(fechado()||SHOT||!VIVO.pronto)return;const h=agora().ymd,k=h+VIVO.marca();if(k===ETVk&&ET&&ET.vivo)return;let e=null;try{e=VIVO.funil(DZ0.et,DZ0.m,h)}catch(x){console.error('funil ao vivo',x)}if(!e)return;ETVk=k;ET=DZ.et=e;DZ.fu=e.fu;Object.keys(EFc).forEach(x=>delete EFc[x])}
 function desenha(){
+  etVivo();
   const A=agora(),U=DZ.du||{},ut=U.ut||0,up=uPassado(A),rest=Math.max(0,ut-up),VV=VIVO.pronto&&!fechado()?VIVO.mes(DZ.m,A.ymd):null,MS=dzMes(VV),MT=dzMetas(VV,rest),H=DZ.hist||{},HJ=dzHoje(VV,A),AL=dzAl(VV);
   const nivel=DZ.nivel||'gestao',comR=nivel!=='time',feito=comR?MS.f:null,mM=(MT.M||{}).v||0;
   const FECH=fechado(),velho=!FECH&&A.ymd!==DZ.hoje,MN=mesNome(DZ.m).replace(/^./,c=>c.toUpperCase());   // FECH: um mês fechado escolhido no seletor (sem Agora, Hoje e Agenda)
@@ -1009,7 +1012,7 @@ function desenha(){
   $('dz-selo').innerHTML=ic('lock')+'Você vê: '+esc({time:'time',venda:'venda',gestao:'gestão',dono:'tudo'}[nivel]||nivel);
   $('dz-most').innerHTML=`<span>Mostrando</span><span class="t">${esc(MN)} ${FECH?'(mês fechado)':'até hoje'}</span><span class="t">${esc(fnNome(FN)==='Todos'?'Todas as origens':'Funil: '+fnNome(FN)+' (seção Funil)')}</span><span class="t">Todos os produtos</span><span class="t">Todos os closers e SDRs</span>`;
   $('dz-velho').innerHTML=FECH?`<div class="dz-fechv">${ic('calendar-days')}<span>Mostrando <b>${esc(MN)}</b>, mês fechado. <b>Agora</b>, <b>Hoje</b> e a <b>Agenda do dia</b> só aparecem no mês atual.</span><button type="button" class="ab" data-mesv="1">${ic('arrow-left')}Voltar para ${esc(mesNome(DZ0.m))}</button></div>`
-    :velho?`<div class="aviso velho" style="padding:12px 16px">${VV?`Vendas, metas e agenda são de agora. Funil, comparações e avisos são de ${esc(DZ.atd)} às ${esc(DZ.at)}`:`Estes números são de ${esc(DZ.atd)} às ${esc(DZ.at)}: a atualização de hora em hora ainda não rodou hoje`}.</div>`:'';
+    :velho?`<div class="aviso velho" style="padding:12px 16px">${VV?(ET&&ET.vivo?`Vendas, metas, agenda e funil são de agora. A comparação com o mês passado e os inscritos dos eventos são de ${esc(DZ.atd)} às ${esc(DZ.at)}`:`Vendas, metas e agenda são de agora. Funil, comparações e avisos são de ${esc(DZ.atd)} às ${esc(DZ.at)}`):`Estes números são de ${esc(DZ.atd)} às ${esc(DZ.at)}: a atualização de hora em hora ainda não rodou hoje`}.</div>`:'';
   $('a1').hidden=FECH;$('a3').hidden=FECH;$('agenda').hidden=FECH;
   $('a5-t').textContent=FECH?'Meta, produtos e placar':'Agenda do dia, meta, produtos e placar';
   if(U.sem_ano)$('dz-velho').insertAdjacentHTML('beforeend','<div class="aviso velho" style="padding:12px 16px">Os feriados deste ano não estão na lista: os dias úteis contam feriado como dia de trabalho.</div>');
@@ -1344,7 +1347,7 @@ let VIVOMK='';
 let TQ=0,TQem=0;addEventListener('pointerdown',()=>{TQ=1;TQem=Date.now()},{capture:true,passive:true});['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{TQ=0;TQem=Date.now()},{capture:true,passive:true}));
 const ocupado=()=>!TVM&&((TQ&&Date.now()-TQem<4000)||Date.now()-TQem<700||!!document.querySelector('.dw:not([hidden])'));
 function desenhaAuto(){if(!ocupado()){desenhaAuto.t=0;desenha();return}if(!desenhaAuto.t)desenhaAuto.t=setTimeout(()=>{desenhaAuto.t=0;desenhaAuto()},400)}
-const vivoLer=async()=>{if(SHOT)return;const ch=VIVO.chegaram((D.meta||{}).sb).catch(()=>{});try{await VIVO.ler();TVERR=0}catch(e){TVERR=1}await ch;const mk=VIVO.marca()+TVERR;if(mk===VIVOMK)return;VIVOMK=mk;try{desenhaAuto()}catch(e){}try{tvConfere()}catch(e){}};   // lê a planilha e redesenha (a cada 3 min)
+const vivoLer=async()=>{if(SHOT)return;const ch=Promise.all([VIVO.chegaram((D.meta||{}).sb).catch(()=>{}),VIVO.leadsMes((D.meta||{}).sb,new Date(Date.now()-108e5).toISOString().slice(0,7)).catch(()=>{})]);try{await VIVO.ler();TVERR=0}catch(e){TVERR=1}await ch;const mk=VIVO.marca()+TVERR;if(mk===VIVOMK)return;VIVOMK=mk;try{desenhaAuto()}catch(e){}try{tvConfere()}catch(e){}};   // lê a planilha e redesenha (a cada 3 min)
 // 23/12/2026 (gestor: "uma animação que mostra o vendido por produto e o vendido por origem também"): na TV o quadro alterna os dois a cada 15 s
 let TVO=0,TVOt=Date.now();
 function tvOrigem(d,din){const prod=din&&din.querySelector('ul.prod:not(.tvu-orig)');if(!prod)return;
