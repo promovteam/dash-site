@@ -692,6 +692,9 @@ def compor_template():
     idx = open(os.path.join(C.RAIZ, 'index.html'), encoding='utf-8').read()
     tv = tv.replace('/*__VIVO__*/', vivo.replace('/*__CALC_DASH__*/', calc_dash(idx), 1), 1)
     tv = tv.replace('/*__AVISOS__*/', open(os.path.join(B.AQUI, 'avisos.js'), encoding='utf-8').read(), 1)
+    for marca, arq in (('/*__INICIO__*/', 'inicio.js'), ('/*__INICIO_CSS__*/', 'inicio.css')):   # 26/12/2026: o alto novo do Início
+        assert tv.count(marca) == 1
+        tv = tv.replace(marca, open(os.path.join(B.AQUI, arq), encoding='utf-8').read(), 1)
     return tv.replace('/*__BRASA__*/', css, 1)
 
 
