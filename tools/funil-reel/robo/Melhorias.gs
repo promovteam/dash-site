@@ -14,13 +14,14 @@ var ML_DIA = 20;   // pedidos por pessoa por dia
 
 function mlPorta_(e) {
   var d = null; try { d = JSON.parse((e && e.parameter && e.parameter.payload) || '{}'); } catch (x) { return null; }
-  if (!d || !/^(melhoria|aviso)/.test(String(d.action || ''))) return null;   // não é daqui: o doPost segue como sempre
+  if (!d || !/^(melhoria|aviso|boasVindas)/.test(String(d.action || ''))) return null;   // não é daqui: o doPost segue como sempre
   return ContentService.createTextOutput(JSON.stringify(mlRota_(d))).setMimeType(ContentService.MimeType.JSON);
 }
 function mlRota_(d) {
   var eu = pvQuem_(d); if (!eu) return { success: false, melhorias: 1, error: 'nome ou senha do painel não conferem' };
   try {
     if (/^aviso/.test(d.action)) return typeof avRota_ === 'function' ? avRota_(eu, d) : mlErro_('os avisos ainda não estão no robô');   // arquivo Avisos
+    if (/^boasVindas/.test(d.action)) return typeof bvpRota_ === 'function' ? bvpRota_(eu, d) : mlErro_('as boas-vindas ainda não estão no robô');   // arquivo BoasVindas
     if (d.action === 'melhoriaLista') return mlSaida_(eu);
     if (d.action === 'melhoriaPrint') return mlPrint_(eu, d);
     var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return mlErro_('muita gente salvando agora; tente de novo');

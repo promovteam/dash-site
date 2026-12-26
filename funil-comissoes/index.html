@@ -2641,9 +2641,12 @@ const PV=(()=>{
   const fxGrava=()=>{fxLer();if(Object.keys(R).length)Object.keys(FX).forEach(c=>{if(!R[c])delete FX[c]});try{localStorage.setItem('pvFx1',JSON.stringify(FX))}catch(e){}};
   const fxTrava=()=>{try{const l=JSON.parse(localStorage.getItem('pvFxL')||'null');if(l&&l.id!==TAB&&Date.now()-l.t<120000)return false;localStorage.setItem('pvFxL',JSON.stringify({id:TAB,t:Date.now()}))}catch(e){}return true};
   const fxSolta=()=>{try{const l=JSON.parse(localStorage.getItem('pvFxL')||'null');if(l&&l.id===TAB)localStorage.removeItem('pvFxL')}catch(e){}};
-  function conferir(){if(fxRodando||Date.now()<fxPausa)return;const a=acesso();if(!a)return;fxLer();if(fxAplica())avisa();
+  // ⚡ 26/12/2026 (gestor: "todos os processos mais rápidos"): numa tela nova eram dezenas de conversas pedidas em fila ao robô (2 a 6 s cada, e gastam o limite do Google).
+  // Se a aba "Lead Center SDR (base)" foi lida depois da mensagem do lead e já tem o contato de uma pessoa, ela mesma responde; o resto vai do mais novo para o mais antigo, 12 por minuto
+  let fxProx=0;const abaDiz=(c,cli)=>{try{const x=lcConv({c});return !!(x&&x.em&&LCB.lido>cli+6e5)}catch(e){return false}};
+  function conferir(){if(fxRodando||Date.now()<Math.max(fxPausa,fxProx))return;const a=acesso();if(!a)return;fxLer();if(fxAplica())avisa();
     const meus=new Set(L.filter(x=>x&&x.c&&(a.n==='Admin'||x.q===a.n)).map(x=>x.c)),ag=Date.now();
-    const fila=Object.keys(R).filter(c=>{const r=R[c];return meus.has(c)&&r&&r[0]&&r[0]>=(r[1]||0)&&ag-r[0]>2*36e5&&!(FX[c]&&FX[c].cli===r[0])&&!(ag-(FE[c]||0)<18e5)});
+    const fila=Object.keys(R).filter(c=>{const r=R[c];return meus.has(c)&&r&&r[0]&&r[0]>=(r[1]||0)&&ag-r[0]>2*36e5&&!(FX[c]&&FX[c].cli===r[0])&&!(ag-(FE[c]||0)<18e5)&&!abaDiz(c,r[0])}).sort((x,y)=>R[y][0]-R[x][0]).slice(0,12);fxProx=ag+6e4;
     if(!fila.length||!fxTrava())return;fxRodando=1;let mudou=0,i=0,vivos=0,parou=0;
     const fim=()=>{fxRodando=0;fxGrava();fxSolta();if(mudou){fxAplica();avisa()}};
     const prox=()=>{if(parou||i>=fila.length){if(!vivos)fim();return}const c=fila[i++],r0=(R[c]||[])[0];vivos++;
