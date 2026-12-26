@@ -1,9 +1,9 @@
 /* anima.js · só aparência: troca as cenas de venda, reunião, meta, compareceu e card enviado, e abre as fichas a partir do card tocado.
-   Não lê nem grava dados do painel. Desligar neste aparelho: ?anima=0 · ligar de novo: ?anima=1 */
+   Não lê nem grava dados do painel. Desligar neste aparelho: ?anima=0 · ligar de novo: ?anima=1 · ver as cenas com dados de exemplo: ?ver=animacoes */
 (function () {
   'use strict';
-  var W = window, D = document, q = new URLSearchParams(location.search).get('anima');
-  try { if (q === '0' || q === '1') localStorage.setItem('v2-anima', q); if ((q || localStorage.getItem('v2-anima')) === '0') return; } catch (e) { if (q === '0') return; }
+  var W = window, D = document, U = new URLSearchParams(location.search), q = U.get('anima'), VER = U.get('ver') === 'animacoes';
+  try { if (q === '0' || q === '1') localStorage.setItem('v2-anima', q); if (!VER && (q || localStorage.getItem('v2-anima')) === '0') return; } catch (e) { if (q === '0') return; }
   if (W.top !== W || W.__anima || !D.body.animate) return; W.__anima = 1;
   var mq = matchMedia('(prefers-reduced-motion: reduce)'), RM = function () { return mq.matches; }, MOLA = 'cubic-bezier(.3,1.5,.5,1)', OK = '#34D399';
   var CORTE = { amanda: [0.48, 0.51], aurea: [0.475, 0.55], bruno: [0.475, 0.5], joao: [0.45, 0.52], juliane: [0.475, 0.5], sarah: [0.42, 0.47], selina: [0.525, 0.47], tony: [0.445, 0.515], wesllene: [0.45, 0.5] };
@@ -53,7 +53,7 @@
     }
   };
   /* os três momentos com o time de corpo inteiro. Dia, hora e quem marcou vêm do aviso que já está na tela; o nome do cliente nunca aparece */
-  function nota0(pre, o) { try { var l = D.getElementById('noti')._F, i, x; for (i = 0; i < l.length; i++) { x = l[i]; if (x.id.charAt(0) === pre && Date.now() - x.em < 15000 && slug(x.rumo) === slug(o.pessoa)) return x; } } catch (e) {} return null; }
+  function nota0(pre, o) { if (o.ex) return o.ex; try { var l = D.getElementById('noti')._F, i, x; for (i = 0; i < l.length; i++) { x = l[i]; if (x.id.charAt(0) === pre && Date.now() - x.em < 15000 && slug(x.rumo) === slug(o.pessoa)) return x; } } catch (e) {} return null; }
   function campo(x, re) { var r = ''; if (x) (x.g || []).forEach(function (y) { if (re.test(y[0])) r = String(y[1] || ''); }); return r; }
   function corpo(p, n, x, g) { var b = E(p, 'pva-b' + (g ? ' g' : '')), u = foto(n), f; b.style.left = x + '%'; if (u) { f = E(b, ''); var i = new Image(); i.alt = ''; i.src = u; f.appendChild(i); } else f = E(b, 'z', pri(n).charAt(0).toUpperCase()); return f; }
   function anda(e, s, dl) { A(e, [{ transform: 'translateX(' + s * 100 + 'cqw)' }, { transform: 'translateX(' + s * 50 + 'cqw) translateY(-6%) rotate(5deg)', offset: .35 }, { transform: 'translateX(' + s * 18 + 'cqw) rotate(-4deg)', offset: .65 }, { transform: 'none' }], 760, dl); }
@@ -87,6 +87,7 @@
     if (o.pessoa) { var g = corpo(p, o.pessoa, es ? 50 : 66); anda(g, 1, 250); pula(g, 1500, 2); }
     return ['O lead chegou!', o.pessoa ? 'Boa, ' + pri(o.pessoa) + '!' : '', 3000];
   };
+  function selo(c, t) { var e = E(c, '', t || 'Exemplo'); e.style.cssText = 'position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;padding:7px 16px;border-radius:99px;background:#FBBF24;color:#1a1a1a;font:700 14px system-ui,sans-serif;max-width:86vw;z-index:9'; return e; }
   function digita() { var a = D.activeElement; try { while (a && a.tagName === 'IFRAME') a = a.contentDocument.activeElement; } catch (e) {} return !!a && (/^(textarea|select)$/i.test(a.tagName) || /^input$/i.test(a.tagName) && !/button|checkbox|radio|range/.test(a.type) || a.isContentEditable); }
   function pode() { return !RM() && !D.hidden && !/^#placar/.test(location.hash) && !digita(); }   // digitando, na TV ou com menos movimento: fica a cena antiga
   function toca(t, o) { if (!CENA[t] || !pode()) return false; if (t === 'lead-enviado' && !o.pessoa) return false; if (fila.length < 3) fila.push([t, o, Date.now()]); roda(); return true; }
@@ -94,7 +95,7 @@
     if (sai || !fila.length) return; var x = fila.shift(); if (Date.now() - x[2] > 20000 || !pode()) return roda();
     var c = E(D.body, 'pva-w'), h = D.createElement('h2'), ts = [], ok = false; c.setAttribute('role', 'status'); c.appendChild(h); var p = E(c, 'pva-p'), s = D.createElement('p'); c.appendChild(s);
     sai = function () { if (ok) return; ok = true; ts.forEach(clearTimeout); c.style.pointerEvents = 'none'; A(c, [{ opacity: 1 }, { opacity: 0 }], 260); setTimeout(function () { c.remove(); sai = null; roda(); }, 270); };
-    c.onclick = sai; ts.push(setTimeout(sai, 5000));
+    if (x[1].ex) selo(c); c.onclick = sai; ts.push(setTimeout(sai, 5000));
     try { var r = CENA[x[0]](p, x[1], function (ms, f) { ts.push(setTimeout(f, ms)); }); h.textContent = r[0]; s.textContent = r[1]; ts.push(setTimeout(sai, r[2])); } catch (e) { sai(); }
     A(c, [{ clipPath: 'circle(0% at 50% 60%)' }, { clipPath: 'circle(120% at 50% 60%)' }], 380, 0, 'cubic-bezier(.4,0,.2,1)'); A(h, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 180);
   }
@@ -170,4 +171,15 @@
     } catch (e) {}
   }
   addEventListener('hashchange', function () { setTimeout(entra, 60); });
+
+  /* ?ver=animacoes: toca as três cenas em sequência, com dados de exemplo e só nesta tela */
+  if (VER) (function espera(n) {
+    if (D.hidden || n < 60 && !(foto('Tony') && foto('Selina') && foto('Sarah'))) return setTimeout(function () { espera(D.hidden ? n : n + 1); }, 200);
+    if (RM()) { var a = selo(D.body, 'Este aparelho está com a opção de reduzir movimento ligada. Desligue para ver as animações.'); a.style.position = 'fixed'; a.style.zIndex = 2147483000; a.style.borderRadius = '16px'; return; }
+    var d = new Date(Date.now() + 864e5), z = function (v) { return ('0' + v).slice(-2); };
+    setTimeout(function () {
+      toca('reuniao-marcada', { pessoa: 'Sarah', pessoa2: 'Tony', ex: { g: [['Quando', z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' às 15:00']] } });
+      toca('compareceu', { pessoa: 'Tony', ex: {} }); toca('venda', { pessoa: 'Tony', pessoa2: 'Selina', ex: {} });
+    }, 1200);
+  })(0);
 })();
