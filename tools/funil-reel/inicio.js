@@ -41,7 +41,7 @@ function niPinta(o){const el=$('ni');if(!el)return;const on=niOn();el.hidden=!on
 function niFunil(){const f=$('ni-fn');if(!f)return;const F=niPinta.F,V=F.map(x=>NIM?x.c:x.m),mx=Math.max(1,...V),W=f.clientWidth,n=F.length;if(!W)return;
   document.querySelectorAll('[data-nim]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.nim===NIM)));
   $('ni-fs').textContent=NIM?`Segue as mesmas pessoas: quem chegou em ${niPinta.mes}, do formulário até a compra.`:'Conta tudo o que aconteceu no mês, também com leads de meses anteriores.';
-  const nome=i=>i===3&&NIM?'Já passaram':F[i].t,pq=i=>{if(!i)return NIM?'em '+niPinta.mes:'no mês';if(i===2&&!NIM)return 'no mês';const p=V[i-1];return p>=20?PC(V[i]/p)+[,' dos leads',' dos MQL',' das marcadas',NIM?' das que passaram':' com resultado',' de quem veio'][i]:''};
+  const nome=i=>i===3&&NIM?'Já passaram':F[i].t,pq=i=>{if(!i)return NIM?'em '+niPinta.mes:'no mês';if(i===2&&!NIM)return 'no mês';const p=V[i-1];return p>=20?PC(V[i]/p)+[,' dos leads',' dos MQL',' das marcadas',' das que passaram',' de quem veio'][i]:''};
   const dei=W/n>=112,K=22,G5=5,H=dei?(W<900?240:270):0,w=V.map(v=>42+58*Math.sqrt(v/mx)),s=(W-K)/n;f.classList.toggle('pe',!dei);f.style.height=dei?H+'px':n*70-6+'px';
   f.innerHTML=F.map((x,i)=>{let st;if(dei){const P=s+K-G5,hh=H*w[i]/100,h2=i<n-1?H*w[i+1]/100:hh*.86,t=(H-hh)/2,u=(H-h2)/2;st=`left:${i*s}px;top:0;width:${P}px;height:${H}px;clip-path:polygon(0 ${t}px,${P-K}px ${u}px,${P}px ${H/2}px,${P-K}px ${H-u}px,0 ${H-t}px,${i?K-3:0}px ${H/2}px)`}
     else{const P=W*(56+(w[i]-42)*.75)/100;st=`left:0;top:${i*70}px;width:${P}px;height:64px;clip-path:polygon(0 0,${P-18}px 0,${P}px 32px,${P-18}px 64px,0 64px)`}
