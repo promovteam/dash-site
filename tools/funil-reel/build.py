@@ -442,7 +442,7 @@ def carregar(leads_path=None):
     except Exception as e:
         print('aviso: Lead Center indisponível (%s)' % e)
     global FOTOS   # 📸 foto de perfil do Instagram (aba IG Perfis: id do arquivo no Drive, igual ao dash)
-    FOTOS = {k: (v.get('Foto') or '').strip() for k, v in F['perfis'].items() if (v.get('Foto') or '').strip()}
+    FOTOS = {k: (v.get('Foto') or '').strip() for k, v in F['perfis'].items() if re.fullmatch(r'[\w-]{20,}', (v.get('Foto') or '').strip())}   # 26/12/2026: "-" é perfil fechado (o Instagram não dá a foto), não é foto
     sys.modules.setdefault('build', sys.modules[__name__]).FOTOS = FOTOS   # o build.py roda como __main__ e os painéis o importam como 'build'
     print('fotos do Instagram: %d perfis' % len(FOTOS))
     # 🛒 16/12/2026 (gestor: "na Guru temos SCP · no caminho sim"): as compras do SCP/MCP aprovadas na Guru (robô pvScpCompradores, login do Admin)
@@ -923,6 +923,25 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     return True
 
 
+def pede_fotos(F):
+    """📸 26/12/2026 (gestor: "as fotos dos leads ainda me incomodam"): o robô só busca foto nova uma vez por dia (6h). Aqui, a cada rodada, pede a dos leads que
+    chegaram nos últimos 3 dias e ainda não foram procurados (ação igFotos, a do botão do dash; até 25 por vez). O painel acha a foto sozinho em até 5 min."""
+    try:
+        lim = max([r['ts'] or 0 for r in F['leads']] or [0]) - 3 * 86400; us = []
+        for r in F['leads']:
+            u = re.sub(r'^.*instagram\.com/', '', str(r.get('instagram') or '').strip().lower()).lstrip('@').split('/')[0].split('?')[0]
+            if (r['ts'] or 0) >= lim and re.fullmatch(r'[a-z0-9._]{2,30}', u) and not (F['perfis'].get(u, {}).get('Foto') or '').strip() and u not in us: us.append(u)
+        if not us: return
+        import threading
+        def vai():
+            try:
+                with urllib.request.urlopen(gas_url() + '?payload=' + urllib.parse.quote(json.dumps({'action': 'igFotos', 'perfis': us[:25], 'limite': 25})), timeout=290) as r: d = json.loads(r.read().decode('utf-8'))
+                print('fotos novas dos leads: %s de %d pedidas%s' % (d.get('fotosSalvas'), len(us[:25]), ' (%s)' % d['parou'] if d.get('parou') else ''))
+            except Exception as e: print('aviso: fotos novas dos leads (%s)' % str(e)[:120])
+        threading.Thread(target=vai, daemon=True).start()
+    except Exception as e: print('aviso: fotos novas dos leads (%s)' % str(e)[:120])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--leads', help='opcional: JSON com as linhas da base, no lugar de ler a base')
@@ -947,6 +966,7 @@ def main():
     if a.mes:
         import mes
         F['painel'] = set(cod_post(p['Post']) for p in mes.posts_da_janela(F, a.mes, a.meses))
+    if a.mes and not os.environ.get('FUNIL_SEM_PEDIDO'): pede_fotos(F)   # FUNIL_SEM_PEDIDO=1 nos testes: não pede nada ao robô
     D = montar_post(F, a.post)
     mudou = escrever(D, SAIDA, senha)
     reel, pos = D['reel'], D['pos']

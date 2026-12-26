@@ -535,7 +535,7 @@ const PV=(()=>{
       .filter(r=>{const d=(r.x.t&&M.t[String(r.x.t).slice(-8)])||(r.x.k&&M.k[r.x.k])||(r.x.c&&M.c[r.x.c]);return !d||d.q===a.n||Date.now()-Date.parse(r.x.em)<12e4}).sort((p,q)=>String(q.x.em).localeCompare(String(p.x.em)))}
   const rcDoc=()=>{try{if(V2()&&window.top!==window&&window.top.document.body)return window.top.document}catch(e){}return document};
   function rcCss(d){if(d.getElementById('rc-css'))return;const st=d.createElement('style');st.id='rc-css';st.textContent=`
-#rc-cx{position:fixed;z-index:9996;right:16px;top:calc(76px + env(safe-area-inset-top));width:min(420px,calc(100vw - 32px));font-family:"Inter Tight",Inter,system-ui,sans-serif;color:#fff}
+#rc-cx{position:fixed;z-index:9996;right:16px;top:calc(76px + var(--sa-t,env(safe-area-inset-top,0px)));width:min(420px,calc(100vw - 32px));font-family:"Inter Tight",Inter,system-ui,sans-serif;color:#fff}
 #rc-cx .rcbx{border-radius:22px;padding:16px;background:linear-gradient(160deg,#F0392F,#B5150D);box-shadow:0 24px 60px -18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25)}
 #rc-cx .rcbx.ent{animation:rcEnt .32s cubic-bezier(.22,1,.36,1) both}@keyframes rcEnt{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
 #rc-cx .rc-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;line-height:1.25}#rc-cx .rc-h span{flex:1;min-width:0}#rc-cx .rc-h small{display:block;font-size:13px;font-weight:500;opacity:.9}
@@ -549,7 +549,7 @@ const PV=(()=>{
 #rc-cx .rc-b button{flex:1}#rc-cx .rc-ab{background:#1b1310;color:#fff}#rc-cx .rc-ok{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
 #rc-cx .rc-p{display:block;margin-left:auto;background:linear-gradient(160deg,#F0392F,#B5150D);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
 #rc-cx button:active{transform:scale(.97)}#rc-cx button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media (max-width:760px){#rc-cx{left:12px;right:12px;width:auto;top:calc(64px + env(safe-area-inset-top))}}
+@media (max-width:760px){#rc-cx{left:12px;right:12px;width:auto;top:calc(64px + var(--sa-t,env(safe-area-inset-top,0px)))}}
 @media (prefers-reduced-motion:reduce){#rc-cx .rcbx.ent{animation:none}}`;d.head.appendChild(st)}
   let rcSig='',rcMin=null,rcVis=new Set();
   function rcPinta(){let d;try{d=rcDoc()}catch(e){return}const L=recados(),sig=L.map(r=>r.x.i).join()+'|'+rcMin;let el=d.getElementById('rc-cx');if(sig===rcSig&&(!L.length||el))return;rcSig=sig;
