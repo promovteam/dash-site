@@ -24,6 +24,40 @@ var ADU = (function() {
   // é nome de anúncio de verdade? (algumas linhas guardam a origem no utm_content: "bio", "link_in_bio", "POST:…")
   function ehAd(n, org) { n = String(n || '').trim(); if (!n || /^\(/.test(n) || /^(bio|link_?in_?bio|instagram|ig|manychat|organico|orgânico)$/i.test(n) || /^post:/i.test(n)) return false; if (org && /link na bio|manychat|coment[aá]rio|org[aâ]nico|social selling|indica[cç][aã]o/i.test(org)) return false; return !!ax(n) || /an[uú]ncio pago/i.test(org || ''); }   // 20/12/2026 (auditoria, pendências B 6): lead de origem orgânica não mostra "📣 Anúncio" (o nome existir na Meta não basta)
   // capa: por baixo a capa neutra (iniciais); a imagem cobre quando carrega e some se não carregar (onerror)
+  // 27/12/2026 (gestor: "deve ser desenhado com base na identidade visual e animações"): as janelas do anúncio e do post no desenho novo. Muda só o desenho;
+  //   contas, cliques e lista são os mesmos. ?anuncio=antigo volta neste aparelho.
+  var ADN = (function() { var PAD = 'antigo', v = ''; try { var q = [function() { return location.search; }, function() { return top.location.search; }].map(function(f) { try { return (f().match(/[?&]anuncio=(novo|antigo)/) || [])[1]; } catch (e) { return ''; } }).filter(Boolean)[0]; if (q) localStorage.setItem('v2-anuncio', q); v = q || localStorage.getItem('v2-anuncio') || ''; } catch (e) {}
+    return function() { return (v || PAD) === 'novo' && document.documentElement.classList.contains('v2'); }; })();
+  var ICO = { x: '<path d="M6 6l12 12M18 6L6 18"/>', img: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4.500 16l4.500-4 3.500 3 3-2.500 4 3.500"/><circle cx="9" cy="9.500" r="1.300"/>', vid: '<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>', volta: '<path d="M9 7l-5 5 5 5M4 12h11a5 5 0 010 10"/>' };
+  function ico(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[k] + '</svg>'; }
+  function parado() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } }
+  function adnCss() { if (document.getElementById('adn-css')) return; var s = document.createElement('style'); s.id = 'adn-css'; s.textContent = `/*__ADN_CSS__*/`; document.head.appendChild(s); }
+  // entrada: o fundo escurece, a janela sobe, a capa assenta, os números chegam em fila e contam até o valor (o funil se monta sozinho, no funilConv)
+  function adnEntra(m) {
+    if (parado() || !m.animate) return; var C = [], w = m.querySelector('.adu-w'), M = 'cubic-bezier(.22,1.1,.36,1)', an = function(e, k, d, t, z) { if (e) e.animate(k, { duration: t, delay: d, easing: z || M, fill: 'backwards' }); };
+    m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    an(w, [{ transform: 'translateY(46px) scale(.965)' }, { transform: 'none' }], 0, 460);
+    an(w.querySelector('.adu-mh>.adu-cv,.adp-v'), [{ opacity: 0, transform: 'scale(.82) rotate(-3deg)' }, { opacity: 1, transform: 'none' }], 90, 520, 'cubic-bezier(.3,1.45,.5,1)');
+    [].forEach.call(w.querySelectorAll('.adu-mh h3,.adu-mh p,.adu-ac,.adp-t,.adp-i>h3,.adp-per'), function(e, i) { an(e, [{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], 120 + i * 45, 380); });
+    [].slice.call(w.querySelectorAll('.adu-k>div')).sort(function(a, b) { return (a.offsetTop - b.offsetTop) || (a.offsetLeft - b.offsetLeft); }).forEach(function(e, i) {
+      an(e, [{ opacity: 0, transform: 'translateY(22px) scale(.94)' }, { opacity: 1, transform: 'none' }], 200 + i * 42, 440, 'cubic-bezier(.3,1.35,.5,1)'); C.push([e.querySelector('b'), 200 + i * 42]); });
+    C.map(function(c) { return c[0] ? c[0].offsetWidth : 0; }).forEach(function(l, i) { conta(C[i][0], C[i][1], l); });
+  }
+  function foco() {   // com a janela aberta, o menu do painel sai da frente (a mesma conversa que a ficha tem com a moldura)
+    try { if (parent === window) return; var f = document.getElementById('ficha'), ab = [].some.call(document.querySelectorAll('#adu-m.adn,#adu-p.adn'), function(x) { return !x.hidden; }); parent.postMessage({ v2foco: ab || (f && !f.hidden && f.classList.contains('fnv')) ? 1 : 0 }, location.origin); } catch (e) {}
+  }
+  function conta(b, d, l) {   // conta até o valor escrito, no mesmo formato; termina sempre no texto original
+    var t = b && b.textContent, q = t && t.match(/[\d.]+(?:,\d+)?/); if (!q) return; var c = (q[0].split(',')[1] || '').length, v = parseFloat(q[0].replace(/\./g, '').replace(',', '.')); if (!(v > 1)) return;
+    var t0 = performance.now() + d, T = 620, f = function(x) { return t.replace(q[0], x.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c })); };
+    b.setAttribute('aria-label', t); b.style.minWidth = l + 'px'; b.textContent = f(0);
+    (function g(n) { if (!b.isConnected) return; var p = Math.max(0, Math.min(1, (n - t0) / T)); if (p >= 1) { b.textContent = t; b.removeAttribute('aria-label'); return; } b.textContent = f(v * (1 - Math.pow(1 - p, 3))); requestAnimationFrame(g); })(performance.now());
+    setTimeout(function() { if (b.isConnected) b.textContent = t; }, d + T + 250);
+  }
+  function adnSai(m, fim) {   // saída curta; o foco e a rolagem voltam no fim
+    var w = m.querySelector('.adu-w'); if (!m.classList.contains('adn') || parado() || !w || !w.animate) { fim(); return; } if (m._sai) return; var tk = m._sai = {};
+    w.animate([{ transform: 'none' }, { transform: 'translateY(26px) scale(.98)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' });
+    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-in' }); setTimeout(function() { if (m._sai === tk) { m._sai = null; fim(); } }, 140);
+  }
   function capa(n, e, cls) {
     return '<span class="adu-cv ' + (cls || '') + '" aria-hidden="true"><span class="adu-ph"><i>' + E(ini(n)) + '</i></span>' + (e && e[1] ? '<img src="' + E(e[1]) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + (e && e[2] ? (PPI({ tam: 's' }, '') ? '<b class="adu-pl adu-pl2">' + PPI({ tam: 's' }, '') + '</b>' : '<b class="adu-pl">▶</b>') : '') + '</span>';
   }
@@ -241,7 +275,8 @@ var ADU = (function() {
     var bs = w.querySelectorAll('[data-aduar]'); if (bs[0]) bs[0].disabled = g.scrollLeft < 4; if (bs[1]) bs[1].disabled = g.scrollLeft + g.clientWidth >= g.scrollWidth - 4;
     var p = w.nextElementSibling; if (p && p.classList.contains('adu-cn')) p.textContent = n > vis ? (a + 1) + '–' + Math.min(n, a + vis) + ' de ' + n + ' criativos · passe para o lado' : '';
   }
-  function fecha() { var m = document.getElementById('adu-m'); if (!m || m.hidden) return; m.hidden = true; m.innerHTML = ''; try { document.body.style.overflow = m._ov || ''; } catch (e) {} try { if (m._f && m._f.focus) m._f.focus(); } catch (e) {} }
+  function fecha() { var m = document.getElementById('adu-m'); if (!m || m.hidden) return; adnSai(m, function() { fecha1(m); }); }
+  function fecha1(m) { m.hidden = true; m.innerHTML = ''; if (m.classList.contains('adn')) foco(); try { document.body.style.overflow = m._ov || ''; } catch (e) {} try { if (m._f && m._f.focus) m._f.focus(); } catch (e) {} }
   // abre o anúncio: no painel Anúncios, o #adbox de lá; com leads na página, a janela com o funil; sem nada, o painel Anúncios já no anúncio
   function abrir(n, dono, cx) {
     if (!n) return; CTX = cx || PAG;
@@ -259,7 +294,7 @@ var ADU = (function() {
     var cam = mr ? [['imp', 'Impressões', mr[2]], ['cli', 'Cliques', mr[3]], ['res', 'Resultados na Meta', mr[4]]].concat(a.pes ? [['pes', 'No painel', a.pes]] : [])
       : [['ini', (CTX.rot && CTX.rot.ini) || 'Leads', a.ini], ['comp', (CTX.rot && CTX.rot.comp) || 'Formulário completo', a.comp], ['mql', (CTX.rot && CTX.rot.mql) || 'MQL', a.mql], ['marc', 'Reunião marcada', a.marc], ['apar', 'Compareceu', a.apar], ['vend', 'Comprou', a.vend]];
     var m = document.getElementById('adu-m'); if (!m) { m = document.createElement('div'); m.id = 'adu-m'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); }
-    m.setAttribute('aria-label', 'Anúncio ' + n);
+    m.setAttribute('aria-label', 'Anúncio ' + n); var nv = ADN(); m._sai = null; m.classList.toggle('adn', nv); if (nv) adnCss();
     var cmp = (e && e[0]) || (L[0] && L[0].cmp) || '';
     var Lp = L.slice().sort(function(x, y) { return ((y.e || [])[6] - (x.e || [])[6]) || ((y.e || [])[4] - (x.e || [])[4]) || ((y.e || [])[2] - (x.e || [])[2]) || ((y.fts || 0) - (x.fts || 0)); });
     var vistos = {}; Lp = Lp.filter(function(x) { var q = x.pk || x.u || x.n; if (vistos[q]) return false; vistos[q] = 1; return true; });
@@ -268,7 +303,8 @@ var ADU = (function() {
       + '<div class="adu-vid" hidden></div><div class="adu-k">' + kp + '</div><div class="adu-fn" id="adu-fn"></div>'
       + '<div class="adu-lw" aria-live="polite"></div>'
       + (mr ? '<p class="adu-nt">A compra/inscrição não traz o anúncio: os resultados são os que a Meta contou. "No painel" = pessoas com este anúncio no formulário.</p>' : '') + '</div>';
-    m._L = Lp; m._f = dono || document.activeElement; m._ov = document.body.style.overflow; m.hidden = false; try { document.body.style.overflow = 'hidden'; } catch (x) {}
+    m._n = n; if (nv) adnAnuncio(m, n, e, cmp, a, mr, naAds, kp);
+    m._L = Lp; m._f = dono || document.activeElement; if (m.hidden) m._ov = document.body.style.overflow; m.hidden = false; m.scrollTop = 0; try { document.body.style.overflow = 'hidden'; } catch (x) {}
     m._ab = CTX.abre || null; m._t = 'Leads deste anúncio'; m._vz = mr ? 'Ninguém do painel tem este anúncio no formulário.' : 'Nenhum lead deste anúncio no período.'; m._rot = {}; cam.forEach(function(x) { m._rot[x[0]] = x[1]; });
     etapa(m, '', 1);
     var fn = document.getElementById('adu-fn');
@@ -279,7 +315,26 @@ var ADU = (function() {
       var mx = Math.max.apply(null, cam.map(function(c) { return c[2] || 0; }).concat([1]));
       fn.innerHTML = cam.map(function(c) { return '<div class="adu-bar"><span>' + c[1] + '</span><i><s style="width:' + Math.round((c[2] || 0) / mx * 100) + '%"></s></i><b>' + N(c[2]) + '</b></div>'; }).join('');
     }
-    try { m.querySelector('.adu-x').focus(); } catch (x) {}
+    try { m.querySelector('.adu-x').focus({ preventScroll: true }); } catch (x) {}
+    if (nv) { foco(); adnEntra(m); }
+  }
+  function plur(n, u, v) { return '<b>' + N(n) + '</b> ' + (n === 1 ? u : v); }
+  // o cabeçalho e os cartões da janela nova: as mesmas informações e os mesmos data-* dos botões
+  function adnAnuncio(m, n, e, cmp, a, mr, naAds, kp) {
+    var w = m.querySelector('.adu-w'), h = w.querySelector('.adu-mh'), ig = (CTX.rot && CTX.rot.ini) || 'Leads', per = CTX.per ? String(CTX.per) : '';
+    w.querySelector('.adu-x').innerHTML = ico('x');
+    var fr = mr ? '' : a.ini || a.marc || a.vend ? 'Trouxe ' + (/^leads$/i.test(ig) ? plur(a.ini, 'lead', 'leads') : '<b>' + N(a.ini) + '</b> ' + E(ig.toLowerCase())) + ', ' + plur(a.marc, 'reunião', 'reuniões') + ' e ' + plur(a.vend, 'venda', 'vendas') + '.' : 'Ainda não trouxe leads neste período.';
+    h.innerHTML = capa(n, e) + '<div><div class="adn-tx"><h3>' + E(n) + '</h3>' + (fr ? '<p>' + fr + '</p>' : '') + (cmp || per ? '<p>' + (cmp ? 'Campanha ' + E(cmp).replace(/_/g, '_<wbr>') + '. ' : '') + (per ? 'Período: ' + E(per) + '.' : '') + '</p>' : '') + '</div>'
+      + '<div class="adu-ac">' + (e && e[6] ? '<button type="button" class="adu-play" data-aduplay="' + E(e[6]) + '">' + ico(e[2] ? 'vid' : 'img') + (e[2] ? 'Ver o vídeo aqui' : 'Ver o criativo aqui') + '</button>' : '')
+      + (e && e[3] ? '<a href="' + E(e[3]) + '" target="_blank" rel="noopener">' + (e[6] ? 'Abrir no Facebook' : e[2] ? 'Ver o vídeo' : 'Ver o criativo') + '</a>' : '') + (!naAds ? '<a href="' + E(urlAds(n)) + '" target="_top">Abrir no painel Anúncios</a>' : '') + '</div></div>';
+    adnCartoes(w, !!mr);
+  }
+  function adnZero(k) { [].forEach.call(k.querySelectorAll('b.bom'), function(b) { if (b.textContent.trim() === '0') b.className = ''; }); }   // verde só quando há resultado
+  function adnCartoes(w, q3) {   // Investido, Faturado e Retorno na frente, maiores; o resto na ordem de sempre
+    var k = w.querySelector('.adu-k'), ds = [].slice.call(k.children), G = { Investido: 1, Faturado: 2, Retorno: 3 }, g = ds.filter(function(d) { return G[d.firstChild.textContent]; });
+    if (!q3 && g.length === 3) { g.sort(function(x, y) { return G[x.firstChild.textContent] - G[y.firstChild.textContent]; }); g.reverse().forEach(function(d) { d.className = 'g' + (G[d.firstChild.textContent] === 3 ? ' rt' : ''); k.insertBefore(d, k.firstChild); }); }
+    else k.classList.add('q3');
+    adnZero(k);
   }
   // 🔻 12/12/2026 (pedido do gestor: "ao clicar abra o funil clicável"): nas janelas do anúncio e do post, tocar numa etapa do funil (Leads, Formulário,
   // MQL, Marcada, Compareceu, Comprou) mostra, na própria janela, a lista de quem está nela; tocar no lead abre a ficha. Etapas da Meta/Instagram
@@ -292,6 +347,7 @@ var ADU = (function() {
   function cdOk() { return typeof cardHtml === 'function'; }
   function cdLead(x, i) {
     var r = x.ref || {}, e = x.e || [], ct = r.ct || (r.w || r.t ? { w: String(r.w || r.t || '') } : {}), st = e[6] ? '💰 comprou' : e[5] ? '🤝 compareceu' : e[4] ? '📅 reunião marcada' : e[2] ? 'MQL' : e[0] ? '📝 formulário' : '';
+    if (ADN()) st = st.replace(/^[^A-Za-z]+/, '');
     var o = { nome: x.n || r.n || r.nome || '', u: x.u || r.u || '', ct: ct, org: r.org || r.or || '', ad: r.ad || '', cmp: r.cmp || '', sub: (typeof cdTel === 'function' ? cdTel(ct.w) : ''), btn: 'data-adl="' + i + '"',
       tags: [(typeof cdNota === 'function' ? cdNota(x.no || r.no || r.nota) : ''), st ? '<span class="t">' + E(st) + '</span>' : ''].filter(Boolean), lead: r.ct || r.u ? r : null };
     try { return cardHtml(o).replace('<article class="cd', '<article data-adl="' + i + '" class="cd'); } catch (err) { return '<button type="button" data-adl="' + i + '">' + E(o.nome || (o.u ? '@' + o.u : 'Lead')) + '</button>'; }
@@ -302,10 +358,28 @@ var ADU = (function() {
     var sv = m.querySelector('.adu-fn svg'); if (sv) { sv.classList.toggle('adu-son', !!k); [].forEach.call(sv.querySelectorAll('[data-adfe]'), function(s) { var on = !!k && s.getAttribute('data-adfe') === k; s.classList.toggle('on', on); s.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
     var h = '<div class="adu-lh"><p class="adu-m5">' + (k ? E(rot) + ': ' + N(L.length) + (L.length === 1 ? ' lead' : ' leads') : E(m._t || 'Leads') + ' (' + N(L.length) + ')') + '</p>'
       + (k ? '<button type="button" class="chip" data-adfe="' + E(k) + '">✕ Ver todos</button>' : (m._L || []).length ? '<small class="adu-dica">Toque numa etapa do funil para ver quem está nela.</small>' : '') + '</div>';
-    var b = !L.length ? '<p class="adu-vz">' + (k ? 'Ninguém nesta etapa.' : E(m._vz || 'Nenhum lead.')) + '</p>'
+    var nv = m.classList.contains('adn') && cdOk() && L.length;
+    var b = nv ? '<div class="adu-cds"></div>' : !L.length ? '<p class="adu-vz">' + (k ? 'Ninguém nesta etapa.' : E(m._vz || 'Nenhum lead.')) + '</p>'
       : (cdOk() ? '<div class="adu-cds">' + L.slice(0, mx).map(function(x, i) { return cdLead(x, i); }).join('') + '</div>' + (L.length > mx ? '<p class="adu-vz">e mais ' + N(L.length - mx) + '</p>' : '') : '<div class="adu-ld">' + L.slice(0, mx).map(function(x, i) { var e = x.e || [], st = e[6] ? '💰' : e[5] ? '🤝' : e[4] ? '📅' : e[2] ? 'MQL' : e[0] ? '📝' : ''; return '<button type="button" data-adl="' + i + '"' + (m._ab ? '' : ' disabled') + ' title="Abrir a ficha">' + E(x.n || (x.u ? '@' + x.u : 'Lead')) + (x.no ? '<small>' + E(x.no) + '</small>' : '') + (st ? '<small>' + st + '</small>' : '') + '</button>'; }).join('') + (L.length > mx ? '<span class="adu-vz">e mais ' + N(L.length - mx) + '</span>' : '') + '</div>');
     var w = m.querySelector('.adu-lw'); if (!w) return; w.innerHTML = h + b;
+    if (m.classList.contains('adn')) {
+      var vt = w.querySelector('.adu-lh .chip'), dc = w.querySelector('.adu-dica'); if (vt) vt.textContent = 'Ver todos os leads'; if (dc) dc.textContent = 'Toque numa parte do funil para ver só quem chegou nela.';
+      if (!ini && k) try { w.scrollIntoView({ block: 'start', behavior: parado() ? 'auto' : 'smooth' }); } catch (x) {}
+      if (nv) adnLista(m, w, L, mx, ini && !parado() ? 520 : 0);
+      return;
+    }
     if (!ini && k) try { w.scrollIntoView({ block: 'nearest' }); } catch (x) {}
+  }
+  // ⚡ a janela abre primeiro e os cartões entram depois, 9 de cada vez, conforme a pessoa rola (antes montava os 60 no toque e a animação travava)
+  function adnLista(m, w, L, mx, esp) {
+    var cx = w.querySelector('.adu-cds'), n = 0, T = Math.min(mx, L.length), tk = m._lt = {}, io = null, fim = document.createElement('p'); fim.className = 'adu-vz'; fim.style.minHeight = '1px'; w.appendChild(fim); if (T) cx.style.minHeight = '220px';
+    function mais() {
+      if (m._lt !== tk || !cx.isConnected) { if (io) io.disconnect(); return; } var z = Math.min(T, n + 9), t = document.createElement('div'); t.innerHTML = L.slice(n, z).map(function(x, i) { return cdLead(x, n + i); }).join('');
+      if (m.id === 'adu-m') [].forEach.call(t.querySelectorAll('.cd-ad[data-adv]'), function(x) { if (x.getAttribute('data-adv') === m._n) x.classList.add('adn-eu'); });   // o card não repete o anúncio que já está aberto
+      var N1 = [].slice.call(t.children); N1.forEach(function(e, i) { cx.appendChild(e); if (!parado() && e.animate) e.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 30, easing: 'cubic-bezier(.22,1.1,.36,1)', fill: 'backwards' }); });
+      n = z; if (n >= T) { if (io) io.disconnect(); cx.style.minHeight = ''; if (L.length > T) fim.textContent = 'E mais ' + N(L.length - T) + '.'; } else if (io) { io.unobserve(fim); io.observe(fim); }
+    }
+    setTimeout(function() { if (window.IntersectionObserver) { io = new IntersectionObserver(function(e) { if (e[e.length - 1].isIntersecting) mais(); }, { root: m, rootMargin: '500px 0px' }); io.observe(fim); } else while (n < T) mais(); }, esp);
   }
   function janClique(ev, t, m, fch) {
     var fe = t.closest('[data-adfe]'); if (fe) { ev.preventDefault(); ev.stopPropagation(); etapa(m, fe.getAttribute('data-adfe')); return true; }
@@ -393,7 +467,8 @@ var ADU = (function() {
       var vis = {}; L = T.filter(function(g) { var u = String(g.u || '').replace(/^@/, '').toLowerCase(); if (!u || !us[u] || vis[u]) return false; vis[u] = 1; return true; }); } } catch (e) { L = []; }
     return L;
   }
-  function postFecha() { var m = document.getElementById('adu-p'); if (!m || m.hidden) return; m.hidden = true; m.innerHTML = ''; try { document.body.style.overflow = m._ov || ''; } catch (e) {} try { if (m._f && m._f.focus) m._f.focus({ preventScroll: true }); } catch (e) {} }
+  function postFecha() { var m = document.getElementById('adu-p'); if (!m || m.hidden) return; adnSai(m, function() { postFecha1(m); }); }
+  function postFecha1(m) { m.hidden = true; m.innerHTML = ''; if (m.classList.contains('adn')) foco(); try { document.body.style.overflow = m._ov || ''; } catch (e) {} try { if (m._f && m._f.focus) m._f.focus({ preventScroll: true }); } catch (e) {} }
   function post(c, dono, cx) {
     if (!c) return; css(); postCss(); cx = cx && cx.L ? cx : null;
     var d = DD(), pp = (d.pp || {})[c] || [], cpx = (d.cp || []).filter(function(x) { return x[0] === c; })[0] || [], pst = null;
@@ -407,7 +482,7 @@ var ADU = (function() {
     var cam = (pp[3] ? [{ k: 'igv', rot: 'Visualizações', n: pp[3], mt: 1 }] : []).concat([['pes', 'Leads do post', a.pes], ['ini', 'Formulário', a.ini], ['mql', 'MQL', a.mql], ['marc', 'Reunião marcada', a.marc], ['apar', 'Compareceu', a.apar], ['vend', 'Comprou', a.vend]].map(function(x) { return { k: x[0], rot: x[1], n: x[2] }; }));
     var Lp = L.slice().sort(function(x, y) { return ((y.e || [])[6] - (x.e || [])[6]) || ((y.e || [])[4] - (x.e || [])[4]) || ((y.e || [])[2] - (x.e || [])[2]) || ((y.fts || 0) - (x.fts || 0)); });
     var m = document.getElementById('adu-p'); if (!m) { m = document.createElement('div'); m.id = 'adu-p'; m.className = 'fundo'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); }
-    m.setAttribute('aria-label', tipo + (data ? ' de ' + data : ''));
+    m.setAttribute('aria-label', tipo + (data ? ' de ' + data : '')); var nv = ADN(); m._sai = null; m.classList.toggle('adn', nv); if (nv) adnCss();
     var ig = 'https://www.instagram.com/p/' + encodeURIComponent(c) + '/';
     m.innerHTML = '<div class="adu-w"><button type="button" class="adu-x" data-adpx="1" aria-label="Fechar">✕</button>'
       + '<div class="adp-g"><div class="adp-v"><div class="adp-ph"><i' + (tipo === 'Reel' && PPI({}, '') ? ' class="adp-pp"' : '') + '>' + (tipo === 'Reel' ? PPI({ tam: 'm' }, '▶') : 'IG') + '</i><small>' + E(tipo) + (data ? ' · ' + E(data) : '') + '</small><small>Se o post não aparecer aqui, use “abrir no Instagram”.</small></div>'
@@ -419,11 +494,13 @@ var ADU = (function() {
       + '<div class="adu-fn" id="adp-fn"></div>'
       + '<div class="adu-lw" aria-live="polite"></div>'
       + '<p class="adu-nt">' + (cx ? 'Leads do post = leads orgânicos (bio, comentário, orgânico) que vieram dele: o último post antes do formulário.' : 'Leads do post = pessoas desta página que comentaram nele ou vieram dele (o último post antes do formulário).') + ' Visualizações, visitas e cliques: os números que o Instagram informa (a última leitura).</p></div>';
-    m._L = Lp; m._f = dono || document.activeElement; if (m.hidden) m._ov = document.body.style.overflow; m.hidden = false; try { document.body.style.overflow = 'hidden'; } catch (x) {}
+    if (nv) { adnZero(m.querySelector('.adu-k')); m.querySelector('.adu-x').innerHTML = ico('x'); m.querySelector('.adp-t').textContent = tipo + (data ? ' de ' + data : ''); [].forEach.call(m.querySelectorAll('.adu-ac a'), function(x) { x.textContent = x.hasAttribute('data-igfora') ? 'Abrir no Instagram' : 'Funil completo do post'; }); var pr = m.querySelector('.adp-per'); if (pr) pr.textContent = 'Orgânico, leads de ' + cx.per + '.'; }
+    m._L = Lp; m._f = dono || document.activeElement; if (m.hidden) m._ov = document.body.style.overflow; m.hidden = false; m.scrollTop = 0; try { document.body.style.overflow = 'hidden'; } catch (x) {}
     m._ab = (cx && cx.abre) || (PCX && PCX.abre) || PAG.abre || null; m._t = 'Leads deste post'; m._vz = cx ? 'Nenhum lead deste post no período.' : 'Nenhum lead desta página comentou neste post ou veio dele.'; m._rot = {}; cam.forEach(function(x) { m._rot[x.k] = x.rot; });
     etapa(m, '', 1);
     try { if (typeof funilRico === 'function' && a.pes) funilRico(document.getElementById('adp-fn'), cam, { titulo: 'Funil do post', attr: FATR }); } catch (x) {}
     try { m.querySelector('.adu-x').focus({ preventScroll: true }); } catch (x) {}
+    if (nv) { foco(); adnEntra(m); }
   }
   function postCss() {
     if (document.getElementById('adp-css')) return; var s = document.createElement('style'); s.id = 'adp-css'; s.textContent = [
