@@ -294,7 +294,7 @@
         if (k < 1) return requestAnimationFrame(q); confete(110); fs.forEach(function (x, i) { A(x, [{ transform: 'translateY(90px)', opacity: 0 }, { transform: 'translateY(-12px)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], 480, i * 70); }); setTimeout(fora, 2300); });
       return true;
     }
-    (function espera(n) { var h = new Date().toDateString(), ja; try { ja = localStorage.getItem('v2-caminho') === h && qn !== '1'; } catch (e) {} if (ja || RM() || VER || n > 80 || location.hash && !/^#dash/.test(location.hash)) return; if (D.hidden || sai || n < 14 || digita() || !caminho()) return setTimeout(function () { espera(D.hidden ? n : n + 1); }, 250); try { localStorage.setItem('v2-caminho', h); } catch (e) {} })(0);
+/* 27/12/2026: a abertura do "caminho do lead" com o time (uns 5 s, 1x por dia) saiu; a entrada agora é a da moldura (#ent) */
 
     /* fichas e janelas: o que tem dentro entra em sequência depois que ela abre */
     var abre0 = abre; abre = function (el) { abre0(el); try { if (RM() || !el.animate) return; var p = el.querySelector('.fcx,.dp,.lf-pn,.ca-gv-p,.vsp-j,.cx,.vcx,.mcx') || el.firstElementChild, k = 0; while (p && p.children.length < 3 && k++ < 5) p = [].slice.call(p.children).sort(function (a, b) { return b.offsetHeight - a.offsetHeight; })[0]; if (p) [].slice.call(p.children, 0, 14).forEach(function (x, i) { T(x, [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }], 300, 300 + i * 40); }); som([587, 880], .035); } catch (e) {} };

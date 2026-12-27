@@ -417,11 +417,27 @@ var ADU = (function() {
         + grade([[N(x[4]), 'leads'], [N(x[5]), 'MQL'], [N(x[6]), 'reuniões'], [N(x[7]), 'vendas', 'v']]) + rodape(x[9], x[4], 'por lead', x[8], 0) + '</div></a>';
     }).join('') + '</div>';
   }
+  // 👁 27/12/2026 (gestor: "deve abrir o criativo ao passar o mouse ou clicar"): a capa do anúncio ou do post abre o criativo (parar o mouse = prévia ao lado; tocar = visor da lateral)
+  function midiaAd(n) { var e = ax(n) || [], p = String(e[6] || '').split('|'), fb = 'https://www.facebook.com/plugins/';
+    return p[0] && p[1] ? { tipo: 'frame', src: fb + 'video.php?href=' + encodeURIComponent('https://www.facebook.com/' + p[0] + '/videos/' + p[1] + '/') + '&show_text=false&autoplay=true&width=500', capa: e[1] || '', ar: '9/16', rot: 'Assistir o anúncio', sub: 'toca aqui dentro pelo player do Facebook', blq: 'O Facebook não deixou tocar o vídeo aqui' }
+      : e[1] ? { tipo: 'img', src: e[1], ar: '4/5' } : p[0] && p[2] ? { tipo: 'frame', src: fb + 'post.php?href=' + encodeURIComponent('https://www.facebook.com/' + p[0] + '/posts/' + p[2]) + '&show_text=false&width=500', ar: '4/5', direto: true, blq: 'O Facebook não deixou mostrar o anúncio aqui' } : null; }
+  function tipoPost(c) { var d = DD(), t = ((d.pp || {})[c] || [])[0] || ((d.cp || []).filter(function(x) { return x[0] === c; })[0] || [])[1] || ''; if (!t) Object.keys(d.pst || {}).some(function(u) { if ((d.pst[u] || [])[0] === c) { t = d.pst[u][1] || ''; return true; } return false; }); return t; }
+  function midiaPost(c) { if (!c) return null; var rl = /reel|v[ií]deo/i.test(tipoPost(c)); return { tipo: 'frame', src: 'https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/' + (rl ? '' : 'captioned/'), capa: '../funil-mes/capas/' + encodeURIComponent(c) + '.jpg', ar: rl ? '9/17' : '4/6', direto: true, blq: 'O Instagram não deixou mostrar o post aqui' }; }
+  var CAPA = '[data-adv] .adu-cv,[data-adpv] .adu-cv,#adu-m .adu-mh>.adu-cv';
+  function daCapa(el) { var a = el.closest('[data-adv]'), p = !a && el.closest('[data-adpv]'); return a ? [a.getAttribute('data-adv'), ''] : p ? ['', p.getAttribute('data-adpv')] : [(document.getElementById('adu-m') || {})._n || '', '']; }
+  (window.__vspEspia = window.__vspEspia || []).push([CAPA, function(el) { var q = daCapa(el); return q[0] ? midiaAd(q[0]) : midiaPost(q[1]); }]);
+  function capaAbre(el) {   // tocar na capa: o criativo no visor da lateral, com o caminho para os números; na janela do anúncio, toca ali mesmo
+    var q = daCapa(el), n = q[0], c = q[1], w = el.closest('#adu-m .adu-mh'); if (w) { var b = w.querySelector('[data-aduplay]'); if (b && !b.hidden) { b.click(); return true; } }
+    var m = n ? midiaAd(n) : midiaPost(c), e = n ? ax(n) || [] : [], cx = ctxDe(el); if (!m || !document.documentElement.classList.contains('v2') || !window.VisorPromov) return false; var t = c && tipoPost(c);
+    try { return !!window.VisorPromov.abre({ midia: m, link: n ? e[3] || '' : 'https://www.instagram.com/p/' + c + '/', fora: n ? 'Abrir no Facebook' : 'Abrir no Instagram', titulo: n || t || 'Post do Instagram', sit: { t: n ? 'Anúncio' : 'Post', c: n ? '#7FA7E8' : '#6CC6B0' }, meta: n && e[0] ? [['', e[0]]] : [], de: el,
+      acoes: w ? [] : [{ rot: n ? 'Ver os números do anúncio' : 'Ver os números do post', ic: 'chart-column', fn: function() { if (n) abrir(n, el, cx); else post(c, el, cx); } }] }); } catch (x) { return false; }
+  }
   // cliques: na fase de captura, antes dos cliques dos cards (que abrem a ficha)
   document.addEventListener('click', function(ev) {
     var t = ev.target; if (!t || !t.closest) return;
     var arw = t.closest('[data-aduar]'); if (arw) { ev.preventDefault(); var gg = arw.parentNode.querySelector('.adu-car'); if (gg) { var c1 = gg.children[0], pas = c1 ? c1.getBoundingClientRect().width + 12 : 260; gg.scrollBy({ left: +arw.dataset.aduar * Math.max(pas, Math.floor(gg.clientWidth / pas) * pas), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } return; }
     var mais = t.closest('[data-adum]'); if (mais) { ev.preventDefault(); ev.stopPropagation(); var st = LS[mais.dataset.adum]; if (st) { st.n += st.n <= 12 ? 24 : 24; pinta(mais.dataset.adum); } return; }
+    var cp0 = t.closest(CAPA); if (cp0 && ev.detail !== 0 && capaAbre(cp0)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
     var m = document.getElementById('adu-m');
     if (m && !m.hidden) {
       if (t === m || t.closest('[data-adux]')) { ev.preventDefault(); ev.stopPropagation(); fecha(); return; }

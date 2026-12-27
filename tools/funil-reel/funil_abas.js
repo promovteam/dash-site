@@ -281,6 +281,7 @@ function midiaG(o){if(ehPost(o)){const c=o.k.slice(2),reel=/reel|v[ií]deo/i.tes
     :img?{tipo:'img',src:img,ar:'4/5'}:p[0]&&p[2]?{tipo:'frame',src:fb('post.php?href='+encodeURIComponent('https://www.facebook.com/'+p[0]+'/posts/'+p[2])+'&show_text=false&width=500'),ar:'4/5',direto:true,blq:'O Facebook não deixou mostrar o anúncio aqui'}
     :{tipo:'img',src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="#0E0E10"/><text x="200" y="250" fill="#bbb" font-family="sans-serif" font-size="20" text-anchor="middle">Sem prévia deste anúncio</text></svg>'),ar:'4/5'};
   return {link:e[3]||'',fora:'Abrir no Facebook',midia}}
+(window.__vspEspia=window.__vspEspia||[]).push(['.fg-ab .fg-cv',el=>{const k=el.closest('[data-fgab]').dataset.fgab,o=(mesa.it||[]).find(x=>x.k===k);return o?midiaG(o).midia:null}]);   // 👁 27/12/2026: parar o mouse na capa mostra o criativo ao lado
 // comparação de 2 a 4 criativos com os números do time (a mesma peça da comparação do orgânico, FCMP). L: [{nome, post, leads, comp?, mql, marc, apar, vend, fat, gasto, imp, capa, mini, sub, acao}]
 function cmpCriativos(L,R){R=R||{};const NM=20,corta=(s,n)=>{s=String(s);return s.length>n?s.slice(0,n-1).trim()+'…':s},curto=L.map(o=>corta(o.nome,24));
   curto.forEach((x,j)=>{if(curto.indexOf(x)!==j)curto[j]=x+' ('+(j+1)+')'});
