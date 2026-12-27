@@ -136,6 +136,29 @@ def dono_legenda(leg):
     return ''
 
 
+def autores(F, LC=None):
+    """27/12/2026 (gestor: "Queria a pessoa que fez em cada", carrossel etc.): link do post → chave da pessoa, pela MESMA regra do Ranking orgânico
+    (a palavra que a legenda pede; sem ela, de quem são 2 ou mais pedidos do post). Só de INICIO em diante: antes as palavras não eram de cada pessoa."""
+    if LC is None:
+        try: LC = lc_mapa(B.aba('IG Palavras', 'Palavra') or [])
+        except Exception as e: print('aviso: IG Palavras (%s)' % type(e).__name__); LC = {}
+    ini = datetime(int(INICIO[:4]), int(INICIO[5:]), 1, tzinfo=B.BRT); vale, out, por = {}, {}, {}
+    for p in F.get('posts') or []:
+        lk = str(p.get('Post') or '').strip(); d = B.iso(p.get('Data'))
+        if not lk or not d or d < ini: continue
+        vale[lk] = 1; q = dono_legenda(p.get('Legenda'))
+        if q: out[lk] = q
+    for r in F.get('pedidos') or []:
+        v = list(r.values()); lk = str(r.get('Post') or (v[1] if len(v) > 1 else '')).strip()
+        if lk not in vale or lk in out: continue
+        d = dono(r.get('Texto') or (v[3] if len(v) > 3 else ''), str(v[6] if len(v) > 6 and v[6] else 'diagnostico').strip(), tempo(r.get('Quando') or (v[2] if len(v) > 2 else '')), LC)
+        if d: c = por.setdefault(lk, {}); c[d[1]] = c.get(d[1], 0) + 1
+    for lk, c in por.items():
+        q = max(c, key=lambda k: c[k])
+        if c[q] >= 2: out[lk] = q
+    return out
+
+
 def ler_livre(nome, precisa):
     """Lê uma aba pelo gviz (só leitura). Sem as colunas pedidas (o Google devolve outra aba quando ela não existe) → None."""
     url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&sheet=%s' % (B.PLANILHA, urllib.parse.quote(nome))
