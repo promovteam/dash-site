@@ -66,4 +66,4 @@ const AGN9=(()=>{const PAD='nova';let v='';try{const q=[()=>location.search,()=>
     if(H===A.h)return;const q=[...B.querySelectorAll('.d,.g,.sm')].map(e=>e.scrollLeft);A.h=H;const fo=R.activeElement,sel=fo&&fo.dataset?Object.entries(fo.dataset).map(([k,v])=>`[data-${k}="${CSS2(v)}"]`)[0]:'';B.innerHTML=H;[...B.querySelectorAll('.d,.g,.sm')].forEach((e,i)=>{if(q[i])e.scrollLeft=q[i]});
     if(!A.rol){const a=B.querySelector('.d [aria-pressed=true]');if(a&&cel){A.rol=1;a.closest('.d').scrollLeft=a.getBoundingClientRect().left-B.getBoundingClientRect().left-16}}if(sel){const x=B.querySelector(sel);if(x)x.focus({preventScroll:true})}if(an1)entra(an1)}
   const CSS2=v=>String(v).replace(/["\\]/g,'');
-  return {on,pinta,A}})();
+  return {on,pinta,A,sit,tipo,nome,CSS}})();
