@@ -1285,13 +1285,15 @@ if(FS3){document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.tar
   // os títulos e as fichas do desenho novo não levam emoji
   const E=/[\u{2300}-\u{23FF}\u{1F000}-\u{1FAFF}\u{2600}-\u{2712}\u{2728}-\u{27BF}\u{FE0F}]+ ?/gu,ON='.eds,.ev2-h,.fb-bt,.fb-sub,.origs,.og-h,.ev-sh,.ap-sh,.og-sh,.fa-sh,.fd-sh',lp=n=>{const w=document.createTreeWalker(n,4);let t;while(t=w.nextNode()){const p=t.parentElement;if(!p||!p.closest(ON))continue;const y=t.data.replace(E,'');if(y!==t.data)t.data=y}};
   new MutationObserver(L=>{for(const m of L)for(const n of m.addedNodes)if(n.nodeType===1)lp(n)}).observe(document.documentElement,{childList:true,subtree:true});
-  let q=0;const re=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>document.querySelectorAll('.fs3').forEach(funilSetaLay))};addEventListener('resize',re);if(window.ResizeObserver)window.__fsRO=new ResizeObserver(re)}
+  let q=0;const re=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>document.querySelectorAll('.fs3').forEach(funilSetaLay))};addEventListener('resize',re);window.__fs3Lay=re;if(window.ResizeObserver)window.__fsRO=new ResizeObserver(re)}
 function funilConv(el,cam,o){o=o||{};if(!el)return;const anim=!el.__cvVisto&&!v2RM();el.__cvVisto=1;
   if(FS3){const R=cvReg(),id=el.__cvid||(el.__cvid='cv'+(R._n=(R._n||0)+1));R[id]={cam,o,el};el.innerHTML=funilSeta(cam,o,id);const rt=el.firstElementChild;funilSetaLay(rt);if(window.__fsRO)__fsRO.observe(el);if(anim&&rt)rt.querySelectorAll('.fd').forEach((b,j)=>b.animate&&b.animate([{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],{duration:420,delay:j*45,easing:'cubic-bezier(.2,.8,.25,1)',fill:'backwards'}));return}
     // monta só na 1ª vez neste lugar (o painel redesenha a cada leitura)
   const R=cvReg(),id=el.__cvid||(el.__cvid='cv'+(R._n=(R._n||0)+1));R[id]={cam,o,el};el.innerHTML=funilD2Html(cam,o,anim,id)}
 // texto (sem lugar fixo): a mesa dos criativos (funil_abas.js) monta o HTML do detalhe de uma vez
-function funilD2Txt(cam,o){const R=cvReg(),id='cv'+(R._n=(R._n||0)+1);R[id]={cam,o:o||{}};return funilD2Html(cam,o||{},!v2RM(),id)}
+function funilD2Txt(cam,o){const R=cvReg(),id='cv'+(R._n=(R._n||0)+1);R[id]={cam,o:o||{}};
+  if(FS3){requestAnimationFrame(()=>{const rt=document.querySelector(`.fs3[data-cvid="${id}"]`);if(!rt)return;funilSetaLay(rt);if(window.__fsRO)__fsRO.observe(rt);if(!v2RM())rt.querySelectorAll('.fd').forEach((b,j)=>b.animate&&b.animate([{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],{duration:420,delay:j*45,easing:'cubic-bezier(.2,.8,.25,1)',fill:'backwards'}))});return funilSeta(cam,o||{},id)}   // 27/12/2026 (gestor: "Deve estar na nova identidade visual"): o funil de dentro do criativo é o mesmo dos outros
+  return funilD2Html(cam,o||{},!v2RM(),id)}
 // "Comparar com:" (captura: o clique não chega aos cartões de fora) e Enter/Espaço numa etapa = o mesmo clique que abre a lista
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.cv2 [data-cvb]');if(!b)return;ev.stopPropagation();ev.preventDefault();
   const rt=b.closest('.cv2[data-cvid]'),id=rt&&rt.dataset.cvid,c=id&&cvReg()[id];if(!c)return;const k=b.dataset.cvb;try{localStorage.setItem(cvChave(c.o),k)}catch(e){}
