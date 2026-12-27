@@ -417,7 +417,7 @@ const PV=(()=>{
   // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;
   // fechar pelo ✕ ou tocando fora também tira a entrada do histórico, então o próximo "voltar" sai do painel como antes
   (()=>{let n=0,ign=0,u0='',quieto=0;
-    const abertas=()=>[...document.querySelectorAll('.modal:not([hidden]),.fundo:not([hidden]),.pvm-fundo')];
+    const abertas=()=>[...document.querySelectorAll('.modal:not([hidden]),.fundo:not([hidden]),.pvm-fundo')].filter(e=>!e.closest('.fa-p,.fa-aqui-l'));   // 27/12/2026 (gestor: "tem alguns que não funcionam"): a lista que mora dentro da aba Leads não é janela (trocar um filtro dela mandava o navegador voltar e saía do dash)
     function fecharTopo(){const L=abertas();if(!L.length)return;const z=e=>+getComputedStyle(e).zIndex||0,t=L.reduce((a,b)=>z(b)>=z(a)?b:a);
       t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));   // o mesmo que tocar fora da janela: cada página fecha do seu jeito
       if(!abertas().includes(t))return;
@@ -427,7 +427,7 @@ const PV=(()=>{
     const sync=()=>{const c=abertas().length;try{const T=top.document.documentElement,M=T.__jan||(T.__jan=new Map);if(c)M.set(window,c);else M.delete(window);T.classList.toggle('janela',[...M.values()].some(Boolean))}catch(e){}   // 11/12/2026 (auditoria do celular B2)
       if(c>n){for(;n<c;n++)try{history.pushState({pvJanela:n+1},'')}catch(e){}}
       else if(c<n){const k=n-c;n=c;u0=location.href;ign++;try{history.go(-k)}catch(e){ign--}}};
-    new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    let ts=0;new MutationObserver(()=>{clearTimeout(ts);ts=setTimeout(sync,50)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});   // espera assentar: fechar e abrir no mesmo toque não mexe no histórico
     addEventListener('pagehide',()=>{try{const T=top.document.documentElement,M=T.__jan;if(M){M.delete(window);T.classList.toggle('janela',[...M.values()].some(Boolean))}}catch(e){}});
     addEventListener('popstate',()=>{if(ign){ign--;quieto=Date.now();if(u0&&location.href!==u0)try{history.replaceState(history.state,'',u0)}catch(e){}return}
       if(!n)return;n--;fecharTopo()});

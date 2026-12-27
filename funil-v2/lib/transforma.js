@@ -9,16 +9,17 @@
   var T_IN = 380, T_ACAO = 680, T_OUT = 300, TOTAL = T_IN + T_ACAO + T_OUT;   // 1,36 s
   var INTERVALO = 4000, ROTULO = true;   /* ── logo vetorial (medido no promov-icone.png 612×759), no mesmo viewBox 128 do Rumo ── */
 
-  var LOGO_A = 'M2 0 L611 405 L130 727 L124 618 L434 405 L2 113 Z';            // a seta grande
-  var LOGO_B = 'M2 160 L371 405 L88 595 L88 758 L0 758 L0 537 L194 405 L2 272 Z'; // a seta de dentro (o "P")
+  // 27/12/2026 (gestor: "Pode ter ela em todo site???"): a marca em vidro, em duas partes (a seta grande e a de dentro), no mesmo lugar do desenho antigo
+  var AQUI = (document.currentScript && document.currentScript.src || '').replace(/lib\/transforma\.js.*$/, '');
+  function VID(k) { return '<image href="' + AQUI + 'img/vidro-' + k + '.webp" x="0" y="0" width="612" height="759"/>'; }
   function logoSVG() {
     var g = '<g transform="translate(36.6 12.8) scale(.1265)" stroke-width="8" stroke-linejoin="round">';
     return '<svg class="tf-logo" viewBox="0 0 128 128" aria-hidden="true">' +
-      '<g class="tf-a">' + g + '<path d="' + LOGO_A + '"/></g></g><g class="tf-b">' + g + '<path d="' + LOGO_B + '"/></g></g></svg>';
+      '<g class="tf-a">' + g + VID('a') + '</g></g><g class="tf-b">' + g + VID('b') + '</g></g></svg>';
   }
   var CSS = '.tf-palco{position:relative;display:inline-block;flex:none;line-height:0}' +
     '.tf-palco .tf-logo,.tf-voo .tf-logo{position:absolute;inset:0;width:100%;height:100%;overflow:visible}' +
-    '.tf-logo path{fill:var(--pm-cor,#E5261C);stroke:var(--pm-cor,#E5261C)}' +
+
     '.tf-palco .tf-logo{filter:drop-shadow(0 0 8px rgba(229,38,28,.45))}' +
     '.tf-logo .tf-a{transform-origin:75px 60px}.tf-logo .tf-b{transform-origin:60px 71px}' +
     '.tf-voo{position:fixed;z-index:60;width:' + S + 'px;height:' + S + 'px;pointer-events:none;transform-origin:50% 50%}' +

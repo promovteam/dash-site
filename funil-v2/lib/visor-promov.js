@@ -346,7 +346,7 @@ html.v2 #vsp#vsp#vsp#vsp#vsp .sala .vsp-h{padding-top:max(14px,env(safe-area-ins
     liga()}
   function desenhaP(){var o=VS.o,p=document.getElementById('vsp-p');if(!o||!p){desenha();return}p.className='vsp-p'+(VS.est==='carregando'?' ld':'')+(o.midia?' mid':'')+(p.classList.contains('cheia')?' cheia':'');p.innerHTML=palco(o)+'<button type="button" class="vsp-sf" data-vspfs aria-label="Sair da tela cheia">'+IC.x+'</button>';cheiaLay();
     var nao=document.querySelector('#vsp .vsp-nao');if(nao&&VS.est==='bloq')nao.remove();liga()}
-  function liga(){var p=document.querySelector('#vsp-p'),f=p&&p.querySelector('iframe'),vd=p&&p.querySelector('video');
+  function liga(){escala();var p=document.querySelector('#vsp-p'),f=p&&p.querySelector('iframe'),vd=p&&p.querySelector('video');
     if(vd){var t=vd.play&&vd.play();if(t&&t.catch)t.catch(function(){if(!VS.o||!vd.isConnected)return;if(VS.som){VS.som=0;vd.muted=true;var t2=vd.play();if(t2&&t2.catch)t2.catch(function(){if(vd.isConnected){VS.est='capa';desenhaP()}});somB();return}VS.est='capa';desenhaP()});   // o navegador não deixou tocar sozinho: capa com ▶ grande
       vd.addEventListener('volumechange',somB);vd.addEventListener('error',function(){if(vd.isConnected&&VS.o&&VS.o.link){VS.est='bloq';desenhaP()}},{once:true})}
     if(VS.est==='carregando'&&f){f.addEventListener('load',function(){if(VS.est!=='carregando')return;VS.est='tocando';p.classList.remove('ld');var l=p.querySelector('.vsp-ld');if(l)l.remove()},{once:true});
@@ -357,10 +357,12 @@ html.v2 #vsp#vsp#vsp#vsp#vsp .sala .vsp-h{padding-top:max(14px,env(safe-area-ins
     var p=document.querySelector('#vsp-p .ppm');if(p&&g.PlayPromov)g.PlayPromov.estado(p,'carregando');setTimeout(function(){VS.est='carregando';desenhaP()},rm()?0:300)}
   // tela cheia: a do aparelho quando existe; no iPhone (que não deixa) o vídeo ocupa a tela toda, deitado se for deitado
   function cheiaLay(){var p=document.getElementById('vsp-p');if(!p||!p.classList.contains('cheia'))return;var o=VS.o||{},deitado=!o.midia||arn(o.midia.ar)>1.1;p.classList.toggle('gira',deitado&&innerHeight>innerWidth)}
-  function cheia(on){var p=document.getElementById('vsp-p');if(!p)return;if(on==null)on=!p.classList.contains('cheia');p.classList.toggle('cheia',on);p.classList.remove('gira');cheiaLay();
-    try{if(on&&p.requestFullscreen){var f=p.requestFullscreen();f&&f.then&&f.then(function(){try{var q=screen.orientation&&screen.orientation.lock&&!(VS.o.midia&&arn(VS.o.midia.ar)<1.1)&&screen.orientation.lock('landscape');q&&q.catch&&q.catch(function(){})}catch(e){}},function(){})}else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}
+  function cheia(on){var p=document.getElementById('vsp-p');if(!p)return;if(on==null)on=!p.classList.contains('cheia');p.classList.toggle('cheia',on);p.classList.remove('gira');cheiaLay();escala();
+    try{if(on&&p.requestFullscreen){var f=p.requestFullscreen();f&&f.then&&f.then(function(){escala();try{var q=screen.orientation&&screen.orientation.lock&&!(VS.o.midia&&arn(VS.o.midia.ar)<1.1)&&screen.orientation.lock('landscape');q&&q.catch&&q.catch(function(){})}catch(e){}},function(){})}else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}
     if(on&&!rm()&&!p.classList.contains('gira'))anima(p,[{opacity:.4,transform:'scale(.94)'},{opacity:1,transform:'none'}],220)}
-  addEventListener('resize',cheiaLay);document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement)cheia(false)});
+  // o player do Google foi feito para tela larga: no celular ele é desenhado com 720 de largura e reduzido por igual (senão os botões dele ficam gigantes e se atropelam)
+  function escala(){var p=document.getElementById('vsp-p'),f=p&&p.querySelector('iframe[src*="drive.google"]');if(!f)return;var w=p.clientWidth,h=p.clientHeight;if(!w)return;if(w>=600){f.style.cssText='';return}var k=w/720;f.style.cssText='width:720px;height:'+(h/k).toFixed(1)+'px;right:auto;bottom:auto;transform-origin:0 0;transform:scale('+k.toFixed(5)+')'}
+  addEventListener('resize',function(){cheiaLay();escala()});document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement)cheia(false)});
   function foco(on){try{if(window.top!==window)window.top.postMessage({v2foco:on?1:0},location.origin)}catch(e){}}
   function anima(el,kf,ms,ease){try{if(!rm()&&el&&el.animate)return el.animate(kf,{duration:ms,easing:ease||'cubic-bezier(.22,1,.36,1)'})}catch(e){}return null}
   function abre(o){if(!o)return false;o.id=o.id||idDe(o.link);if(o.notasDoc)o.notasDoc=idDe(o.notasDoc)||o.notasDoc;if(!o.id&&!o.midia)return false;
