@@ -1,9 +1,9 @@
 /* Filtro único da identidade · 27/12/2026 (gestor: "Tem que criar um filtro na identidade do que ja fizemos").
    Uma barra de vidro com menus no lugar das fileiras de botões (meses, etapas, closers, GCs…).
    Não muda conta nem lista: cada escolha aqui CLICA no botão original da página, que fica guardado (escondido) no mesmo lugar.
-   Liga com ?filtro=novo (guarda no aparelho) enquanto PADRAO for 'antigo'; ?filtro=antigo volta. */
+   No ar desde 27/12/2026 (ok do gestor); ?filtro=antigo volta neste aparelho, ?filtro=novo desfaz. */
 (function(g){'use strict';
-  if(g.FiltroPromov)return;var D=document,H=D.documentElement,PADRAO='antigo',v='';
+  if(g.FiltroPromov)return;var D=document,H=D.documentElement,PADRAO='novo',v='';
   try{var q=new URLSearchParams(location.search).get('filtro');if(q)localStorage.setItem('v2-filtro',q);v=localStorage.getItem('v2-filtro')||''}catch(e){}
   var LIG=H.classList.contains('v2')&&(v||PADRAO)==='novo';g.FiltroPromov={versao:'fxp-1',ligado:LIG};if(!LIG)return;
   var $=function(s,r){return(r||D).querySelector(s)},$$=function(s,r){return[].slice.call((r||D).querySelectorAll(s))};
