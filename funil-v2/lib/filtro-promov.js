@@ -36,7 +36,7 @@
     {id:'cme',em:'.cm-meses',some:['.cm-meses'],semLimpar:1,itens:[{s:'.cm-meses',r:'Mês',t:'op',ini:1}]},
     {id:'cmf',em:'.cm-filt',some:['.cm-filt'],itens:[{s:'.cm-filt',r:'Mostrar',t:'op'},{s:'#cm-fq',t:'busca'}]},
     {id:'evo',em:'.evn-f',varios:'.evo',semLimpar:1,some:['.evn-f'],itens:[{s:'.evn-s',r:'Etapa',t:'op',ini:1},{s:'.evn-mo',r:'Ver em',t:'op',ini:1},{s:'.evn-gr',r:'Por',t:'op',ini:1},{s:'.evn-f select',r:'Período',t:'sel'}]},
-    {id:'pst',em:'.og-barf',some:['.og-barf'],itens:[{s:'.og-barf',r:'Tipo',t:'op',b:'[data-pgtp]'},{s:'.og-barf [data-pgord]',r:'Ordem',t:'sel',mais:'.og-barf [data-pgdir]'}]},
+    {id:'pst',em:'.og-barf',some:['.og-barf'],itens:[{s:'.og-barf',r:'Tipo',t:'op',b:'[data-pgtp]'},{s:'.og-barf',r:'Quem fez',t:'op',b:'[data-pgau]'},{s:'.og-barf [data-pgord]',r:'Ordem',t:'sel',mais:'.og-barf [data-pgdir]'}]},
     {id:'apr',em:'.ap-fl',some:['.ap-fl'],itens:[{s:'#ap-se',r:'Para quem',t:'sel'},{s:'#ap-pr',r:'Programa',t:'sel'},{s:'#ap-tp',r:'Tipo',t:'sel'},{s:'#ap-q',t:'busca'}]},
     {id:'qd',em:'.crm-fil .seg',solta:'.crm-qft,.crm-fil',some:['.crm-fil .seg'],itens:[{s:'.crm-fil .seg',r:'Quadro de',t:'op'}]},
     {id:'cas',em:'.cn-f',some:['.cn-f'],itens:[{s:'.cn-f [data-s="ob"]',r:'Dúvida',t:'sel'},{s:'.cn-f [data-s="pf"]',r:'Perfil',t:'sel'},{s:'.cn-f [data-s="pl"]',r:'Assunto',t:'sel'},{s:'.cn-f [data-s="pg"]',r:'Programa',t:'sel'},{s:'#ca-q',t:'busca'},{s:'.cn-f [data-vid]',t:'acao'}]},

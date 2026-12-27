@@ -99,6 +99,10 @@ def montar(F, mes, senha, n=3, so_ss=False):
     ms = [m for m in ms if any(mes_do(p) == m for p in posts)] or ms   # 10/12/2026: só os meses que têm post (com todos os meses, 2018 em diante)
     F['painel'] = set(B.cod_post(p['Post']) for p in posts)
     resumo, pessoas, mudaram = [], {}, 0
+    try:   # 27/12/2026 (gestor: "Queria a pessoa que fez em cada"): quem fez o post, pela regra do Ranking orgânico
+        import rankorg as RK
+        aut, aut_f = RK.autores(F), RK.fotos_conteudo()
+    except Exception as e: print('aviso: quem fez cada post (%s)' % type(e).__name__); RK, aut, aut_f = None, {}, {}
     for i, p in enumerate(posts):
         cod = p['Post'].rstrip('/').split('/')[-1]
         D = B.montar_post(F, cod)
@@ -134,7 +138,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
             if vd: g['rv'] = {'s': vd.get('s', ''), 'd': vd.get('d', ''), 'c': vd.get('c', ''), 'a': vd.get('a', 0), 'v': vd.get('v', 0), 'g': vd.get('g', []), 'vl': vd.get('vl', 0), 'p': vd.get('p', ''), 'sd': vd.get('sd', ''), 'dt': vd.get('dt', ''), 'pm': vd.get('pm', 0)}
             pt = (r.get('pt') or {}).get('c', '')
             if pt and (not g['pt'] or pt < g['pt']): g['pt'] = pt
-        resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
+        resumo.append({'cod': cod, 'link': p['Post'], 'tipo': p.get('Tipo', ''), 'au': aut.get(str(p['Post']).strip(), ''), 'data': D['meta']['data'], 'mes': mes_do(p), 'leg': D['meta']['leg'][:220],
                        'cur': D['meta']['cur'], 'coment': D['meta']['com'], 'c': None, 'pos': len(D['pos'])})
     M_AG = sum(1 << ETAPAS.index(k) for k in ('marc', 'apar', 'vend', 'real'))
     for g in pessoas.values():
@@ -193,6 +197,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
             if v not in (None, '', []) and not g.get(k): g[k] = v
         if not g.get('fts'): g['fts'] = int(float(best.get('ts') or 0))
     out = {'meta': {'ft': B.fotos_time(), 'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
+           'aut': {k: {'n': RK.PESSOAS[k]['nome'], 'f': aut_f.get(RK.PESSOAS[k]['nome'], '')} for k in sorted(set(aut.values()))} if RK else {},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     out['reus'], out['ev'] = C.reus_ev(F, out['pessoas'])
     # 🤝 12/12/2026 (gestor: "social selling ainda parece errado"): vendas com ORIGEM Social selling na aba Vendas, por mês (pela data da reunião, como o
