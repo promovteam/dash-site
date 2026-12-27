@@ -1365,6 +1365,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--tp-5,15px)/1.5
 .ap-grade,.ap-grade.peq{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .ap-grade.peq{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .ap-capa{aspect-ratio:auto;height:clamp(168px,15vw,250px)}
+#ap [hidden]{display:none!important}#ap .ap-vz{margin:26px 0;font-size:17px;color:var(--tx2)}
 /* 🧊 11/12/2026 (pedido: "coloque as animações 3d em todo o dash"): camada 3D leve para TODOS os painéis do funil (o build coloca no <head> de cada página).
    Só transform/opacity (a placa de vídeo faz, não pesa), nada fica ligado parado. Quem pediu "menos movimento" no aparelho não vê nada disto. */
 @media (prefers-reduced-motion:no-preference){
@@ -2999,8 +3000,18 @@ function cartao(it,i){
   return `<a target="_blank" rel="${it.tipo==='cases'?'opener':'noopener'}" href="${esc(link(it))}" class="ap-c kvd${it.dest?' dest':''}${i<12&&!RM()?' ap-an':''}" style="--i:${i}" aria-label="Abrir ${esc(it.t)} em outra página">
     <span class="ap-capa">${capa}<span class="tp">${it.tipo==='video'?IC.play:it.tipo==='slides'?IC.slides:''}${esc(TIPO[it.tipo]||'')}</span></span>
     <span class="ap-cp">${it.n?`<span class="n">${esc(it.n)}</span>`:''}<b>${esc(it.t)}</b>${it.s?`<span>${esc(it.s)}</span>`:''}<i>${it.tipo==='video'?'Assistir':'Abrir'} ↗</i></span></a>`}
+// 🎛 27/12/2026 (gestor: "O de apresentação????"): o filtro da identidade também aqui. Os campos abaixo ficam guardados; quem aparece é a barra de vidro (funil-v2/lib/filtro-promov.js)
+const AF={se:'',pr:'',tp:'',q:''},PRG=['Legado Digital','Spark Pro','Spark Black','Spark Ultra'],lim=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const itens=()=>S.flatMap((s,k)=>s.g.flatMap(g=>g.itens.map(it=>({it,k}))));
+function filtros(){const I=itens(),sel=(id,rot,todos,L)=>`<select id="${id}" aria-label="${rot}"><option value="">${todos}</option>${L.map(([v,x])=>`<option value="${esc(v)}">${esc(x)}</option>`).join('')}</select>`;
+  return `<div class="ap-fl">${sel('ap-se','Para quem','Todos',S.map((s,k)=>[k,(s.tag?s.tag+': ':'')+s.t]))}${sel('ap-pr','Programa','Todos os programas',PRG.filter(p=>I.some(x=>x.it.t===p)).map(p=>[p,p]))}${sel('ap-tp','Tipo','Todos os tipos',Object.keys(TIPO).filter(k=>I.some(x=>x.it.tipo===k)).map(k=>[k,TIPO[k]]))}<input type="search" id="ap-q" placeholder="Procurar apresentação" aria-label="Procurar apresentação"></div><p class="ap-vz" id="ap-vz" hidden>Nada com esses filtros.</p>`}
+function filtra(){const I=itens(),q=lim(AF.q).trim();let n=0;document.querySelectorAll('#ap .ap-c').forEach((c,i)=>{const {it,k}=I[i],ok=(AF.se===''||+AF.se===k)&&(!AF.pr||it.t===AF.pr)&&(!AF.tp||it.tipo===AF.tp)&&(!q||lim([it.t,it.n,it.s,TIPO[it.tipo],S[k].t,S[k].tag].join(' ')).includes(q));c.hidden=!ok;if(ok)n++});
+  document.querySelectorAll('#ap .ap-grade').forEach(g=>{const v=!g.querySelector('.ap-c:not([hidden])');g.hidden=v;const t=g.previousElementSibling;if(t&&t.classList.contains('ap-gt'))t.hidden=v});
+  document.querySelectorAll('#ap .ap-sec').forEach(s=>s.hidden=!s.querySelector('.ap-c:not([hidden])'));$('ap-vz').hidden=n>0}
+document.addEventListener('change',e=>{const k={'ap-se':'se','ap-pr':'pr','ap-tp':'tp'}[e.target.id];if(k){AF[k]=e.target.value;filtra()}});
+document.addEventListener('input',e=>{if(e.target.id==='ap-q'){AF.q=e.target.value;filtra()}});
 function desenha(){let i=0;
-  $('ap').innerHTML=`<header class="ap-topo"><span class="ap-k">Closer · Apresentações</span><h1>Apresentações</h1><p>Toque para abrir em outra página</p></header>`
+  $('ap').innerHTML=`<header class="ap-topo"><span class="ap-k">Closer · Apresentações</span><h1>Apresentações</h1><p>Toque para abrir em outra página</p></header>`+filtros()
    +S.map(s=>`<section class="ap-sec"><header>${s.tag?`<span class="ap-tag">${esc(s.tag)}</span>`:''}<h2>${esc(s.t)}</h2>${s.sub?`<small>${esc(s.sub)}</small>`:''}</header>`
      +s.g.map(g=>`${g.t?`<div class="ap-gt">${esc(g.t)}</div>`:''}<div class="ap-grade${g.t?' peq':''}">${g.itens.map(it=>cartao(it,i++)).join('')}</div>`).join('')+'</section>').join('')
    +'<p class="ap-nota">Os Google Slides abrem só para quem tem acesso no Google (entre com a conta da equipe se pedir).</p>'}

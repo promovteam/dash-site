@@ -33,6 +33,7 @@
     {id:'cri',em:'.cr-filt',some:['.cr-filt','.cr-ferr>div:has(#cr-ord)'],itens:[{s:'.cr-filt .cr-pers',r:'Período',t:'op',ini:1,datas:['#cr-de','#cr-ate','[data-f="custom:1"]']},{s:'#cr-fun',r:'Funil',t:'sel'},{s:'#cr-tip',r:'Tipo',t:'sel'},{s:'#cr-so',r:'Mostrar',t:'sel'},{s:'#cr-camp',r:'Campanha',t:'sel',acha:1},{s:'#cr-isca',r:'Palavra',t:'sel'},{s:'#cr-ord',r:'Ordem',t:'sel',mais:'.cr-ferr [data-f="dir:1"]'},{s:'#cr-q',t:'busca'}]},
     {id:'rk',em:'.rk-per',some:['.rk-per>:not(small):not(.fx-h)'],itens:[{s:'.rk-per',r:'Período',t:'op',ini:1,b:'[data-f^="per:"]',datas:['#rk-de','#rk-ate','[data-f="custom:"]']}]},
     {id:'num',em:'.crm-cab .ctl>.seg',some:['.crm-cab .ctl>.seg'],itens:[{s:'.crm-cab .ctl>.seg',r:'Período',t:'op',ini:1}]},
+    {id:'apr',em:'.ap-fl',some:['.ap-fl'],itens:[{s:'#ap-se',r:'Para quem',t:'sel'},{s:'#ap-pr',r:'Programa',t:'sel'},{s:'#ap-tp',r:'Tipo',t:'sel'},{s:'#ap-q',t:'busca'}]},
     {id:'qd',em:'.crm-fil .seg',solta:'.crm-qft,.crm-fil',some:['.crm-fil .seg'],itens:[{s:'.crm-fil .seg',r:'Quadro de',t:'op'}]},
     {id:'cas',em:'.cn-f',some:['.cn-f'],itens:[{s:'.cn-f [data-s="ob"]',r:'Dúvida',t:'sel'},{s:'.cn-f [data-s="pf"]',r:'Perfil',t:'sel'},{s:'.cn-f [data-s="pl"]',r:'Assunto',t:'sel'},{s:'.cn-f [data-s="pg"]',r:'Programa',t:'sel'},{s:'#ca-q',t:'busca'},{s:'.cn-f [data-vid]',t:'acao'}]},
     {id:'kb',em:'#kbp',some:['#kbp','#kbf','#kbq'],itens:[{s:'#kbp',r:'Com',t:'op'},{s:'#kbf',r:'Filtros',t:'multi',td:'Todos'},{s:'#kbq',t:'busca'}]}
