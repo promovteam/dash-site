@@ -229,7 +229,7 @@ function csParte(o,orgT,pa){
   return {k,band,corpo:ivH+tb,lin,semFr:bar}}
 // 🏁 27/12/2026 (gestor: "tem muitos cards que estão com identidade antiga"): o card do lead no desenho novo, o mesmo em todos os painéis. Os dados, os botões e os data-* são os de sempre;
 //   muda a composição: frase, caminho em setas, respostas do formulário em rótulo e valor, de onde veio (com a capa) e a reunião. ?cartao=antigo volta neste aparelho.
-const CDN=(()=>{const PAD='antigo';let v='';try{const q=[()=>location.search,()=>top.location.search].map(f=>{try{return (f().match(/[?&]cartao=(novo|antigo)/)||[])[1]}catch(e){return ''}}).find(Boolean);if(q)localStorage.setItem('v2-cartao',q);v=q||localStorage.getItem('v2-cartao')||''}catch(e){}
+const CDN=(()=>{const PAD='novo';let v='';try{const q=[()=>location.search,()=>top.location.search].map(f=>{try{return (f().match(/[?&]cartao=(novo|antigo)/)||[])[1]}catch(e){return ''}}).find(Boolean);if(q)localStorage.setItem('v2-cartao',q);v=q||localStorage.getItem('v2-cartao')||''}catch(e){}
   const on=()=>(v||PAD)==='novo'&&document.documentElement.classList.contains('v2');let ok=0;return ()=>{if(!on())return false;if(!ok){ok=1;document.documentElement.classList.add('cdn');const st=document.createElement('style');st.id='cdn-css';st.textContent=`/*__CARTAO_CSS__*/`;(document.body||document.head).appendChild(st)}return true}})();
 CDN();   // liga já na abertura (gravações, reuniões do CRM e avisos usam o mesmo desenho)
 const cdLimpo=h=>String(h||'').replace(/[\u{2300}-\u{23FF}\u{1F000}-\u{1FAFF}\u{2600}-\u{2712}\u{2728}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]+ ?/gu,''),cdTxt=h=>cdLimpo(String(h||'').replace(/<[^>]*>/g,'')).replace(/&nbsp;/g,' ').trim();
