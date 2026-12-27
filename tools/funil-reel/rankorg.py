@@ -24,6 +24,9 @@ QUEM = ['Admin']     # regra de acesso: rkoPode do dash antigo = admin ou Produ�
 # 24/12/2026 (gestor): a Victoria Luiza entra no lugar do Rafael Sabino, com as mesmas palavras e metas; a chave continua 'rafael' (é a mesma vaga)
 PESSOAS = {'rebeca': {'nome': 'Rebeca Zerpa', 'cor': '#e2647a'}, 'eduardo': {'nome': 'Eduardo Sousa', 'cor': '#6ea8ff'},
            'rafael': {'nome': 'Victoria Luiza', 'cor': '#3ddc97'}, 'lilian': {'nome': 'Lilian', 'cor': '#ffd166'}}
+# 27/12/2026 (gestor: "Antes da mudança seria o Rafael / Depois Victoria"): quem fez cada POST segue a data da troca; o Ranking (vaga, palavras e metas) não muda
+ANTES = {'rafael': (datetime(2026, 12, 24, tzinfo=B.BRT), 'rafael_antes')}
+AUTORES = dict({k: v['nome'] for k, v in PESSOAS.items()}, rafael_antes='Rafael Sabino')
 _LEGADO = int(datetime(2026, 12, 8, tzinfo=B.BRT).timestamp() * 1000)
 FUNIS = [   # RKO_CFG.funis do dash antigo (mesmas palavras, metas e regra do comentário curto)
     {'k': 'diag', 'nome': 'Diagnóstico', 'ico': '🩺', 'metas': {'P': 700, 'M': 800, 'G': 1000}, 'mql': None, 'de': [
@@ -146,7 +149,7 @@ def autores(F, LC=None):
     for p in F.get('posts') or []:
         lk = str(p.get('Post') or '').strip(); d = B.iso(p.get('Data'))
         if not lk or not d or d < ini: continue
-        vale[lk] = 1; q = dono_legenda(p.get('Legenda'))
+        vale[lk] = d; q = dono_legenda(p.get('Legenda'))
         if q: out[lk] = q
     for r in F.get('pedidos') or []:
         v = list(r.values()); lk = str(r.get('Post') or (v[1] if len(v) > 1 else '')).strip()
@@ -156,7 +159,7 @@ def autores(F, LC=None):
     for lk, c in por.items():
         q = max(c, key=lambda k: c[k])
         if c[q] >= 2: out[lk] = q
-    return out
+    return {lk: ANTES[q][1] if q in ANTES and vale[lk] < ANTES[q][0] else q for lk, q in out.items()}
 
 
 def ler_livre(nome, precisa):

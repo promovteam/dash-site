@@ -101,7 +101,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
     resumo, pessoas, mudaram = [], {}, 0
     try:   # 27/12/2026 (gestor: "Queria a pessoa que fez em cada"): quem fez o post, pela regra do Ranking orgânico
         import rankorg as RK
-        aut, aut_f = RK.autores(F), RK.fotos_conteudo()
+        aut, aut_f = RK.autores(F), dict(__import__('eventos')._ler_enc('fotos_antigas.enc', os.environ.get('FUNIL_SENHA', '')), **RK.fotos_conteudo())   # fotos_antigas.enc: quem já saiu da vaga (cifrado)
     except Exception as e: print('aviso: quem fez cada post (%s)' % type(e).__name__); RK, aut, aut_f = None, {}, {}
     for i, p in enumerate(posts):
         cod = p['Post'].rstrip('/').split('/')[-1]
@@ -197,7 +197,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
             if v not in (None, '', []) and not g.get(k): g[k] = v
         if not g.get('fts'): g['fts'] = int(float(best.get('ts') or 0))
     out = {'meta': {'ft': B.fotos_time(), 'meses': [[x, MESES[int(x[5:7]) - 1] + ('/' + x[2:4] if ms[0][:4] != ms[-1][:4] else '')] for x in ms], 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'n': len(posts), 'nv': len(F['vendas'])},
-           'aut': {k: {'n': RK.PESSOAS[k]['nome'], 'f': aut_f.get(RK.PESSOAS[k]['nome'], '')} for k in sorted(set(aut.values()))} if RK else {},
+           'aut': {k: {'n': RK.AUTORES[k], 'f': aut_f.get(RK.AUTORES[k], '')} for k in sorted(set(aut.values()))} if RK else {},
            'posts': resumo, 'pessoas': [{k: v for k, v in g.items() if k != 'e' and not k.startswith('_')} | ({'fv': g['_fv']} if g.get('_fv') else {}) for g in pessoas.values()]}   # 09/12/2026: fv = faturamento por post (soma do post ao vivo)
     out['reus'], out['ev'] = C.reus_ev(F, out['pessoas'])
     # 🤝 12/12/2026 (gestor: "social selling ainda parece errado"): vendas com ORIGEM Social selling na aba Vendas, por mês (pela data da reunião, como o
