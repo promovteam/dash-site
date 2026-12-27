@@ -282,5 +282,24 @@
     var ex='';try{if(a.dataset.gvk!=null&&g._gvNota)ex=g._gvNota(+a.dataset.gvk)}catch(er){}
     var tit=((a.querySelector('b')||a).textContent||'').replace(/^[🎬▶\s]+/u,'').trim();
     if(abre({link:href,notasDoc:a.dataset.doc||'',titulo:tit||'Gravação da reunião',score:ex,de:a.querySelector('.pv-th,.ppm')||a})){e.preventDefault();e.stopPropagation()}},true);
-  g.VisorPromov={sala:1,abre:abre,fecha:fecha,versao:'vsp-2-gaveta'};
+  /* 👁 27/12/2026 (gestor: "deve abrir o criativo ao passar o mouse ou clicar"): espiar. Parar o mouse 0,25 s numa capa abre o criativo ao lado dela, já tocando;
+     tirar o mouse fecha. Só com mouse (no toque, a capa abre o criativo com um toque). espia(seletor, el => ({tipo,src,capa,ar}) ou null) */
+  var ES=[],EP=null,ET=0,EF=0;
+  function espia(sel,fn){ES.push([sel,fn])}
+  function mouse(){try{return matchMedia('(hover:hover) and (pointer:fine)').matches}catch(e){return false}}
+  function espFecha(ja){clearTimeout(ET);clearTimeout(EF);var p=EP;if(!p)return;EP=null;var f=function(){p.remove()};if(ja||rm()||!p.animate){f();return}p.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96)'}],{duration:130,easing:'ease-in',fill:'forwards'});setTimeout(f,125)}
+  function espAbre(el,m){espFecha(1);if(!el.isConnected||!m||!m.src)return;var d=document.documentElement,W=d.clientWidth,H0=innerHeight,q=String(m.ar||'4/5').split('/'),ar=(+q[0]/+q[1])||.8,h=Math.min(H0-32,560),w=Math.min(330,Math.round(h*ar));h=Math.round(w/ar);if(h>H0-32){h=H0-32;w=Math.round(h*ar)}
+    var r=el.getBoundingClientRect(),dir=r.right+14+w<W-8,x=dir?r.right+14:Math.max(8,r.left-14-w),y=Math.max(16,Math.min(H0-h-16,r.top+r.height/2-h/2)),p=document.createElement('div'),claro=d.getAttribute('data-tema')==='claro';
+    p.className='vsp-esp';p.setAttribute('aria-hidden','true');p._de=el;p.style.cssText='position:fixed;z-index:2147483000;left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;width:'+w+'px;height:'+h+'px;border-radius:26px;overflow:hidden;background:'+(claro?'#fff':'#131112')+';box-shadow:0 30px 80px -20px rgba(0,0,0,.6),inset 0 0 0 1px rgba(127,127,127,.18);transform-origin:'+(dir?'left':'right')+' center';
+    var cap=m.capa||(m.tipo==='img'?m.src:''),fw=500,nw=/instagram\.com/.test(m.src)?Math.max(328,w):w,sc=w/nw,src=String(m.src).replace(/([?&]width=)\d+/,'$1'+Math.max(220,w));
+    p.innerHTML=(cap?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+E(cap)+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;'+(m.tipo==='img'?'':'opacity:.55')+'">':'')
+      +(m.tipo==='video'?'<video src="'+E(m.src)+'" autoplay muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>':m.tipo==='img'?'':'<iframe title="Prévia do criativo" src="'+E(src)+'" allow="autoplay; encrypted-media; picture-in-picture" scrolling="no" referrerpolicy="no-referrer-when-downgrade" style="position:absolute;left:0;top:0;border:0;background:transparent;width:'+nw+'px;height:'+Math.round(h/sc)+'px;transform:scale('+sc.toFixed(4)+');transform-origin:0 0"></iframe>');
+    p.addEventListener('mouseenter',function(){clearTimeout(EF)});p.addEventListener('mouseleave',function(){EF=setTimeout(espFecha,160)});
+    document.body.appendChild(p);EP=p;if(!rm()&&p.animate)p.animate([{opacity:0,transform:'scale(.86) translateX('+(dir?-14:14)+'px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.3,1.35,.5,1)'})}
+  document.addEventListener('mouseover',function(e){if(!v2()||!mouse()||!e.target.closest)return;var el=null,fn=null;for(var i=0;i<ES.length&&!el;i++){el=e.target.closest(ES[i][0]);fn=ES[i][1]}
+    if(!el){if(EP&&!EP.contains(e.target)){clearTimeout(EF);EF=setTimeout(espFecha,160)}clearTimeout(ET);return}
+    if(EP&&EP._de===el){clearTimeout(EF);return}clearTimeout(ET);ET=setTimeout(function(){var m=null;try{m=fn(el)}catch(er){}if(m)espAbre(el,m)},250)},{passive:true});
+  document.addEventListener('mouseleave',function(){espFecha()});document.addEventListener('click',function(){espFecha(1)},true);document.addEventListener('scroll',function(){espFecha(1)},{capture:true,passive:true});document.addEventListener('keydown',function(){espFecha(1)},true);
+  g.VisorPromov={sala:1,abre:abre,fecha:fecha,espia:espia,versao:'vsp-3-espia'};
+  (g.__vspEspia||[]).forEach(function(x){espia(x[0],x[1])});g.__vspEspia={push:function(x){espia(x[0],x[1])}};   // quem carregou antes do visor deixa o pedido na fila
 })(window);
