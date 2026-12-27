@@ -291,7 +291,7 @@ def extra_pagina(D, template, F):
         if isinstance(x, dict):
             a = x.get('ad'); u = x.get('u')
             if isinstance(a, str) and a.strip(): axn.add(a)
-            if isinstance(u, str) and u and not x.get('so') and (not so_form or x.get('nf')): us.add(u.lstrip('@').lower())   # quem só comentou (sem formulário) já mostra os comentários no card
+            if isinstance(u, str) and u and (not x.get('so') or template in ('template_abordagem.html', 'template_v2.html')) and (not so_form or x.get('nf')): us.add(u.lstrip('@').lower())   # quem só comentou (sem formulário) já mostra os comentários no card
             pilha.extend(v for v in x.values() if isinstance(v, (dict, list)))
         elif isinstance(x, list):
             pilha.extend(v for v in x if isinstance(v, (dict, list)))

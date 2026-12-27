@@ -4,7 +4,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data.json(); } catch (x) {}
-  e.waitUntil(self.registration.showNotification(String(m.t || 'Promov Comercial').slice(0, 80), { body: String(m.b || 'Tem novidade no painel.').slice(0, 180), tag: 'av-' + (m.g || 'novo'), renotify: true, icon: 'img/app-192.png', data: { u: /^[a-z-]{0,20}$/.test(m.u || '') ? m.u || '' : '' } }));
+  e.waitUntil(self.registration.showNotification(String(m.t || 'Promov Comercial').slice(0, 80), { body: String(m.b || 'Tem novidade no painel.').slice(0, 180), tag: 'av-' + (m.g || 'novo'), renotify: true, icon: 'img/app-192.png?v=2', data: { u: /^[a-z-]{0,20}$/.test(m.u || '') ? m.u || '' : '' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const u = (e.notification.data || {}).u || '', casa = new URL('./', self.location).href;
