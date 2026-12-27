@@ -890,6 +890,7 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     #   para valer por último; a entrada e a página do post (que só recebem os tokens) também o recebem
     _vv = _dz[_dz.index('/*VIVO:INI*/'):_dz.index('/*VIVO:FIM*/') + len('/*VIVO:FIM*/')] if '/*VIVO:INI*/' in _dz else ''
     tpl = tpl.replace('/*__DESIGN__*/', _dz.replace(_vv, '') if _vv else _dz)   # 04/12/2026: uma camada de design para o Time inteiro (design.css)
+    if '/*__CRM_NOVA__*/' in tpl: tpl = tpl.replace('/*__CRM_NOVA__*/', open(os.path.join(AQUI, 'crm_nova.css'), encoding='utf-8').read())   # 27/12/2026: CRM no desenho novo
     if '/*__TOKENS__*/' in tpl:   # 🎨 12/12/2026 (revisão de design, parte 2): entrada e página do post recebem só o :root único do design.css
         tpl = tpl.replace('/*__TOKENS__*/', _dz[_dz.index('/*TOKENS:INI*/'):_dz.index('/*TOKENS:FIM*/')])
     # 🌗 19/12/2026 (gestor: "coloque modo claro e escuro"): na v2 (moldura Brasa, funil-v2/) o tema escolhido lá vale para o painel aberto dentro dela.
