@@ -24,7 +24,7 @@ QUEM = ['Admin']     # regra de acesso: rkoPode do dash antigo = admin ou Produ�
 # 24/12/2026 (gestor): a Victoria Luiza entra no lugar do Rafael Sabino, com as mesmas palavras e metas; a chave continua 'rafael' (é a mesma vaga)
 PESSOAS = {'rebeca': {'nome': 'Rebeca Zerpa', 'cor': '#e2647a'}, 'eduardo': {'nome': 'Eduardo Sousa', 'cor': '#6ea8ff'},
            'rafael': {'nome': 'Victoria Luiza', 'cor': '#3ddc97'}, 'lilian': {'nome': 'Lilian', 'cor': '#ffd166'}}
-# 27/12/2026 (gestor: "Antes da mudança seria o Rafael / Depois Victoria"): quem fez cada POST segue a data da troca; o Ranking (vaga, palavras e metas) não muda
+# 27/12/2026 (gestor: "Antes da mudança seria o Rafael / Depois Victoria"): quem fez cada POST segue a data da troca; no Ranking quem separa é a página (TROCA em template_rankorg.html)
 ANTES = {'rafael': (datetime(2026, 12, 24, tzinfo=B.BRT), 'rafael_antes')}
 AUTORES = dict({k: v['nome'] for k, v in PESSOAS.items()}, rafael_antes='Rafael Sabino')
 _LEGADO = int(datetime(2026, 12, 8, tzinfo=B.BRT).timestamp() * 1000)
@@ -269,7 +269,7 @@ def montar(F, agora=None, extra=None):
     novo = {o: n for n, o in enumerate(usados)}
     for x in ped: x[1] = novo.get(x[1], x[1]) if x[1] >= 0 else x[1]
     cfg = {'pessoas': PESSOAS, 'funis': [{k: v for k, v in f.items() if k != 'de'} | {'de': [{k: v for k, v in d.items() if k != 'rx'} for d in f['de']]} for f in FUNIS], 'prod': PROD, 'inicio': INICIO}
-    return {'meta': {'at': agora.strftime('%d/%m às %Hh%M'), 'ft': dict(B.fotos_time(), **fotos_conteudo())}, 'cfg': cfg, 'posts': [posts[i] for i in usados], 'ped': ped, 'vend': vend, 'seg': seg}
+    return {'meta': {'at': agora.strftime('%d/%m às %Hh%M'), 'ft': dict(B.fotos_time(), **fotos_conteudo(), **__import__('eventos')._ler_enc('fotos_antigas.enc', os.environ.get('FUNIL_SENHA', '')))}, 'cfg': cfg, 'posts': [posts[i] for i in usados], 'ped': ped, 'vend': vend, 'seg': seg}
 
 
 def publicar(F, senha):

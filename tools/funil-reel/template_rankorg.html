@@ -265,7 +265,14 @@ const ME=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto'
 const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N=v=>Math.round(v||0).toLocaleString('pt-BR'),pct=(a,b)=>b?Math.round(a/b*100):0,um=v=>(Math.round(v*10)/10).toString().replace('.',',');
 const R$=v=>{v=v||0;return v>=1e6?'R$ '+(v/1e6).toFixed(2).replace('.',',')+' mi':v>=1e4?'R$ '+Math.round(v/1e3)+' mil':v>=1e3?'R$ '+(Math.round(v/100)/10).toString().replace('.',',')+' mil':'R$ '+Math.round(v).toLocaleString('pt-BR')};
-const QS=Object.keys(CFG.pessoas),P_=q=>CFG.pessoas[q],INI=CFG.inicio||'2026-10';
+// 🔁 27/12/2026 (gestor: Rafael até 23/12 e Victoria depois): a vaga trocou de pessoa no meio do mês. O que foi comentado ou postado antes do dia da troca é de quem saiu;
+//   no mês da troca os dois aparecem e a meta da vaga se divide pelos dias de cada um (a soma não muda). As palavras e as metas da vaga são as mesmas.
+const TROCA=[{q:'rafael',antes:'rafael_antes',nome:'Rafael Sabino',cor:'#5BC0DE',em:Date.parse('2026-12-24T00:00:00-03:00')}].filter(t=>CFG.pessoas[t.q]),QS0=Object.keys(CFG.pessoas).filter(q=>!TROCA.some(t=>t.antes===q));
+TROCA.forEach(t=>{CFG.pessoas[t.antes]={nome:t.nome,cor:t.cor};if((CFG.prod||{})[t.q])CFG.prod[t.antes]=CFG.prod[t.q];PED.forEach(p=>{if(p[4]===t.q&&p[2]<t.em)p[4]=t.antes});PS.forEach(p=>{if(p[1]!=null&&p[1]<t.em)[6,7].forEach(i=>{if(p[i]===t.q)p[i]=t.antes})})});
+const qsDe=(ini,fim)=>QS0.flatMap(q=>{const t=TROCA.find(t=>t.q===q);return t?[ini<t.em?t.antes:'',fim>t.em?q:''].filter(Boolean):[q]}),QSA=qsDe(0,Date.now()),QSH=qsDe(Date.now(),Date.now()+1);
+const parteT=(q,ini,fim)=>{const t=TROCA.find(t=>t.q===q||t.antes===q);if(!t)return 1;const a=Math.max(0,Math.min(1,(t.em-ini)/(fim-ini)));return q===t.q?1-a:a};   // que parte do período é desta pessoa
+const cfgT=(cf,X)=>Object.assign({},cf,{funis:cf.funis.map(F=>Object.assign({},F,{de:F.de.flatMap(d=>{const t=TROCA.find(t=>t.q===d.q);if(!t)return [d];return [t.antes,t.q].map(q=>{const a=parteT(q,X.ini,X.fim);return a>0?Object.assign({},d,{q,meta:d.meta?Math.round(d.meta*a):d.meta}):null}).filter(Boolean)})}))});
+let QS=QSA;const P_=q=>CFG.pessoas[q],INI=CFG.inicio||'2026-10';
 const mesAt=()=>{const h=new Date();return h.getFullYear()+'-'+('0'+(h.getMonth()+1)).slice(-2)},mesRot=c=>ME[+c.slice(5,7)-1]+' de '+c.slice(0,4);
 const mesAnd=(c,n)=>{const d=new Date(+c.slice(0,4),+c.slice(5,7)-1+n,1);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)};
 const ST={aba:'rk',mes:mesAt(),per:'mes',ordem:'leads',tipo:'',cri:'',ordP:'n',todos:false,de:'',ate:'',evo:'n'};
@@ -294,7 +301,7 @@ function dados(ch){if(MEMO[ch])return MEMO[ch];
   if(custom){const p=ch.split(':');ini=+p[1];fim=+p[2];nd=Math.max(1,Math.round((fim-ini)/864e5))}else{const a=+ch.slice(0,4),m=+ch.slice(5,7);ini=new Date(a,m-1,1).getTime();fim=new Date(a,m,1).getTime();nd=new Date(a,m,0).getDate()}
   const z=()=>Array(nd).fill(0),fd=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
   const X={chave:ch,ini,fim,custom,rot:custom?fd(ini)+' a '+fd(fim-1):mesRot(ch),dias:nd,atual:!custom&&ch===mesAt(),diaHoje:custom?Math.min(nd,Math.floor((hoje0-ini)/864e5)+1):hj.getDate(),funis:{},posts:{},vend:0,fat:0};
-  CFG.funis.forEach(f=>{const F=X.funis[f.k]={n:0,mql:0,base:0,hoje:0,dia:z(),diaM:z(),q:{},vend:0,fat:0};f.de.forEach(d=>{F.q[d.q]={n:0,mql:0,base:0,hoje:0,dia:z(),diaM:z(),vend:0,fat:0,prods:{}}})});
+  CFG.funis.forEach(f=>{const F=X.funis[f.k]={n:0,mql:0,base:0,hoje:0,dia:z(),diaM:z(),q:{},vend:0,fat:0};f.de.flatMap(d=>[d.q,...TROCA.filter(t=>t.q===d.q).map(t=>t.antes)]).forEach(q=>{F.q[q]={n:0,mql:0,base:0,hoje:0,dia:z(),diaM:z(),vend:0,fat:0,prods:{}}})});
   const visto={},vv={};
   for(const p of PED){const t=p[2];if(t<ini||t>=fim||p[3]<0)continue;const f=CFG.funis[p[3]];if(!f)continue;const k=f.k+'|'+p[0];if(visto[k])continue;visto[k]=1;   // a pessoa conta uma vez por funil no período, para a 1ª palavra
     const F=X.funis[f.k],Q=F.q[p[4]];if(!Q)continue;const di=custom?Math.min(nd-1,Math.floor((t-ini)/864e5)):new Date(t).getDate()-1;
@@ -377,11 +384,11 @@ function geral(X){const lista=QS.map(q=>{let n=0,meta=0,hoje=0,mql=0,base=0,seg=
     +lista.filter(x=>x.n).map(x=>'<span style="flex:'+x.n+';--cor:'+P_(x.q).cor+'" title="'+esc(P_(x.q).nome)+': '+N(x.n)+' leads">'+av(x.q,28)+'<b>'+Math.round(x.n/total*100)+'</b></span>').join('')+'</div></div>';
   return h+'</section>'}
 function producao(){const h=new Date(),d0=new Date(h.getFullYear(),h.getMonth(),h.getDate()),dow=(d0.getDay()+6)%7,ini=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-dow).getTime(),fim=ini+7*864e5;
-  const R={};QS.forEach(q=>R[q]={n:0,outros:0,dias:[0,0,0,0,0,0,0]});let sem=0;
+  const QS=qsDe(ini,fim),R={};QS.forEach(q=>R[q]={n:0,outros:0,dias:[0,0,0,0,0,0,0]});let sem=0;
   PS.forEach(p=>{const t=p[1];if(t==null||t<ini||t>=fim)return;const q=p[6]||p[7];if(!q||!R[q]){sem++;return}const cf=CFG.prod[q];if(!cf||!cf.tipos||cf.tipos.indexOf(p[2])>=0){R[q].n++;R[q].dias[(new Date(t).getDay()+6)%7]++}else R[q].outros++});
   const dm=t=>{const d=new Date(t);return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)},nm=['seg','ter','qua','qui','sex','sáb','dom'];
   let s='<div class="rk-sec"><h3>Produção da semana</h3><span class="rk-meta">'+dm(ini)+' a '+dm(fim-864e5)+' · posts publicados no perfil</span></div><div class="rk-prod">';
-  QS.forEach(q=>{const p=P_(q),r=R[q],cf=CFG.prod[q],meta=cf?cf.meta:0,pc=meta?Math.min(100,Math.round(r.n/meta*100)):0;
+  QS.forEach(q=>{const p=P_(q),r=R[q],cf=CFG.prod[q],meta=cf?Math.max(1,Math.round(cf.meta*parteT(q,ini,fim))):0,pc=meta?Math.min(100,Math.round(r.n/meta*100)):0;
     s+='<article class="rk-vd rk-prod-c'+(meta&&r.n>=meta?' bateu':'')+'" style="--cor:'+p.cor+'"><header>'+av(q,40)+'<div><b>'+esc(p.nome)+'</b><small>'+(cf?cf.regra+' · '+meta+' '+cf.rotulo+' na semana':'meta de produção a definir')+'</small></div></header>'
       +'<div class="rk-prod-n"><b>'+r.n+'</b><span>'+(meta?'de '+meta+' '+cf.rotulo:'posts')+(meta&&r.n>=meta?' ✓':'')+(r.outros?'<small>+'+r.outros+' em outro formato</small>':'')+'</span></div>'
       +(meta?'<span class="rk-barra"><i style="--s:'+(pc/100)+';background:'+(r.n>=meta?'#34D399':p.cor)+'"></i></span>':'')
@@ -414,7 +421,7 @@ function ritmo(X){const ant=mesAnd(X.chave,-1);if(ant<INI)return '';const A=dado
   const seta=(a,b)=>{if(!b)return a?'<span class="rk-up">novo</span>':'—';const p=Math.round((a-b)/b*100);return '<span class="'+(p>=0?'rk-up':'rk-dn')+'">'+(p>=0?'▲ ':'▼ ')+Math.abs(p)+'%</span>'};
   const T={n:0,na:0,m:0,ma:0},mA=ME[+ant.slice(5,7)-1],l=(r,v)=>'<td data-l="'+esc(r)+'">'+v+'</td>';
   const cab=['Pessoa','Leads até o dia '+k,'Mesmo dia de '+mA,'Leads','MQL até o dia '+k,'Mesmo dia de '+mA,'MQL'];
-  const linhas=QS.map(q=>{const n=de(X,q,k,'dia'),na=de(A,q,ka,'dia'),m=de(X,q,k,'diaM'),ma=de(A,q,ka,'diaM');T.n+=n;T.na+=na;T.m+=m;T.ma+=ma;
+  const linhas=qsDe(A.ini,X.fim).map(q=>{const n=de(X,q,k,'dia'),na=de(A,q,ka,'dia'),m=de(X,q,k,'diaM'),ma=de(A,q,ka,'diaM');T.n+=n;T.na+=na;T.m+=m;T.ma+=ma;
     return '<tr><td><span class="rk-td-q">'+av(q,26)+esc(P_(q).nome)+'</span></td>'+l(cab[1],'<b>'+N(n)+'</b>')+l(cab[2],N(na))+l(cab[3],seta(n,na))+l(cab[4],'<b>'+N(m)+'</b>')+l(cab[5],N(ma))+l(cab[6],seta(m,ma))+'</tr>'}).join('');
   if(!T.n&&!T.na)return '';
   return '<div class="rk-sec"><h3>Ritmo contra '+mA+'</h3><span class="rk-meta">até o dia '+k+' de cada mês · neste mesmo dia de '+mA+' o time tinha '+N(T.na)+' leads e '+N(T.ma)+' MQL</span></div>'
@@ -452,7 +459,7 @@ function fatPessoas(X){if(!VF)return '';const L=QS.map(q=>{const o={q,fat:0,vend
   const T={fat:X.fat,vend:X.vend,prods:{}};L.forEach(o=>Object.keys(o.prods).forEach(k=>T.prods[k]=(T.prods[k]||0)+o.prods[k]));
   return '<div class="rk-sec"><h3>💰 Faturamento por criador</h3><span class="rk-meta">'+X.rot+' · vendas de quem comentou a palavra da pessoa e comprou no dia do comentário ou depois</span></div><div class="rk-fats">'+L.map(o=>card(av(o.q,28),P_(o.q).nome,o)).join('')+card('<span aria-hidden="true">👥</span>','Time',T)+'</div>'}
 function regras(){let h='<div class="rk-sec"><h3>Como o ranking conta</h3></div><div class="rk-regras"><div class="rk-vd rk-tabw"><table class="rk-tab"><thead><tr><th>Quem</th>'+CFG.funis.map(f=>'<th>'+f.ico+' '+esc(f.nome)+'</th>').join('')+'<th>🎬 Por semana</th></tr></thead><tbody>';
-  QS.forEach(q=>{h+='<tr><td><span class="rk-td-q">'+av(q,26)+esc(P_(q).nome)+'</span></td>'+CFG.funis.map(f=>{const d=f.de.find(x=>x.q===q);return '<td data-l="'+esc(f.ico+' '+f.nome)+'">'+(d?'<span><em style="color:'+P_(q).cor+'">'+esc(d.palavra)+'</em><small>'+(d.meta?'meta '+N(d.meta):'meta a definir')+'</small></span>':'—')+'</td>'}).join('')
+  QSH.forEach(q=>{h+='<tr><td><span class="rk-td-q">'+av(q,26)+esc(P_(q).nome)+'</span></td>'+CFG.funis.map(f=>{const d=f.de.find(x=>x.q===q);return '<td data-l="'+esc(f.ico+' '+f.nome)+'">'+(d?'<span><em style="color:'+P_(q).cor+'">'+esc(d.palavra)+'</em><small>'+(d.meta?'meta '+N(d.meta):'meta a definir')+'</small></span>':'—')+'</td>'}).join('')
     +'<td data-l="🎬 Por semana">'+(CFG.prod[q]?'<span><em>'+CFG.prod[q].meta+' '+CFG.prod[q].rotulo+'</em><small>'+CFG.prod[q].regra+'</small></span>':'<small>a definir</small>')+'</td></tr>'});
   h+='<tr class="tot"><td>Meta do time</td>'+CFG.funis.map(f=>'<td data-l="'+esc(f.nome)+'">'+(f.metas?'P '+N(f.metas.P)+' · M '+N(f.metas.M)+' · G '+N(f.metas.G):'a definir')+'</td>').join('')+'<td></td></tr></tbody></table></div>'
     +'<div class="rk-vd rk-lista"><p><b>Lead</b> é a pessoa que comentou a palavra no post. Cada pessoa conta <b>uma vez por funil no mês</b>, para a palavra que ela comentou primeiro.</p>'
@@ -461,7 +468,8 @@ function regras(){let h='<div class="rk-sec"><h3>Como o ranking conta</h3></div>
     +'<p>“Diagnóstico” e “Análise” valem em qualquer lugar do comentário. “Plano”, “Evento”, “Zoom”, “Workshop”, “Estratégia” e “Ingresso” valem em comentário curto (até 4 palavras).</p>'
     +'<p><b>📍 ILD SP</b>: “Imersão” é da Rebeca, “Legado” é do Eduardo e “7001” é da Lilian, em comentário curto. “Legado” conta a partir de 08/12/2026.</p>'
     +'<p>A <b>Lilian</b> trabalha com <b>stories</b>: quem responde o story com “5001” ou “4001” manda mensagem no direct, e cada resposta com a palavra conta igual a um comentário.</p>'
-    +'<p><b>Produção da semana</b> conta os posts publicados de segunda a domingo. O dono do post é quem tem a palavra que a legenda pede para comentar (“comenta PLANO” = Rafa).</p>'
+    +'<p><b>Produção da semana</b> conta os posts publicados de segunda a domingo. O dono do post é quem tem a palavra que a legenda pede para comentar (“comenta PLANO” = Victoria).</p>'
+    +TROCA.map(t=>'<p><b>'+esc(t.nome.split(' ')[0])+' e '+esc(P_(t.q).nome.split(' ')[0])+'</b>: até 23/12/2026 as palavras Plano e Zoom contam para '+esc(t.nome.split(' ')[0])+'; de 24/12 em diante, para '+esc(P_(t.q).nome.split(' ')[0])+'. Em dezembro a meta se divide pelos dias de cada um.</p>').join('')
     +'<p>Os números são do build: atualizado em <b>'+esc(M.at||'')+'</b>.</p></div></div>';return h}
 function historico(){const ch=mesAt(),L=[];let tn=0,tm=0;for(let i=1;i<=3;i++){const c=mesAnd(ch,-i),X=dados(c),F=X.funis.diag;if(!F.n)continue;
     L.push('<tr><td>'+mesRot(c)+'</td><td data-l="Comentaram">'+N(F.n)+'</td><td data-l="Preencheram">'+N(F.base)+'</td><td data-l="MQL">'+N(F.mql)+'</td><td data-l="% que vira MQL">'+(F.mql/F.n*100).toFixed(1).replace('.',',')+'%</td>'+(VF?'<td data-l="Vendas">'+N(F.vend)+'</td><td data-l="Faturamento">'+R$(F.fat)+'</td>':'')+'</tr>');tn+=F.n;tm+=F.mql}
@@ -470,10 +478,10 @@ function historico(){const ch=mesAt(),L=[];let tn=0,tm=0;for(let i=1;i<=3;i++){c
     +'<p class="rk-frase">Nos últimos meses, <b>'+(tx*100).toFixed(1).replace('.',',')+'%</b> de quem comentou virou MQL. Mantendo essa taxa: meta P ≈ <b>'+Math.round(mt.P*tx)+'</b> MQL · M ≈ <b>'+Math.round(mt.M*tx)+'</b> · G ≈ <b>'+Math.round(mt.G*tx)+'</b>.</p></details>'}
 const EVM=[['n','Leads'],['mql','MQL'],['vend','Vendas'],['fat','Faturamento']];
 function evoMeses(){const out=[];let m=INI;const at=mesAt();if(m>at)m=at;let c=mesAnd(at,-11);if(c<'2026-01')c='2026-01';while(c<=at){out.push(c);c=mesAnd(c,1)}return out}
-function evo(){const ms=evoMeses(),met=ST.evo,V=QS.map(q=>({q,d:ms.map(c=>{const X=dados(c);let o={n:0,mql:0,vend:0,fat:0};CFG.funis.forEach(f=>{const r=X.funis[f.k].q[q];if(r){o.n+=r.n;o.mql+=r.mql;o.vend+=r.vend;o.fat+=r.fat}});return o})}));
+function evo(){const ms=evoMeses(),met=ST.evo,V=QSA.map(q=>({q,d:ms.map(c=>{const X=dados(c);let o={n:0,mql:0,vend:0,fat:0};CFG.funis.forEach(f=>{const r=X.funis[f.k].q[q];if(r){o.n+=r.n;o.mql+=r.mql;o.vend+=r.vend;o.fat+=r.fat}});return o})}));
   return '<div class="rk-sec"><h3>📈 Desempenho mês a mês</h3><span class="rk-meta">por criador · as palavras passaram a ser de cada pessoa em '+mesRot(INI)+'</span></div><div class="rk-vd rk-evo"><div class="rk-filt" style="padding:0;margin:0"><div><span class="rk-rot">Métrica</span>'+EVM.filter(o=>VF||o[0]!=='fat').map(o=>chip(met===o[0],o[1],'evo:'+o[0])).join('')+'</div></div>'
     +'<div class="rk-leg">'+V.map(z=>'<span><i style="background:'+P_(z.q).cor+'"></i>'+esc(P_(z.q).nome)+' <b>'+(met==='fat'?R$(z.d.reduce((a,o)=>a+o.fat,0)):N(z.d.reduce((a,o)=>a+o[met],0)))+'</b></span>').join('')+'</div><div class="rk-evo-g" id="rk-evo-g"></div></div>'}
-function evoDesenha(){const el=$('rk-evo-g');if(!el)return;const ms=evoMeses(),met=ST.evo,V=QS.map(q=>({c:P_(q).cor,n:P_(q).nome,d:ms.map(c=>{const X=dados(c);let s=0;CFG.funis.forEach(f=>{const r=X.funis[f.k].q[q];if(r)s+=met==='n'?r.n:met==='mql'?r.mql:met==='vend'?r.vend:r.fat});return s})}));
+function evoDesenha(){const el=$('rk-evo-g');if(!el)return;const ms=evoMeses(),met=ST.evo,V=QSA.map(q=>({c:P_(q).cor,n:P_(q).nome,d:ms.map(c=>{const X=dados(c);let s=0;CFG.funis.forEach(f=>{const r=X.funis[f.k].q[q];if(r)s+=met==='n'?r.n:met==='mql'?r.mql:met==='vend'?r.vend:r.fat});return s})}));
   const W=el.clientWidth||700,tel=W<560,H=tel?240:300,l=tel?56:70,r=14,t=14,b=30,n=ms.length;let mx=0;V.forEach(z=>z.d.forEach(v=>{if(v>mx)mx=v}));
   const pas=v=>{const p=Math.pow(10,Math.floor(Math.log10(v||1))),f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p},top=mx?pas(mx/4)*4:4,x=i=>n>1?l+i*(W-l-r)/(n-1):(l+W-r)/2,y=v=>t+(H-t-b)*(1-v/top);
   const fm=v=>met==='fat'?(v>=1000?Math.round(v/1000)+' mil':Math.round(v)):Math.round(v);
@@ -482,7 +490,7 @@ function evoDesenha(){const el=$('rk-evo-g');if(!el)return;const ms=evoMeses(),m
   const cada=Math.max(1,Math.ceil(n/(tel?4:12)));ms.forEach((c,i)=>{if(i%cada===0||i===n-1)s+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle" style="font-size:13px;fill:var(--kt-ffffff-56,rgba(255,255,255,.56))">'+ME[+c.slice(5,7)-1].slice(0,3)+'/'+c.slice(2,4)+'</text>'});
   V.forEach(z=>{s+='<polyline fill="none" stroke="'+z.c+'" stroke-width="2.5" stroke-linejoin="round" points="'+z.d.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>'+z.d.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3.5" fill="'+z.c+'"><title>'+esc(z.n)+' · '+ME[+ms[i].slice(5,7)-1]+': '+(met==='fat'?R$(v):N(v))+'</title></circle>').join('')});
   el.innerHTML=s+'</svg>'}
-function ranking(){const ch=chave(),X=dados(ch),at=mesAt();if(X.custom)C=cfgProp(X.dias/30);else C=CFG;
+function ranking(){const ch=chave(),X=dados(ch),at=mesAt();C=cfgT(X.custom?cfgProp(X.dias/30):CFG,X);QS=qsDe(X.ini,X.fim);
   try{let ult=0;for(const p of PED)if(p[2]>ult)ult=p[2];const uT=ult?new Date(ult).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
   let h='<div class="rk-topo"><div><span class="rk-k">Produção de conteúdo · ManyChat orgânico</span><h2>Ranking de leads orgânicos</h2><p>Quem comentou a palavra de cada um nos posts'+(uT?' · último comentário lido em '+uT:'')+'</p></div>'
     +'<span class="rk-mes"'+(X.custom?' style="opacity:.55"':'')+'><button type="button" data-f="mes:-1" aria-label="Mês anterior">‹</button><b>'+mesRot(ST.mes)+'</b><button type="button" data-f="mes:1" aria-label="Próximo mês"'+(ST.mes>=at?' disabled':'')+'>›</button></span></div>';
@@ -494,7 +502,7 @@ function ranking(){const ch=chave(),X=dados(ch),at=mesAt();if(X.custom)C=cfgProp
   if(X.custom?X.ini<new Date(+INI.slice(0,4),+INI.slice(5,7)-1,1).getTime():ST.mes<INI)h+='<div class="rk-aviso">O ranking começou em '+mesRot(INI)+'. Antes disso as palavras ainda não eram de cada pessoa, e “Plano”, “Zoom” e “Evento” não eram lidas: '+(X.custom?'este período':'este mês')+' serve só de referência.</div>';
   h+=geral(X);if(!X.custom&&ST.mes===at)h+=producao();
   h+='<div class="rk-sec"><h3>Meta do time por funil</h3><span class="rk-meta">a régua enche até a meta G</span></div><div class="rk-funis">'+C.funis.map(f=>funil(X,f)).join('')+'</div>';
-  if(!X.custom)h+=ritmo(X);h+=posts(X)+fatPessoas(X)+regras()+historico()+evo();return h}finally{C=CFG}}
+  if(!X.custom)h+=ritmo(X);h+=posts(X)+fatPessoas(X)+regras()+historico()+evo();return h}finally{C=CFG;QS=QSA}}
 function sgG(d){const x=SG[d];return x&&x[1]!=null?x[1]:null}
 const sgHoje=()=>{try{return new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'})}catch(e){return new Date().toISOString().slice(0,10)}};
 const sgHora=()=>{try{const p=new Date().toLocaleTimeString('en-GB',{timeZone:'America/Sao_Paulo',hour12:false}).split(':');return Math.min(1,Math.max(.04,(+p[0]+ +p[1]/60)/24))}catch(e){return .5}};
