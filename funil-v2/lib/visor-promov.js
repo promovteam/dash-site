@@ -302,4 +302,6 @@
   document.addEventListener('mouseleave',function(){espFecha()});document.addEventListener('click',function(){espFecha(1)},true);document.addEventListener('scroll',function(){espFecha(1)},{capture:true,passive:true});document.addEventListener('keydown',function(){espFecha(1)},true);
   g.VisorPromov={sala:1,abre:abre,fecha:fecha,espia:espia,versao:'vsp-3-espia'};
   (g.__vspEspia||[]).forEach(function(x){espia(x[0],x[1])});g.__vspEspia={push:function(x){espia(x[0],x[1])}};   // quem carregou antes do visor deixa o pedido na fila
+  // 🎛 27/12/2026: o filtro único da identidade vem junto (toda página do painel já carrega o visor)
+  try{var fs=document.createElement('script');fs.src=((document.currentScript||{}).src||(document.querySelector('script[src*="visor-promov.js"]')||{}).src||'').replace('visor-promov.js','filtro-promov.js');if(/filtro-promov/.test(fs.src))document.head.appendChild(fs)}catch(e){}
 })(window);
