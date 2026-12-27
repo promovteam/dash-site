@@ -172,8 +172,8 @@
   }
   addEventListener('hashchange', function () { setTimeout(entra, 60); });
 
-  /* identidade nova no dash inteiro. Ligar neste aparelho: ?novo=1 · desligar: ?novo=0. Só veste e anima o que o painel já mostra: os números aparecem prontos, nada repete sem fim e nada do painel é gravado */
-  var TUDO = false; try { var qn = U.get('novo'); if (qn === '1' || qn === '0') localStorage.setItem('v2-novo', qn); TUDO = (qn || localStorage.getItem('v2-novo')) === '1'; } catch (e) { TUDO = U.get('novo') === '1'; }
+  /* identidade nova no dash inteiro. Ligada para todos · desligar neste aparelho: ?novo=0 · ligar de novo: ?novo=1. Só veste e anima o que o painel já mostra: os números aparecem prontos, nada repete sem fim e nada do painel é gravado */
+  var TUDO = false; try { var qn = U.get('novo'); if (qn === '1' || qn === '0') localStorage.setItem('v2-novo', qn); TUDO = (qn || localStorage.getItem('v2-novo')) !== '0'; } catch (e) { TUDO = U.get('novo') !== '0'; }
   if (TUDO && !/^#placar/.test(location.hash)) (function () {
     var SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 10L2 22l5-10z"/></svg>', EZ = 'cubic-bezier(.2,.8,.2,1)', R = D.documentElement, MA = D.getElementById('main') || D.querySelector('main');
     var KP = '.dz-c,.hj2-k,.ev-k,.ap-k,.og-k,.crm-k,.hv-k,.ct-n,.bz-kpi', IT = KP + ',.hv-c,.hv-r,.kd,.ca-card,.grc,.ap-c,.ct-c,.rn-i,.kc-row,.agb,.rk-pc,.et-c,.fg-ab,.fg-cmp,.bz-ag,.a-av,.card>.ch,.an-h,h1,tbody tr,.cv2,.pvt-h,svg,[style*="width:"]';
