@@ -1219,6 +1219,34 @@ def apl_na_prevenda(F, P, linhas, dias=45):
     return (nov, jun)
 
 
+def compor_v2():
+    """O template do funil-v2/prevenda/: a Pré-venda de sempre com o alto no desenho da v2 (não lê nem grava dados)."""
+    tv = open(os.path.join(B.AQUI, 'template_abordagem.html'), encoding='utf-8').read()
+    ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
+    for marca, arq in (('/*__HOJE_SDR__*/', 'hoje_sdr.js'), ('/*__HOJE_SDR_CSS__*/', 'hoje_sdr.css')):   # 27/12/2026: o Hoje do SDR no desenho novo entra dentro do v2_brasa
+        assert ex.count(marca) == 1; ex = ex.replace(marca, open(os.path.join(B.AQUI, arq), encoding='utf-8').read(), 1)
+    css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]; htm = ex.split('<!--HTML-->')[1].split('<!--JS-->')[0]; js = ex.split('<!--JS-->')[1]
+    l2 = tv.split('\n')[1]
+    if l2.startswith('<script>(function(){var emb=false'): tv = tv.replace(l2 + '\n', '', 1)   # a v2 não leva para o Time sozinha
+    assert tv.count('/*__DESIGN__*/') == 1 and tv.count('<section class="sec" id="nv-sec" hidden>') == 1
+    tv = tv.replace('/*__DESIGN__*/', '/*__DESIGN__*/\n' + css, 1).replace('<section class="sec" id="nv-sec" hidden>', htm + '<section class="sec" id="nv-sec" hidden>', 1)
+    try:   # 23/12/2026 (gestor: "coloca isso no sdr também"): venda, reunião marcada, meta e ultrapassagem no canto da tela Hoje
+        import dash as _D
+        idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
+        vivo = open(os.path.join(B.AQUI, 'vivo.js'), encoding='utf-8').read().replace('/*__CALC_DASH__*/', _D.calc_dash(idx), 1)
+        av = open(os.path.join(B.AQUI, 'avisos.js'), encoding='utf-8').read()
+        js += ("\n;(function(){if(!document.documentElement.classList.contains('v2')||/[?&]soficha=1/.test(location.search))return;\n" + vivo + '\n' + av + '''
+const AV=AVISOS({alvo:()=>typeof TV!=='undefined'&&TV.on?null:document.body,mini:true,mt:()=>(D.meta||{}).mt,nivel:()=>'gestao',av:()=>(D.meta||{}).av||{},sb:()=>null,sons:['venda','reuniao','meta','passou'],chave:'sdr-avisos'});
+window.__sdrFx=AV.poe;
+const ler=async()=>{if(document.hidden)return;try{await VIVO.ler()}catch(e){return}const h=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),d=VIVO.mes(h.slice(0,7),h);if(d)AV.confere(h,d,VIVO.eventos(h))};
+AV.carrega();setTimeout(ler,5000);setInterval(ler,30000);document.addEventListener('visibilitychange',ler)})();''')
+    except Exception as e: print('aviso: avisos animados da Pré-venda (%s)' % e)
+    i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
+    tv = re.sub(r'<title>[^<]*</title>', '<title>Promov · Pré-venda</title>', tv, count=1)   # 20/12/2026 (marca): a aba nunca diz "Brasa"
+    tv = tv.replace('<title>', '<base href="../"><title>', 1)   # a página fica em funil-v2/prevenda/: os links ../funil-x/ precisam partir de um nível acima (equipe · front-end)
+    return tv
+
+
 def abordagem(F, pessoas, senha, at):
     """Painel 🙋 Abordagem do time (funil-abordagem/): as abordagens vêm ao vivo do robô; aqui vai só o índice dos leads."""
     campos = ('u', 'n', 'e', 'rv', 'ct', 'org', 'fd', 'fts', 'inv', 'rd', 'no', 'so', 'sc', 'at', 'mod', 'pc', 'seg', 'nf', 'jr', 'ad', 'cmp', 'src', 'obj', 'sgf', 'fl', 'ad_ult', 'fsem')   # 20/12/2026 (auditoria): + ad_ult, fsem   # 'mcp' (compra do MCP) entra depois, em mcp_na_prevenda   # 04/12: perfil da ficha   # fts: hora do formulário (lista "Chegaram e ninguém chamou")
@@ -1256,29 +1284,9 @@ def abordagem(F, pessoas, senha, at):
     # a mesma Pré-venda (mesmos dados e botões) com o alto no modelo Brasa (v2_brasa.html). O template é montado aqui a cada build, a partir
     # do template_abordagem.html, para a v2 nunca ficar para trás. Não troca nem esconde nada nos painéis de sempre.
     try:
-        tv = open(os.path.join(B.AQUI, 'template_abordagem.html'), encoding='utf-8').read()
-        ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
-        css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]; htm = ex.split('<!--HTML-->')[1].split('<!--JS-->')[0]; js = ex.split('<!--JS-->')[1]
-        l2 = tv.split('\n')[1]
-        if l2.startswith('<script>(function(){var emb=false'): tv = tv.replace(l2 + '\n', '', 1)   # a v2 não leva para o Time sozinha
-        assert tv.count('/*__DESIGN__*/') == 1 and tv.count('<section class="sec" id="nv-sec" hidden>') == 1
-        tv = tv.replace('/*__DESIGN__*/', '/*__DESIGN__*/\n' + css, 1).replace('<section class="sec" id="nv-sec" hidden>', htm + '<section class="sec" id="nv-sec" hidden>', 1)
-        try:   # 23/12/2026 (gestor: "coloca isso no sdr também"): venda, reunião marcada, meta e ultrapassagem no canto da tela Hoje
-            import dash as _D
-            idx = open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()
-            vivo = open(os.path.join(B.AQUI, 'vivo.js'), encoding='utf-8').read().replace('/*__CALC_DASH__*/', _D.calc_dash(idx), 1)
-            hj_mes = datetime.now(B.BRT).strftime('%Y-%m')
-            D.setdefault('meta', {})['mt'] = next(e for d0, e in METAS_ESCADA if hj_mes >= d0)
-            av = open(os.path.join(B.AQUI, 'avisos.js'), encoding='utf-8').read()
-            js += ("\n;(function(){if(!document.documentElement.classList.contains('v2')||/[?&]soficha=1/.test(location.search))return;\n" + vivo + '\n' + av + '''
-const AV=AVISOS({alvo:()=>typeof TV!=='undefined'&&TV.on?null:document.body,mini:true,mt:()=>(D.meta||{}).mt,nivel:()=>'gestao',av:()=>(D.meta||{}).av||{},sb:()=>null,sons:['venda','reuniao','meta','passou'],chave:'sdr-avisos'});
-window.__sdrFx=AV.poe;
-const ler=async()=>{if(document.hidden)return;try{await VIVO.ler()}catch(e){return}const h=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),d=VIVO.mes(h.slice(0,7),h);if(d)AV.confere(h,d,VIVO.eventos(h))};
-AV.carrega();setTimeout(ler,5000);setInterval(ler,30000);document.addEventListener('visibilitychange',ler)})();''')
-        except Exception as e: print('aviso: avisos animados da Pré-venda (%s)' % e)
-        i = tv.rindex('\n}\n</script>'); tv = tv[:i] + '\n' + js + tv[i:]
-        tv = re.sub(r'<title>[^<]*</title>', '<title>Promov · Pré-venda</title>', tv, count=1)   # 20/12/2026 (marca): a aba nunca diz "Brasa"
-        tv = tv.replace('<title>', '<base href="../"><title>', 1)   # a página fica em funil-v2/prevenda/: os links ../funil-x/ precisam partir de um nível acima (equipe · front-end)
+        hj_mes = datetime.now(B.BRT).strftime('%Y-%m')
+        D.setdefault('meta', {})['mt'] = next(e for d0, e in METAS_ESCADA if hj_mes >= d0)
+        tv = compor_v2()
         open(os.path.join(B.AQUI, 'template_v2.html'), 'w', encoding='utf-8').write(tv)
         B.escrever(D, os.path.join(RAIZ, 'funil-v2', 'prevenda', 'index.html'), senha, template='template_v2.html')
         print('Pré-venda v2 (Brasa): funil-v2/prevenda/ gerada')
