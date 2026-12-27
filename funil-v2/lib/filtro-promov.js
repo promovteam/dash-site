@@ -64,7 +64,8 @@
    +'@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}';
 
   var vis=function(e){if(!e||e.hidden)return false;var p=e.parentElement;while(p&&p!==D.body){if(p.hidden)return false;p=p.parentElement}return true};
-  var some=function(e){if(e.__fx)return;e.__fx=1;e.style.setProperty('display','none','important')};
+  var some=function(e){if(e.__fx||e.closest('#ficha,#dw,#lf'))return;   // 27/12/2026: nada de dentro da ficha é filtro (os passos do Caminho usam a mesma classe .cn-f e sumiam)
+    e.__fx=1;e.style.setProperty('display','none','important')};
   // lê as escolhas do grupo original
   var bots=function(e,s){return $$(s||'button',e).filter(function(b){return!b.hidden&&!b.classList.contains('fgs-bt')})};
   var on=function(b){return b.classList.contains('on')||b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-selected')==='true'};
