@@ -33,6 +33,8 @@
     {id:'cri',em:'.cr-filt',some:['.cr-filt','.cr-ferr>div:has(#cr-ord)'],itens:[{s:'.cr-filt .cr-pers',r:'Período',t:'op',ini:1,datas:['#cr-de','#cr-ate','[data-f="custom:1"]']},{s:'#cr-fun',r:'Funil',t:'sel'},{s:'#cr-tip',r:'Tipo',t:'sel'},{s:'#cr-so',r:'Mostrar',t:'sel'},{s:'#cr-camp',r:'Campanha',t:'sel',acha:1},{s:'#cr-isca',r:'Palavra',t:'sel'},{s:'#cr-ord',r:'Ordem',t:'sel',mais:'.cr-ferr [data-f="dir:1"]'},{s:'#cr-q',t:'busca'}]},
     {id:'rk',em:'.rk-per',some:['.rk-per>:not(small):not(.fx-h)'],itens:[{s:'.rk-per',r:'Período',t:'op',ini:1,b:'[data-f^="per:"]',datas:['#rk-de','#rk-ate','[data-f="custom:"]']}]},
     {id:'num',em:'.crm-cab .ctl>.seg',some:['.crm-cab .ctl>.seg'],itens:[{s:'.crm-cab .ctl>.seg',r:'Período',t:'op',ini:1}]},
+    {id:'cme',em:'.cm-meses',some:['.cm-meses'],semLimpar:1,itens:[{s:'.cm-meses',r:'Mês',t:'op',ini:1}]},
+    {id:'cmf',em:'.cm-filt',some:['.cm-filt'],itens:[{s:'.cm-filt',r:'Mostrar',t:'op'},{s:'#cm-fq',t:'busca'}]},
     {id:'apr',em:'.ap-fl',some:['.ap-fl'],itens:[{s:'#ap-se',r:'Para quem',t:'sel'},{s:'#ap-pr',r:'Programa',t:'sel'},{s:'#ap-tp',r:'Tipo',t:'sel'},{s:'#ap-q',t:'busca'}]},
     {id:'qd',em:'.crm-fil .seg',solta:'.crm-qft,.crm-fil',some:['.crm-fil .seg'],itens:[{s:'.crm-fil .seg',r:'Quadro de',t:'op'}]},
     {id:'cas',em:'.cn-f',some:['.cn-f'],itens:[{s:'.cn-f [data-s="ob"]',r:'Dúvida',t:'sel'},{s:'.cn-f [data-s="pf"]',r:'Perfil',t:'sel'},{s:'.cn-f [data-s="pl"]',r:'Assunto',t:'sel'},{s:'.cn-f [data-s="pg"]',r:'Programa',t:'sel'},{s:'#ca-q',t:'busca'},{s:'.cn-f [data-vid]',t:'acao'}]},
@@ -140,7 +142,7 @@ if(this.c.dentro)a.prepend(this.h);else a.before(this.h);for(var pa=this.h.paren
   };
   var VIVAS={},TODAS=function(f){Object.keys(VIVAS).forEach(function(k){f(VIVAS[k])})};
   var rodando=0;
-  var FO=0;function foco(){var ab=0;if(matchMedia('(max-width:760px)').matches)TODAS(function(b){if(b.aberto)ab=1});if(ab!==FO){FO=ab;try{if(parent!==g)parent.postMessage({v2foco:ab},location.origin)}catch(e){}}}
+  var FO=0;function foco(){var ab=0;if(matchMedia('(max-width:760px)').matches)TODAS(function(b){if(b.aberto)ab=1});if(ab!==FO){FO=ab;if(!ab&&$('.cm-md:not([hidden])'))return;try{if(parent!==g)parent.postMessage({v2foco:ab},location.origin)}catch(e){}}}
   // 27/12/2026 (gestor: "Nao esta scrolando para baixo"): com a lista de leads dentro da aba, trocar a etapa travava a rolagem da página como se fosse janela; aqui ela solta
   function solta(){if(D.body.style.overflow!=='hidden')return;var l=$('#lst');if(!l||l.hidden||!l.closest('.fa-p'))return;if($('#ficha:not([hidden]),.modal:not([hidden]):not(#lst),.cm-md:not([hidden]),#vsp:not([hidden])'))return;D.body.style.overflow=''}
   function passa(){if(rodando)return;rodando=1;try{solta();B.forEach(function(c){if(c.para||(c.so&&!$(c.so)))return;var a=$$(c.em);if(a.length>1)a=a.filter(function(e){return e.offsetParent||e.__fx}).slice(0,1);a=a[0];if(!a)return;var b=VIVAS[c.id]||(VIVAS[c.id]=new Barra(c));b.poe(a);if(c.para)return;if(c.solta)$$(c.solta).forEach(function(e){if(!e.__fs){e.__fs=1;e.style.setProperty('overflow','visible','important')}});c.some.forEach(function(s){$$(s).forEach(some)});b.pinta()})}finally{rodando=0;if(MO)MO.takeRecords()}}
