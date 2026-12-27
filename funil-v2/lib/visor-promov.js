@@ -76,7 +76,7 @@
     'html.v2 #vsp .vsp-acs{display:flex;gap:8px;flex-wrap:wrap}',
     'html.v2 #vsp .vsp-nao{margin:-4px 0 0;font-size:12.5px;color:var(--tx3,rgba(255,255,255,.56));display:flex;gap:6px;align-items:center;flex-wrap:wrap}html.v2 #vsp .vsp-nao button{border:0;background:none;color:var(--info,#93C5FD);font:600 12.5px/1.4 inherit;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}',
     'html.v2 #vsp .vsp-sec{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--ln,rgba(255,255,255,.08))}',
-    'html.v2 #vsp .vsp-sec>h4{margin:0;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--tx2,rgba(255,255,255,.66))}',
+    'html.v2 #vsp .vsp-sec>h4{margin:0;font-size:19px;font-weight:620;letter-spacing:-.015em;color:var(--tx,#fff)}',
     'html.v2 #vsp .vsp-ld2:empty,html.v2 #vsp .vsp-sec:has(>.vsp-ld2:empty){display:none}',
     /* abas da gravação (Capítulos · Notas · Score), agora embaixo, no mesmo rolar */
     'html.v2 #vsp .vsp-dir{display:flex;flex-direction:column;gap:10px}',
