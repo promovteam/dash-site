@@ -786,6 +786,10 @@ html.v2 body .dzv:not(#a):not(#b) .dzf button{font-size:var(--tp-6)!important}
 @media(max-width:700px){.vd-n b{font-size:19px}}
 .dz-rkc{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}#dz-efi:empty{display:none}
 @media(max-width:1000px){.dz-rkc{margin-left:0;width:100%}}
+/* 27/12/2026: com o Início novo ligado, os quadros antigos ficam guardados (as contas continuam saindo deles) e só o #ni aparece */
+body.ni-on :is(.dz-cab,#dz-most,#dz-velho,.andar,.rod,.pvt-h){display:none!important}
+.ni{display:block}.ni[hidden]{display:none}
+body.ni-on{background:#070606!important}html[data-tema="claro"] body.ni-on{background:#F3EFEA!important}body.ni-on .wrap{padding-top:18px!important}
 </style>
 <div class="wrap">
 <script>document.querySelector(".wrap").classList.add("dzv")</script>
@@ -811,6 +815,8 @@ html.v2 body .dzv:not(#a):not(#b) .dzf button{font-size:var(--tp-6)!important}
   <!-- 📊 22/12/2026 (gestor: "monte aba por aba com animação", no padrão da página de anúncios): do macro para o micro.
        1 Agora (aviso urgente + outros avisos) · 2 O mês (5 números que decidem, com comparação, e 5 menores) · 3 Hoje · 4 Funil (6 etapas + funil D2)
        · 5 Agenda do dia (linha do tempo aprovada) e a meta em detalhe · 6 Placar e vendido por produto. -->
+  <section class="ni" id="ni" aria-label="Início" hidden></section>
+  <script type="text/plain" id="ni-css">/*__INICIO_CSS__*/</script>
   <section class="andar" id="a1" aria-labelledby="a1-t">
     <header class="an-h"><span class="t-kicker">Agora</span><h2 id="a1-t">O que fazer primeiro</h2></header>
     <div id="bz">
@@ -931,7 +937,7 @@ function agBusca(ymd){const g=(D.meta||{}).gas,wk=agSemana(ymd),fresco=AGV.wk===
   if(AGV.busca||fresco||SHOT)return;
   if(!g){AGV.wk=wk;AGV.d=null;AGV.erro=1;AGV.t=Date.now();return}
   AGV.busca=1;fetch(g+'?action=getCalendarEvents&weekStart='+wk+'&_t='+Date.now(),{redirect:'follow'}).then(r=>r.json()).then(d=>{if(!d||!d.success)throw new Error('resposta inválida');AGV.d=d;AGV.erro=0})
-    .catch(()=>{if(AGV.wk!==wk)AGV.d=null;AGV.erro=AGV.d?0:1}).finally(()=>{AGV.wk=wk;AGV.t=Date.now();AGV.busca=0;try{if(document.documentElement.classList.contains('tv'))desenha();else if(ocupado())desenhaAuto();else agDesenha(agora(),1)}catch(e){}})}   // falhou e já havia a semana: fica a última leitura
+    .catch(()=>{if(AGV.wk!==wk)AGV.d=null;AGV.erro=AGV.d?0:1}).finally(()=>{AGV.wk=wk;AGV.t=Date.now();AGV.busca=0;try{if(document.documentElement.classList.contains('tv'))desenha();else if(ocupado())desenhaAuto();else{agDesenha(agora(),1);niPinta()}}catch(e){}})}   // falhou e já havia a semana: fica a última leitura
 function agHoras(AG,ymd){const H=new Map(),d=AGV.d;if(!d||AGV.wk!==agSemana(ymd))return H;const ev=[];
   Object.keys(d).forEach(k=>{if(Array.isArray(d[k]))d[k].forEach(e=>{if(e&&e.date===ymd&&agMin(e.startTime)!=null)ev.push(e)})});
   const usado=new Set();
@@ -1157,11 +1163,13 @@ function desenha(){
   rotina(A,hjUtil);
   // ── rodapé ──
   $('dz-rod').innerHTML=`Atualizado às ${esc(DZ.at)} de ${esc(DZ.atd)} · Mais: <a data-vai="venda" href="#">Time › Venda</a> · <a data-vai="funis" href="#">Funis</a> · <a data-vai="pos" href="#">Pós-venda</a> · <a data-vai="comissoes" href="#">Comissões</a>`;   // 22/12/2026: comissões e contratos já estão na v2 (SDR/Closer › Comissões, Pós-venda › Contratos)
-  etCards(A);   // F2: os 6 cards de etapa (o interno abre ao tocar)
+  etCards(A);try{niPinta({A,MS,MT,RT,PV:PV_,HJ,L,bt,comR,FECH,rest,ut,up,VV,lida:VV?dzLida():''})}catch(e){console.error('inicio',e)}   // o Início novo (inicio.js)
+  /*F2: os 6 cards de etapa (o interno abre ao tocar) */
   if(!$('et-dw').hidden)epDesenha();   // o relógio de 1 min redesenha o interno aberto sem fechar
   if(document.documentElement.classList.contains('tv'))tv(A,up,ut);else tvDesmonta();
   icones();if(!desenha.ja)dzEntra();desenha.ja=1;setTimeout(()=>document.body.classList.remove('anim'),1200);   // movimento só na 1ª vez: o relógio de 1 min redesenha parado
 }
+/*__INICIO__*/
 // ── funil inteiro do mês (Conversão F2: funilConv do card_lead.js) · 22/12/2026: segue o filtro de funil (coorte do funil escolhido) ──
 function fuDesenha(){const G=EF(FN),FU=G.fu||{},nm=fnNome(FN),todos=G.fn==='todos',N=NMF[G.fn];
   $('dz-fu-s').textContent=`${N?(G.fn==='ss'?'quem comentou':'quem se inscreveu'):'leads que chegaram'} em ${mesNome(DZ.m)}, até a venda`+(todos?'':' · funil '+nm);
@@ -1208,7 +1216,7 @@ const VDG={c:x=>[x.cl||'Sem closer'],e:x=>[x.cl||'Sem closer'],m:()=>['Bloqueio 
   p:x=>{const t=vdN(x.p);return [/club/.test(t)?'Legado Club':/legado/.test(t)?'Legado Digital':/growth/.test(t)?'Growth':/spark/.test(t)?/semestr/.test(t)?'Spark Semestral':/ultra/.test(t)?'Spark Ultra':/black/.test(t)?'Spark Black':/\bpro\b/.test(t)?'Spark Pro':'Spark Anual':x.p?'Outros':'Sem produto']},
   o:x=>{const t=vdN(x.og);return !t.trim()?['Sem origem','org']:/(^|[^a-z])(mcp|scp)([^a-z]|$)/.test(t)?['SCP','mcp']:/mchat|manychat/.test(t)?['Comentários','com']:/(^|[^a-z])ild([^a-z]|$)|imersao/.test(t)?['ILD','ild']:/workshop|call ?meet/.test(t)?['Workshop','ev']:/(^|[^a-z])ads([^a-z]|$)/.test(t)?['Anúncios','ad']:/social/.test(t)?['Social selling','ss']:/indica/.test(t)?['Indicação','ind']:/(^|[^a-z])org([^a-z]|$)/.test(t)?['Link na bio','bio']:['Outras origens','org']},
   f:x=>{const t=vdN(x.fx);return [!t?'Não informada':/recorren/.test(t)?'Recorrente':/boleto/.test(t)?'Boleto':/cart|credito/.test(t)?'Cartão de crédito':/vista|pix|dinheiro|transfer/.test(t)?'À vista':'Outras formas']}};
-function vdVendas(A){const V=VIVO.pronto?VIVO.mes(DZ.m,(A||agora()).ymd):null;if(V&&V.lst)return V.lst;return ((ET&&ET.pr)||[]).filter(x=>x.st==='vend').map(x=>({n:x.n,t8:x.t8,d:x.d,cl:x.c,sd:x.s,p:x.p,og:x.og||'',fx:x.fx||'',vl:x.vl||0,cx:null}))}
+function vdVendas(A){if(NI.R)return NI.R.lst;const V=VIVO.pronto?VIVO.mes(DZ.m,(A||agora()).ymd):null;if(V&&V.lst)return V.lst;return ((ET&&ET.pr)||[]).filter(x=>x.st==='vend').map(x=>({n:x.n,t8:x.t8,d:x.d,cl:x.c,sd:x.s,p:x.p,og:x.og||'',fx:x.fx||'',vl:x.vl||0,cx:null}))}
 function vdGrupos(L,k){const G={};L.forEach(x=>{const [n,c]=VDG[k](x),o=G[n]||(G[n]={n,c:c==='ild'?'#D96B4A':c?'var(--o-'+c+')':'',v:0,q:0,cx:0,cq:0});o.v+=x.vl;o.q++;if(x.cx!=null){o.cx+=x.cx;o.cq++}});return Object.values(G).sort((a,b)=>b.v-a.v)}
 const vdTv=(G,tv)=>{if(!tv||G.length<=6)return G;const r=G.slice(5);return G.slice(0,5).concat([{n:'Outros',c:'',v:r.reduce((s,x)=>s+x.v,0),q:r.reduce((s,x)=>s+x.q,0),cx:0,cq:0}])};   // na TV cabem 6 linhas
 // 24/12/2026: mesmo período do ano passado e o que está em aberto, no pé do quadro e nos cartões
@@ -1227,7 +1235,7 @@ function vdLista(){const {k,g}=EP.vd,L0=k==='m'?(VIVO.pronto&&VIVO.aberto(DZ.m)|
   const sub=x=>k==='m'?x.st:k==='f'?cap(x.fx)||'Não informada':k==='o'?(x.og||'Sem origem'):x.p,S={};L1.forEach(x=>{const t=sub(x);S[vdN(t)]=S[vdN(t)]||[t,0];S[vdN(t)][1]++});const op=Object.entries(S).sort((a,b)=>b[1][1]-a[1][1]);if(EP.vd.s&&!S[EP.vd.s])EP.vd.s='';
   const L=L1.filter(x=>!EP.vd.s||vdN(sub(x))===EP.vd.s),v=L.reduce((s,x)=>s+x.vl,0),C=L.filter(x=>x.cx!=null),cx=C.reduce((s,x)=>s+x.cx,0),cv=C.reduce((s,x)=>s+x.vl,0);EP.vis=L;
   const por=(f)=>{const o={};L.forEach(x=>{const z=f(x)||'—';o[z]=(o[z]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,n])=>esc(a)+' '+nf(n)).join(' · ')};
-  $('et-dp').innerHTML=`<header class="ep-cab"><div class="ep-pega"></div><div class="ep-tt vd-t"><div><div class="t-kicker">${k==='m'?'Em aberto, não soma no faturado':k==='e'?'Estorno de':'Vendido por '+VDT[k][1]} · ${esc(mesNome(DZ.m))}${fechado()?' (mês fechado)':' até hoje'}</div><h2 id="ep-t">${esc(g)}</h2></div><button type="button" class="ab x" id="ep-x" aria-label="Fechar">${ic('x')}</button></div></header>
+  $('et-dp').innerHTML=`<header class="ep-cab"><div class="ep-pega"></div><div class="ep-tt vd-t"><div><div class="t-kicker">${k==='m'?'Em aberto, não soma no faturado':k==='e'?'Estorno de':'Vendido por '+VDT[k][1]} · ${NI.R?esc(NI.R.n):esc(mesNome(DZ.m))+(fechado()?' (mês fechado)':' até hoje')}</div><h2 id="ep-t">${esc(g)}</h2></div><button type="button" class="ab x" id="ep-x" aria-label="Fechar">${ic('x')}</button></div></header>
     <div class="ep-body"><div class="vd-n"><div><b>${esc(RSt(v))}</b><span>${nf(L.length)} ${k==='m'?(L.length===1?'pessoa':'pessoas'):L.length===1?'venda':'vendas'}</span></div><div><b>${L.length?esc(RSt(v/L.length)):'—'}</b><span>${k==='m'?'valor médio':'ticket médio'}</span></div><div${k==='m'?' hidden':''}><b${cv?` class="${CXR(cx/cv)[0]}-t"`:k==='e'?' class="risco-t"':''}>${k==='e'?esc(RSt(v)):cv?esc(RSt(cx)):'—'}</b><span>${k==='e'?'valor devolvido':cv?'coletado, '+Math.round(cx/cv*100)+'% do vendido':'coletado'}</span></div></div>
     ${op.length>1?`<div class="vd-op" role="group" aria-label="Detalhar"><button type="button" data-vds="" aria-pressed="${!EP.vd.s}">Todos ${nf(L1.length)}</button>${op.map(([i,[t,n]])=>`<button type="button" data-vds="${esc(i)}" aria-pressed="${EP.vd.s===i}">${esc(t)} ${nf(n)}</button>`).join('')}</div>`:''}
     <p class="vd-r">${k!=='p'?'Produtos: '+por(x=>VDG.p(x)[0]):'Pagamento: '+por(x=>VDG.f(x)[0])}<br>Closers: ${por(x=>String(x.cl||'').split(' ')[0])}</p>
@@ -1606,7 +1614,7 @@ function fnTroca(k){if(!FNS.some(x=>x[0]===k)||k===FN)return;FN=k;try{localStora
 $('et-row').addEventListener('scroll',()=>{const r=$('et-row'),w=r.firstElementChild?r.firstElementChild.offsetWidth+12:1,i=Math.round(r.scrollLeft/w);$('et-dots').querySelectorAll('i').forEach((d,j)=>d.classList.toggle('on',j===i))},{passive:true});
 // ── o interno: visões (com contagem), busca, Filtros (modelo A), Mostrando, abas Pessoas / Origem / SDR / Closer / Produto / Motivos ──
 const EP={k:'res',v:'all',q:'',f:{},tab:'lista',lim:80,ab:-1,pop:false,de:null,fn:'todos'};   // fn: o funil (vem do filtro da seção Funil; os outros cards abrem Todos)
-const hojeD=()=>DZ.hoje;
+const hojeD=()=>ET&&ET.vivo?agora().ymd:DZ.hoje;   // 27/12/2026: com a planilha ao vivo, "hoje" é o dia de agora (antes da 1ª atualização do dia a lista abria vazia)
 const VIS={   // [id, rótulo, filtro, classe da cor]
   l:[['all','Todos',x=>1],['q','MQL',x=>x.q],['nq','Não MQL',x=>!x.q],['m','Já marcaram',x=>x.m],['hj','Chegaram hoje',x=>x.h!=null?x.h:x.d===hojeD()]],
   mql:[['all','Todos',x=>1],['m','Já marcaram',x=>x.m,'g'],['nm','Ainda não marcaram',x=>!x.m,'w']],
