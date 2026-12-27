@@ -2,7 +2,7 @@
 //   Só DESENHA: os números vêm prontos de desenha() (planilha ao vivo ou build), com as mesmas regras de antes, e os toques chamam as funções que já existem
 //   (abreVis, vdAbre, agFicha, corAbre, vai…). Mora num quadro próprio (shadow root) para o visual antigo não vazar para dentro. Entra no lugar de /*__INICIO__*/.
 //   Desligar neste aparelho: ?inicio=antigo · ligar: ?inicio=novo. Movimento: uma vez ao entrar; "reduzir movimento" e shot=1 mostram tudo pronto.
-const NI_PADRAO='antigo';
+const NI_PADRAO='novo';
 const niOn=()=>{let v='';try{const q=[location.search,top.location.search].map(s=>(s.match(/[?&]inicio=(novo|antigo)/)||[])[1]).find(Boolean);if(q)localStorage.setItem('v2-inicio',q);v=q||localStorage.getItem('v2-inicio')||''}catch(e){}return (v||NI_PADRAO)==='novo'&&!document.documentElement.classList.contains('tv')};
 const NI={mk:'',fm:0,fe:2,pp:'mes',mc:'v',ms:'comp',vt:'p',R:null,ab:{},vis:{},o:null,menu:0},NIQ=()=>SHOT||RM_;
 const NIP=['M7 3.5 13.5 10 7 16.5','M4 7l6 6 6-6'].map(d=>`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`);
