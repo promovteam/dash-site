@@ -2,7 +2,7 @@
   //   entra dentro do v2_brasa.html (no lugar de /*__HOJE_SDR__*/), por isso usa as MESMAS listas, a mesma ordem e os mesmos botões: Assumir clica o botão de verdade do cartão,
   //   Responder e Chamar abrem o Lead Center, a ficha é a de sempre. Só desenha; nada novo é gravado. Mora num quadro próprio (shadow root).
   //   Desligar neste aparelho: ?sdr=antigo · ligar: ?sdr=novo.
-  const HS_PADRAO='antigo',hsOn=()=>{let v='';try{const q=[location.search,top.location.search].map(s=>(s.match(/[?&]sdr=(novo|antigo)/)||[])[1]).find(Boolean);if(q)localStorage.setItem('v2-sdr-hoje',q);v=q||localStorage.getItem('v2-sdr-hoje')||''}catch(e){}
+  const HS_PADRAO='novo',hsOn=()=>{let v='';try{const q=[location.search,top.location.search].map(s=>(s.match(/[?&]sdr=(novo|antigo)/)||[])[1]).find(Boolean);if(q)localStorage.setItem('v2-sdr-hoje',q);v=q||localStorage.getItem('v2-sdr-hoje')||''}catch(e){}
     return (v||HS_PADRAO)==='novo'&&typeof V2R!=='undefined'&&V2R&&!/[?&]soficha=1/.test(location.search)&&typeof HJ2!=='undefined'&&HJ2.aba==='sdr'&&!(typeof TV!=='undefined'&&TV.on)};
   const hsRM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})(),HS={v:'todos',o:'ordem',n:12,pos:0,vis:{},ab:{},menu:'',cam:'',lu:'',pt:'dq',pp:0,esp:0,busca:''};
   const hf=(v,d)=>Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:d||0,maximumFractionDigits:d||0}),hN=v=>`<span data-n="${+v||0}">${hf(v)}</span>`,hP=(n,a,b)=>`${hf(n)} ${n===1?a:b}`,h1=n=>{const w=String(n||'').trim().replace(/^([^\s@]+)@[\w.-]+\.\w+$/,'$1').split(/\s+/);return w[0].length<3&&w[1]?w[0]+' '+w[1]:w[0]};
