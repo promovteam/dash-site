@@ -3,7 +3,7 @@ const PV=(()=>{
   const URL='__ROBO__';let MT={},PD=[],pend=null,M={k:{},t:{},c:{}},L=[],R={},DQ=[],DM={k:{},t:{},c:{}},ok=false,erro='',vez=0,LC=null;
   const acesso=()=>{for(const k of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[k].getItem('funilAcesso')||'null');if(v&&v.n)return v}catch(e){}}return null};   // 09/12/2026: ler window.localStorage já pode dar erro (dados do site bloqueados): fica dentro do try
   const eu=()=>(acesso()||{}).n||'';
-  const t8=o=>{const d=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''};
+  const T8C=new Map(),t8=o=>{const w=((o&&o.ct)||{}).w;if(!w)return '';let v=T8C.get(w);if(v===undefined){const d=String(w).replace(/\D/g,'');v=d.length>=8?d.slice(-8):'';if(T8C.size>60000)T8C.clear();T8C.set(w,v)}return v};
   // 🔎 16/12/2026 (gestor: "muitos estão sem a conversa no Lead Center"): sem o link no mapa da hora, o contato achado pelo telefone (pvMensagens com tel) fica guardado aqui
   const CIDT={};const cid=o=>{const m=String(((o&&o.ct)||{}).lk||'').match(/\/contacts\/([^/?#]+)/);return m?m[1]:(CIDT[t8(o)]||'')};
   // 🔗 11/12/2026 (pedido: "tem que ter o link do card do lead"): chave do link do lead: telefone (t:), @ (u:) ou, sem os dois, o contato do Lead Center (c:)

@@ -135,6 +135,7 @@ const acha=s=>{const c=A.el[s];if(c&&c.isConnected)return c;const x=typeof s==='
 function arruma(){A.rq=0;const c=A.cfg;if(!c)return;
   c.abas.forEach(a=>{const p=A.P[a.k],L=[];(a.s||[]).forEach(s=>{const x=acha(s);if(x&&!(A.lstAqui&&(x===A.lst||x.id==='fa-et'))&&!L.includes(x)&&!x.contains(p)&&!x.contains(A.bar))L.push(x)});
     const fixo=()=>[...p.children].filter(y=>!(A.lstAqui&&(y===A.lst||y.id==='fa-et'||y.id==='fa-aqui')));L.forEach((x,i)=>{const F=fixo();if(F[i]!==x)p.insertBefore(x,F[i]||null)})});piso();   // só move o que está fora do lugar (mover um iframe recarrega o vídeo)
+  {const v=A.P.visao;if(v)['ap','og','ev'].forEach(k=>v.classList.toggle('n-'+k,[...v.children].some(x=>x.id===k+'-num')))}   // ⚡ 28/12/2026: no lugar de :has(>#ap-num) no estilo, que recalculava a página inteira a cada mudança
   (c.cascas||[]).forEach(s=>{document.querySelectorAll(s).forEach(x=>{x.hidden=![...x.querySelectorAll('*')].some(y=>(y.textContent||'').trim()||/^(svg|img|iframe|canvas|video)$/i.test(y.tagName))})});   // a casca que ficou vazia (".hero") some; se sobrar algo nela, ela continua na tela
   conta()}
 function piso(){if(A.pq)return;A.pq=setTimeout(()=>{A.pq=0;const R=[A.P[A.aba],document.querySelector('.wrap > .cab'),A.bar,A.per,document.querySelector('#ficha:not([hidden])')].filter(Boolean),vs=new Set(),C=[];   // letra mínima de 13 px no que está na tela (pedido do gestor: "letras legíveis para dash"); cada elemento é medido uma vez

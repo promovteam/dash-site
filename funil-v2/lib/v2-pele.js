@@ -39,7 +39,7 @@
     if(ult===0)return;if(ult<v.length)frag.appendChild(document.createTextNode(v.slice(ult)));p.replaceChild(frag,t)}
   var animados=new WeakSet();
   function anima(el){if(RM||!window.PromovLib)return;var cs=el.classList&&el.classList.contains('cd')?[el]:el.querySelectorAll('.cd');
-    for(var i=0;i<cs.length;i++){var p=cs[i].parentElement;if(!p||animados.has(p))continue;animados.add(p);if(p.childElementCount>60)continue;   // 20/12/2026: lista grande (acima de 60, pensando no SDR no celular): animar custaria medir tudo a cada redesenho
+    for(var i=0;i<cs.length;i++){var p=cs[i].parentElement;if(!p||animados.has(p)||H.classList.contains('hs-on')&&p.closest('#nv-sec'))continue;animados.add(p);if(p.childElementCount>60)continue;   // 20/12/2026: lista grande (acima de 60, pensando no SDR no celular): animar custaria medir tudo a cada redesenho
       try{window.PromovLib.autoAnimate(p,{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})}catch(e){}}}
   // fila: elementos novos e textos que mudaram (nada de varrer a página toda a cada redesenho)
   var fila=[],fi=0,raizes=[],textos=new Set(),tudo=true,marcado=0;

@@ -28,7 +28,7 @@
     {h:'tvn',q:'.tvp-m .bo',pi:'.tvp-pi',t:function(w,m){return Math.round(m.offsetWidth*1.12)},op:{modo:'andar',dorme:false,acoes:['olhar','dancar','apontar','acenar'],pausa:9},css:'.tvp-m .bo svg.pm'+ESC}]}
 
   /* ---------- a entrada ---------- */
-  function entrada(d,w,E){var T=d.getElementById('trava');if(!T)return;var a=T.querySelector('.te-1'),f=T.querySelector('.te-2 input[type=password],.te-2 input[type=text]'),um=a&&a.offsetWidth>150&&a.offsetHeight>80,dois=f&&f.offsetWidth>150,pc=w.innerWidth>720;
+  function entrada(d,w,E){var T=d.getElementById('trava');if(!T||T.hidden){if(E.um){if(E.um.p)E.um.p.fim();E.um.h.remove();E.um=null}if(E.dois){if(E.dois.p)E.dois.p.fim();E.dois.h.remove();E.dois=null}return}var a=T.querySelector('.te-1'),f=T.querySelector('.te-2 input[type=password],.te-2 input[type=text]'),um=a&&a.offsetWidth>150&&a.offsetHeight>80,dois=f&&f.offsetWidth>150,pc=w.innerWidth>720;
     if(E.um&&(!um||!E.um.h.isConnected)){if(E.um.p)E.um.p.fim();E.um.h.remove();E.um=null}if(E.dois&&(!dois||!E.dois.h.isConnected)){if(E.dois.p)E.dois.p.fim();E.dois.h.remove();E.dois=null}
     if(um&&!dois&&!E.um){var t=pc?168:92,b=E.um={h:casa(d,t,'display:block;margin:'+(pc?'0 0 -14px -22px':'-6px 0 -4px -8px')+'!important;','Pevê, o mascote. Toque para ele fazer algo')};toque(b.h,b);a.insertBefore(b.h,a.firstChild);com(d,function(P){if(b.h.isConnected)b.p=P.criar(b.h,{modo:'parado',entra:'acenar',acoes:['acenar','olhar','dancar'],pausa:6})})}
     if(dois&&!E.dois){var c=f.parentNode,z=pc?120:92,s=E.dois={h:casa(d,z,'position:absolute;right:'+(pc?6:0)+'px;z-index:2;')};if(w.getComputedStyle(c).position==='static')c.style.position='relative';if(!c.__pv){c.__pv=1;c.style.setProperty('margin-top',parseFloat(w.getComputedStyle(c).marginTop||0)+Math.round(z*.86)+'px','important')}s.h.style.top=((f.offsetParent===c?f.offsetTop:0)-z*(1-PE)).toFixed(1)+'px';c.appendChild(s.h);
@@ -48,7 +48,11 @@
 
   function veste(d,w){var dash=/\/dash\//.test(w.location.pathname),B=dash?lugares():[],E={};if(dash)w.__peveBarra=function(a){B.forEach(function(u){if(u.b&&u.b.p&&u.b.livre&&u.b.h.offsetWidth)u.b.p.faz(a)})};
     B.forEach(function(u){var iv=w.setInterval(function(){var h=d.getElementById(u.h);if(!h||!h.shadowRoot)return;w.clearInterval(iv);barra(d,w,u);new w.MutationObserver(function(){barra(d,w,u)}).observe(h.shadowRoot,{childList:true,subtree:true});w.addEventListener('resize',function(){if(u.b)u.b.t=0;barra(d,w,u)})},90)});
-    function olha(){if(d.hidden||d.__pve||!w.innerWidth)return;B.forEach(function(u){barra(d,w,u)});entrada(d,w,E);vazio(d,w,E);antigos(d,w)}olha();w.setInterval(olha,dash?500:600)}
+    // ⚡ 28/12/2026 (gestor: "tá travando"): antes media a tela inteira duas vezes por segundo em cada quadro; agora só depois de mudar alguma coisa e quando o computador está livre
+    var mudou=1,vaga=0,oci=w.requestIdleCallback?function(f){w.requestIdleCallback(f,{timeout:1500})}:function(f){w.setTimeout(f,60)};
+    new w.MutationObserver(function(){mudou=1}).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});['scroll','resize'].forEach(function(t){w.addEventListener(t,function(){mudou=1},{passive:true})});
+    function escondido(){var f=w.frameElement;return D.hidden||d.__pve||f&&(f.hidden||f.closest('.fora,[hidden]'))}
+    function olha(){if(vaga||escondido())return;var T=d.getElementById('trava');if(!mudou&&!B.length&&(!T||T.hidden)&&!E.um&&!E.dois)return;vaga=1;oci(function(){vaga=0;if(escondido()||!w.innerWidth)return;B.forEach(function(u){barra(d,w,u)});entrada(d,w,E);if(!mudou)return;mudou=0;vazio(d,w,E);antigos(d,w)})}olha();w.setInterval(olha,600)}
   // chegou lead, venda, reunião…: o mascote da barra da meta reage (só quando o Início está na tela)
   W.PeveReage=function(a){var f=D.querySelector('#main .cena:not(.fora) iframe');try{var b=f&&f.contentWindow.__peveBarra;if(b)b(a)}catch(e){}};
   function ve(){[].forEach.call(D.querySelectorAll('#main iframe'),function(f){try{var d=f.contentDocument,w=f.contentWindow;if(!d||!d.body||d.__pv2||d.readyState==='loading'||w.location.href==='about:blank')return;d.__pv2=1;veste(d,w)}catch(e){}})}
