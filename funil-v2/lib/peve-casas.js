@@ -12,10 +12,12 @@
   function barra(d,w,u){var c=d.getElementById(u.h),R=c&&c.shadowRoot,m=R&&R.querySelector(u.q);if(!m)return;var pi=m.closest(u.pi);
     if(!R.querySelector('style.pv-s')){var st=d.createElement('style');st.className='pv-s';st.textContent=u.css;R.appendChild(st)}
     if(!pi||!pi.offsetWidth)return;var k=R.querySelector('.ii-bd [aria-pressed=true]'),mk=k&&k.dataset.mk,ult=k&&!k.closest('.ii-bd').querySelector(':scope>div:last-child [aria-pressed=false]'),t=u.t(w,m);
-    if(u.b&&u.b.h.isConnected&&u.b.h.parentNode===pi){if(u.b.x!==m.style.left||u.b.t!==t)poe();troca();return}
+    if(u.b&&u.b.h.isConnected&&u.b.h.parentNode===pi){if(u.b.x!==m.style.left||u.b.t!==t)poe();else rotulos();troca();return}
     function poe(){var h=u.b.h;u.b.x=m.style.left;u.b.t=t;h.style.width=h.style.height=t+'px';h.style.left=m.style.left;h.style.top=(-t*(1-PE)).toFixed(1)+'px';h.style.marginLeft=(-t/2)+'px';rotulos()}
     // ele nunca fica em cima do "Esperado até hoje": o rótulo escorrega para o lado
-    function rotulos(){var s=R.querySelector('.ii-es>span');if(!s)return;s.style.translate='';var a=s.getBoundingClientRect(),b=u.b.h.getBoundingClientRect(),p=pi.getBoundingClientRect(),e=b.left+t*.10,f=b.left+t*.84;if(a.right<=e-4||a.left>=f+4||a.bottom<b.top+t*.05)return;var x1=e-6-a.width,x2=f+6,l=x1>=p.left-2,r=x2+a.width<=p.right+2,x=l&&(!r||Math.abs(x1-a.left)<=Math.abs(x2-a.left))?x1:r?x2:null;if(x!==null)s.style.translate=Math.round(x-a.left)+'px 0'}
+    // (mede pelo lugar final, não pelo que está na tela: a barra e ele entram andando)
+    function rotulos(){var s=R.querySelector('.ii-es>span');if(!s)return;var es=s.parentNode,h=u.b.h,L=es.offsetLeft+s.offsetLeft,a=s.offsetWidth,W0=pi.offsetWidth,e=h.offsetLeft+t*.10,f=h.offsetLeft+t*.84,x=null;
+      if(a&&L+a>e-4&&L<f+4){var x1=e-6-a,x2=f+6,l=x1>=-2,r=x2+a<=W0+2;x=l&&(!r||Math.abs(x1-L)<=Math.abs(x2-L))?x1:r?x2:null}var v=x===null?'':Math.round(x-L)+'px 0';if(s.style.translate!==v)s.style.translate=v}
     function troca(){if(!mk||u.mk===mk)return;var antes=u.mk;u.mk=mk;if(antes&&u.b.p&&u.b.livre)u.b.p.faz(ult?'comemorar':'girar')}
     if(u.b&&u.b.p&&u.b.vivo&&!u.b.p.tela.parentNode)u.b=null;   // ele mesmo se desliga quando a tela some
     if(u.b){pi.appendChild(u.b.h);poe();troca();return}
