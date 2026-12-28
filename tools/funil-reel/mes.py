@@ -220,6 +220,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
                 B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d')])
         out['sv'] = C.RG.meses_vendas(F); out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
+    F['_ss_ok'] = {str(g['u']).lower() for g in pessoas.values() if not (g.get('old') or g.get('fo') or g.get('nf') or any((b >> 2) & 1 for _, b in g['p']))}   # 28/12/2026: quem a aba Social selling conta; o Início usa a mesma lista
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
         print('social selling: %d meses, %d posts, %d pessoas' % (len(ms), len(posts), len(out['pessoas'])))

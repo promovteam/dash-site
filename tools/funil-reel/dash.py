@@ -190,12 +190,13 @@ def entradas(F, V):
     except Exception as e: print('aviso: Dash · inscritos dos eventos (%s)' % type(e).__name__)
     try:   # quem comentou e não tem formulário; potencial = a nota pelo histórico que já aparece nos posts (build.potencial): A ou B
         com = {B.handle(r.get('instagram')) for r in (F.get('leads') or [])} | set(F.get('tels') or {}); com.discard(''); com.discard(None)
-        seco = {re.sub(r'[._]', '', h) for h in com}; G = {}
+        seco = {re.sub(r'[._]', '', h) for h in com}; G = {}; import mes as _MS; mp = {B.cod_post(p.get('Post')): _MS.mes_do(p) for p in F.get('posts') or []}   # 28/12/2026 (gestor: "deve bater em todas as abas"): conta no mês do POST, como a aba Social selling
         for L, pal in ((F.get('pedidos') or [], 1), (F.get('comentaram') or [], 0)):
             for r in L:
                 u = (r.get('Perfil') or '').lstrip('@').lower(); d = B.iso(r.get('Quando'))
-                if not u or not d or u in com or (len(u) > 5 and re.sub(r'[._]', '', u) in seco): continue
-                g = G.setdefault(u, {'d': [], 'p': []}); g['d'].append(d.timestamp())
+                if F.get('_ss_ok') and u not in F['_ss_ok']: continue
+                if not u or not d or (not F.get('_ss_ok') and u in com) or (not F.get('_ss_ok') and len(u) > 5 and re.sub(r'[._]', '', u) in seco): continue
+                g = G.setdefault(u, {'d': [], 'p': []}); g['d'].append((d.timestamp(), mp.get(B.cod_post(r.get('Post')), '')))
                 if pal: g['p'].append((d.timestamp(), B.cod_post(r.get('Post'))))
         out['ss'] = [{'k': 'u:' + u, 'n': '@' + u, 'ds': sorted(g['d']), 'ps': sorted(g['p']), 'seg': _seg(F, u), 't8': '', 'o': 'Social Selling', 'pg': 0} for u, g in G.items()]
     except Exception as e: print('aviso: Dash · comentários sem formulário (%s)' % type(e).__name__)
@@ -226,7 +227,7 @@ def _entr_mes(E, fk, a, b):
     l, q = {}, {}
     for e in E.get(fk) or []:
         if fk == 'ss':
-            ds = [d for d in e['ds'] if a <= d < b]
+            ma = datetime.fromtimestamp(a, B.BRT).strftime('%Y-%m'); ds = [d for d, mp in e['ds'] if a <= d < b and mp == ma]
             if not ds: continue
             x = dict(e, t=ds[0]); l[e['k']] = x
             if _potencial([p for p in e['ps'] if a <= p[0] < b], e['seg']): q[e['k']] = dict(x, tq=ds[0])
