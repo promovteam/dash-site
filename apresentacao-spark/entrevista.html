@@ -3482,10 +3482,25 @@ var stage = $('#stage'), vp = $('#vp');
 var MINHA_K = 'minha-apres:' + location.pathname.replace(/index\.html$/, '') + ':' + String(lsGet('v2Login') || '').toLowerCase().trim().split(/\s+/)[0];
 function minhaLer(){ try{ var o=JSON.parse(lsGet(MINHA_K)||'null'); return (o && o.ordem) ? o : null; }catch(e){ return null; } }
 var MINHA_ORIG = [];
+/* 28/12/2026 (gestor: "se ocultamos em uma apresentação ocultamos em outra"): o que a pessoa oculta vale para as TRÊS apresentações (Spark, Ecossistema e Entrevista), porque a mesma tela tem o mesmo id.
+   A ordem e as telas do acervo continuam de cada uma. Continua só no navegador e no login dela. Na 1ª vez, junta o que já estava oculto em cada apresentação. */
+var FORA_K = 'minha-apres-fora:' + MINHA_K.split(':').pop();
+function foraId(id){ return id==='lg-fim' ? 'd-fim' : id; }      /* o encerramento é a mesma tela com dois nomes */
+function foraLer(){
+  try{ var o=JSON.parse(lsGet(FORA_K)||'null'); if(o && typeof o==='object') return o; }catch(e){}
+  var F={}, fim=':'+MINHA_K.split(':').pop();
+  try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k.indexOf('minha-apres:')!==0 || k.slice(12).replace(/^[^:]*/,'')!==fim) continue;
+    ((JSON.parse(lsGet(k)||'{}')||{}).fora||[]).forEach(function(id){ if(id.indexOf('x-')!==0) F[foraId(id)]=1; }); } }catch(e){}
+  return F;
+}
+function foraSalva(lista){ var F=foraLer(); lista.forEach(function(x){ if(x.id.indexOf('x-')!==0) F[foraId(x.id)]=x.fora?1:0; }); lsSet(FORA_K, JSON.stringify(F)); }
+/* a outra apresentação está aberta ao lado: muda na hora, sem sair da tela atual */
+addEventListener('storage', function(e){ if(e.key!==FORA_K) return; var F=foraLer(); $$('#deck > .s').forEach(function(s){ if(s.hasAttribute('data-extra')) return; if(F[foraId(s.id)]) s.setAttribute('data-meufora','1'); else s.removeAttribute('data-meufora'); });
+  try{ minhaReordena(); var m=document.getElementById('minis'); if(m && m.classList.contains('on')) minhaLista(); }catch(x){} });
 (function minhaAplica(){
   var deck=document.getElementById('deck'); if(!deck) return;
   var orig=$$('#deck > .s'); MINHA_ORIG=orig.map(function(s){ return s.id; });
-  var cfg=minhaLer(); if(!cfg) return;
+  var cfg=minhaLer(), F=foraLer(); if(!cfg){ if(!MINHA_ORIG.some(function(id){ return F[foraId(id)]; })) return; cfg={ordem:MINHA_ORIG}; }
   var porId={}, usados={}, lista=[];
   orig.forEach(function(s){ porId[s.id]=s; });
   cfg.ordem.forEach(function(id){
@@ -3496,10 +3511,9 @@ var MINHA_ORIG = [];
     if(porId[id] && !usados[id]){ lista.push(porId[id]); usados[id]=1; }
   });
   orig.forEach(function(s,i){ if(usados[s.id]) return; var p=i>0 ? lista.indexOf(orig[i-1]) : -1; lista.splice(p+1, 0, s); usados[s.id]=1; });   /* slide novo da apresentação: entra depois do vizinho */
-  var fora=cfg.fora||[];
   lista.forEach(function(s,i){
     deck.appendChild(s);
-    if(fora.indexOf(s.id)>=0) s.setAttribute('data-meufora','1');
+    if(F[foraId(s.id)] && !s.hasAttribute('data-extra')) s.setAttribute('data-meufora','1');
     if(s.hasAttribute('data-extra')){ var v=lista[i-1]||lista[i+1]; s.setAttribute('data-bloco', v ? v.getAttribute('data-bloco') : '1'); }
   });
   document.documentElement.classList.add('minha-on');
@@ -4897,7 +4911,7 @@ function minhaAbre(){
     document.head.appendChild(st);
     ov=document.createElement('div'); ov.id='ov-minha'; ov.className='ov';
     ov.innerHTML='<div class="mi-in"><h2>Montar a minha apresentação</h2>'+
-      '<p class="mi-sub">Arraste para mudar de lugar (ou use ↑ ↓). O 👁 esconde ou mostra o slide. Do lado, coloque telas do acervo: entram logo depois do slide marcado.<br>'+
+      '<p class="mi-sub">Arraste para mudar de lugar (ou use ↑ ↓). O 👁 esconde ou mostra o slide, nesta e nas outras apresentações. Do lado, coloque telas do acervo: entram logo depois do slide marcado.<br>'+
       'Fica só no seu computador e no seu login: a apresentação dos outros não muda.</p>'+
       '<div class="mi-cols"><div class="mi-lista"></div><div class="mi-mais"><h3>Colocar mais</h3><p>Telas do acervo (objeções e exemplos). Clique num slide da lista para marcar onde entra.</p>'+
       '<input class="mi-busca" type="search" placeholder="Buscar…"><div class="mi-ac"></div></div></div>'+
@@ -4966,10 +4980,10 @@ function minhaAbre(){
   $$('[data-mi]',ov).forEach(function(b){ b.onclick=function(){
     var k=b.getAttribute('data-mi');
     if(k==='fechar'){ ov.classList.remove('on'); return; }
-    if(k==='orig'){ if(!confirm('Voltar à apresentação original? A sua ordem, o que você escondeu e o que colocou do acervo saem.')) return; try{ localStorage.removeItem(MINHA_K); }catch(x){} location.hash=''; location.reload(); return; }
+    if(k==='orig'){ if(!confirm('Voltar à apresentação original? A sua ordem, o que você escondeu e o que colocou do acervo saem. O que estava escondido aqui volta nas outras apresentações também.')) return; foraSalva(L.map(function(r){ return {id:r.id, fora:false}; })); try{ localStorage.removeItem(MINHA_K); }catch(x){} location.hash=''; location.reload(); return; }
     if(k==='salvar'){
       var cfg={ ordem: L.map(function(r){ return r.ext ? '+'+r.ext : r.id; }), fora: L.filter(function(r){ return r.fora; }).map(function(r){ return r.id; }), em: new Date().toISOString() };
-      lsSet(MINHA_K, JSON.stringify(cfg)); try{ history.replaceState(null,'',location.pathname+location.search); }catch(x){} location.reload();
+      lsSet(MINHA_K, JSON.stringify(cfg)); foraSalva(L); try{ history.replaceState(null,'',location.pathname+location.search); }catch(x){} location.reload();
     }
   }; });
   closeOv(); pinta(); pintaAc(); ov.classList.add('on');
@@ -5026,7 +5040,7 @@ function miniPinta(host){
 }
 // 02/12 (Bruno, print da lateral do Esc: "que dê para ocultar e mudar de lugar por aqui"): a lateral também oculta e muda de lugar; salva em "a minha apresentação"
 function minhaSalvaDom(){
-  var L=$$('#deck > .s');
+  var L=$$('#deck > .s'); foraSalva(L.map(function(x){ return {id:x.id, fora:x.hasAttribute('data-meufora')}; }));
   lsSet(MINHA_K, JSON.stringify({ ordem: L.map(function(x){ return x.hasAttribute('data-extra') ? '+'+x.getAttribute('data-extra') : x.id; }),
     fora: L.filter(function(x){ return x.hasAttribute('data-meufora'); }).map(function(x){ return x.id; }), em: new Date().toISOString() }));
 }
@@ -5070,7 +5084,7 @@ function minhaLista(rolar){
   var m=document.getElementById('minis'); if(!m) return; var topo=m.scrollTop;
   var BLN={}; (DATA.blocos||[]).forEach(function(b){ BLN[b.n]=b.nome; });
   var mostraBloco=!DATA.programas;
-  var h='<div class="mn-top"><b>Slides</b> · clique para ir · Esc fecha<i>Arraste para mudar de lugar · ↑ ↓ · 👁 oculta ou mostra</i></div>', n=0, ult=null;
+  var h='<div class="mn-top"><b>Slides</b> · clique para ir · Esc fecha<i>Arraste para mudar de lugar · ↑ ↓ · 👁 oculta ou mostra, em todas as apresentações</i></div>', n=0, ult=null;
   for(var i=0;i<SL.length;i++){
     if(!ativoSemFora(i)) continue;
     var s=SL[i], bl=+s.getAttribute('data-bloco'), fora=s.hasAttribute('data-meufora'); if(!fora) n++;
