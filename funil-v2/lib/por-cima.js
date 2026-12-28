@@ -27,6 +27,10 @@
       var p=u.pathname.match(RE),n=/\/funil-anuncios\/(index\.html)?$/.test(u.pathname)&&/^#ad=/.test(u.hash);if(p?W.v2Post(p[1]):n?dentro('../funil-anuncios/?solo=1&v2=1'+u.hash,'Anúncio'):false){e.preventDefault();e.stopPropagation()}},true)}
   function ve(){[].forEach.call(D.querySelectorAll('iframe'),function(f){try{var d=f.contentDocument;if(d&&d.body&&d.readyState!=='loading'&&d.defaultView.location.href!=='about:blank')prende(d)}catch(e){}})}
   setInterval(ve,500);prende(D);ve();
+  // chegou por um endereço antigo de lead (?lead=t:… ou u:…): abre a ficha por cima
+  var ql=location.search.match(/[?&]lead=([tu]:[^&]{2,60})(?:&|$)/);if(ql){try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])lead=[^&]*&?/,'$1').replace(/[?&]$/,'')+location.hash)}catch(e){}quando(function(){var v=ql[1];try{v=decodeURIComponent(v)}catch(e){}if(W.v2Ficha)W.v2Ficha({lead:v,lado:lado()})})}
+  function lado(){if(/^#closer/.test(location.hash))return 'closer';try{var p=(JSON.parse(sessionStorage.getItem('v2-quem')||'{}').perfis)||[];if(p.indexOf('closer')>=0&&!/admin|sdr|ss/.test(p.join()))return 'closer'}catch(e){}return 'sdr'}
+  function quando(fn){var n=0,iv=setInterval(function(){if(D.querySelector('#ent,.cortina')&&++n<80)return;var f=D.querySelector('#main .cena:not(.fora) iframe'),d=null;try{d=f&&f.contentDocument}catch(e){}var t=d&&d.getElementById('trava');if((!d||t&&!t.hidden)&&n++<2400)return;clearInterval(iv);fn()},250)}
   // chegou pelo endereço antigo do post (?post=código): espera o painel liberar e abre
-  var q=location.search.match(/[?&]post=([A-Za-z0-9_-]{8,16})(&|$)/);if(q){try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])post=[^&]*&?/,'$1').replace(/[?&]$/,'')+location.hash)}catch(e){}var n=0,iv=setInterval(function(){if(D.querySelector('#ent,.cortina')&&++n<80)return;var f=D.querySelector('#main .cena:not(.fora) iframe'),d=null;try{d=f&&f.contentDocument}catch(e){}var t=d&&d.getElementById('trava');if((!d||t&&!t.hidden)&&n++<2400)return;clearInterval(iv);W.v2Post(q[1])},250)}
+  var q=location.search.match(/[?&]post=([A-Za-z0-9_-]{8,16})(&|$)/);if(q){try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])post=[^&]*&?/,'$1').replace(/[?&]$/,'')+location.hash)}catch(e){}quando(function(){W.v2Post(q[1])})}
 })();
