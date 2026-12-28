@@ -29,6 +29,7 @@ window.TresD = (function () {
     }
     for (i = 0; i < N; i++) for (j = 0; j < M; j++) { var k = b + i * (M + 1) + j; I.push(k, k + 1, k + M + 2, k, k + M + 2, k + M + 1); }
   }
+  function bolinha(x, y, z, r) { var b = V.length / 6, M = 10, N = 7, i, j; for (i = 0; i <= N; i++) for (j = 0; j <= M; j++) { var t = i / N * Math.PI, u = j / M * TAU, n = [Math.sin(t) * Math.cos(u), Math.cos(t), Math.sin(t) * Math.sin(u)]; V.push(x + n[0] * r, y + n[1] * r * .82, z + n[2] * r, n[0], n[1], n[2]); } for (i = 0; i < N; i++) for (j = 0; j < M; j++) { var k = b + i * (M + 1) + j; I.push(k, k + 1, k + M + 2, k, k + M + 2, k + M + 1); } }
   function coroa() {
     var PT = 8, R = function (y) { return .80 + .15 * Math.max(0, y) * Math.max(0, y) / .8; }, T = .035, Y0 = -.42;
     function alto(u) { var s = Math.abs(((u * PT) % 1) - .5) * 2; return .10 + .58 * Math.pow(s, 1.35); } // pico em u = k/8
@@ -66,7 +67,36 @@ window.TresD = (function () {
   }
   var R1 = [[27, 4], [11, 27], [22, 27], [19, 44], [36, 20], [25, 20]];
   function anda(P, x, y, k) { return P.map(function (p) { return [24 + (p[0] - 24) * (k || 1) + x, 24 + (p[1] - 24) * (k || 1) + y]; }); }
+  // casca: aberta em u (comprimento), fechada em v (volta). Serve para caule, folha, chama, tronco
+  function casca(nu, nv, f) {
+    var b = V.length / 6, P = [], i, j, e = 1e-3; for (i = 0; i < nu; i++) for (j = 0; j < nv; j++) { var u = i / (nu - 1), v = j / nv, q = f(u, v), a = f(Math.min(1, u + e), v), c = f(Math.max(0, u - e), v), d = f(u, v + e), g = f(u, v - e), x = [a[0] - c[0], a[1] - c[1], a[2] - c[2]], y = [d[0] - g[0], d[1] - g[1], d[2] - g[2]],
+      n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; V.push(q[0], q[1], q[2], n[0] / l, n[1] / l, n[2] / l); }
+    for (i = 0; i < nu - 1; i++) for (j = 0; j < nv; j++) { var j2 = (j + 1) % nv; I.push(b + i * nv + j, b + (i + 1) * nv + j, b + (i + 1) * nv + j2, b + i * nv + j, b + (i + 1) * nv + j2, b + i * nv + j2); }
+  }
+  function torno(P, nv, desvio) { // perfil [raio, altura] girado; pontos ligados por curva suave
+    casca(P.length * 6, nv || 40, function (u, v) { var k = u * (P.length - 1), i = Math.min(P.length - 2, Math.floor(k)), t = k - i, g = function (a, d) { return (P[Math.max(0, Math.min(P.length - 1, a))] || P[0])[d]; }, cr = function (d) { var a = g(i - 1, d), b = g(i, d), c = g(i + 1, d), e = g(i + 2, d); return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t); };
+      var r = Math.max(.0005, cr(0)), y = cr(1), a = v * TAU, o = desvio ? desvio(u, a) : [0, 0, 1]; return [Math.cos(a) * r * o[2] + o[0], y, -Math.sin(a) * r * o[2] + o[1]]; }); }
+  function caule(C, r) { casca(28, 14, function (u, v) { var c = C(u), a = v * TAU, R = typeof r === 'function' ? r(u) : r, d = C(Math.min(1, u + .01)), e = C(Math.max(0, u - .01)), tx = d[0] - e[0], ty = d[1] - e[1], l = Math.hypot(tx, ty) || 1; return [c[0] + ty / l * Math.cos(a) * R, c[1] - tx / l * Math.cos(a) * R, (c[2] || 0) + Math.sin(a) * R]; }); }
+  // folha: do ponto B, ângulo g (no plano), comprimento c, largura l, giro h em volta do caule, arco, rolagem ro (mostra o rosto da folha)
+  function folha(B, g, c, l, h, arco, ro, nu, nv, gr) { var cr = Math.cos(ro || 0), sr = Math.sin(ro || 0), cg = Math.cos(g), sg = Math.sin(g), ch = Math.cos(h), sh = Math.sin(h); gr = gr || .034; casca(nu || 34, nv || 24, function (u, v) {
+      var a = v * TAU, w = l * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, u * .985 + .008), .80)), .85), k = Math.cos(a), x = u * c, y = arco * (Math.sin(u * Math.PI * .5) - u * u * .9), W = k * w, N = Math.sin(a) * gr * (w / l + .12) + Math.pow(Math.abs(k), 1.3) * w * .30, z = W * cr - N * sr, up = W * sr + N * cr;
+      var X = x * cg - (y + up) * sg, Y = x * sg + (y + up) * cg; return [B[0] + X * ch + z * sh, B[1] + Y, (B[2] || 0) - X * sh + z * ch]; }); }
   function malha() {
+    // 🌱 28/12/2026 (gestor: "legado com coroa não é boa para o nosso público… a gente honra"): símbolos no lugar da coroa
+    peca('broto', function () { var C = function (u) { return [Math.sin(u * 2.4) * .09 - .03, -.62 + u * .70, 0]; }, f = C(.97), m = C(.52); caule(C, function (u) { return .066 - .022 * u; }); folha([f[0], f[1] - .02, 0], .72, 1.02, .30, .12, .20, .95); folha([f[0], f[1] - .02, 0], .80, .86, .26, Math.PI - .12, .20, -.95); folha([m[0] + .02, m[1], 0], .35, .36, .12, -.3, .08, .9); });
+    peca('broto-terra', function () { torno([[.0, -.80], [.30, -.795], [.46, -.76], [.44, -.70], [.32, -.62], [.16, -.565], [.0, -.545]], 56, function (u, a) { return [0, 0, 1 + .05 * Math.sin(a * 5) + .03 * Math.sin(a * 9 + 1)]; }); });
+    peca('chama-c', function () { torno([[.0, -1.02], [.07, -1.0], [.085, -.9], [.10, -.5], [.145, -.22], [.17, -.17], [.15, -.12], [.30, -.02], [.36, .06], [.345, .10], [.30, .08], [.2, .03], [.0, .02]], 48); });
+    var bal = function (k) { return function (u, a) { return [Math.sin(u * 3.6 + .4) * .10 * u * k, Math.cos(u * 3) * .04 * u * k, 1 + .13 * Math.cos(a * 3 + u * 5) * Math.sin(u * Math.PI)]; }; };
+    peca('chama-f', function () { torno([[.0, .03], [.20, .07], [.31, .22], [.285, .42], [.19, .64], [.09, .85], [.0, 1.04]], 48, bal(1)); });
+    peca('chama-i', function () { torno([[.0, .06], [.13, .1], [.18, .22], [.15, .37], [.08, .52], [.0, .66]], 36, function (u, a) { var o = bal(1)(u * .6, a); return [o[0], .20, o[2]]; }); });
+    var cv_ = function (x, y0, a) { return y0 - a * Math.sin(Math.min(1, x) * Math.PI * .62) + a * 1.1 * Math.pow(Math.max(0, x - .55), 2); }, livro = function (topo, esp, a, W, r, z, b) { var A = [], i, N = 14, x; for (i = -N; i <= N; i++) { x = Math.abs(i) / N; A.push([24 + i / N * W, cv_(x, topo, a)]); } for (i = N; i >= -N; i--) { x = Math.abs(i) / N; A.push([24 + i / N * W, cv_(x, topo, a) + esp * (1 - .35 * x)]); } solido(A, z, b, r); };
+    peca('livro', function () { livro(31, 4.2, 8, 23, .5, .60, .02); });
+    peca('livro-capa', function () { livro(35.4, 1.7, 8, 24.2, .5, .66, .02); });
+    peca('livro-fita', function () { solido([[23, 24.6], [25, 24.6], [25, 33], [23, 33]], .03, .01, .3, .62); solido([[22.8, 32], [25.2, 32], [25.2, 44], [24, 42], [22.800, 44]], .02, .008, .2, .67); });
+    peca('arvore', function () { var B = [[-.62, .36, .1], [.60, .40, -.05], [.05, .62, .1], [-.28, .55, -.35], [.30, .58, .36], [-.1, .4, .5]]; torno([[.42, -.96], [.24, -.92], [.13, -.78], [.095, -.5], [.085, -.2], [.06, .1], [.0, .16]], 30, function (u, a) { return [Math.sin(u * 3) * .03, 0, 1 + .28 * Math.cos(a * 5) * Math.pow(1 - u, 3)]; });
+      B.forEach(function (b) { caule(function (u) { return [b[0] * u * (.6 + .4 * u) + .02, -.2 + (b[1] + .2) * Math.pow(u, .8), b[2] * u]; }, function (u) { return .05 - .034 * u; }); }); });
+    peca('arvore-copa', function () { var n = 330, G = Math.PI * (3 - Math.sqrt(5)); for (var i = 0; i < n; i++) { var y = 1 - (i + .5) / n * 1.66, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * G, R = .50 + .42 * ((i * 37 % 100) / 100), q = .29 + .07 * Math.sin(i * 3.1); folha([Math.cos(a) * r * R, .40 + y * R * .70, -Math.sin(a) * r * R], y * 1.1 + .12 * Math.sin(i * 5), q, q * .36, a, .05, Math.sin(i * 2.3) * 1.1, 6, 6, .02); } });
+    peca('arvore-fruto', function () { for (var i = 0; i < 15; i++) { var y = .62 - i / 15 * 1.18, r = Math.sqrt(1 - y * y), a = i * 2.4 + .5; esfera(Math.cos(a) * r * .90, .38 + y * .60, Math.sin(a) * r * .90, .072); } });
     coroa();
     peca('raio', function () { solido(R1, .20, .07, 1.2); });
     peca('raios', function () { solido(anda(R1, -8, -1, .86), .18, .06, 1.2, .12); solido(anda(R1, 9, 3, .72), .16, .06, 1.2, -.16); });
@@ -84,7 +114,7 @@ window.TresD = (function () {
     + 'void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,5.)-W);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);vec3 l=normalize(vec3(-.5,.85,.5));float d=max(dot(n,l),0.),f=pow(1.-max(dot(n,v),0.),4.);'
     + 'vec2 u=vec2(r.x*.5+.5+g.y,.5-r.y*.5);vec3 a=texture2D(e,u).rgb;a=a*a*2.4;'   // a plateia, refletida
     + 'float k=cx(r,vec3(-.6,.7,.45),.86,.985)*1.5+cx(r,vec3(.85,.25,.4),.93,.985)*1.1+cx(r,vec3(.15,-.6,.8),.90,.99)*.28+smoothstep(.15,.75,r.y)*.42;'
-    + 'vec3 o=c*(.05+.20*d)+c*(k+.10)*1.05+c*a*1.5+vec3(1.,.93,.8)*(pow(max(dot(r,l),0.),60.)*.9+f*.35);if(g.x>.1&&g.x<.5)o=c*(.42+.85*d)+(c*.7+.12)*k*1.1+c*a*.4+vec3(1.,.93,.8)*(pow(max(dot(r,l),0.),60.)*.8+f*.3);if(g.x>.5)o=c*(.25+.5*d)+vec3(1.,.8,.75)*(pow(max(dot(r,l),0.),40.)+k*.22)+c*f;'
+    + 'vec3 o=c*(.05+.20*d)+c*(k+.10)*1.05+c*a*1.5+vec3(1.,.93,.8)*(pow(max(dot(r,l),0.),60.)*.9+f*.35);if(g.x>.1&&g.x<.5)o=c*(.42+.85*d)+(c*.7+.12)*k*1.1+c*a*.4+vec3(1.,.93,.8)*(pow(max(dot(r,l),0.),60.)*.8+f*.3);if(g.x>1.5){float q=max(dot(n,v),0.),h=clamp(O.y,0.,1.);o=mix(vec3(1.5,.16,.02),c*1.5,smoothstep(.1,.95,q))*(1.25-.45*h)+vec3(.5,.28,.05)*pow(q,5.);}else if(g.x>.5)o=c*(.25+.5*d)+vec3(1.,.8,.75)*(pow(max(dot(r,l),0.),40.)+k*.22)+c*f;'
     + 'o=(o*(2.51*o+.03))/(o*(2.43*o+.59)+.14);gl_FragColor=vec4(pow(o,vec3(.92)),1.)*g.z;}';
   function cor(h) { var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (x) { return Math.pow(x / 255, 1.7); }); }
   function pronto() {
@@ -105,7 +135,7 @@ window.TresD = (function () {
     var g = gl, w = b.el.width, h = b.el.height, s = Math.max(w, h), e = b.e; if (cv.width < s || cv.height < s) cv.width = cv.height = s;
     g.viewport(0, cv.height - s, s, s); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.uniformMatrix3fv(U.m, false, mat(e.x, e.y, e.z)); g.uniform4f(U.t, 0, e.a, e.zz || 0, b.k * e.s);
     function pinta(n, c, tipo) { g.uniform3fv(U.c, c); g.uniform3f(U.g, tipo, e.luz, 1); g.drawElements(g.TRIANGLES, F[n][1], g.UNSIGNED_SHORT, F[n][0] * 2); }
-    if (b.t === 'coroa') { pinta('metal', b.c, 0); pinta('pedra', cor('#E5261C'), 1); } else if (b.t === 'fala') { pinta('fala', b.c, .25); pinta('fala-ok', cor('#FFFFFF'), 1); } else pinta(b.t, b.c, .25);
+    if (b.t === 'broto') { pinta('broto', b.c, 0); pinta('broto-terra', cor('#5A2210'), .25); } else if (b.t === 'chama') { pinta('chama-c', b.c, 0); pinta('chama-f', cor('#FF7A1A'), 2); pinta('chama-i', cor('#FFE08A'), 2); } else if (b.t === 'livro') { pinta('livro', cor('#FFF1D2'), .25); pinta('livro-capa', b.c, 0); pinta('livro-fita', cor('#E5261C'), 1); } else if (b.t === 'arvore') { pinta('arvore', b.c, 0); pinta('arvore-copa', b.c, 0); pinta('arvore-fruto', cor('#E5261C'), 1); } else if (b.t === 'coroa') { pinta('metal', b.c, 0); pinta('pedra', cor('#E5261C'), 1); } else if (b.t === 'fala') { pinta('fala', b.c, .25); pinta('fala-ok', cor('#FFFFFF'), 1); } else pinta(b.t, b.c, .25);
     var x = b.el.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(cv, 0, 0, s, s, (w - s) / 2, (h - s) / 2, s, s);
   }
 
@@ -128,9 +158,10 @@ window.TresD = (function () {
     }); if (anda) requestAnimationFrame(passo); else gira = 0;
   }
   function liga() { if (!gira) { gira = 1; requestAnimationFrame(passo); } }
-  var POSE = { coroa: { x: .36, y: .39, z: -.10, gira: 1.5, tomba: .5, ex: -.9, ey: -5.2, ez: .5, ea: .9, dura: 1900 }, outro: { x: .16, y: -.42, z: 0, gira: 1.3, tomba: .25, ex: .3, ey: -3.6, ez: 0, ea: 0, dura: 1300 } };
+  var BR = { gira: 1.5, tomba: .35, ex: -.6, ey: -4.6, ez: .3, ea: .9, dura: 1900 }, pose = function (o) { return Object.assign({}, BR, o); };
+  var POSE = { broto: pose({ x: .16, y: -.18, z: 0, k: 1.3 }), chama: pose({ x: .16, y: .3, z: -.14, k: 1.22 }), livro: pose({ x: .80, y: -.50, z: .06, k: 1.12 }), arvore: pose({ x: .14, y: .3, z: 0, k: 1.12 }), coroa: { x: .36, y: .39, z: -.10, gira: 1.5, tomba: .5, ex: -.9, ey: -5.2, ez: .5, ea: .9, dura: 1900 }, outro: { x: .16, y: -.42, z: 0, gira: 1.3, tomba: .25, ex: .3, ey: -3.6, ez: 0, ea: 0, dura: 1300 } };
   function poe(el) {
-    if (!pronto()) return false; var t = el.getAttribute('data-obj'), p = POSE[t] || POSE.outro, b = { el: el, t: t, c: cor(el.getAttribute('data-cor') || '#F5B731'), k: +(el.getAttribute('data-k') || (t === 'coroa' ? 1.18 : 1.5)), p: p, x: p.x, y: p.y, l: 0, mx: 0, my: 0, solta: 0, vel: 0, sujo: 1, ve: false };
+    if (!pronto()) return false; var t = el.getAttribute('data-obj'), p = POSE[t] || POSE.outro, b = { el: el, t: t, c: cor(el.getAttribute('data-cor') || '#F5B731'), k: +(el.getAttribute('data-k') || ((POSE[t] || {}).k || (t === 'coroa' ? 1.18 : 1.5))), p: p, x: p.x, y: p.y, l: 0, mx: 0, my: 0, solta: 0, vel: 0, sujo: 1, ve: false };
     L.push(b); new IntersectionObserver(function (r) { b.ve = r[r.length - 1].isIntersecting; if (b.ve) { b.sujo = 1; liga(); } }, { rootMargin: '60px' }).observe(el.parentNode);   // o pai: na abertura o objeto desce de fora da tela
     // dá para girar com o dedo ou o mouse
     var x0 = 0, z = el; z.addEventListener('pointerdown', function (e) { b.pega = 1; x0 = e.clientX; try { z.setPointerCapture(e.pointerId); } catch (x) {} liga(); });
