@@ -17,12 +17,13 @@ export function quemE(auth) {
 // ── cifra: igual à do painel (SS em template_abordagem.html) ──
 const V = () => { const [t, s] = String(process.env.PAINEL_CANAL || '').split('|'); if (!/^tv-[0-9a-f]{24}$/.test(t) || !/^[0-9a-f]{16}$/.test(s || '')) throw new Erro(500, [], 'falta configurar PAINEL_CANAL'); return t + '|' + s };
 const chave = () => webcrypto.subtle.importKey('raw', sha('ss-direct|' + V()), 'AES-GCM', false, ['encrypt', 'decrypt']);
-export const codigo = w => createHash('sha256').update('ss-id|' + V() + '|t' + w.slice(-8)).digest('hex').slice(0, 24);
-async function fecha(id, o) { const iv = webcrypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ v: 1, i: b64(iv), d: b64(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te(id) }, await chave(), te(JSON.stringify(o)))) }) }
-async function abre(id, tx) { try { const o = JSON.parse(tx), u = s => Buffer.from(s, 'base64'); return JSON.parse(new TextDecoder().decode(await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: u(o.i), additionalData: te(id) }, await chave(), u(o.d)))) } catch { return null } }
+const cod = x => createHash('sha256').update('ss-id|' + V() + '|' + x).digest('hex').slice(0, 24);
+export const codigo = w => cod('t' + w.slice(-8)), codAr = u => cod('@' + u);   // pelo WhatsApp (lead enviado) e pelo @ (passo a passo)
+export async function fecha(id, o) { const iv = webcrypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ v: 1, i: b64(iv), d: b64(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te(id) }, await chave(), te(JSON.stringify(o)))) }) }
+export async function abre(id, tx) { try { const o = JSON.parse(tx), u = s => Buffer.from(s, 'base64'); return JSON.parse(new TextDecoder().decode(await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: u(o.i), additionalData: te(id) }, await chave(), u(o.d)))) } catch { return null } }
 // ── planilha (aba Links) e robô ──
-async function linhas(id) { const r = await fetch(PLAN() + '/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq=' + encodeURIComponent(`select A, B where A = '${id}'`) + '&_=' + Date.now(), { signal: AbortSignal.timeout(12000) }), x = await r.text(); return ((JSON.parse(x.slice(x.indexOf('(') + 1, x.lastIndexOf(')'))).table || {}).rows || []).map(z => String(z.c?.[1]?.v ?? '')) }
-async function grava(id, dados) {
+export async function linhas(id) { const r = await fetch(PLAN() + '/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq=' + encodeURIComponent(`select A, B where A = '${id}'`) + '&_=' + Date.now(), { signal: AbortSignal.timeout(12000) }), x = await r.text(); return ((JSON.parse(x.slice(x.indexOf('(') + 1, x.lastIndexOf(')'))).table || {}).rows || []).map(z => String(z.c?.[1]?.v ?? '')) }
+export async function grava(id, dados) {
   await fetch(ROBO(), { method: 'POST', body: new URLSearchParams({ payload: JSON.stringify({ action: 'storeLink', id, dados }) }), signal: AbortSignal.timeout(25000) }).then(r => r.arrayBuffer()).catch(() => {});
   for (let i = 0; i < 6; i++) { try { if ((await linhas(id)).includes(dados)) return } catch {} await dorme(+process.env.ESPERA_MS || 1500) }
   throw new Erro(502, [], 'a planilha não confirmou a gravação; pode mandar de novo, não duplica');

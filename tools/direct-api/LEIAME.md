@@ -23,6 +23,25 @@ A API não sabe se a pessoa já comprou nem se há outro cadastro com o mesmo no
 `POST /api/consulta`, com a mesma chave, e **um** destes campos (ou mais): `whatsapp` (com DDD), `instagram`, `nome` (nome e sobrenome).
 Volta: `formulario` (`situacao`: completo, incompleto, nao_encontrado, mais_de_uma_pessoa, nao_consultado; e `data`), `dono`, `etapa`, `reuniao` (nenhuma, marcada, feita, marcada_e_faltou, cancelada), `cliente` (sim, nao, conferir), `ultima_mensagem_da_pessoa`, `ultimo_movimento`, `dias_parado`, `faixa`, `elegivel` (sim, nao, conferir), `motivo`, `conferir_no_lead_center` e `aviso`. A resposta do envio (`/api/lead`) traz os mesmos campos.
 
+`dono_situacao`: `com_dono`, `sem_dono_no_lead_center` (o contato está lá e sem ninguém) ou `nao_confirmado` (não achei no Lead Center, ou está com quem saiu do time). `nao_confirmado` nunca vem com `elegivel: sim`.
+Também: `reunioes` (até 5: `quando`, `com_quem`, `marcada_por`, `resultado`) e `social_selling` (os passos registrados pelo direct).
+
+**Em lote:** `{"pessoas":[{"instagram":"@x","nome":"Nome Sobrenome"}, …]}`, até 200. Volta `resumo` e uma resposta por pessoa, na mesma ordem, com `pedido`. O dono sai de uma leitura só do Lead Center (o resumo inteiro), não de uma por pessoa.
+
+**Conversa:** `"historico": true` (uma pessoa, ou lote de até 5) traz o texto de cada passo do direct e `conversa_lead_center` (mensagens do robô e do time, notas, última mensagem da pessoa). Essa parte lê o robô uma vez por pessoa e precisa da variável `PAINEL_LEITURA`. Telefone e e-mail escritos na conversa saem como `[telefone]` e `[e-mail]`.
+
+## Passo a passo do social selling
+`POST /api/passo`, com a mesma chave. Uma pessoa por pedido, ou `{"passos":[…]}` com até 10.
+
+| campo | regra |
+|---|---|
+| `instagram` | obrigatório |
+| `etapa` | `abordado`, `respondeu`, `contato`, `sdr` ou `reuniao` |
+| `quando` | `28/12/2026 14:30` ou ISO (sem fuso = Brasília); sem ele, agora |
+| `quem`, `nome`, `whatsapp`, `conversa` | opcionais; conversa até 20 mil caracteres |
+
+Volta `gravados`, `falharam` e `passos` com `resultado` (`registrado`, `atualizado`, `igual`, `falhou`). A mesma etapa da mesma pessoa não duplica: fica a primeira data e o texto mais novo. Não cria contato no Lead Center nem fila do SDR: para isso, `/api/lead`. Quando o WhatsApp chegar (aqui ou no `/api/lead`), o painel junta tudo na mesma pessoa.
+
 ## Lista de quem pode vir para o social selling
 `POST /api/elegiveis` com `{"pagina":1,"por_pagina":100,"faixa":"todas"}` (até 200 por página; faixa: todas, 14_ou_mais, 7_a_13). Volta `total`, `paginas` e `lista` com @, nome, formulário, dono, etapa, última mensagem, dias parado, faixa e motivo. Primeiro 14 dias ou mais.
 
@@ -39,6 +58,7 @@ Volta: `formulario` (`situacao`: completo, incompleto, nao_encontrado, mais_de_u
 - Trocar sem parar: criar `DIRECT_CHAVE_MAESTRO_2` com a chave nova, publicar, passar a usar a nova e apagar a antiga.
 - `PAINEL_CANAL`: a chave da cifra do painel (`canal_tv()` do build.py, `t|s`).
 - `ROBO_URL`: o endereço do robô do dash.
+- `PAINEL_LEITURA` (opcional): `Nome|senha` de um acesso do painel, só para ler a conversa do Lead Center em `historico`.
 - `FORM_URL` e `FORM_KEY`: endereço e chave pública de leitura da base do formulário (os mesmos do `index.html`, `TRF_SB`).
 
 ## Teste

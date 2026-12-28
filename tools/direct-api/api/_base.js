@@ -1,6 +1,6 @@
 // A base inteira de uma vez, só leitura: formulários do site, abas da planilha e o resumo do Lead Center que o dash já usa. Fica 5 min na memória do servidor.
 // Nada de perguntar ao robô pessoa por pessoa. Se uma fonte falhar, o nome dela vai em `falta` e quem depende dela vira "conferir": nunca se inventa um dado.
-import { PLAN, sem, robo } from './_envio.js';
+import { PLAN, sem, robo, abre } from './_envio.js';
 export const D = 864e5, so = v => String(v ?? '').replace(/\D/g, ''), nm = t => sem(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 export const arr = v => String(v || '').trim().toLowerCase().replace(/^.*instagram\.com\//, '').replace(/^@+\s*/, '').split(/[\/\s?#&@]/)[0].replace(/^\.+|\.+$/g, '');
 // só vale como @ o que foi escrito como @ (muita gente escreve o nome no campo)
@@ -22,7 +22,7 @@ async function tabela(t) {
 const CLI = 'https://docs.google.com/spreadsheets/d/1bzoEC5S_SodCjF47-knsz9iCqbcXcnrBRmeNHQLmBd4', JOR = 'https://docs.google.com/spreadsheets/d/1J84EGu0_Khw5TojP-6NnWaSM6n7GWQiqwAncQZFY0gQ', cli = () => process.env.PLANILHA_URL || CLI, jor = () => process.env.PLANILHA_URL || JOR;
 const FONTES = {
   formulario: async () => (await Promise.all([tabela('diagnostico_v3'), tabela('diagnostico')])).flat().map(x => ({ em: Date.parse(x.created_at), ok: !!x.pesquisa_completa || !!String(x.investimento || '').trim(), f: fone(x.whatsapp), n: String(x.nome || '').trim(), u: arr(x.instagram), uk: arrOk(x.instagram) })),
-  vendas: async () => { const T = await gviz('sheet=Vendas'), [n, t, s, c, e, d] = cols(T, 'nome', 'telefone', 'sdr', 'closer', 'status', 'data'); return T.lin.map(r => ({ n: nm(r[n]), f: fone(r[t]), sdr: String(r[s] || '').replace(/^(sdr|ss)\s+/i, '').trim(), c: String(r[c] || '').trim(), st: nm(r[e]), dt: data(r[d]) })) },
+  vendas: async () => { const T = await gviz('sheet=Vendas'), [n, t, s, c, e, d] = cols(T, 'nome', 'telefone', 'sdr', 'closer', 'status', 'data'); return T.lin.map(r => ({ n: nm(r[n]), f: fone(r[t]), sdr: String(r[s] || '').replace(/^(sdr|ss)\s+/i, '').trim(), c: String(r[c] || '').trim(), st: nm(r[e]), rs: String(r[e] || '').trim(), dt: data(r[d]) })) },
   painel: async () => { const T = await gviz('sheet=' + encodeURIComponent('Abordagens Pré-venda') + '&tq=' + encodeURIComponent('select A, B, C, E, F, G, I')); if (!T.cab.includes('situacao')) throw new Error('aba do painel'); return T.lin },
   // contatos das últimas semanas, com a última mensagem da pessoa; o robô já mantém a aba em dia
   mensagens: async () => { const T = await gviz('gid=2032296560'), [et, re, no, te, cr, ul, le, rs, em, r1, vd, c1, at] = cols(T, 'etapa', 'responsavel', 'nome', 'telefone', 'criado em', 'ultima do lead', 'lead escreveu em', 'respondeu em', 'ultima da empresa', 'reuniao em', 'venda em', '1 contato em', 'atualizado em'), v = (r, i) => data(r[i]);
@@ -33,6 +33,8 @@ const FONTES = {
   clientes: async () => { const [a, b, c] = await Promise.all([gviz('gid=6386928', cli()), gviz('gid=45554337', cli()), gviz('gid=653954774', jor())]), t = new Set(), n = new Set(), u = new Set(), poe = (k, x) => { const f = so(k).slice(-8); if (f.length === 8) t.add(f); x = nm(x); if (x.split(' ').length > 1) n.add(x) };
     const [k1, n1] = cols(a, 'chave do cliente', 'nome'), [n2, k2] = cols(b, 'nome do cliente', 'chave por telefone'); a.lin.forEach(r => poe(r[k1], r[n1])); b.lin.forEach(r => poe(r[k2], r[n2])); const iu = c.cab.map((x, i) => /instagram|arroba/.test(x) ? i : -1).filter(i => i >= 0); if (!iu.length) throw new Error('@ dos clientes'); c.lin.forEach(r => iu.forEach(i => { const x = arrOk(r[i]); if (x) u.add(x) })); return { t, n, u } },
   enviados: async () => new Set((await gviz('sheet=Links&tq=' + encodeURIComponent("select A where A starts with 'ss:'"))).lin.map(r => String(r[0] || ''))),
+  // o passo a passo do social selling, por @ (_passos.js)
+  passos: async () => { const { lin } = await gviz('sheet=Links&tq=' + encodeURIComponent("select A, B where A starts with 'sp:'")), M = new Map(); for (const [id, t] of lin) { if (!/^sp:/.test(id || '')) continue; const v = await abre(id, t), a = v?.u && M.get(v.u); if (v?.u && (!a || v.em >= a.em)) M.set(v.u, v) } return M },
 };
 const indice = (L, k) => { const m = new Map(); for (const x of L) { const c = k(x); if (c) m.has(c) ? m.get(c).push(x) : m.set(c, [x]) } return m };
 // registro da Pré-venda: quem está com o lead agora, com o prazo do robô (7 dias o SDR, 14 o social selling e o closer), e quem foi desqualificado nos últimos 90 dias
