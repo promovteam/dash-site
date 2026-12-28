@@ -707,11 +707,26 @@ def _sb():
         return None
 
 
+def _capas(F):
+    """{nome do anúncio: [capa, vídeo 0/1]} dos anúncios que trouxeram lead nos últimos 45 dias, para a fila da TV (28/12/2026, gestor: "ver o anúncio que a pessoa veio")."""
+    try:
+        corte = (datetime.now(B.BRT) - timedelta(days=45)).timestamp(); O = {}
+        for f in F.get('leads') or []:
+            if float(f.get('ts') or 0) < corte: continue
+            cru = str(f.get('utm_content') or '').strip(); n = C.nome_ad(cru)
+            if not n or n in O: continue
+            a = C.ax_um(n)
+            if a and str(a[1]).startswith('http'): O[n] = [a[1], a[2]]
+        return O
+    except Exception as e:
+        print('aviso: capas da fila da TV (%s)' % e); return {}
+
+
 def publicar(F, senha):
     """Escreve funil-v2/dash/index.html criptografado (mesma trava e mesmos usuários das outras páginas da v2)."""
     DD = montar(F)
     open(os.path.join(B.AQUI, 'template_dash_v2.html'), 'w', encoding='utf-8').write(compor_template())
-    D = {'meta': {'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time(), 'gas': B.gas_url(), 'sb': _sb(), 'pv': B.ROBO_PV}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time) · gas: o robô, só para LER a agenda da semana (getCalendarEvents)
+    D = {'meta': {'cap': _capas(F), 'at': datetime.now(B.BRT).strftime('%d/%m às %Hh%M'), 'ft': B.fotos_time(), 'gas': B.gas_url(), 'sb': _sb(), 'pv': B.ROBO_PV}, 'dash': filtrar(DD, PADRAO)}   # ft: fotos do time no pódio e na agenda (as mesmas do Time) · gas: o robô, só para LER a agenda da semana (getCalendarEvents)
     # F1: um cofre só (a tabela PERM_DASH está vazia: todos no PADRAO). Com níveis diferentes, um escrever() por nível, cada um com so=[pessoas].
     novo = B.escrever(D, os.path.join(C.RAIZ, 'funil-v2', 'dash', 'index.html'), senha, template='template_dash_v2.html')
     print('Dash novo (v2): funil-v2/dash/ %s' % ('atualizado' if novo else 'sem mudança'))
