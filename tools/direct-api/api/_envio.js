@@ -1,8 +1,9 @@
 // Ligação direta do time do direct com o dash e o Lead Center. As MESMAS regras da janela "Enviar lead do direct" (tools/funil-reel/direct_ss.js):
 // mesma aba Links, mesmo código por WhatsApp (não duplica), mesma cifra (o painel lê sem mudar nada) e a mesma ação que o robô já tem para o Lead Center.
-// Nenhum segredo mora aqui: tudo vem das variáveis do servidor. Nada da base é lido nem devolvido.
+// Nenhum segredo mora aqui: tudo vem das variáveis do servidor. Da base, a resposta só traz se a pessoa preencheu o formulário e quem é o dono (_consulta.js).
 import { createHash, webcrypto, timingSafeEqual } from 'node:crypto';
-const ROBO = () => process.env.ROBO_URL, PLAN = () => process.env.PLANILHA_URL || 'https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg';
+const ROBO = () => process.env.ROBO_URL;
+export const PLAN = () => process.env.PLANILHA_URL || 'https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg';
 const TIME = ['Selina', 'João Victor', 'Carol', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim'];
 const te = x => new TextEncoder().encode(x), b64 = u => Buffer.from(u).toString('base64'), sha = x => createHash('sha256').update(x).digest(), dorme = ms => new Promise(r => setTimeout(r, ms));
 export class Erro extends Error { constructor(http, campos, msg) { super(msg); this.http = http; this.campos = campos } }
@@ -26,10 +27,11 @@ async function grava(id, dados) {
   for (let i = 0; i < 6; i++) { try { if ((await linhas(id)).includes(dados)) return } catch {} await dorme(+process.env.ESPERA_MS || 1500) }
   throw new Erro(502, [], 'a planilha não confirmou a gravação; pode mandar de novo, não duplica');
 }
-async function robo(q) { try { const r = await fetch(ROBO() + '?payload=' + encodeURIComponent(JSON.stringify(q)), { signal: AbortSignal.timeout(25000) }); return JSON.parse(await r.text()) } catch { return null } }
+export async function robo(q) { try { const r = await fetch(ROBO() + '?payload=' + encodeURIComponent(JSON.stringify(q)), { signal: AbortSignal.timeout(25000) }); return JSON.parse(await r.text()) } catch { return null } }
 
 // ── o que chega ──
-const lim = (v, n) => String(v ?? '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const lim = (v, n) => String(v ?? '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+export const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 async function foto(v) {
   const b = Buffer.from(String(v).replace(/^data:image\/[\w.+-]+;base64,/, ''), 'base64'); if (b.length < 200 || b.length > 3e6) throw new Erro(422, ['foto'], 'foto inválida ou maior que 3 MB');
   const { default: sharp } = await import('sharp'); let d = '';
@@ -72,9 +74,11 @@ export async function envia(x, quem) {
     if (cv !== c0) { const tc = await fecha('sc:' + k, { t: cv, em: ag, q: quem }); if (tc.length > 49000) throw new Erro(422, ['conversa'], 'a conversa ficou grande demais para a planilha'); await grava('sc:' + k, tc); r.cvt = ag; if (r.lc) r.lc = { ...r.lc, cv: 0 } } }
   if (ft) { await grava('sf:' + k, await fecha('sf:' + k, { f: ft, em: ag, q: quem })); r.ftt = ag; delete r.sf } else if (x.sem_foto === true) { r.sf = 1; r.ftt = 0 }
   await grava(id, await fecha(id, r));
-  const tinha = !!r.lc?.c, l = tinha ? r.lc : await leadCenter(r, cv), out = { ok: true, dash: { resultado: an ? 'atualizado' : 'criado' }, lead_center: { resultado: l.s === 'erro' ? 'falhou' : tinha || l.s === 'ja' ? 'ja_existia' : 'criado' } };
+  const { consulta } = await import('./_consulta.js'), tinha = !!r.lc?.c, lP = tinha ? Promise.resolve(r.lc) : leadCenter(r, cv);   // uma consulta só ao robô: a do envio serve para o dono
+  const sab = consulta({ whatsapp: '+' + o.w, instagram: o.u }, async () => { const z = await lP; if (z.s === 'erro') throw new Error('Lead Center'); return z.d || '' }).catch(() => ({ formulario: { situacao: 'nao_consultado' }, dono: null, conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: a consulta falhou. Não trate como livre.' }));
+  const l = await lP, out = { ok: true, dash: { resultado: an ? 'atualizado' : 'criado' }, lead_center: { resultado: l.s === 'erro' ? 'falhou' : tinha || l.s === 'ja' ? 'ja_existia' : 'criado' } };
   if (l.aviso) out.lead_center.aviso = l.aviso;
   if (l.s !== 'erro' && (cv || r.cvt)) { out.lead_center.conversa = l.cv === 1 ? 'inteira' : l.cv === 2 ? 'so_o_final' : 'nao_entrou'; if (!l.cv) out.lead_center.aviso = 'o robô não escreve em contato que já existe: cole a conversa à mão no Lead Center' }
   if (!tinha) { r.lc = { s: l.s, c: l.c || '', d: l.d || '', e: l.e || '', cv: l.cv || 0 }; await grava(id, await fecha(id, r)).catch(() => { out.dash.aviso = 'o lead está no dash, mas a situação do Lead Center não foi anotada no cartão' }) }
-  return out;
+  return Object.assign(out, await sab);
 }
