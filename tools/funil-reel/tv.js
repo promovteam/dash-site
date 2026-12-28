@@ -85,7 +85,7 @@ const tvAdN=t=>{let s=String(t||'').replace(/\|?\d{15,20}/g,'').replace(/_/g,' '
   return s.split(/\s+/).map((w,i)=>w.length>2&&w===w.toUpperCase()&&/[A-ZÀ-Ý]/.test(w)?w[0]+w.slice(1).toLowerCase():w).join(' ').replace(/^./,c=>c.toUpperCase())};
 const TVON={ad:'Anúncio',com:'Chat Instagram',bio:'Link na bio',org:'Orgânico'};
 function tvChegouPoe(){if(!TVB)return;const A=agora(),[,mm,dd]=A.ymd.split('-'),w=tvQ('.tvp-w'),l=tvQ('.tvp-l');
-  if(!TVCH||!TVPV){w.className='tvp-w nd';tvPoe('.tvp-w',`<b>${dd}/${mm}</b><span><strong>${esc(DIAS[A.dow]||'')}</strong>${esc(tvUt())}</span>`);tvPoe('.tvp-l','');return}
+  if(!TVCH||!TVPV){w.className='tvp-w nd';tvPoe('.tvp-w',`<b>${dd}/${mm}</b><span><strong>Hoje</strong>${esc(tvUt())}</span>`);tvPoe('.tvp-l','');return}
   const E=[...TVESP.values()].sort((a,b)=>(b.q-a.q)||(a.ts-b.ts)),S=[...TVSAI.entries()].slice(0,5),ver=E.slice(0,Math.max(0,5-S.length)),q=E.filter(x=>x.q).length;
   const ha=t=>{const m=Math.max(0,Math.floor((Date.now()-t)/6e4));return m<1?'agora':m<60?m+' min':m<1440?Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):''):niPl(Math.floor(m/1440),'dia','dias')};
   w.className='tvp-w'+(E.length?'':' ok');tvPoe('.tvp-w',`<b>${nf(E.length)}</b><span><strong>${E.length?'esperando chamada':'Ninguém esperando'}</strong>${E.length?`${q?`${nf(q)} com nota A ou R$ 2 mil+<br>`:''}${niPl(TVCH.length,'chegou','chegaram')} hoje`:`${niPl(TVCH.length,'chegou','chegaram')} hoje`}</span>`);
@@ -98,6 +98,6 @@ function tvChegouPoe(){if(!TVB)return;const A=agora(),[,mm,dd]=A.ymd.split('-'),
   tem.forEach(e=>e.remove())}
 const tvUt=()=>TVO_?`dia útil ${nf(Math.min(TVO_.ut,Math.ceil(TVO_.up)))} de ${TVO_.ut}`:'';
 function tv(o){const novo=tvMonta(),{A,D0,comR}=tvDados();TVO_=Object.assign({},o,{D0,comR,cel:tvCel()});const [,mm,dd]=A.ymd.split('-');
-  tvQ('.tvp-o time').textContent=A.hm;const s=TVCH&&TVPV?`${(DIAS[A.dow]||'').slice(0,3).toLowerCase()} ${dd}/${mm}, ${tvUt()}`:'',e=tvQ('.tvp-o small');e.textContent=TVERR?'planilha sem resposta agora':s;tvQ('.tvp-som').hidden=!!AV.somPronto();
+  tvQ('.tvp-o time').textContent=A.hm;const s=TVCH&&TVPV?`Hoje, ${dd}/${mm}, ${tvUt()}`:'',e=tvQ('.tvp-o small');e.textContent=TVERR?'planilha sem resposta agora':s;tvQ('.tvp-som').hidden=!!AV.somPronto();
   tvMeta(TVO_);tvAge(TVO_);tvVen(TVO_);tvPlacar();tvChegouPoe();
   if(novo)try{AV.carrega();tvConfere();AV.leads();tvChegou()}catch(x){}}
