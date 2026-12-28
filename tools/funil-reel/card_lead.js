@@ -594,7 +594,7 @@ const RE_GID='2012456321',RE_OP={
   produto:['Spark Pro','Spark Pro + 2ª cadeira','Spark Black','Spark Black + 2ª cadeira','Spark Ultra','Spark Ultra + 2ª cadeira','Legado Digital','Legado Club','Entrevista WLD João Stecca','Entrevista ILD'],
   origem:['CALL MEET 13/11','Workshop','Pré workshop','Pós workshop','MEET','[Org][Diag][Mchat]','[Ads][Diag]','[Org][Diag]','Instagram Social Ss','Pv','indicação','Recuperação','Upgrade'],
   closer:['Tony Londe','Wesllene','Bruno Pardim','Sarah'],
-  sdr:['Selina','Luana','João Victor','SS Sarah','Ismael','Bruno','Tony','PV','Paula','SDR Felippe','SS Felippe','I.A','Executivo','de fechamento']};
+  sdr:['Selina','Carol','Luana','João Victor','SS Sarah','Ismael','Bruno','Tony','PV','Paula','SDR Felippe','SS Felippe','I.A','Executivo','de fechamento']};
 function gasPost(data){return new Promise(res=>{const g=((typeof D!=='undefined'&&D.meta)||{}).gas;if(!g)return res(false);const id='gp'+Date.now()+Math.random().toString(36).slice(2,6),fr=document.createElement('iframe');fr.name=id;fr.style.display='none';document.body.appendChild(fr);
   const f=document.createElement('form');f.method='POST';f.action=g;f.target=id;const i=document.createElement('input');i.type='hidden';i.name='payload';i.value=JSON.stringify(data);f.appendChild(i);document.body.appendChild(f);f.submit();
   setTimeout(()=>{try{f.remove();fr.remove()}catch(e){}res(true)},2500)})}

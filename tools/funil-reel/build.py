@@ -1000,7 +1000,7 @@ def main():
 
 # 29/11/2026: quem vê o quê. SDR (pré-venda) vê quem não teve reunião ou faltou; vendedor (closer) vê quem compareceu
 # e não comprou; o resto vê tudo. Quem não está aqui vê tudo.
-PAPEIS = {'Selina': ['sdr', 'ss'], 'João Victor': ['sdr'],   # 09/12/2026: Luana saiu do time (pediu conta): sem acesso
+PAPEIS = {'Selina': ['sdr', 'ss'], 'João Victor': ['sdr'], 'Carol': ['sdr'],   # 28/12/2026: Carol entrou como SDR (o robô também precisa do nome dela: PV_USUARIOS)   # 09/12/2026: Luana saiu do time (pediu conta): sem acesso
            'Sarah': ['closer'],   # 09/12/2026: saiu do social selling (pedido do gestor)
           'Tony Londe': ['closer'], 'Wesllene': ['closer'], 'Bruno Pardim': ['closer']}   # Selina: SDR e social selling; Sarah: só closer desde 09/12/2026
 PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a pessoa (closer: 14 depois da reunião; social selling: 14; SDR: 7)
@@ -1009,7 +1009,7 @@ PRAZO_PAPEL = {'sdr': 7, 'closer': 14, 'ss': 14}   # dias que o lead fica com a 
 ACESSO_ATE = {}   # 30/11/2026: Ismael saiu (acesso retirado)
 # 📸 04/12/2026: foto de cada pessoa do time nos cards (dono do lead) e no ranking. Pode ser o @ do Instagram (a foto vem da aba IG Perfis)
 # ou o endereço de uma imagem (https://…). Sem foto, aparece um círculo com as iniciais na cor da pessoa.
-FOTO_TIME = {'Selina': '', 'João Victor': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
+FOTO_TIME = {'Selina': '', 'João Victor': '', 'Carol': '', 'Sarah': '', 'Tony Londe': '', 'Wesllene': '', 'Bruno Pardim': ''}
 
 
 def gas_url():
@@ -1055,7 +1055,7 @@ def fotos_time():
 
 # 🤝 14/12/2026 (gestor): logins do Pós-venda. Amanda e Áurea são as GCs; a Juliane cuida de todo o processo. Elas abrem só o Pós-venda (escrever so=...).
 GCS = ['Juliane', 'Amanda', 'Áurea']
-USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']   # 09/12/2026: Luana removida (pediu conta)
+USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Carol', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']   # 09/12/2026: Luana removida (pediu conta)
 _CHAVES = {}
 
 
