@@ -1223,7 +1223,7 @@ def compor_v2():
     """O template do funil-v2/prevenda/: a Pré-venda de sempre com o alto no desenho da v2 (não lê nem grava dados)."""
     tv = open(os.path.join(B.AQUI, 'template_abordagem.html'), encoding='utf-8').read()
     ex = open(os.path.join(B.AQUI, 'v2_brasa.html'), encoding='utf-8').read()
-    for marca, arq in (('/*__HOJE_SDR__*/', 'hoje_sdr.js'), ('/*__HOJE_SDR_CSS__*/', 'hoje_sdr.css')):   # 27/12/2026: o Hoje do SDR no desenho novo entra dentro do v2_brasa
+    for marca, arq in (('/*__HOJE_SDR__*/', 'hoje_sdr.js'), ('/*__HOJE_SDR_CSS__*/', 'hoje_sdr.css'), ('/*__DIRECT_SS__*/', 'direct_ss.js')):   # 27/12/2026: o Hoje do SDR no desenho novo entra dentro do v2_brasa
         assert ex.count(marca) == 1; ex = ex.replace(marca, open(os.path.join(B.AQUI, arq), encoding='utf-8').read(), 1)
     css = ex.split('<!--CSS-->')[1].split('<!--HTML-->')[0]; htm = ex.split('<!--HTML-->')[1].split('<!--JS-->')[0]; js = ex.split('<!--JS-->')[1]
     l2 = tv.split('\n')[1]
