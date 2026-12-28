@@ -21,11 +21,40 @@
   P.forEach(function (o) { new IntersectionObserver(function (r) { o.ve = r[r.length - 1].isIntersecting; chama(); }, { rootMargin: '25% 0px' }).observe(o.e); });
   addEventListener('scroll', chama, { passive: true }); addEventListener('resize', chama);
 
-  /* botão que acompanha: aparece quando a pessoa volta a tela para cima (não tapa a leitura); some quando o botão de verdade chega */
-  var bt = d.getElementById('fixo'), fim = d.getElementById('fecho');
-  var yA = 0, sobe = false;
-  function fixo() { var y = scrollY; if (Math.abs(y - yA) > 6) { sobe = y < yA; yA = y; } bt.classList.toggle('on', sobe && y > innerHeight * .9 && fim.getBoundingClientRect().top > innerHeight * .75); }
-  addEventListener('scroll', function () { if (!P.length) fixo(); }, { passive: true });
+  /* menu de vidro: a gota corre até a parte em que a pessoa está (o mesmo menu do dash) */
+  var menu = d.querySelector('.menu'), gota = menu.querySelector('.gota'), ML = $('.menu a').map(function (a) { return { a: a, s: d.querySelector(a.getAttribute('href')) }; }), atual = null;
+  function gotaVai() { if (atual) { gota.style.width = atual.a.offsetWidth + 'px'; gota.style.transform = 'translateX(' + atual.a.offsetLeft + 'px)'; } }
+  function fixo() { var m = innerHeight * .45, q = ML[0]; ML.forEach(function (o) { if (o.s.getBoundingClientRect().top < m) q = o; }); if (innerHeight + scrollY > H.scrollHeight - 60) q = ML[ML.length - 1]; if (q !== atual) { atual = q; ML.forEach(function (o) { if (o === q) o.a.setAttribute('aria-current', 'true'); else o.a.removeAttribute('aria-current'); }); gotaVai(); } }
+  addEventListener('scroll', function () { if (!P.length) fixo(); }, { passive: true }); addEventListener('resize', gotaVai); if (d.fonts && d.fonts.ready) d.fonts.ready.then(gotaVai); fixo();
+
+  /* o fundo com as setas de vidro: a mesma função do dash (funil-v2/lib/cena3d.js) */
+  var CEL = matchMedia('(max-width:760px)'), FRACO = false;
+  var SETA=[[[2,0],[611,405],[130,727],[124,618],[434,405],[2,113]],[[2,160],[371,405],[88,595],[88,758],[0,758],[0,537],[194,405],[2,272]]].map(function(P){return P.map(function(p){return [(p[0]-306)/380,(p[1]-380)/380]})});
+  function campo(w,d){if(FRACO)return null;var c=d.createElement('canvas'),x=c.getContext('2d'),B=[],i,rr=7;function rnd(){rr=(rr*16807)%2147483647;return rr/2147483647}
+    c.id='c3-campo';c.setAttribute('aria-hidden','true');for(i=0;i<(CEL.matches?8:11);i++)B.push({x:(i%2?1:-1)*(.72+rnd()*.5),y:rnd(),z:1.1+rnd()*3.2,a:rnd()*6.28,v:.5+rnd()*.9,t:(rnd()-.5)*.9,s:.13+rnd()*.13});B.sort(function(a,b){return b.z-a.z});
+    var yv=0,py=w.scrollY,px=0,ox=0,vivo=0,an=0,claro=false,Wd=0,Hd=0;
+    function mede(){var r=Math.min(w.devicePixelRatio||1,1.5);Wd=w.innerWidth;Hd=w.innerHeight;c.width=Wd*r;c.height=Hd*r;x.setTransform(r,0,0,r,0,0);claro=d.documentElement.getAttribute('data-tema')==='claro'||(function(){var m=/\d+/.exec(w.getComputedStyle(d.documentElement).backgroundColor||'0');return m&&+m[0]>140})()}
+    function pinta(){x.clearRect(0,0,Wd,Hd);var M=Math.min(Wd,Hd)*.95,H0=1.5;for(var i=0;i<B.length;i++){var b=B[i],k=1/b.z,y=(((b.y*3-py/Hd*k*.75)%3)+3)%3-1.5,cx=Wd/2+(b.x+ox*.10*k)*Wd*.5*(.75+k*.35),cy=Hd/2+y*Hd*.62,r=b.a+py/Hd*b.v+ox*.5,sr=Math.sin(r),cr=Math.cos(r),st=Math.sin(b.t),ct=Math.cos(b.t),e=M*b.s*k*1.5,al=(claro?.026:.046)*(1-Math.min(1,(b.z-1.1)/4.2)*.55);if(cy<-e*1.4||cy>Hd+e*1.4)continue;
+        for(var s=0;s<2;s++){var P=SETA[s],F=[],T=[],n=P.length,j,p,X,Y,Z,g;for(j=0;j<n;j++){p=P[j];for(g=-1;g<2;g+=2){X=p[0]*cr+g*.17*sr;Z=-p[0]*sr+g*.17*cr;Y=p[1];var X2=X*ct-Y*st,Y2=X*st+Y*ct,q=3.4/(3.4-Z);(g>0?F:T).push([cx+X2*e*q,cy+Y2*e*q])}}
+          x.fillStyle=claro?'rgba(209,26,16,'+al*.7+')':'rgba(229,38,28,'+al*.8+')';for(j=0;j<n;j++){var a=F[j],b2=F[(j+1)%n],c2=T[(j+1)%n],d2=T[j];x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b2[0],b2[1]);x.lineTo(c2[0],c2[1]);x.lineTo(d2[0],d2[1]);x.fill()}
+          x.beginPath();F.forEach(function(p,j){j?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])});x.closePath();x.fillStyle=claro?'rgba(209,26,16,'+al+')':'rgba(255,96,84,'+al*1.1+')';x.fill();x.strokeStyle=claro?'rgba(209,26,16,'+al*2.2+')':'rgba(255,190,180,'+al*2.1+')';x.lineWidth=1;x.stroke()}}}
+    function passo(){an=0;var alvo=w.scrollY,f=(alvo-py)*.16,g=(px-ox)*.09;py+=f;ox+=g;pinta();if(Math.abs(alvo-py)>.4||Math.abs(px-ox)>.004)pede()}
+    function pede(){if(!an&&!d.hidden)an=w.requestAnimationFrame(passo)}
+    d.body.insertBefore(c,d.body.firstChild);mede();pinta();w.addEventListener('scroll',pede,{passive:true});w.addEventListener('resize',function(){mede();pede()});
+    if(w.matchMedia('(hover:hover) and (pointer:fine)').matches)d.addEventListener('pointermove',function(e){px=(e.clientX/Wd-.5)*-1.6;pede()},{passive:true});
+    new w.MutationObserver(function(){mede();pinta()}).observe(d.documentElement,{attributes:true,attributeFilter:['data-tema']});return c}
+
+
+  try { campo(window, d); } catch (e) { if (window.console) console.warn('fundo', e); }
+
+  /* o Pevê (funil-v2/lib/peve.js, usado sem alterar): anda no caminho, mostra a moeda na garantia e atende o telefone no fim. Um por tela. */
+  var PV = {}; function peve(el, op) { if (!window.Peve || !el) return null; var p = window.Peve.criar(el, op); el.addEventListener('click', function () { p.toca(); }); return p; }
+  function anda(el, de, ate, ms, fim) { var px = (ate - de) / 100 * el.parentNode.clientWidth; el.style.setProperty('--px', ate + '%'); if (calmo || !el.animate) { if (fim) fim(); return; } el.animate([{ transform: 'translateX(' + -px + 'px)' }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.35,.1,.4,1)', fill: 'backwards' }).onfinish = fim; }
+  window.PropPeve = { chega: function () { var el = d.querySelector('[data-peve=cam1]'); if (!el || PV.a) return; var p = PV.a = peve(el, { modo: 'andar', dorme: 60, pausa: 8, entra: calmo ? undefined : 'correr' }); if (!p || calmo) return; anda(el, -14, innerWidth < 860 ? 36 : 46, 1700, function () { p.faz('acenar'); }); } };
+  if (!H.classList.contains('abre')) window.PropPeve.chega();
+  function umaVez(q, fn) { var e = d.querySelector(q); if (e) new IntersectionObserver(function (r, o) { if (r[r.length - 1].isIntersecting) { o.disconnect(); fn(e); } }, { rootMargin: '0px 0px -22% 0px' }).observe(e); }
+  umaVez('[data-peve=moeda]', function (e) { var p = PV.b = peve(e, { modo: 'parado', acoes: ['moeda', 'olhar', 'acenar'], pausa: 7, dorme: false }); if (p && !calmo) setTimeout(function () { p.faz('moeda'); }, 1100); });
+  umaVez('[data-peve=cam2]', function (e) { var p = PV.c = peve(e, { modo: 'parado', acoes: ['ligar', 'acenar', 'apontar'], pausa: 7, dorme: false, entra: calmo ? undefined : 'correr' }); if (p && !calmo) { anda(e, -14, innerWidth < 860 ? 40 : 52, 1700, function () { p.faz('ligar'); }); } });
 
   /* a roda: gira com a rolagem e com o dedo */
   var roda = d.querySelector('.roda'), ul = roda.firstElementChild, li = Array.prototype.slice.call(ul.children), n = li.length;
@@ -53,7 +82,7 @@
   var T1 = tom(1, 18), T2 = tom(.74), T3 = tom(.42), BL = $('canvas[data-blocos]').map(function (c) { return { c: c, n: +c.getAttribute('data-blocos') }; }), maior = Math.max.apply(0, BL.map(function (b) { return b.n; }));
   var papel = false; function blocos(p) {
     var D = Math.min(2, devicePixelRatio || 1), larg = BL[0].c.clientWidth, col = Math.ceil(maior / 4), w = Math.min(46, (larg - 30) / (col * .92 + 1.1)); BL.forEach(function (b) {
-      var c = b.c, W = c.clientWidth, A = c.clientHeight; if (!W) return; if (c.width !== Math.round(W * D)) { c.width = Math.round(W * D); c.height = Math.round(A * D); } var x = c.getContext('2d'); x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, A); if (papel) { x.fillStyle = '#070606'; x.fillRect(0, 0, W, A); }
+      var c = b.c, W = c.clientWidth, A = c.clientHeight; if (!W) return; if (c.width !== Math.round(W * D)) { c.width = Math.round(W * D); c.height = Math.round(A * D); } var x = c.getContext('2d'); x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, A); if (papel) { x.fillStyle = '#131112'; x.fillRect(0, 0, W, A); }
       var u = Math.min(w, A * .30), h = u * .86, dx = u * .52, dy = u * .36, y0 = A - 4;   // bloco visto de lado: frente, topo e lateral
 function um(i, t, al, k) {
         var q = Math.max(0, Math.min(1, p * 2.1 - k / b.n * 1.05)), s = 1 - Math.pow(1 - q, 3), X = 2 + i * u * .92 + t * dx, Y = y0 - t * dy - al * h - (1 - s) * 70, r = u * .86; if (q <= 0) return; x.globalAlpha = Math.min(1, q * 2.5);
