@@ -6,7 +6,7 @@ import sys, os, html, hashlib
 sys.path.insert(0, os.path.dirname(__file__)); from dados import PROGRAMAS
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); TESTE = '--teste' in sys.argv; E = html.escape
 N = 'propostas/nova/'
-SIMB = {'coroa': '<path d="M8 33L4.5 14l11 8.500L24 8l8.500 14.500 11-8.500L40 33z"/><rect x="8" y="36.500" width="32" height="4.500" rx="2"/>', 'raio': '<path d="M27 4L11 27h11l-3 17 17-24H25z"/>',
+SIMB = {'broto': '<path d="M25 24C25 13 33 8 44 8 44 19 36 25 25 24z"/><path d="M23 30C23 21 16 16 5 16 5 26 13 31.500 23 30z"/><rect x="22.300" y="22" width="3.400" height="18" rx="1.500"/><path d="M10 43a14 5.500 0 0128 0z"/>', 'raio': '<path d="M27 4L11 27h11l-3 17 17-24H25z"/>',
         'raios': '<path d="M18 5L4 25h9l-2 15 15-21h-9z"/><path d="M36 11L25 27h7l-2 12 13-17h-8z"/>', 'raio-ultra': '<path d="M27 4L11 27h11l-3 17 17-24H25z"/>'}
 QUEM = [('claudio-duarte', 'Cláudio Duarte'), ('tiago-brunet', 'Tiago Brunet'), ('deltan-dallagnol', 'Deltan Dallagnol'), ('camila-barros', 'Camila Barros'), ('pavinatto', 'Pavinatto'), ('talitha-pereira', 'Talitha Pereira'), ('elizeu-rodrigues', 'Elizeu Rodrigues'),
         ('fernandinho', 'Fernandinho'), ('marcos-brunet', 'Marcos Brunet'), ('sarah-farias', 'Sarah Farias'), ('israel-salazar', 'Israel Salazar'), ('luma-elpidio', 'Luma Elpídio'), ('angela-sirino', 'Angela Sirino'), ('pedro-daniel', 'Pedro Daniel')]
@@ -109,7 +109,7 @@ def pagina(k, d):
 <section class="pack lg"><h2>Pack de decisão rápida</h2><p class="tx">Para quem decide agora.</p><ul data-p="entra">{''.join(f'<li style="--i:{i}"><span>{E(x)}</span></li>' for i, x in enumerate(d['pack']))}</ul><p class="nota">{E(d['pack_nota'])}</p></section>
 
 <section class="fecho" id="fecho"><picture class="cp-f"><source media="(max-width:700px)" srcset="{N}img/evento-p.webp"><img src="{N}img/evento.webp" alt="" loading="lazy"></picture>
-<div class="cp-o"><canvas data-obj="{d['obj']}" data-cor="{d['cor']}" aria-hidden="true"></canvas>{papel(d['obj'], d['cor'])}</div>
+<div class="cp-o"><canvas data-obj="{d.get('fim') or d['obj']}" data-cor="{d['cor']}" aria-hidden="true"></canvas>{papel(d.get('fim') or d['obj'], d['cor'])}</div>
 <div class="lg"><h2 id="fecho-t">Vamos construir o seu legado digital?</h2><p class="tx">Quem entende que sozinho demoraria anos prefere investir para encurtar caminho com segurança. O próximo passo é uma conversa individual para desenhar o seu cenário.</p>
 <div class="esp"><p>Fale com seu especialista<b id="esp">Promov</b><span id="esp2">{P}</span></p><a class="zap" id="zap-btn" data-zap="5564981221538" href="https://wa.me/5564981221538?text={__import__('urllib.parse').parse.quote(f'Oi! Vi a minha proposta do {P} e quero começar.', safe='')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.700 13.600L3 21l4.500-1.200A9 9 0 1012 3zm4.700 12.300c-.2.600-1.200 1.100-1.700 1.200-.4 0-1 .1-3.100-.8-2.600-1.100-4.200-3.700-4.300-3.900-.1-.2-1-1.400-1-2.600s.6-1.800.9-2.100c.2-.2.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 1.900c.1.200.1.300 0 .5l-.7 1c-.2.200-.2.300-.1.500.6 1.200 1.800 2 3 2.500.2.100.4.100.5-.1l.9-1c.2-.2.300-.2.500-.1l1.800.9c.200.1.4.200.4.300.1.200.1.800-.7 1.500z"/></svg>Quero começar</a></div></div></section>
 </main>
