@@ -16,4 +16,5 @@ if [ -n "${SO_TESTE:-}" ]; then echo "Só teste: nada foi enviado."; exit 0; fi
 echo "3/5 Enviando…"; $C push -f
 echo "4/5 Criando a versão…"; V=$($C version "Corte de gasto da cota do Google" | grep -oE '[0-9]+' | tail -1); [ -n "$V" ]
 echo "5/5 Atualizando a implantação do dash para a versão $V…"; $C deploy -i "$IMPL" -V "$V" -d "Corte de gasto da cota do Google"
+PAINEIS=AKfycbzlHd_D7WicVK539E0aViRkBNftEU9PniPc6qnsEPULhhO6rdKk3vHD5aLJLicpaw9O; echo "      e a dos painéis…"; $C deploy -i "$PAINEIS" -V "$V" -d "Corte de gasto da cota do Google (painéis)"
 echo; echo "PRONTO. Versão $V no ar. Cópia de antes: $P/copia-de-antes"

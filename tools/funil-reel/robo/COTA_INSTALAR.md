@@ -10,4 +10,5 @@ Baixa o robô de agora, guarda uma cópia, faz 15 trocas (`cota_aplica.js`) e ac
 Só ensaiar: `curl -fsSL …/publica_cota.sh | SO_TESTE=1 bash`. Voltar atrás: `clasp push -f` dentro da pasta `copia-de-antes` e republicar.
 
 Conferir depois: a ação `usoRobo` mostra o gasto por tarefa; agora os pedidos do painel aparecem pelo nome (`@web:…`) e os contratos como `clicksign`.
+Só a implantação dos painéis (AKfycbzlHd…): `publica_cota_paineis.sh` compara a versão de hoje com a nova e só troca se nada faltar.
 Freios em `Cota.gs`: `COTA_FREIO_1` (tarefas de fundo 3 vezes mais raras) e `COTA_FREIO_2` (tarefas de fundo param; sobra para Assumir, Enviar e marcar reunião).
