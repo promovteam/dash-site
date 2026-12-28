@@ -16,7 +16,7 @@ CLUB_EQ = '100% gravado, para você e sua equipe'
 COND = ['Fazer ⅔ do programa', 'Participar das consultorias individuais e das consultorias em grupo de implementação', 'Aplicar as estratégias', 'Lançar pelo menos 1 vez por semestre']
 
 PROGRAMAS = {
- 'legado-digital': dict(nome='Legado Digital', linhas=('Legado', 'Digital'), cor='#F5B731', tinta='#2A1B00', obj='coroa',
+ 'legado-digital': dict(nome='Legado Digital', linhas=('Legado', 'Digital'), cor='#F5B731', tinta='#2A1B00', obj='broto', fim='chama',
   frase='Uma rota prática para começar, ganhar consistência e implementar com autonomia. Você faz e a gente acompanha.',
   ind=3, entreg=8, mais='R$ 1 mil', quem='O Legado Digital é a nossa rota prática para começar, ganhar consistência e implementar com autonomia.',
   sobre_t='Legado Digital: conteúdo 100% prático', sobre='Não é um curso. É método validado e prática em grupo, toda semana, para você ganhar seguidores qualificados e gerar renda com elegância, do primeiro resultado à escala.',
