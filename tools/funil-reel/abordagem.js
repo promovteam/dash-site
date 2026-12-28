@@ -12,7 +12,7 @@ const PV=(()=>{
   function jsonp(payload,cb){
     const nm='pv'+Math.random().toString(36).slice(2,9),sc=document.createElement('script');let feito=false;
     // 09/12/2026: a função de volta sai do window 5 min depois (antes ficava uma por pedido, a cada 20 s, até fechar a página) e o relógio de 60 s é desligado
-    const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}cb(d||{success:false,error:'sem resposta'})};
+    const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}if(d&&d.error&&/urlfetch|too many times|muitas vezes no mesmo dia/i.test(d.error))d.error='o limite diário do Google para falar com o Lead Center acabou por hoje. Tente de novo amanhã';cb(d||{success:false,error:'sem resposta'})};
     window[nm]=fim;
     // 🔌 16/12/2026 (gestor: "O Assumir não respondeu agora (sem conexão)"): se o <script> do robô não carrega (várias contas Google no navegador,
     // extensão que bloqueia script.google.com…), tenta de novo por fetch SEM os cookies do Google (credentials:'omit'); o robô responde do mesmo jeito

@@ -2959,7 +2959,7 @@ function cdPost(ps){if(!ps||!ps[0])return '';let cv='';try{typeof ADU!=='undefin
 //   esp = o lead escreveu e ninguém respondeu (pisca, alerta pedido pelo gestor) · nao = ninguém chamou ainda · sr = o time chamou e o lead não respondeu há 1 dia+
 function cdResp(o){try{if(typeof PV==='undefined'||!PV.respC)return null;const c=PV.cid(o&&o.ct?o:{ct:(o&&o.ct)||{}});return c?PV.respC(c):null}catch(e){return null}}
 // "não chamado" só quando o registro de abordagens respondeu (PV.ok); quem já teve reunião ou venda não entra
-function cdEstado(o,ch){const r=cdResp(o),cli=r&&r[0]||0,tim=r&&r[1]||0;if(cli&&cli>tim)return {k:'esp',t:cli};if(!ch&&!tim&&!(o&&(o.reu||(o.e&&(o.e[4]||o.e[6]))))&&typeof PV!=='undefined'&&PV.ok&&PV.ok())return {k:'nao'};if(tim&&cli<tim&&Date.now()-tim>=864e5)return {k:'sr',t:tim};return null}
+function cdEstado(o,ch){const r=cdResp(o),cli=r&&r[0]||0,tim=r&&r[1]||0;if(cli&&cli>tim)return {k:'esp',t:cli};if(!ch&&!tim&&!(o&&(o._sd||o.reu||(o.e&&(o.e[4]||o.e[6]))))&&typeof PV!=='undefined'&&PV.ok&&PV.ok())return {k:'nao'};if(tim&&cli<tim&&Date.now()-tim>=864e5)return {k:'sr',t:tim};return null}
 const cdDurMin=m=>{m=Math.max(1,Math.floor(+m||0));return m<60?m+' min':m<1440?Math.floor(m/60)+' h':m<2880?'1 dia':Math.floor(m/1440)+' dias'};   // 20/12/2026 (auditoria): a MESMA conta de tempo em toda a tela (card, lista, alto da v2): sempre para baixo, nunca "0 min"
 const cdHa=t=>cdDurMin((Date.now()-t)/6e4);
 function cdEstHtml(o){const e=cdEstado(o,o.ch);if(!e)return '';return e.k==='esp'?`<div class="cd-st esp" role="status">🔴 Escreveu e ninguém respondeu · há ${cdHa(e.t)}</div>`:e.k==='nao'?'<div class="cd-st nao">📵 Ninguém escreveu no Lead Center</div>':`<div class="cd-st sr">💬 Sem resposta do lead há ${cdHa(e.t)}</div>`}   // 20/12/2026 (auditoria): o selo diz o que ele sabe (sem mensagem do time no Lead Center), não "ninguém chamou"
@@ -3362,6 +3362,8 @@ function caminhoLead(o){o=o||{};const cvt=cvT(o);if(cvt){(window.__CVO=window.__
    const lk=x=>`<a href="https://www.instagram.com/p/${encodeURIComponent(x.c)}/" target="_blank" rel="noopener">ver o post ↗</a>${x.pg?` <a href="../funil-mes/${encodeURIComponent(x.c)}/" target="_top">funil do post →</a>`:''}`;
    const lst=CI.length>1?CI.map(x=>`<span><em>${esc(fdt(x.ts))}</em>${esc(x.tp)} de ${esc(x.d)}${x.tx?' · “'+esc(x.tx)+'”':''} · ${lk(x)}</span>`).join(''):'';
    CI.forEach((x,i)=>ev.push({ts:x.ts,ic:'💬',cor:'#6CC6B0',tx:'Comentou no '+x.tp+' de '+x.d+(i===0&&nP>1?` · comentou em ${nP} posts`:''),semH:x.ap?1:0,sub:x.tx?'comentou “'+x.tx+'”':x.ap?'data do post; o dia do comentário não ficou guardado':'',bl:(()=>{if(i>5)return '';try{const pi=typeof ADU!=='undefined'&&ADU.postInfo?ADU.postInfo(x.c)||{}:{};return cdPost([x.c,pi.tp||x.tp,pi.d||x.d,pi.leg||''])}catch(e){return ''}})()||undefined,lk:lk(x),detH:i===0?lst:'',detT:'ver cada post'}))}   // 🖼️ 14/12/2026 (gestor: "poderia mostrar o post"): a capa do post (tocar abre o post) em cada comentário
+  // 📩 28/12/2026 (Bruno: "todo o social selling amarrado"): os passos do direct do Instagram (abordou, respondeu, passou o contato, foi ao SDR), com a conversa
+  try{if(typeof SSP!=='undefined')SSP.passos(o.u,(typeof PV!=='undefined'&&PV.t8(o.lead||{ct:o.ct}))||o.t||'').forEach(x=>ev.push(x))}catch(e){}
   (o.abord||[]).forEach(a=>{const t=d0(a.em);if(t)ev.push({pq:[['',a.q]],ts:t,ic:/lead ?center/i.test(a.o||'')?'💜':'🙋',cor:'#b98aff',tx:(/transferid|enviad/i.test(a.o||'')?'Lead enviado'+(a.q?' para '+a.q:'')+((String(a.o).match(/por ([^()·]+)/)||[])[1]?' por '+String(a.o).match(/por ([^()·]+)/)[1].trim():''):(/lead ?center/i.test(a.o||'')?'Conversa no Lead Center':'Assumiu pelo painel')+(a.q?' · '+a.q:''))})});
   // 📞 12/12/2026 (gestor: "coloque todos os pontos de contato necessários"): as atividades registradas pelo time (ligação, mensagem, reunião…), o próximo
   // contato agendado (passo futuro), a desqualificação (motivo, quem e quando) e o envio do lead pelo gestor. Tudo com dia e hora.
@@ -3469,9 +3471,9 @@ function caminhoLead(o){o=o||{};const cvt=cvT(o);if(cvt){(window.__CVO=window.__
   // (Conheceu → Pediu o diagnóstico → Atendimento → Workshop → Reunião → Compra), na ordem em que o lead viveu cada uma; em cima, a trilha
   // com as fases que ele já passou e onde parou; em cada fase, o período e quanto tempo depois da anterior.
   const FZ={d:['👀','Conheceu a marca'],c:['📝','Pediu o diagnóstico'],a:['💬','Atendimento da pré-venda'],w:['🎟️','Workshop e produtos'],r:['🎥','Reunião com o especialista'],v:['✅','Compra'],p:['🤝','Pós-venda']};
-  const fz=e=>{const t=e.tx||'';if(e.fase==='p')return 'p';if(e.ic==='📤'||/^(Reativação|Primeiro contato humano|Primeira mensagem automática|Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|Última mensagem)/.test(t))return 'a';
+  const fz=e=>{const t=e.tx||'';if(e.fase==='p')return 'p';if(e.ss&&e.ic!=='📅')return 'a';if(e.ic==='📤'||/^(Reativação|Primeiro contato humano|Primeira mensagem automática|Atividade|Próximo contato|Desqualificado|Lead enviado|Conversa no Lead Center|Assumiu|Última mensagem)/.test(t))return 'a';
     if(/^(Comentou|Viu o anúncio|Veio do post|Clicou no link|Recebeu o link|Chegou )/.test(t))return 'd';if(/^(Comprou o SCP|Comprou o ingresso|Participou|Aplicou|Fez o diagnóstico)/.test(t)||/ aconteceu$/.test(t))return 'w';if(/^Comprou/.test(t))return 'v';if(/^(Reunião|Compareceu|Não compareceu|Remarc|Bloqueio|Entrada)/.test(t))return 'r';if(e.ic==='📝'||e.ic==='🆕')return 'c';return 'r'};
-  if(!/^[dcw]$/.test(fz(ev[0]))){ev.push(Object.assign(entrou(''),{ts:ev[0].ts-.5,sd:1}));ordE()}   // começava na reunião, na conversa ou na compra: antes vem por onde chegou
+  if(!/^[dcw]$/.test(fz(ev[0]))&&!ev[0].ss){ev.push(Object.assign(entrou(''),{ts:ev[0].ts-.5,sd:1}));ordE()}   // começava na reunião, na conversa ou na compra: antes vem por onde chegou
   const G=[];ev.forEach(e=>{const k=fz(e),g=G[G.length-1];if(g&&g.k===k)g.ev.push(e);else G.push({k,ev:[e]})});let np=0;   // passo a passo: na ordem do tempo; a fase só muda o cabeçalho (pode voltar a uma fase)
   const dmd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
   // 🧭 12/12/2026 (gestor: "melhore o caminho, o jeito que está não gostei"): visual de linha do tempo. Em cima, a JORNADA (as fases como etapas
@@ -5603,6 +5605,40 @@ document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')retur
  let ag=0;const vai=()=>{if(ag)return;ag=1;requestAnimationFrame(()=>{ag=0;try{roda()}catch(e){}})};
  const liga=()=>{roda();new MutationObserver(vai).observe(document.body,{childList:true,subtree:true})};
  if(document.body)liga();else document.addEventListener('DOMContentLoaded',liga)})();
+
+// 📩 O PASSO A PASSO DO SOCIAL SELLING (28/12/2026, Bruno: "todo o social selling amarrado, nada solto"): lê o que o time do direct registra pela API (tools/direct-api/api/_passos.js)
+//   e os leads já enviados, das linhas cifradas da aba Links: "sp:" passos por @ (vale sem WhatsApp), "sv:" o texto de cada passo, "ss:" lead enviado, "sc:" conversa do envio.
+//   Só lê. Quem usa: o Caminho do lead (card_lead.js), o funil e as listas do Social selling (template_mes.html) e a lista do topo (direct_lista.js). Mudou o formato lá, muda aqui.
+const SSP=(()=>{const X={P:new Map(),S:[],v:0,ok:0,erro:0,sg:'',em:0,tx:{}},ET=['abordado','respondeu','contato','sdr','reuniao'],tx=x=>new TextEncoder().encode(x),b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),lp=s=>String(s||'').replace(/[<>]/g,' ').trim();
+  const canal=()=>{const V=window.__TVC;return V&&V.t&&V.s&&window.crypto&&crypto.subtle?V.t+'|'+V.s:''};
+  const chave=async()=>{if(X.k)return X.k;const V=canal();if(!V)throw Error('sem chave');return X.k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',tx('ss-direct|'+V)),'AES-GCM',false,['decrypt'])};
+  const abre=async(id,t)=>{try{const o=JSON.parse(t);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(o.i),additionalData:tx(id)},await chave(),b64(o.d))))}catch(e){return null}};
+  const pede=async q=>{const r=await fetch('https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq='+encodeURIComponent(q)+'&_='+Date.now(),{credentials:'omit'}),x=await r.text();return ((JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')'))).table||{}).rows||[]).map(z=>(z.c||[]).map(c=>c?String(c.v):''))};
+  // a versão mais nova de cada linha; no lead enviado, o que faltar no reenvio (nota, foto, conversa) vem do envio anterior; o mesmo @ com outro WhatsApp é um lead só
+  async function ler(){if(X.voa||!canal())return;X.voa=1;try{const R=(await pede("select A, B where A starts with 'ss:' or A starts with 'sp:'")).filter(r=>/^s[sp]:/.test(r[0]));X.em=Date.now();const sg=R.map(r=>r[0]+r[1].slice(0,60)).join('|');if(X.ok&&sg===X.sg)return;
+      const M={},P=new Map();for(const [id,t] of R){const o=await abre(id,t);if(!o||!o.em)continue;if(id[1]==='p'){const u=lp(o.u).toLowerCase(),a=P.get(u);if(u&&o.ps&&(!a||o.em>=a.em))P.set(u,Object.assign(o,{u,n:lp(o.n),w:lp(o.w)}));continue}
+        const a=M[id];if(!a||o.em>=a.em){if(a)['no','nt','cvt','ftt'].forEach(c=>{if(o[c]===undefined)o[c]=a[c]});M[id]=Object.assign(o,{id})}}
+      const us=new Set();X.S=Object.values(M).filter(o=>!o.x).sort((a,b)=>b.em-a.em).filter(o=>{['n','u','w','fz','pd','lp','d','q','no','nt'].forEach(c=>o[c]=lp(o[c]));o.u=o.u.replace(/^@/,'').toLowerCase();if(!/^[A-D]$/.test(o.no))o.no='';if(o.u&&us.has(o.u))return false;us.add(o.u);return true});
+      X.P=P;X.sg=sg;X.ok=1;X.erro=0;X.v++;X.g=null;try{window.dispatchEvent(new Event('ssp'))}catch(e){}}catch(e){X.erro=1;if(!X.ok)try{window.dispatchEvent(new Event('ssp'))}catch(x){}}finally{X.voa=0}}
+  // cada pessoa uma vez: os passos registrados + o lead enviado (pelo @; sem ele, pelo WhatsApp). ex:1 = sem a data exata: quem foi enviado ao SDR já tinha sido abordado e respondido no direct
+  function gente(){if(X.g)return X.g;const t8=w=>{const d=String(w||'').replace(/\D/g,'').slice(-8);return d.length===8?d:''},L=[],pU=new Map(),pT=new Map(),poe=o=>{L.push(o);if(o.u)pU.set(o.u,o);if(o.t)pT.set(o.t,o);return o};
+    X.P.forEach(o=>{const st={};ET.forEach(e=>{const p=o.ps[e];if(p&&+p.em)st[e]={em:+p.em,ul:+p.ul||0,q:lp(p.q).slice(0,40),t:p.t?1:0}});if(Object.keys(st).length)poe({u:o.u,n:o.n,w:o.w,t:t8(o.w),st})});
+    X.S.forEach(s=>{const t=t8(s.w),o=(s.u&&pU.get(s.u))||(t&&pT.get(t))||poe({u:s.u,n:s.n,w:s.w,t,st:{}}),q=s.q==='Admin'?'gestor':s.q;o.ss=s;if(s.n)o.n=s.n;if(!o.w){o.w=s.w;o.t=t;if(t)pT.set(t,o)}['contato','sdr'].forEach(e=>{if(!o.st[e])o.st[e]={em:s.em,q,t:0}})});
+    L.forEach(o=>{const f=Math.min(...ET.map(e=>o.st[e]?o.st[e].em:Infinity)),iU=ET.reduce((m,e,i)=>o.st[e]?i:m,0);['abordado','respondeu'].forEach((e,i)=>{if(!o.st[e]&&i<=iU)o.st[e]={em:f,q:'',t:0,ex:1}});o.d0=f;o.et=ET[iU]});
+    X.pU=pU;X.pT=pT;return X.g=L.sort((a,b)=>b.d0-a.d0)}
+  const de=(u,t)=>{if(!X.ok)return null;gente();u=String(u||'').replace(/^@/,'').toLowerCase();return (u&&X.pU.get(u))||(t&&X.pT.get(String(t).slice(-8)))||null};
+  const cod=async s=>{const h=await crypto.subtle.digest('SHA-256',tx('ss-id|'+canal()+'|@'+s));return [...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')};
+  // o texto de um passo; o do lead enviado é a conversa inteira do envio
+  async function texto(o,e){const env=e==='envio',k=env?'sc:'+o.ss.id.slice(3):'sv:'+await cod(o.u+'|'+e);if(X.tx[k]&&X.tx[k].v===X.v)return X.tx[k].t;let m=null;for(const r of await pede(`select A, B where A = '${k}'`)){if(r[0]!==k)continue;const v=await abre(k,r[1]);if(v&&(!m||v.em>=m.em))m=v}if(!m||!m.t)throw Error('sem texto');X.tx[k]={v:X.v,t:String(m.t)};return X.tx[k].t}
+  function enche(){document.querySelectorAll('[data-ssptx]:not([data-ja])').forEach(async el=>{el.dataset.ja=1;const [u,t,e]=el.dataset.ssptx.split('|'),o=de(u,t);try{el.textContent=await texto(o,e)}catch(x){el.textContent='Não deu para abrir a conversa agora. Feche a ficha e abra de novo.'}})}
+  // os passos para o Caminho do lead
+  function passos(u,t){const o=de(u,t);if(!o)return [];const s=o.st,R={abordado:['📩','Abordado pelo social selling'],respondeu:['💬','Respondeu no direct'],contato:['📱','Passou o WhatsApp no direct'],sdr:['🙋','Passado ao SDR pelo social selling'],reuniao:['📅','Reunião marcada pelo social selling']},out=[];
+    ET.forEach((e,i)=>{const p=s[e];if(!p)return;const c=p.t?e:e==='sdr'&&o.ss&&o.ss.cvt?'envio':'',em=p.ex?p.em-(5-i):p.em+i;
+      out.push({ts:em,ic:R[e][0],cor:'#A992E0',tx:R[e][1],semH:p.ex?1:0,ss:1,sub:p.ex?'no direct do Instagram, antes do envio; o dia não ficou registrado':[p.q?'por '+p.q:'',p.ul>p.em+36e5?'última vez em '+new Date(p.ul).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit'}):''].filter(Boolean).join(', '),
+        detH:c?`<span class="atv-tx" data-ssptx="${o.u}|${o.t}|${c}" style="display:block;white-space:pre-wrap;overflow-wrap:anywhere">Abrindo a conversa…</span>`:'',detT:'ver a conversa do direct'})});
+    if(out.some(x=>x.detH))setTimeout(enche,60);return out}
+  setTimeout(ler,2500);setInterval(()=>{if(!document.hidden&&!window.__pvPausa&&Date.now()-X.em>55e3)ler()},20000);window.addEventListener('pv-vis',()=>{if(Date.now()-X.em>3e4)ler()});
+  return {ler,abre,pede,gente,de,passos,texto,enche,ET,get ok(){return X.ok},get erro(){return X.erro},get v(){return X.v},get leads(){return X.S},get mapa(){return X.P}}})();
 
 // 📅 24/12/2026 (gestor: "eu quero que reconstrua algo aqui dentro, com a identidade visual do site, algo único… não quero que abra o dash de lá aqui"):
 // MARCAR REUNIÃO feito do zero neste painel. Lê a agenda e a planilha, mostra os horários livres dos closers lado a lado na mesma régua do dia e grava direto
@@ -7945,8 +7981,8 @@ function evoMes(){const el=document.getElementById('evo');if(!el)return;const MC
   // 🔧 16/12/2026 (teste dos painéis): no Social selling a evolução usa a MESMA base do funil (pessoas().filter(ssOk)) e as mesmas etapas (comentaram →
   // palavra → abordados → responderam → reunião → compareceram → compraram; as 3 últimas pela ORIGEM na aba Vendas, como os anéis)
   const o=evoMemo('mes'+TF,SSM?30000:60000,()=>{const ms0=S.ms,cs=[];try{C.forEach(c=>{S.ms=[c.k];const L=SSM?pessoas().filter(ssOk):pessoas(),x=conta(L);
-      if(SSM){const n=k=>((FILA[k].L&&FILA[k].L())||L.filter(FILA[k].f)).length;x.ss_ab=n('ss_ab');x.ss_resp=n('ss_resp');x.ss_reu=n('ss_dreu');x.ss_apar=n('ss_dapar');x.ss_vend=n('ss_dvend')}x.fat=(SSM?L.filter(FILA.ss_dvend.f):L.filter(g=>g.e[ET.indexOf('vend')])).reduce((t,g)=>t+((g.rv&&g.rv.vl)||0),0);if(MC)Object.assign(x,evoMc(c.k+'-01',c.k+'-31'));cs.push(evoSemV(x,c.k))})}finally{S.ms=ms0}   // 20/12/2026 (auditoria, aquisição 6/12/13): Iniciou sobre quem comentou, MQL sobre quem iniciou; evolução com a mesma fonte do funil (abordados no direct / quem comentou)
-    const st=SSM?[['com','Comentaram no post'],['pal','Comentaram a palavra'],['ss_ab','Abordados no direct'],['ss_resp','Responderam'],['ss_reu','Marcaram reunião'],['ss_apar','Compareceram'],['ss_vend','Compraram']]
+      if(SSM){const n=k=>((FILA[k].L&&FILA[k].L())||L.filter(FILA[k].f)).length;x.ss_ab=n('ss_ab');x.ss_resp=n('ss_resp');x.ss_cont=n('ss_cont');x.ss_sdr=n('ss_sdr');x.ss_reu=n('ss_dreu');x.ss_apar=n('ss_dapar');x.ss_vend=n('ss_dvend')}x.fat=(SSM?L.filter(FILA.ss_dvend.f):L.filter(g=>g.e[ET.indexOf('vend')])).reduce((t,g)=>t+((g.rv&&g.rv.vl)||0),0);if(MC)Object.assign(x,evoMc(c.k+'-01',c.k+'-31'));cs.push(evoSemV(x,c.k))})}finally{S.ms=ms0}   // 20/12/2026 (auditoria, aquisição 6/12/13): Iniciou sobre quem comentou, MQL sobre quem iniciou; evolução com a mesma fonte do funil (abordados no direct / quem comentou)
+    const st=SSM?[['com','Comentaram no post'],['pal','Comentaram a palavra'],['ss_ab','Abordados no direct'],['ss_resp','Responderam'],['ss_cont','Passaram o contato'],['ss_sdr','Passados ao SDR'],['ss_reu','Marcaram reunião'],['ss_apar','Compareceram'],['ss_vend','Compraram']]
       :['com','pal','ini','comp','mql','marc','real','apar','vend'].map(k=>[k,NOME[k]]);
     const passos=st.map(([k,rot])=>({k,rot,v:cs.map(x=>x[k])}));
     evoGrana(passos,C,cs.map(x=>x.fat),cs.map(x=>SSM?x.ss_apar:x.apar));   // 💵 12/12/2026
@@ -8072,10 +8108,10 @@ const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso p
   ss_nvend:{t:'Sem formulário completo que compraram',d:'status Vendido',f:g=>g.e[1]&&!g.e[3]&&!g.tst&&g.e[8]},
   ss_nf:{t:'Comentaram a palavra sem formulário completo',d:'pediram a análise e não completaram o formulário: é o público do direct',f:g=>g.e[1]&&!g.e[3]&&!g.tst},
   ss_eng:{t:'🔥 Mais engajados',d:'comentaram em 2 ou mais posts do período, sem formulário completo, sem reunião e sem compra: quem mais interage primeiro',f:g=>g.ps.length>=2&&!g.e[3]&&!g.e[6]&&!g.e[8]&&!g.jr&&!g.tst},
-  ss_puxar:{t:'Para puxar agora',d:'comentaram a palavra, não preencheram e ninguém abordou ainda',f:g=>g.e[1]&&FILA.ss.f(g)&&!PV.de(g)},
-  ss_int:{t:'Interagiram sem a palavra',d:'comentaram nos posts (sem pedir a análise) e não têm formulário: puxar conversa no direct',f:g=>!g.e[1]&&FILA.ss.f(g)&&!PV.de(g)},
-  ss_ab:{t:'Abordados',d:'comentaram a palavra e foram abordados no direct (assumidos sem formulário ou pelo social selling)',f:g=>{if(!g.e[1]||(g.e[3]&&!ssAssumiu(g))||g.old||g.fo)return false;const c=PV.de(g);return !!c&&!c.r&&(!g.e[2]||/social selling/.test(c.o||''))}},
-  ss_resp:{t:'Responderam',d:'abordados que escreveram de volta (pelo Lead Center)',f:g=>FILA.ss_ab.f(g)&&ssResp(g)},
+  ss_puxar:{t:'Para puxar agora',d:'comentaram a palavra, não preencheram e ninguém abordou ainda',f:g=>g.e[1]&&FILA.ss.f(g)&&!PV.de(g)&&!sdDe(g)},
+  ss_int:{t:'Interagiram sem a palavra',d:'comentaram nos posts (sem pedir a análise) e não têm formulário: puxar conversa no direct',f:g=>!g.e[1]&&FILA.ss.f(g)&&!PV.de(g)&&!sdDe(g)},
+  ss_ab:{t:'Abordados no direct',d:'o time do direct registrou, ou alguém assumiu pelo painel',f:g=>{if(!g.e[1]||(g.e[3]&&!ssAssumiu(g))||g.old||g.fo)return false;const c=PV.de(g);return !!c&&!c.r&&(!g.e[2]||/social selling/.test(c.o||''))}},
+  ss_resp:{t:'Responderam',d:'escreveram de volta, no direct ou no Lead Center',f:g=>FILA.ss_ab.f(g)&&ssResp(g)},
   ss_fini:{t:'Comentaram a palavra e iniciaram o formulário',d:'pediram a análise e deixaram nome e WhatsApp',f:g=>g.e[1]&&g.e[2]},
   ss_fmql:{t:'Comentaram a palavra e são MQL',d:'pediram a análise e marcaram investimento',f:g=>g.e[1]&&g.e[4]},
   ss_dreu:{t:'Abordados no direct que marcaram reunião',d:'comentaram a palavra sem formulário, foram abordados e marcaram',f:g=>FILA.ss_ab.f(g)&&g.e[6]},
@@ -8085,6 +8121,20 @@ const FILA={quente:{t:'Quentes sem reunião',d:'querem muito, são muito nosso p
   ss_apar:{t:'Compareceram',d:'reuniões com origem Social selling que aconteceram',f:g=>g.e[1]&&g.e[7],L:()=>orDe('a',S.ms)},
   ss_vend:{t:'Compraram',d:'vendas com origem Social selling na aba Vendas',f:g=>g.e[1]&&g.e[8],L:()=>orDe('v',S.ms)}};
 FE.mc_vend=['reu','tipo','perfil','nota'];
+// 📩 28/12/2026 (Bruno: "abordados no direct 0, mas já abordamos pessoas"): as etapas registradas pelo time do direct (SSP, direct_passos.js) somam com quem o time assumiu pelo painel, cada pessoa uma vez.
+//   O mês é o do 1º contato no direct. Quem também comentou num post usa o cadastro do comentário; quem não comentou entra só com o que o direct registrou. Reunião e venda: aba Vendas pelo WhatsApp, a partir do 1º contato.
+const sdDe=g=>SSM&&typeof SSP!=='undefined'?SSP.de(g.u,PV.t8(g)):null,SDM=new Map(),sdLimpa=()=>SDM.clear();let _gU=null;
+function sdGente(ms){if(!SSM||typeof SSP==='undefined'||!SSP.ok)return [];if(!_gU){_gU=new Map();for(const g of G)if(g.u)_gU.set(String(g.u).toLowerCase(),g)}
+  return SSP.gente().filter(o=>!ms.length||ms.includes(new Date(o.d0-108e5).toISOString().slice(0,7))).map(o=>{const g0=(o.t&&gPorT8(o.t))||(o.u&&_gU.get(o.u)),d0=new Date(o.d0-108e5).toISOString().slice(0,10);let x;
+    if(g0){let b=0;g0.p.forEach(([,y])=>b|=y);x=Object.assign(Object.create(g0),{e:ET.map((k,j)=>(b>>j)&1),ps:g0.p.map(y=>y[0])})}else x={u:o.u,n:o.n,p:[],ps:[],e:ET.map(()=>0),ct:o.w?{w:o.w}:{},org:'Social selling'};
+    if(!x.n&&o.n)x.n=o.n;if(o.w&&!(x.ct||{}).w)x.ct=Object.assign({},x.ct,{w:o.w});if(o.ss&&o.ss.no&&!x.no)x.no=o.ss.no;
+    const R=(window.__ssVd||[]).filter(r=>o.t&&r.t===o.t&&(r.dt||String(r.em).slice(0,10))>=d0&&!/cancel/i.test(r.s||'')),r=R.find(z=>z.v)||R.filter(z=>z.a).pop()||R[R.length-1];
+    if(r)x.rv={s:r.s,d:r.dt?r.dt.slice(8,10)+'/'+r.dt.slice(5,7):'',dt:r.dt||'',c:r.c,a:r.a,v:r.v,vl:r.vl||0,p:r.p||'',g:[]};x._sd=o;x._sm=[r||o.st.reuniao?1:0,r&&(r.a||r.v)?1:0,r&&r.v?1:0];return x})}
+function sdJunta(k,f,velho){if(!SSM||typeof SSP==='undefined')return null;const ch=k+'|'+S.ms.join()+'|'+SSP.v;if(SDM.has(ch))return SDM.get(ch);const A=sdGente(S.ms).filter(f),us=new Set(A.map(g=>String(g.u||'').toLowerCase()).filter(Boolean)),ts=new Set(A.map(g=>PV.t8(g)).filter(Boolean)),B=velho?pessoas().filter(ssOk).filter(velho).filter(g=>!us.has(String(g.u||'').toLowerCase())&&!ts.has(PV.t8(g))):[],L=A.concat(B);SDM.set(ch,L);return L}
+{const V=k=>FILA[k].f,L=(k,f)=>{const v=V(k);FILA[k].L=()=>sdJunta(k,f,v)};L('ss_ab',()=>true);L('ss_resp',g=>!!g._sd.st.respondeu);L('ss_dreu',g=>g._sm[0]);L('ss_dapar',g=>g._sm[1]);L('ss_dvend',g=>g._sm[2]);
+ FILA.ss_cont={t:'Passaram o contato no direct',d:'deixaram o WhatsApp na conversa do direct',f:()=>false,L:()=>sdJunta('ss_cont',g=>!!g._sd.st.contato)||[]};FILA.ss_sdr={t:'Passados ao SDR',d:'o time do direct mandou para a fila do SDR',f:()=>false,L:()=>sdJunta('ss_sdr',g=>!!g._sd.st.sdr)||[]};
+ FILA.ss_conv={t:'Conversando no direct',d:'responderam no direct e ainda não foram para o SDR',f:()=>false,L:()=>sdGente([]).filter(g=>g._sd.st.respondeu&&!g._sd.st.sdr&&!g._sm[0]).sort((a,b)=>(b._sd.st.respondeu.ul||b._sd.st.respondeu.em)-(a._sd.st.respondeu.ul||a._sd.st.respondeu.em))};
+ const o1={A:0,B:1,C:2,D:3},o2={Q:0,M:1,F:2,P:3};FILA.ss_puxar.F=()=>GV.filter(FILA.ss_puxar.f).sort((a,c)=>((o1[a.pt]??9)-(o1[c.pt]??9))||((o2[a.pf]??5)-(o2[c.pf]??5))||(c.ps.length-a.ps.length));['ss_cont','ss_sdr','ss_conv'].forEach(k=>FE[k]=FE.ss)}
 const ssResp=g=>{const c=PV.de(g);if(!c)return false;const r=PV.resp&&PV.resp(c);if(!r||!r[0])return false;const t0=new Date(c.em).getTime()||0;return r[0]>=t0-6*36e5};   // fora quem já é aluno, já marcou ou já comprou
 // 🔧 16/12/2026 (teste dos painéis): a busca aceita "@usuario" (tira o @ do começo) e o telefone (só os números, 4 ou mais)
 const buscaOk=(g,b0)=>{const b=String(b0||'').trim().toLowerCase().replace(/^@+/,'');if(!b)return true;if((String(g.u||'')+' '+String(g.n||'')).toLowerCase().includes(b))return true;
@@ -8112,6 +8162,8 @@ function lista(){
     if(g._o&&g._o.nv>1)t.push(`<span class="t ok">${fmt(g._o.nv)} vendas · ${brl(g._o.vl)}</span>`);
     if(g._sv){t.push('<span class="t" title="O telefone desta reunião não bate com ninguém que comentou nos posts">Não achado nos comentários: só na aba Vendas</span>');
       return cardHtml({i:ix,u:'',nome:g.n,sub:cdTel((g.ct||{}).w)||'sem telefone na planilha',badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:g.org})}
+    if(g._sd){const o=g._sd,N={abordado:'Abordado no direct',respondeu:'Respondeu no direct',contato:'Passou o WhatsApp',sdr:'Passado ao SDR',reuniao:'Reunião marcada'},s=o.st[o.et];t.push(`<span class="t ok">${N[o.et]}${s.ex?'':' em '+new Date(s.em).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit'})}</span>`);
+      if(!g.p.length){t.push('<span class="t or">📍 Social selling</span>');if(g.no)bd.push(cdNota(g.no));return cardHtml({i:ix,u:g.u,nome:g.n||'@'+g.u,sub:cdTel((g.ct||{}).w)||'sem WhatsApp ainda',badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:'Social selling',_sd:1})}}
     if(k==='quente'&&g._q)t.push(`<span class="t hot" title="${esc(g._q.w.join(' · '))}">🔥 ${g._q.s} · ${esc(g._q.w.slice(0,2).join(' · '))}</span>`);
     if(g.no)bd.push(cdNota(g.no,g.sc));
     if(g.e[5])t.push('<span class="t ht">HT</span>');
@@ -8124,12 +8176,13 @@ function lista(){
     if(g.pt&&!g.e[2])t.push(`<span class="t pt pt${g.pt}">Potencial ${g.pt}</span>`);
     // 🧹 14/12/2026 (gestor: "organize visualmente"): só os 2 posts mais recentes; o resto vira "+N posts" (todos estão no caminho da ficha)
     g.p.slice(0,2).forEach(([i])=>t.push(`<a class="t pp" href="${PRE}${esc(P[i].cod)}/"${vis(i)?'':' style="opacity:.55"'} title="Abrir o post">💬 ${TIPO(P[i].tipo)} ${esc((P[i].data||'').slice(0,5))}</a>`));if(g.p.length>2)t.push(`<span class="t" title="Os outros posts estão no caminho da ficha">+${g.p.length-2} posts</span>`);
-    return cardHtml({ad:g.ad||'',cmp:g.cmp||'',i:ix,u:g.u,nome:g.n,sub:cdTel((g.ct||{}).w)||'comentou em '+g.p.length+' post'+(g.p.length>1?'s':''),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:g.org||'Comentário no Instagram'})})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
+    return cardHtml({ad:g.ad||'',cmp:g.cmp||'',i:ix,u:g.u,nome:g.n,sub:cdTel((g.ct||{}).w)||'comentou em '+g.p.length+' post'+(g.p.length>1?'s':''),badges:bd,tags:t,reu:reuInfo(g.rv),ct:g.ct,ch:PV.de(g),org:g.org||'Comentário no Instagram',_sd:g._sd?1:0})})+(L.length>max?`<p class="vazio">Mostrando ${max} de ${fmt(L.length)}. Use os filtros ou a busca.</p>`:''):'<p class="vazio">Ninguém nesta etapa com estes filtros.</p>';
 }
 function fichaDe(g0){
   const g=Object.create(g0);if(!ehQuente(g0))g._q=null;   // “quentes” na ficha só para quem está mesmo nos quentes
   const bd=[];if(g._q)bd.push(`<span class="t hot">🔥 ${g._q.s} pontos</span>`);if(g.no)bd.push(`<span class="t ${g.no}">Nota ${g.no}${g.sc!=null?' · '+g.sc:''}</span>`);if(g.e[5])bd.push('<span class="t ht">HT</span>');
   const PF={Q:'Qualificado',M:'Morno',F:'Frio',P:'Conta pessoal'};
+  if(g._sd&&!g.p.length){const s=g._sd.ss;fichaCrm(g,{badges:bd,extra:s?[['Direct do João',[['Nota',s.no&&s.no+(s.nt?': '+s.nt:'')],['O que pediu',s.pd&&'“'+s.pd+'”'],['O que faz',s.fz],['Leitura do perfil',s.lp]]]]:[]});return}   // só o direct conhece: sem post nem formulário
   const posts=g.p.map(([i,b])=>{const et=[(b>>1)&1?'pediu':'comentou',(b>>3)&1?'completou':(b>>2)&1?'iniciou':'',(b>>8)&1?'comprou':(b>>6)&1?'agendou':''].filter(Boolean).join(' · ');return [TIPO(P[i].tipo)+' '+(P[i].data||'').slice(0,5),`<a href="${PRE}${esc(P[i].cod)}/" style="color:var(--blue,var(--blue))">${esc(et||'comentou')} · ver o post ↗</a>`]});
   // a ficha é a mesma da Pré-venda (fichaCrm → fichaLead); os posts que comentou e o perfil do Instagram ficam no Resumo
   fichaCrm(g,{badges:bd,extra:[['💬 Posts que comentou ('+g.p.length+')',posts.map(([a,et])=>[a,et])],
@@ -8166,7 +8219,7 @@ function ogPinta(){const el=document.getElementById('og-num'),ac=document.getEle
   const res=SSM?tot(['fat','Faturamento',A.ov?'só Vendido · origem Social selling na aba Vendas, pela data da reunião':'de quem comentou a palavra sem formulário e comprou'],A.fat,B&&B.fat,v=>brl(v))
     +tot(['vd','Vendas',(A.nv?'ticket médio '+brl(A.fat/A.nv):'status Vendido')+(A.ov?' · origem Social selling':''),lv],A.nv,B&&B.nv,fmt)
     +tot(['reu','Reuniões marcadas',um(c.ss_apar,'compareceu','compareceram')+' · origem Social selling na aba Vendas','ss_reu'],c.ss_reu,b&&b.ss_reu,fmt)
-    +tot(['ab','Abordados no direct',um(c.ss_resp,'respondeu','responderam')+' · alguém do time assumiu e chamou','ss_ab'],c.ss_ab,b&&b.ss_ab,fmt)
+    +tot(['ab','Abordados no direct',um(c.ss_resp,'respondeu','responderam')+' · pelo direct ou assumidos no painel','ss_ab'],c.ss_ab,b&&b.ss_ab,fmt)
     +tot(['pal','Pediram a análise','comentaram a palavra e não preencheram o formulário','pal'],c.pal,b&&b.pal,fmt):tot(['fat','Faturamento',A.ov?'só Vendido · origem ManyChat na aba Vendas, pela data da reunião':TF?'de quem comentou nos carrosséis e comprou':'de quem comentou nos posts e comprou'],A.fat,B&&B.fat,v=>brl(v))
     +tot(['vd','Vendas',A.nv?'ticket médio '+brl(A.fat/A.nv):'status Vendido na aba Vendas',lv],A.nv,B&&B.nv,fmt)
     +tot(['marc','Reuniões marcadas',um(c.apar,'compareceu','compareceram')+' · de quem comentou no período','marc'],c.marc,b&&b.marc,fmt)
@@ -8188,7 +8241,7 @@ function ogPinta(){const el=document.getElementById('og-num'),ac=document.getEle
     +tot(['comp','Formulário completo','responderam até o fim','comp'],c.comp,b&&b.comp,fmt)
     +tot(['apar','Compareceram','foram à reunião','apar'],c.apar,b&&b.apar,fmt);
   // conversão por etapa (subconjuntos do funil abaixo): compara também no mês corrente; só com 20 ou mais na base
-  const TX=(SSM?[['Comentou → pediu a análise','de quem comentou','pal','com'],['Pediu → abordado no direct','de quem pediu','ss_ab','pal'],['Abordado → respondeu','dos abordados','ss_resp','ss_ab'],
+  const TX=(SSM?[['Comentou → pediu a análise','de quem comentou','pal','com'],['Abordado → respondeu','dos abordados','ss_resp','ss_ab'],
     ['Abordado → marcou','dos abordados','ss_dreu','ss_ab'],['Marcou → compareceu','de quem marcou','ss_dapar','ss_dreu'],['Compareceu → comprou','de quem compareceu','ss_dvend','ss_dapar']]:[['Comentou → pediu a análise','de quem comentou','pal','com'],['Comentou → iniciou o formulário','de quem comentou','ini','com'],['Formulário → MQL','de quem iniciou o formulário','mql','ini'],
     ['Formulário → reunião','de quem iniciou o formulário','marc','ini'],['Reunião → compareceu','de quem marcou','apar','marc'],['Compareceu → comprou','de quem compareceu','vend','apar']]).map(([t,s,n,d])=>{const v=c[d]>=OGN?c[n]/c[d]:null,p=b&&b[d]>=OGN?b[n]/b[d]:null;return {t,s,n,d,v,p,a:c[n],bs:c[d]}});
   const dlp=(v,p)=>{if(v==null||p==null)return '';const d=(v-p)*100;return `<em class="og-d ${Math.abs(d)<.05?'eq':d>0?'ok':'ru'}" title="contra ${esc(nA)}">${Math.abs(d)<.05?'=':d>0?'▲':'▼'} ${Math.abs(d)>=10?Math.round(Math.abs(d)):Math.abs(d).toFixed(1).replace('.',',')} p.p.</em>`};
@@ -8539,7 +8592,7 @@ function render(){
   // 🤝 12/12/2026 (gestor: "no social selling não deve ter quem preencheu formulário, nem pela metade; só quem comentou e não preencheu… a não ser que o
   // social selling assuma"): no Social selling a lista inteira (funil, filas, grade) é só de quem comentou e NÃO iniciou o formulário; quem o social
   // selling assumiu continua, mesmo que depois preencha.
-  GV=SSM?pessoas().filter(ssOk):pessoas();const c=conta(GV);funil(c);topo(c);grade();setTimeout(()=>{try{evoMes()}catch(e){console.error('evolução',e)}},0);
+  GV=SSM?pessoas().filter(ssOk):pessoas();if(SSM&&window.dlPinta)try{dlPinta()}catch(e){}const c=conta(GV);funil(c);topo(c);grade();setTimeout(()=>{try{evoMes()}catch(e){console.error('evolução',e)}},0);
   if(!SSM){   // ⚡ 10/12/2026: no Social selling essas filas não aparecem (eram contadas e jogadas fora)
   const nS=GV.filter(FILA.sdr.f).filter(g=>!PV.de(g)).length,nSS=GV.filter(FILA.ss.f).filter(g=>!PV.de(g)).length,sP=GV.filter(g=>FILA.ss.f(g)&&g.e[1]&&!PV.de(g)).length;
   const nQ=GV.filter(ehQuente).filter(g=>!PV.de(g)).length;
@@ -8567,13 +8620,16 @@ function ssRender(c){const _m={},n=k=>_m[k]!=null?_m[k]:(_m[k]=((FILA[k].L&&FILA
   // 🔧 16/12/2026 (teste dos painéis): Marcaram, Compareceram e Compraram = pessoas das linhas da aba Vendas com ORIGEM Social selling (orPessoas), a mesma
   // fonte do topo; a lista de cada anel mostra essas pessoas (anel = lista). Sem D.ssr (build antigo), como antes.
   const OR=orPessoas(S.ms),nCom=c.com||GV.length,nR=n('ss_reu'),nAp=n('ss_apar'),OVf=ORV(S.ms),nV=n('ss_vend'),nVl=OVf?OVf[0]:nV,fatV=OVf?OVf[1]:GV.filter(FILA.ss_vend.f).reduce((t,g)=>t+(g.rv&&g.rv.vl||0),0);
+  const mSdr=n('ss_sdr')>=n('ss_dreu')&&n('ss_sdr')>0;
   const cam=[{k:'com',rot:'Comentaram no post',n:nCom,desc:'comentaram nos posts e não preencheram o formulário'},
     {k:'pal',rot:'Comentaram a palavra',n:pal,co:'#4dd4e6',desc:'pediram a análise do perfil (e não preencheram)',pc:pA(pal,nCom),pcTxt:'de quem comentou'},
-    {k:'ss_ab',rot:'Abordados no direct',n:nAb,co:'#8FB0E0',desc:'alguém do time assumiu e chamou',pc:pA(nAb,pal),pcTxt:'de quem pediu'},
-    {k:'ss_resp',rot:'Responderam',n:nRe,co:'#5eead4',desc:'escreveram de volta (Lead Center)',pc:pA(nRe,nAb),pcTxt:'dos abordados'},
+    {k:'ss_ab',rot:'Abordados no direct',n:nAb,co:'#8FB0E0',desc:'registrados pelo time do direct ou assumidos no painel',prev:0,pc:null},
+    {k:'ss_resp',rot:'Responderam',n:nRe,co:'#5eead4',desc:'escreveram de volta, no direct ou no Lead Center',pc:pA(nRe,nAb),pcTxt:'dos abordados'},
+    {k:'ss_cont',rot:'Passaram o contato',n:n('ss_cont'),co:'#7FC8A9',desc:'deixaram o WhatsApp no direct',pc:pA(n('ss_cont'),nRe),pcTxt:'de quem respondeu'},
+    {k:'ss_sdr',rot:'Passados ao SDR',n:n('ss_sdr'),co:'#A992E0',desc:'entraram na fila do SDR pelo direct',pc:pA(n('ss_sdr'),n('ss_cont')),pcTxt:'de quem passou o contato'},
     // 20/12/2026 (auditoria, aquisição 6 / estatística 🟠6): Marcaram, Compareceram e Compraram = os ABORDADOS no direct que chegaram lá (subconjunto real);
     //   o total pela ORIGEM Social selling da aba Vendas (outra população: pode nem ter comentado) fica na nota
-    {k:'ss_dreu',rot:'Marcaram reunião',n:n('ss_dreu'),co:'#E0C068',desc:'abordados no direct que marcaram',prev:nAb,pc:pA(n('ss_dreu'),nAb),pcTxt:'dos abordados',nota:OR?fmt(nR)+' reuniões com origem Social selling na aba Vendas (de qualquer pessoa)':''},
+    {k:'ss_dreu',rot:'Marcaram reunião',n:n('ss_dreu'),co:'#E0C068',desc:'abordados no direct que marcaram',prev:mSdr?n('ss_sdr'):nAb,pc:pA(n('ss_dreu'),mSdr?n('ss_sdr'):nAb),pcTxt:mSdr?'dos passados ao SDR':'dos abordados',nota:OR?fmt(nR)+' reuniões com origem Social selling na aba Vendas (de qualquer pessoa)':''},
     {k:'ss_dapar',rot:'Compareceram',n:n('ss_dapar'),co:'#b98aff',desc:'abordados que foram à reunião',pc:pA(n('ss_dapar'),n('ss_dreu')),pcTxt:'de quem marcou',nota:OR?fmt(nAp)+' com origem Social selling':''},
     {k:'ss_dvend',rot:'Compraram',n:n('ss_dvend'),co:'#3FBF7F',desc:'abordados que compraram',pc:pA(n('ss_dvend'),n('ss_dapar')),pcTxt:'de quem compareceu',nota:(OVf||nV?fmt(nVl)+' venda'+(nVl===1?'':'s')+' com origem Social selling':'')+(fatV?' · '+brl(fatV)+' faturado':'')}];
   funil(c,cam);
@@ -8585,6 +8641,7 @@ function ssRender(c){const _m={},n=k=>_m[k]!=null?_m[k]:(_m[k]=((FILA[k].L&&FILA
    <button type="button" class="fila" data-fila="ss_ab"><b>🙋 Abordados · ${fmt(nA)}</b><span>Comentaram a palavra sem formulário e alguém do time já assumiu. Veja quem respondeu e quem marcou.</span></button>`;
   // acompanhamento por pessoa (quem assumiu)
   const por={};GV.filter(FILA.ss_ab.f).forEach(g=>{const d=PV.de(g),k=d.q||'—',o=por[k]||(por[k]={ab:0,re:0,reu:0,ap:0,ve:0,fat:0});o.ab++;if(ssResp(g))o.re++;if(g.e[6])o.reu++;if(g.e[7])o.ap++;if(g.e[8]){o.ve++;o.fat+=g.rv&&g.rv.vl||0}});
+  sdGente(S.ms).forEach(g=>{const s=g._sd.st,k=s.abordado.q||'Time do direct',o=por[k]||(por[k]={ab:0,re:0,reu:0,ap:0,ve:0,fat:0});o.ab++;if(s.respondeu)o.re++;o.reu+=g._sm[0];o.ap+=g._sm[1];if(g._sm[2]){o.ve++;o.fat+=g.rv&&g.rv.vl||0}});
   const ps=Object.entries(por).sort((a,b)=>b[1].ab-a[1].ab),pc=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   document.getElementById('cards').innerHTML=`<div class="card"><span class="kick">ACOMPANHAMENTO</span><h3 style="margin:4px 0 8px">Quem está abordando no direct</h3>${ps.length?`<div style="overflow-x:auto"><table class="sst"><thead><tr><th>Pessoa</th><th>Abordou</th><th>Responderam</th><th>Reunião</th><th>Compareceu</th><th>Comprou</th><th>Faturou</th></tr></thead><tbody>${ps.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${fmt(o.ab)}</td><td>${fmt(o.re)} <small>${pc(o.re,o.ab)}</small></td><td>${fmt(o.reu)} <small>${pc(o.reu,o.ab)}</small></td><td>${fmt(o.ap)}</td><td>${fmt(o.ve)}</td><td>${o.fat?brl(o.fat):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dica">Ninguém abordou pelo painel neste período ainda. Ao abrir um lead da fila e tocar em Assumir, ele entra aqui.</p>'}
    <div class="kpis" style="margin-top:10px"><button type="button" class="kpi" data-fila="ss_reu"><b>${fmt(n('ss_reu'))}</b><span>${OR?'marcaram reunião (origem Social selling)':'dos que pediram marcaram reunião'}</span></button><button type="button" class="kpi" data-fila="ss_apar"><b>${fmt(n('ss_apar'))}</b><span>compareceram</span></button><button type="button" class="kpi" data-fila="ss_vend"><b>${fmt(n('ss_vend'))}</b><span>compraram</span></button><div class="kpi"><b>${fat?brl(fat):'—'}</b><span>faturado</span></div></div>
@@ -8653,13 +8710,15 @@ const lvCada=async()=>{if(LV.busy||document.hidden||window.__pvPausa)return;LV.b
 window.__lvCada=lvCada;
 // 📥 LEADS DO DIRECT na aba Social selling (28/12/2026, time do direct do João): todo lead mandado pela janela "Enviar lead do direct" ou pela API (tools/direct-api),
 //   com foto, @, nota, conversa, dono e em que pé está no SDR. Só LÊ: as linhas cifradas da aba Links ("ss:" lead, "sc:" conversa, "sf:" foto), o registro de abordagens (PV)
-//   e a aba Vendas (a leitura ao vivo que a página já faz). Não grava, não assume e não tira ninguém da fila. O formato das linhas e as regras da fila são as do
-//   template_abordagem.html (SS, ssAbre, ssFila): mudou lá, muda aqui. Entra no template_mes.html só no modo Social selling.
+//   e a aba Vendas (a leitura ao vivo que a página já faz). Não grava, não assume e não tira ninguém da fila. As linhas vêm do direct_passos.js (SSP); as regras da fila do SDR são as do
+//   template_abordagem.html (ssFila): mudou lá, muda aqui. No topo, a fila do social selling: quem está conversando no direct e quem comentou e não preencheu o formulário. Entra no template_mes.html só no modo Social selling.
 window.dlLiga=()=>{const el=document.createElement('section');el.id='dl';el.setAttribute('aria-label','Leads enviados pelo direct');el.style.setProperty('order','-1','important');document.querySelector('.hero').before(el);
-  const DL={L:null,V:null,cv:{},ab:new Set(),n:8,erro:0},b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),tx=x=>new TextEncoder().encode(x),lp=s=>String(s||'').replace(/[<>]/g,' ').trim(),h1=n=>String(n||'').split(' ')[0],um=(n,a,b)=>fmt(n)+' '+(n===1?a:b);
+  const DL={L:null,V:null,cv:{},ab:new Set(),n:8,erro:0},lp=s=>String(s||'').replace(/[<>]/g,' ').trim(),h1=n=>String(n||'').split(' ')[0],um=(n,a,b)=>fmt(n)+' '+(n===1?a:b);
   const cs=document.createElement('style');cs.textContent=`#dl{margin:22px 0 26px;color:var(--tx,var(--text));font-size:16px;line-height:1.45;text-align:left}
 #dl .dh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;margin:0 0 12px}#dl h2{margin:0;font:600 22px/1.2 var(--f-tx,Inter),sans-serif;letter-spacing:-.015em}#dl .dh p{margin:3px 0 0;font-size:15px;color:var(--tx2,var(--text2))}
 #dl .dh a,#dl .mais{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--sf2,rgba(127,127,127,.14));color:inherit;font:600 15px/1 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+#dl .dh.sg{margin-top:34px}#dl .dlabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}#dl .dlab{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 16px;border:0;border-radius:12px;background:var(--sf2,rgba(127,127,127,.14));color:var(--tx2,var(--text2));font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}#dl .dlab[aria-selected=true]{background:var(--tx,var(--text));color:var(--bg,#000)}#dl .dlab b{font-weight:700}
+#dl .dlfl li{padding:10px 0}#dl .dlf{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1.6fr);gap:4px 16px;align-items:center}#dl .dlf .cd-av{width:48px;height:48px;border-radius:50%;font-size:16px}#dl .dlf p{font-size:15px;color:var(--tx2,var(--text2))}@media(max-width:700px){#dl .dlf{grid-template-columns:48px minmax(0,1fr)}#dl .dlf p{grid-column:2}}
 #dl ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--ln,var(--border))}#dl li{padding:16px 0;border-bottom:1px solid var(--ln,var(--border))}
 #dl .r{display:grid;grid-template-columns:60px minmax(0,1.15fr) minmax(0,1.5fr) minmax(0,1.15fr);gap:4px 18px;align-items:start}#dl .cd-av{width:60px;height:60px;border-radius:50%;font-size:20px}
 #dl .nm{display:block;max-width:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:600 18px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}#dl .nm:hover{text-decoration:underline}#dl .ig{display:inline-flex;align-items:center;min-height:32px;color:var(--tx2,var(--text2));font-size:15px;overflow-wrap:anywhere}
@@ -8668,17 +8727,11 @@ window.dlLiga=()=>{const el=document.createElement('section');el.id='dl';el.setA
 #dl .cv{max-width:78ch;max-height:420px;overflow:auto;overscroll-behavior:contain;margin:2px 0 4px;padding:14px 16px;border-radius:12px;background:var(--sf2,rgba(127,127,127,.1));white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}#dl .vz{padding:14px 0;color:var(--tx2,var(--text2))}#dl .mais{margin-top:12px}
 #dl :is(button,a,summary,.cv):focus-visible{outline:2px solid var(--realce,#FF5A4E);outline-offset:3px;border-radius:8px}
 @media(max-width:1000px){#dl .r{grid-template-columns:60px minmax(0,1fr)}#dl .r>:nth-child(n+3){grid-column:2;margin-top:6px}}@media(max-width:600px){#dl details{margin-left:0}#dl .dh a{width:100%;justify-content:center}}`;document.head.appendChild(cs);
-  const chave=async()=>{if(DL.k)return DL.k;const V=window.__TVC;if(!V||!V.t||!V.s||!(window.crypto&&crypto.subtle))throw Error('sem chave');return DL.k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',tx('ss-direct|'+V.t+'|'+V.s)),'AES-GCM',false,['decrypt'])};
-  const abre=async(id,t)=>{try{const o=JSON.parse(t);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(o.i),additionalData:tx(id)},await chave(),b64(o.d))))}catch(e){return null}};
-  const pede=async q=>{const r=await fetch('https://docs.google.com/spreadsheets/d/'+VV.sh+'/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq='+encodeURIComponent(q)+'&_='+Date.now(),{credentials:'omit'}),x=await r.text();return ((JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')'))).table||{}).rows||[]).map(z=>(z.c||[]).map(c=>c?c.v:''))};
-  // a linha mais nova de cada código; "x" = apagado. O mesmo @ com outro WhatsApp também é um lead só (fica o envio mais novo)
-  async function ler(){let R;try{await chave();R=(await pede("select A, B where A starts with 'ss:'")).filter(r=>/^ss:/.test(r[0]))}catch(e){if(!DL.L){DL.erro=1;pinta()}return}
-    DL.erro=0;const sg=R.map(r=>r[0]+String(r[1]).slice(0,60)).join('|');if(sg===DL.sg)return;const M_={};for(const r of R){const o=await abre(r[0],r[1]);const a=M_[r[0]];if(o&&o.em&&(!a||o.em>=a.em)){if(a)['no','nt','cvt','ftt'].forEach(c=>{if(o[c]===undefined)o[c]=a[c]});M_[r[0]]=Object.assign(o,{id:r[0]})}}   // reenvio de uma janela antiga: o que faltou vem do envio anterior
-   
-    const us=new Set();DL.L=Object.values(M_).filter(o=>!o.x).sort((a,b)=>b.em-a.em).filter(o=>{['n','u','w','fz','pd','lp','d','q','no','nt'].forEach(c=>o[c]=lp(o[c]));o.u=o.u.replace(/^@/,'').toLowerCase();if(!/^[A-D]$/.test(o.no))o.no='';if(o.u&&us.has(o.u))return false;us.add(o.u);return true});DL.sg=sg;pinta();fotos();if(DL.L.length&&!DL.V)lvCada()}
+  const abre=SSP.abre,pede=SSP.pede;
+  const ler=()=>SSP.ler();window.addEventListener('ssp',()=>{DL.erro=SSP.erro;if(SSP.ok){DL.L=SSP.leads;fotos();if((DL.L.length||SSP.mapa.size)&&!DL.V)lvCada()}pinta();try{if(document.getElementById('lst').hidden)render();else lista()}catch(e){}});
   async function fotos(){const F=window.__ssFt=window.__ssFt||{},L=DL.L.filter(o=>o.ftt&&o.u&&o.ftv!==o.ftt);if(!L.length)return;try{const R=await pede(L.length===1?`select A, B where A = 'sf:${L[0].id.slice(3)}'`:"select A, B where A starts with 'sf:'");let n=0;
     for(const o of L){let m=null;for(const r of R)if(r[0]==='sf:'+o.id.slice(3)){const v=await abre(r[0],r[1]);if(v&&(!m||v.em>=m.em))m=v}if(m&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]{100,60000}$/.test(m.f||'')){F[o.u]=m.f;o.ftv=o.ftt;n++}}if(n)pinta()}catch(e){}}
-  async function conversa(o){if(DL.cv[o.id]&&DL.cv[o.id].em===o.cvt)return DL.cv[o.id].t;const k='sc:'+o.id.slice(3);let m=null;for(const r of (await pede(`select A, B where A = '${k}'`)).filter(r=>r[0]===k)){const v=await abre(k,r[1]);if(v&&(!m||v.em===o.cvt||m.em!==o.cvt))m=v}if(!m||!m.t)throw Error('sem conversa');DL.cv[o.id]={em:o.cvt,t:String(m.t)};return DL.cv[o.id].t}
+  const conversa=async o=>{const t=await SSP.texto({ss:o},'envio');DL.cv[o.id]={em:o.cvt,t};return t};
   const pes=o=>{const lk=o.lc&&/^[\w-]{6,60}$/.test(o.lc.c||'')?'https://leads.legado.club/ir/contacts/'+o.lc.c:'';return {u:o.u,n:o.n,ct:{w:o.w,lk}}},dia=ms=>new Date(ms-108e5).toISOString().slice(0,10),br=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
   // em que pé está: a venda e a reunião mandam; depois desqualificado, resposta, quem assumiu, mensagem do time; por fim a fila (a mesma regra de 30 dias do ssFila)
   function pe(o){const p=pes(o),t=PV.t8(p),d=PV.de(p),dn=d&&!d.r?d.q:'',lx=PV.lcDe?PV.lcDe({ct:p.ct}):null,dono=dn||o.d||'',lcd=(lx&&lx.dono)||(o.lc&&lp(o.lc.d))||'',de=dono?dono:lcd?lcd+', no Lead Center':'ninguém ainda';
@@ -8693,20 +8746,26 @@ window.dlLiga=()=>{const el=document.createElement('section');el.id='dl';el.setA
     if(rs&&rs[1]>o.em+6e5||PV.lcChamou&&PV.lcChamou(p,o.em+72e4))return {de,t:'Já chamado pelo Lead Center',s:'Esperando resposta',c:'ok',k:'c'};
     if(o.em<Date.now()-30*864e5)return {de,t:'Saiu da fila do SDR',s:'Passou de 30 dias sem ninguém chamar',c:'es',k:'x'};
     return {de,t:'Na fila do SDR',s:'Ninguém chamou ainda'+(dn?'. Na fila de '+h1(dn):''),c:'es',k:'f'}}
-  function pinta(){if(!DL.L){el.innerHTML=`<div class="dh"><h2>Leads enviados pelo direct</h2></div><p class="vz">${DL.erro?'Não deu para ler os leads agora. A página tenta de novo em 1 minuto.':'Lendo os leads…'}</p>`;return}
+  // a fila do social selling: quem está conversando no direct (registrado pela API, ainda não passado ao SDR) e quem comentou a palavra e não preencheu o formulário
+  function fila(){const C=(FILA.ss_conv.L()||[]),K=FILA.ss_puxar.F(),ab=DL.fa||(C.length?'c':'k'),L=ab==='c'?C:K,d=ms=>new Date(ms).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit'});DL.F=L;
+    const bt=(k,t,n)=>`<button type="button" class="dlab" role="tab" aria-selected="${ab===k}" data-dla="${k}">${t} <b>${fmt(n)}</b></button>`;
+    return `<div class="dh"><div><h2>Fila do social selling</h2><p>${ab==='c'?'Responderam no direct e ainda não foram para o SDR.':'Comentaram a palavra, não preencheram o formulário e ninguém chamou'+(nomeP()?', em '+esc(nomeP().toLowerCase()):'')+'. Os mais quentes primeiro.'}</p></div></div><div class="dlabs" role="tablist" aria-label="Fila do social selling">${bt('c','Conversando no direct',C.length)}${bt('k','Comentaram e não preencheram',K.length)}</div>
+   ${L.length?`<ul class="dlfl">${L.slice(0,DL.fn||5).map((g,i)=>{const s=g._sd&&g._sd.st,r=s&&s.respondeu;return `<li><div class="dlf">${ftLead(g.u,g.n,48)}<div><button type="button" class="nm" data-dlg="${i}">${esc(g.n||'@'+g.u)}</button>${g.u?`<a class="ig" href="https://instagram.com/${encodeURIComponent(g.u)}" target="_blank" rel="noopener">@${esc(g.u)}</a>`:''}</div><p>${r?(r.ex?'Está conversando no direct':'Respondeu em '+d(r.ul||r.em))+(s.abordado&&s.abordado.q?', abordado por '+esc(s.abordado.q):'')+(s.contato?'. Já passou o WhatsApp':''):'Comentou em '+um(g.ps.length,'post','posts')+(g.pf==='Q'?', perfil qualificado':'')+(g.seg>=1000?', '+fmt(g.seg)+' seguidores':'')}</p></div></li>`}).join('')}</ul>${L.length>5?`<button type="button" class="mais" data-dlt="${ab==='c'?'ss_conv':'ss_puxar'}">Ver todos (${fmt(L.length)})</button>`:''}`
+     :`<p class="vz">${ab==='c'?(SSP.ok?'Ninguém conversando agora. Quem responder no direct aparece aqui assim que for registrado.':'Lendo quem está no direct…'):'Ninguém esperando neste período.'}</p>`}`}
+  function pinta(){if(!DL.L){el.innerHTML=fila()+`<div class="dh"><h2>Leads enviados pelo direct</h2></div><p class="vz">${DL.erro?'Não deu para ler os leads agora. A página tenta de novo em 1 minuto.':'Lendo os leads…'}</p>`;return}
     const L=DL.L.map(o=>({o,s:pe(o)})),n=k=>L.filter(x=>x.s.k===k).length,re=[[n('f'),'na fila do SDR','na fila do SDR'],[n('c'),'em atendimento','em atendimento'],[n('r'),'com reunião','com reunião'],[n('v'),'comprou','compraram']].filter(x=>x[0]).map(x=>um(...x)).join(', ');
-    const h=`<div class="dh"><div><h2>Leads enviados pelo direct</h2><p>${L.length?um(L.length,'lead enviado','leads enviados')+' em todos os meses'+(re?': '+re:'')+'.':'Pela janela e pela API.'}</p></div><a href="../funil-v2/?direct=1#sdr/crm" target="_top">Enviar lead do direct</a></div>
+    const h=fila()+`<div class="dh sg"><div><h2>Leads enviados pelo direct</h2><p>${L.length?um(L.length,'lead enviado','leads enviados')+' em todos os meses'+(re?': '+re:'')+'.':'Pela janela e pela API.'}</p></div><a href="../funil-v2/?direct=1#sdr/crm" target="_top">Enviar lead do direct</a></div>
    ${L.length?`<ul>${L.slice(0,DL.n).map(({o,s},i)=>`<li><div class="r">${ftLead(o.u,o.n,60)}<div><button type="button" class="nm" data-dlf="${i}">${esc(o.n||'@'+o.u)}</button>${o.u?`<a class="ig" href="https://instagram.com/${encodeURIComponent(o.u)}" target="_blank" rel="noopener">@${esc(o.u)}</a>`:''}${o.fz?`<small>${esc(o.fz)}</small>`:''}</div>
      <div class="nt"><p><b>${o.no?'Nota '+o.no:'Sem nota'}</b>${o.nt?': '+esc(o.nt):''}</p>${o.pd?`<small>Pediu: “${esc(o.pd)}”</small>`:''}</div><div><p class="st ${s.c}">${esc(s.t)}</p>${s.s?`<small>${esc(s.s)}</small>`:''}<small>Dono: ${esc(s.de)}</small><small>Enviado em ${new Date(o.em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(', ',' às ')} por ${esc(o.q==='Admin'?'gestor':o.q||'time do direct')}</small></div></div>
      ${o.cvt?`<details data-dlc="${esc(o.id)}"${DL.ab.has(o.id)?' open':''}><summary>Conversa do direct</summary><div class="cv" tabindex="0">${esc((DL.cv[o.id]||{}).t||'Abrindo a conversa…')}</div></details>`:'<details><summary>Conversa do direct</summary><p class="vz">A conversa não foi enviada. Mande a ficha de novo com o mesmo WhatsApp e a conversa entra aqui.</p></details>'}</li>`).join('')}</ul>${L.length>DL.n?`<button type="button" class="mais" data-dlm>Ver mais ${fmt(Math.min(20,L.length-DL.n))}</button>`:''}`:'<p class="vz">Nenhum lead enviado ainda. O primeiro aparece aqui em até 1 minuto depois do envio.</p>'}`;
     if(DL.h===h)return;DL.h=h;const rol=[...el.querySelectorAll('.cv')].map(c=>[c.closest('[data-dlc]'),c.scrollTop]).filter(x=>x[0]&&x[1]).map(x=>[x[0].dataset.dlc,x[1]]);el.innerHTML=h;rol.forEach(([k,y])=>{const c=el.querySelector(`[data-dlc="${k}"] .cv`);if(c)c.scrollTop=y})}
   el.addEventListener('toggle',async e=>{const d=e.target,k=d.dataset&&d.dataset.dlc;if(!k)return;if(!d.open){DL.ab.delete(k);return}DL.ab.add(k);const o=DL.L.find(x=>x.id===k),c=d.querySelector('.cv');try{c.textContent=await conversa(o)}catch(x){c.textContent='Não deu para abrir a conversa agora. Feche e abra de novo.'}},true);
-  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.dlm!==undefined){DL.n+=20;pinta();return}const o=DL.L[+b.dataset.dlf];if(!o)return;
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.dlm!==undefined){DL.n+=20;pinta();return}if(b.dataset.dla){DL.fa=b.dataset.dla;pinta();const x=el.querySelector(`[data-dla="${DL.fa}"]`);if(x)x.focus();return}if(b.dataset.dlt){abrir(b.dataset.dlt);return}if(b.dataset.dlg!==undefined){const g=DL.F[+b.dataset.dlg];if(g)fichaDe(g);return}if(b.dataset.dlf===undefined)return;const o=DL.L[+b.dataset.dlf];if(!o)return;
     const p=pes(o),t=PV.t8(p),g=G.find(x=>(t&&PV.t8(x)===t)||(o.u&&String(x.u||'').toLowerCase()===o.u)),r=(DL.V||[]).filter(r=>t&&r.t===t).pop(),l={};if(g)for(const k in g)l[k]=g[k];
     Object.assign(l,p,{ct:Object.assign({},l.ct,p.ct.lk?p.ct:{w:p.ct.w}),org:'Social selling',no:o.no||l.no||'',nmt:o.nt,p:l.p||[],e:l.e||[]});if(r)l.rv={s:r.s,d:br(r.dt),dt:r.dt||'',c:r.c,sd:r.q||'',a:r.a,v:r.v,vl:r.vl||0,pm:r.pm,p:r.p||''};
     fichaCrm(l,{extra:[['Direct do João',[['Nota',o.no&&o.no+(o.nt?': '+o.nt:'')],['O que pediu',o.pd&&'“'+o.pd+'”'],['O que faz',o.fz],['Leitura do perfil',o.lp],['Em que pé está',pe(o).t]]]]})});
-  window.dlVendas=L=>{DL.V=L.map(v=>vvReu(v)).filter(Boolean);pinta()};
-  pinta();ler();window.addEventListener('pv',()=>{if(DL.L)pinta()});setInterval(()=>{if(!document.hidden&&!window.__pvPausa)ler()},60000);window.addEventListener('pv-vis',ler)};
+  window.dlVendas=L=>{DL.V=L.map(v=>vvReu(v)).filter(Boolean);window.__ssVd=DL.V;sdLimpa();pinta()};window.dlPinta=pinta;
+  pinta();ler();window.addEventListener('pv',()=>{sdLimpa();pinta()})};
 
 if(SSM)try{dlLiga()}catch(e){console.error('leads do direct',e)}
 setTimeout(lvCada,8000);setInterval(lvCada,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.tent>60000)lvCada()});window.addEventListener('pv-vis',()=>{if(Date.now()-LV.tent>60000)lvCada()});   // 20/12/2026: na v2, ao voltar para a área, lê na hora
@@ -8796,7 +8855,7 @@ if(V2N)try{const uni=L=>{const v=new Set();return L.filter(g=>{const k=g.pk||g.u
     abas:[OG?{k:'visao',t:'Visão',s:['#dl','#og-gal','#og-num','#fig','#og-acao','#evo','#og-det','#h-or','#cards','.hero .dica','#kpis']}:{k:'visao',t:'Visão',s:['#dl','#kpis','#fig','.hero .dica','#evo','#cards','#fd-pos','#fd-rit']},   // 🧭 22/12/2026 (OG): números → funil → onde agir → evolução → detalhes; gestão e ritmo do dono vão para Quem chamar
       OG?{k:'chamar',t:'Quem chamar',s:['#v2-qc','#fd-vel','#fd-cab','#filas','#fd-pos','#fd-rit']}:{k:'chamar',t:'Quem chamar',s:['#fd-cab','#v2-qc','#filas','#fd-vel']},
       ...(PGON?[{k:'posts',t:'Posts',s:['#og-pg']}]:[]),{k:'conteudo',t:PGON?'Views':'Posts',s:(PGON?['#og-vw']:[]).concat(['#fd-cri','.wrap .sec'])},{k:'leads',t:'Leads',s:[]},{k:'vendas',t:'Vendas',s:['#fd-per']}],
-    lista:{abrir:k=>abrir(k),padrao:SSM?'pal':'ini',atual:()=>S.et,etapas:(SSM?['com','pal','ini','marc','apar','vend']:['ini','comp','mql','marc','real','apar','vend']).map(k=>[k,k==='vend'?'Compraram':NOME[k]]).concat([['|']]).concat((SSM?['ss_puxar','ss_eng','ss_int','ss_ab']:['quente','sdr']).filter(k=>FILA[k]).map(k=>[k,FILA[k].t]))},
+    lista:{abrir:k=>abrir(k),padrao:SSM?'pal':'ini',atual:()=>S.et,etapas:(SSM?['com','pal','ini','marc','apar','vend']:['ini','comp','mql','marc','real','apar','vend']).map(k=>[k,k==='vend'?'Compraram':NOME[k]]).concat([['|']]).concat((SSM?['ss_conv','ss_puxar','ss_eng','ss_int','ss_ab','ss_resp','ss_cont','ss_sdr']:['quente','sdr']).filter(k=>FILA[k]).map(k=>[k,FILA[k].t]))},
     mesa:{itens,tit:'Performance por post',sub:nomeP()||'todo o período',um:'post',ums:'posts',umT:'Post',nmin:20,rot:SSM?{leads:'Pediram',lead1:'pedido',mql:'Formulário'}:{},
       e:g=>[g.e[iL],g.e[iM],g.e[IX.marc],g.e[IX.apar],g.e[IX.vend]],t:g=>+g.fts||+g.cts||0,dv,vl,nome:nomeL,abre:g=>fichaDe(g),nota:'a mesma pessoa conta em cada post que comentou (como na grade de posts)'},
     vendas:()=>{const comp=uni(GV.filter(g=>g.e[IX.vend])).sort((a,b)=>dv(b)-dv(a)),mesa=uni(GV.filter(fut)).sort((a,b)=>dv(a)-dv(b)),fat=comp.reduce((s,g)=>s+vl(g),0),c=conta(GV);
@@ -8819,7 +8878,7 @@ const PV=(()=>{
   function jsonp(payload,cb){
     const nm='pv'+Math.random().toString(36).slice(2,9),sc=document.createElement('script');let feito=false;
     // 09/12/2026: a função de volta sai do window 5 min depois (antes ficava uma por pedido, a cada 20 s, até fechar a página) e o relógio de 60 s é desligado
-    const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}cb(d||{success:false,error:'sem resposta'})};
+    const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}if(d&&d.error&&/urlfetch|too many times|muitas vezes no mesmo dia/i.test(d.error))d.error='o limite diário do Google para falar com o Lead Center acabou por hoje. Tente de novo amanhã';cb(d||{success:false,error:'sem resposta'})};
     window[nm]=fim;
     // 🔌 16/12/2026 (gestor: "O Assumir não respondeu agora (sem conexão)"): se o <script> do robô não carrega (várias contas Google no navegador,
     // extensão que bloqueia script.google.com…), tenta de novo por fetch SEM os cookies do Google (credentials:'omit'); o robô responde do mesmo jeito
