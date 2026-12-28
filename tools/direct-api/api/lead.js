@@ -1,5 +1,5 @@
 // POST /api/lead · Authorization: Bearer <chave> · corpo em JSON. Sem CORS de propósito: não é para ser chamada de página pública.
-import { envia, quemE, Erro } from '../envio.js';
+import { envia, quemE, Erro } from './_envio.js';
 const uso = new Map(), passou = (k, n) => { const a = Date.now(), v = (uso.get(k) || []).filter(t => a - t < 60000); v.push(a); uso.set(k, v); if (uso.size > 5000) uso.clear(); return v.length > n };
 export default async function handler(req, res) {
   const diz = (c, o) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.statusCode = c; res.end(JSON.stringify(o)) };
