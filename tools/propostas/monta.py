@@ -23,6 +23,13 @@ def papel(obj, cor): return '<img class="papel" alt="" data-src="%simg/3d-%s-%s.
 def itens(L): return ''.join('<li><p class="qt"><b%s>%s</b><span>%s</span></p><div><h4>%s</h4><p>%s</p></div></li>' % (' class="pal"' if not any(c.isdigit() for c in q) or ' ' in q else '', E(q), E(u), E(t), E(d)) if q else '<li><p class="qt vz"></p><div><h4>%s</h4><p>%s</p></div></li>' % (E(t), E(d)) for q, u, t, d in L)
 def pilar(n, obj, nome, frase, L, cor): return '''<section class="pilar" aria-labelledby="pl%d"><div class="pl-l"><div class="pl-g"><canvas data-obj="%s" data-cor="%s" data-k="1.300" aria-hidden="true"></canvas>%s</div><div><p class="pl-n">Pilar %d</p><h3 id="pl%d">%s</h3><p class="pl-f">%s</p></div></div><ul class="its">%s</ul></section>''' % (n, obj, cor, papel(obj, cor), n, n, nome, frase, itens(L))
 
+IC = {'ini': '<path d="M4 4l16 8-16 8 4-8z"/>', 'res': '<path d="M4 20V11M10 20V6M16 20v-6M22 20H2"/>', 'pro': '<path d="M5 5l7 7-7 7M12 5l7 7-7 7"/>', 'gar': '<path d="M12 3l7 2.600V11c0 4.600-3 8-7 9.800C8 19 5 15.600 5 11V5.600z"/><path d="M9 11.500l2.200 2.200L15 9.800"/>', 'com': '<path d="M4 5h16v11H10l-5 4v-4H4z"/>'}
+def ic(k): return '<svg viewBox="0 0 24 24" aria-hidden="true">%s</svg>' % IC[k]
+def selo(simb, cls=''): return '<i class="selo %s" aria-hidden="true">%s</i>' % (cls, simb)
+# o caminho: as três setas dos pilares, com o Pevê em cima e o objeto 3D no fim (a mesma ideia da barra da meta do dash)
+def caminho(d, obj, id_, lig): return '''<div class="cam" id="%s"><div class="cam-c"><div class="pev" data-peve="%s">%s</div><div class="cp-o"><canvas data-obj="%s" data-cor="%s" aria-hidden="true"></canvas>%s</div></div>
+<ol class="set">%s</ol></div>''' % (id_, id_, '<img class="papel" alt="" data-src="%simg/peve.webp">' % N, obj, d['cor'], papel(obj, d['cor']), ''.join('<li>%s</li>' % (('<a href="#pl%d">%s</a>' % (i, n)) if lig else '<span>%s</span>' % n) for i, n in ((1, 'Direção'), (2, 'Implementação'), (3, 'Feedback'))))
+
 def pagina(k, d):
     P = d['nome']; tot = sum(n for n, _ in d['vivo']); simb = '<svg viewBox="0 0 48 48" aria-hidden="true">%s</svg>' % SIMB[d['obj']]
     rastro = open(os.path.join(os.path.dirname(__file__), 'rastreio.js'), encoding='utf-8').read().replace('__K__', k).replace('__PROG__', P)
@@ -53,19 +60,19 @@ def pagina(k, d):
 {rastro}</script>
 </head>
 <body class="p-{k}">
-<header class="topo"><img src="funil-v2/img/promov-icone.png" alt="" width="30" height="36"><img class="nm" src="funil-v2/img/promov-nome.png" alt="Promov" height="18"><span>Desde 2008</span></header>
+
+<header class="topo"><i class="lgv" aria-hidden="true"></i><strong>Promov</strong><span>Desde 2008</span></header>
+<nav class="menu" aria-label="Partes da proposta"><i class="gota" aria-hidden="true"></i><a href="#inicio" aria-current="true">{ic('ini')}Início</a><a href="#resultados">{ic('res')}Resultados</a><a href="#programa">{ic('pro')}Programa</a><a href="#garantia">{ic('gar')}Garantia</a><a href="#fecho" class="ir">{ic('com')}Começar</a></nav>
 <main>
 
-<section class="capa">
-<picture class="cp-f"><source media="(max-width:700px)" srcset="{N}img/evento-p.webp"><img src="{N}img/evento.webp" alt=""></picture>
-<div class="cp-o"><canvas id="heroi" data-obj="{d['obj']}" data-cor="{d['cor']}" aria-hidden="true"></canvas>{papel(d['obj'], d['cor'])}</div>
-<div class="cp-t lg">
-<p class="para" id="para">Proposta de participação</p>
-<h1>{d['linhas'][0]} <br>{d['linhas'][1]}</h1>
-<div class="cp-b"><p class="frase">{E(d['frase'])}</p>
+<section class="capa lg" id="inicio">
+<div class="cb">{selo(simb)}<p class="para" id="para">Proposta de participação</p></div>
+<h1>{P}</h1>
+<p class="frase">{E(d['frase'])}</p>
+{caminho(d, d['obj'], 'cam1', True)}
 <ul class="fatos"><li><b>12</b>meses</li><li><b>{d['ind']}</b>consultorias individuais</li><li><b>{d['entreg']}</b>entregáveis</li></ul>
-<p class="gar-l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.400 8.800-8 11-4.600-2.200-8-6-8-11V5z"/><path class="t" d="M8.200 12l2.700 2.700 5-5.400"/></svg>Garantia em contrato: <b>investimento + {d['mais']}</b></p></div>
-</div></section>
+<a class="gar-l" href="#garantia">{ic('gar')}<span>Garantia em contrato<b>investimento + {d['mais']}</b></span><em>Ver como funciona</em></a>
+</section>
 
 <section class="quem lg"><h2>A maior empresa de estratégia digital cristã da América Latina</h2>
 <p class="tx">Há mais de uma década a Promov constrói autoridade para líderes, ministérios e empresários cristãos: um ecossistema completo de eventos, cursos, editora, música, produtora, e-commerce e pagamentos. {E(d['quem'])}</p></section>
@@ -78,19 +85,19 @@ def pagina(k, d):
 <section class="confia"><div class="lg"><h2>Quem confia na Promov</h2><p class="tx">A Promov é a única empresa cristã presente nos grupos mais exclusivos do mercado digital, e é nela que confiam dezenas de líderes, criadores e ministérios.</p></div>
 <div class="roda" data-p="passa" tabindex="0" role="group" aria-label="Quem confia na Promov: arraste para os lados"><ul>{''.join(f'<li><img src="{N}img/{a}.webp" alt="" width="360" height="460" loading="lazy" draggable="false"><span>{n}</span></li>' for a, n in QUEM)}</ul></div></section>
 
-<section class="casos lg"><h2>Antes e depois de clientes assessorados</h2><p class="tx">Transformações reais de clientes em diferentes nichos: o salto que acontece quando a estratégia e o conteúdo pedagógico entram em cena.</p>
+<section class="casos lg" id="resultados"><h2>Antes e depois de clientes assessorados</h2><p class="tx">Transformações reais de clientes em diferentes nichos: o salto que acontece quando a estratégia e o conteúdo pedagógico entram em cena.</p>
 <ul class="cs">{casos}</ul></section>
 
 <section class="depo lg">{''.join(f"""<figure class="tl" data-p="entra"><div class="tl-v drive" data-id="{i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></div><figcaption>Depoimento de {n}<a href="https://drive.google.com/file/d/{i}/view">Assistir ao depoimento em vídeo</a></figcaption></figure>""" for i, n in DEPO)}
 <figure class="tl moda" data-p="entra"><div class="tl-v"><img src="{N}img/moda.webp" alt="Reels de antes e de depois de um perfil de Moda Cristã" width="1400" height="784" loading="lazy"></div><figcaption><b>Moda Cristã:</b> reels com +440 mil visualizações</figcaption></figure>
 <p class="nota">Perfis reais de clientes assessorados: antes sem conteúdo pedagógico, depois viralizando e crescendo audiência qualificada.</p></section>
 
-<section class="prog" data-p="entra"><div class="pr-c"><div class="lg"><h2>{E(d['sobre_t'])}</h2><p>{E(d['sobre'])}</p><ul><li><i>+</i>simples</li><li><i>+</i>rápido</li><li><i>+</i>seguro</li><li><i>–</i>erros</li></ul><p class="dur">Duração de 1 ano</p></div></div></section>
+<section class="prog lg" id="programa"><div class="pr-c" data-p="entra"><div class="pr-d">{selo(simb, 'g')}<h2>{E(d['sobre_t'])}</h2><p>{E(d['sobre'])}</p><ul><li>+ simples</li><li>+ rápido</li><li>+ seguro</li><li>– erros</li><li class="dur">Duração de 1 ano</li></ul></div></div></section>
 
 <section class="pilares lg"><h2>Os 3 pilares do {P}</h2>
-{pilar(1, 'direcao', 'Direção', 'Pra onde ir: você nunca mais começa no escuro.', d['dir'], d['cor'])}
-{pilar(2, 'blocos', 'Implementação', 'Colocar a mão na massa: sai da paralisia e começa a produzir.', d['imp'], d['cor'])}
-{pilar(3, 'fala', 'Feedback', 'Você é acompanhado toda semana e nunca mais produz no achismo.', d['fee'], d['cor'])}</section>
+{pilar(1, 'direcao', 'Direção', 'Pra onde ir: você nunca mais começa no escuro.', d['dir'], '#E5261C')}
+{pilar(2, 'blocos', 'Implementação', 'Colocar a mão na massa: sai da paralisia e começa a produzir.', d['imp'], '#E5261C')}
+{pilar(3, 'fala', 'Feedback', 'Você é acompanhado toda semana e nunca mais produz no achismo.', d['fee'], '#E5261C')}</section>
 
 <section class="filme lg"><h2>Os entregáveis do {P}, em vídeo</h2>
 <div class="tl" data-p="entra"><div class="tl-v"><video id="vid" playsinline preload="none" src="apresentacao-spark/videos-entregaveis/{k}.mp4"></video><button id="play" type="button"><img src="{N}img/evento.webp" alt="" loading="lazy"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Assistir, 2 min</span></button></div></div></section>
@@ -103,18 +110,19 @@ def pagina(k, d):
 <section class="club"><div class="lg"><div class="cl-t"><h2>Legado Club</h2><p class="cl-s">{E(d['club'])}</p><p class="tx">As consultorias em grupo, os Implementation Days, as aulas e as gravações ficam no Legado Club, com a plataforma e os agentes de IA, para você consultar quando quiser.</p></div>
 <div class="leque" data-p="passa"><img src="{N}img/tela-3.webp" alt="Tela do construtor de roteiros" loading="lazy" width="1000" height="625"><img src="{N}img/tela-2.webp" alt="Tela dos formatos de conteúdo" loading="lazy" width="1000" height="625"><img src="{N}img/tela-1.webp" alt="Tela inicial da plataforma" loading="lazy" width="1000" height="625"></div></div></section>
 
-<section class="garantia lg"><div class="folha" data-p="entra"><div class="fo"><span class="selo">{simb}</span><h2>Garantia condicional em contrato</h2><p class="g1">Cumprindo as condições do programa e não tendo resultado, devolvemos <b>todo o investimento + {d['mais']}</b> como pedido de desculpas.</p>
+<section class="garantia lg" id="garantia"><div class="folha" data-p="entra"><div class="fo"><div class="pev" data-peve="moeda" aria-hidden="true"></div>{selo(ic("gar"), "v")}<h2>Garantia condicional em contrato</h2><p class="g1">Cumprindo as condições do programa e não tendo resultado, devolvemos <b>todo o investimento + {d['mais']}</b> como pedido de desculpas.</p>
 <h3>Condições, conforme os critérios do contrato</h3><ul>{''.join(f'<li>{E(x)}</li>' for x in d['cond'])}</ul></div></div></section>
 
 <section class="pack lg"><h2>Pack de decisão rápida</h2><p class="tx">Para quem decide agora.</p><ul data-p="entra">{''.join(f'<li style="--i:{i}"><span>{E(x)}</span></li>' for i, x in enumerate(d['pack']))}</ul><p class="nota">{E(d['pack_nota'])}</p></section>
 
-<section class="fecho" id="fecho"><picture class="cp-f"><source media="(max-width:700px)" srcset="{N}img/evento-p.webp"><img src="{N}img/evento.webp" alt="" loading="lazy"></picture>
-<div class="cp-o"><canvas data-obj="{d.get('fim') or d['obj']}" data-cor="{d['cor']}" aria-hidden="true"></canvas>{papel(d.get('fim') or d['obj'], d['cor'])}</div>
-<div class="lg"><h2 id="fecho-t">Vamos construir o seu legado digital?</h2><p class="tx">Quem entende que sozinho demoraria anos prefere investir para encurtar caminho com segurança. O próximo passo é uma conversa individual para desenhar o seu cenário.</p>
-<div class="esp"><p>Fale com seu especialista<b id="esp">Promov</b><span id="esp2">{P}</span></p><a class="zap" id="zap-btn" data-zap="5564981221538" href="https://wa.me/5564981221538?text={__import__('urllib.parse').parse.quote(f'Oi! Vi a minha proposta do {P} e quero começar.', safe='')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.700 13.600L3 21l4.500-1.200A9 9 0 1012 3zm4.700 12.300c-.2.600-1.200 1.100-1.700 1.200-.4 0-1 .1-3.100-.8-2.600-1.100-4.200-3.700-4.300-3.900-.1-.2-1-1.400-1-2.600s.6-1.800.9-2.100c.2-.2.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 1.900c.1.200.1.300 0 .5l-.7 1c-.2.200-.2.300-.1.500.6 1.200 1.800 2 3 2.500.2.100.4.100.5-.1l.9-1c.2-.2.300-.2.500-.1l1.800.9c.200.1.4.200.4.300.1.200.1.800-.7 1.500z"/></svg>Quero começar</a></div></div></section>
+<section class="fecho lg" id="fecho">
+{caminho(d, d.get('fim') or d['obj'], 'cam2', False)}
+<h2 id="fecho-t">Vamos construir o seu legado digital?</h2><p class="tx">Quem entende que sozinho demoraria anos prefere investir para encurtar caminho com segurança. O próximo passo é uma conversa individual para desenhar o seu cenário.</p>
+<div class="esp"><p>Fale com seu especialista<b id="esp">Promov</b><span id="esp2">{P}</span></p><a class="zap" id="zap-btn" data-zap="5564981221538" href="https://wa.me/5564981221538?text={__import__('urllib.parse').parse.quote(f'Oi! Vi a minha proposta do {P} e quero começar.', safe='')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.700 13.600L3 21l4.500-1.200A9 9 0 1012 3zm4.700 12.300c-.2.600-1.200 1.100-1.700 1.200-.4 0-1 .1-3.100-.8-2.600-1.100-4.200-3.700-4.300-3.900-.1-.2-1-1.400-1-2.600s.6-1.800.9-2.100c.2-.2.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 1.900c.1.200.1.300 0 .5l-.7 1c-.2.200-.2.300-.1.500.6 1.200 1.800 2 3 2.500.2.100.4.100.5-.1l.9-1c.2-.2.300-.2.500-.1l1.800.9c.2.100.4.200.4.300.1.200.1.800-.7 1.500z"/></svg>Quero começar</a></div></section>
 </main>
-<a class="fixo" id="fixo" href="#fecho">Quero começar</a>
 <script src="{v('tres-d.js')}"></script>
+<script src="{v('logo3d.js')}"></script>
+<script src="funil-v2/lib/peve.js"></script>
 <script src="{v('proposta.js')}"></script>
 <script src="{v('abertura.js')}"></script>
 </body>

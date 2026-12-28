@@ -141,7 +141,7 @@ window.TresD = (function () {
         var dq = calmo ? 1 : (t - b.t0) / 560, r = Math.min(1, (t - b.t0) / 1700), g = 1 - Math.pow(1 - r, 3); e.s = 1; e.a = 0; b.el.style.transform = dq < 1 ? 'translateY(' + (-(1 - dq * dq) * b.el.offsetHeight * 1.05).toFixed(1) + 'px)' : ''; e.a = dq < 1 ? 0 : dq < 1.62 ? .17 * Math.sin((dq - 1) / .62 * Math.PI) : dq < 2.02 ? .045 * Math.sin((dq - 1.62) / .4 * Math.PI) : 0;
         e.x = b.x + (1 - g) * -.95; e.y = b.y + (1 - g) * -5; e.z = b.p.z + (1 - g) * .55; x = r; if (dq >= 1 && b.queda !== 1) { var q0 = b.queda; b.queda = 1; q0(); } if (r >= 1) { b.queda = 0; b.caiu = 1; }
       } else if (b.p.ea) { var j = Math.max(0, (x - .55) / .45); e.a += Math.sin(j * Math.PI * 2) * .05 * (1 - j); }
-      var mexe = x < 1 || Math.abs(b.ty - b.y) + Math.abs(b.tx - b.x) + Math.abs(b.vel) > .0015 || b.pega; if (!mexe && !b.sujo) return; b.sujo = 0; b.e = e; desenha(b); if (!b.vivo) { b.vivo = 1; b.el.classList.add('vivo'); } if (mexe) anda = true;
+      var mexe = x < 1 || Math.abs(b.ty - b.y) + Math.abs(b.tx - b.x) + Math.abs(b.vel) > .0015 || b.pega; if (!mexe && !b.sujo) return; b.sujo = 0; b.e = e; desenha(b); if (!b.vivo) { b.vivo = 1; b.el.classList.add('pronto'); } if (mexe) anda = true;
     }); if (anda) requestAnimationFrame(passo); else gira = 0;
   }
   function l1(v) { return v < 0 ? 0 : v > 1 ? 1 : v; } function S(v) { v = l1(v); return 1 - Math.pow(1 - v, 3); }
