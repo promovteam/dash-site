@@ -103,7 +103,7 @@ window.TresD = (function () {
     return [e * c - f * b * d, f * c + e * b * d, -a * d, -f * a, e * a, b, e * d + f * b * c, f * d - e * b * c, a * c]; }
   function desenha(b) {
     var g = gl, w = b.el.width, h = b.el.height, s = Math.max(w, h), e = b.e; if (cv.width < s || cv.height < s) cv.width = cv.height = s;
-    g.viewport(0, cv.height - s, s, s); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.uniformMatrix3fv(U.m, false, mat(e.x, e.y, e.z)); g.uniform4f(U.t, 0, e.a, 0, b.k * e.s);
+    g.viewport(0, cv.height - s, s, s); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.uniformMatrix3fv(U.m, false, mat(e.x, e.y, e.z)); g.uniform4f(U.t, 0, e.a, e.zz || 0, b.k * e.s);
     function pinta(n, c, tipo) { g.uniform3fv(U.c, c); g.uniform3f(U.g, tipo, e.luz, 1); g.drawElements(g.TRIANGLES, F[n][1], g.UNSIGNED_SHORT, F[n][0] * 2); }
     if (b.t === 'coroa') { pinta('metal', b.c, 0); pinta('pedra', cor('#E5261C'), 1); } else if (b.t === 'fala') { pinta('fala', b.c, .25); pinta('fala-ok', cor('#FFFFFF'), 1); } else pinta(b.t, b.c, .25);
     var x = b.el.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(cv, 0, 0, s, s, (w - s) / 2, (h - s) / 2, s, s);
@@ -117,10 +117,13 @@ window.TresD = (function () {
   }
   function passo(t) {
     var anda = false; L.forEach(function (b) {
-      if (!b.ve) return; mede(b); alvo(b); if (!b.t0) b.t0 = t; var x = calmo ? 1 : Math.min(1, (t - b.t0) / b.p.dura), m = 1 - Math.pow(1 - x, 4), q = calmo ? 1 : .11;
+      if (!b.ve || b.segura) return; mede(b); alvo(b); if (!b.t0) b.t0 = t; var x = calmo || b.caiu ? 1 : Math.min(1, (t - b.t0) / b.p.dura), m = 1 - Math.pow(1 - x, 4), q = calmo ? 1 : .11;
       b.y += (b.ty - b.y) * q; b.x += (b.tx - b.x) * q; b.l += (b.luz - b.l) * q; if (!b.pega) { b.solta += b.vel; b.vel *= .94; }
       var e = { x: b.x + (1 - m) * b.p.ex, y: b.y + (1 - m) * b.p.ey, z: b.p.z + (1 - m) * b.p.ez, a: (1 - m) * b.p.ea, s: .55 + .45 * m, luz: b.l };
-      if (b.p.ea) { var j = Math.max(0, (x - .55) / .45); e.a += Math.sin(j * Math.PI * 2) * .05 * (1 - j); }
+      if (b.queda) {   // entrada da abertura: cai de cima, bate no palco e quica
+        var dq = calmo ? 1 : (t - b.t0) / 560, r = Math.min(1, (t - b.t0) / 1700), g = 1 - Math.pow(1 - r, 3); e.s = 1; e.a = 0; b.el.style.transform = dq < 1 ? 'translateY(' + (-(1 - dq * dq) * b.el.offsetHeight * 1.05).toFixed(1) + 'px)' : ''; e.a = dq < 1 ? 0 : dq < 1.62 ? .17 * Math.sin((dq - 1) / .62 * Math.PI) : dq < 2.02 ? .045 * Math.sin((dq - 1.62) / .4 * Math.PI) : 0;
+        e.x = b.x + (1 - g) * -.95; e.y = b.y + (1 - g) * -5; e.z = b.p.z + (1 - g) * .55; x = r; if (dq >= 1 && b.queda !== 1) { var q0 = b.queda; b.queda = 1; q0(); } if (r >= 1) { b.queda = 0; b.caiu = 1; }
+      } else if (b.p.ea) { var j = Math.max(0, (x - .55) / .45); e.a += Math.sin(j * Math.PI * 2) * .05 * (1 - j); }
       var mexe = x < 1 || Math.abs(b.ty - b.y) + Math.abs(b.tx - b.x) + Math.abs(b.vel) > .0015 || b.pega; if (!mexe && !b.sujo) return; b.sujo = 0; b.e = e; desenha(b); if (!b.vivo) { b.vivo = 1; b.el.classList.add('vivo'); } if (mexe) anda = true;
     }); if (anda) requestAnimationFrame(passo); else gira = 0;
   }
@@ -128,7 +131,7 @@ window.TresD = (function () {
   var POSE = { coroa: { x: .36, y: .39, z: -.10, gira: 1.5, tomba: .5, ex: -.9, ey: -5.2, ez: .5, ea: .9, dura: 1900 }, outro: { x: .16, y: -.42, z: 0, gira: 1.3, tomba: .25, ex: .3, ey: -3.6, ez: 0, ea: 0, dura: 1300 } };
   function poe(el) {
     if (!pronto()) return false; var t = el.getAttribute('data-obj'), p = POSE[t] || POSE.outro, b = { el: el, t: t, c: cor(el.getAttribute('data-cor') || '#F5B731'), k: +(el.getAttribute('data-k') || (t === 'coroa' ? 1.18 : 1.5)), p: p, x: p.x, y: p.y, l: 0, mx: 0, my: 0, solta: 0, vel: 0, sujo: 1, ve: false };
-    L.push(b); new IntersectionObserver(function (r) { b.ve = r[r.length - 1].isIntersecting; if (b.ve) { b.sujo = 1; liga(); } }, { rootMargin: '60px' }).observe(el);
+    L.push(b); new IntersectionObserver(function (r) { b.ve = r[r.length - 1].isIntersecting; if (b.ve) { b.sujo = 1; liga(); } }, { rootMargin: '60px' }).observe(el.parentNode);   // o pai: na abertura o objeto desce de fora da tela
     // dá para girar com o dedo ou o mouse
     var x0 = 0, z = el; z.addEventListener('pointerdown', function (e) { b.pega = 1; x0 = e.clientX; try { z.setPointerCapture(e.pointerId); } catch (x) {} liga(); });
     z.addEventListener('pointermove', function (e) { if (!b.pega) return; var d = (e.clientX - x0) * .012; x0 = e.clientX; b.solta += d; b.vel = d * .6; b.y += d; liga(); }); ['pointerup', 'pointercancel'].forEach(function (n) { z.addEventListener(n, function () { b.pega = 0; liga(); }); });
@@ -138,5 +141,6 @@ window.TresD = (function () {
   if (matchMedia('(hover:hover)').matches && !calmo) addEventListener('pointermove', function (e) { L.forEach(function (b) { b.mx = e.clientX / innerWidth * 2 - 1; b.my = e.clientY / innerHeight * 2 - 1; }); liga(); }, { passive: true });
   // foto parada de um objeto, com fundo transparente
   function foto(t, cor_, lado) { if (!pronto()) return ''; var c = document.createElement('canvas'), p = POSE[t] || POSE.outro; c.width = c.height = lado; desenha({ el: c, t: t, c: cor(cor_), k: t === 'coroa' ? 1.18 : lado > 500 ? 1.5 : 1.3, e: { x: p.x, y: p.y, z: p.z, a: 0, s: 1, luz: 0 } }); return c.toDataURL('image/png'); }
-  return { poe: poe, foto: foto, pronto: pronto, lista: L };
+  function quadro(el, t, c, k, e) { if (pronto()) desenha({ el: el, t: t, c: cor(c), k: k, e: e }); }
+  return { quadro: quadro, liga: liga, poe: poe, foto: foto, pronto: pronto, lista: L };
 })();

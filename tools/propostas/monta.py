@@ -47,6 +47,7 @@ def pagina(k, d):
 <link rel="icon" href="funil-v2/img/promov-icone.png">
 <link rel="preload" href="funil-v2/lib/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{v('proposta.css')}">
+<script>if(!/pdf=1/.test(location.search)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){{document.documentElement.classList.add('abre');setTimeout(function(){{document.documentElement.classList.remove('abre')}},4000)}}</script>
 <style>:root{{--c:{d['cor']};--ci:{d['tinta']}}}</style>
 <script>
 {rastro}</script>
@@ -115,6 +116,7 @@ def pagina(k, d):
 <a class="fixo" id="fixo" href="#fecho">Quero começar</a>
 <script src="{v('tres-d.js')}"></script>
 <script src="{v('proposta.js')}"></script>
+<script src="{v('abertura.js')}"></script>
 </body>
 </html>
 '''
