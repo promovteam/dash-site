@@ -203,7 +203,9 @@ var ADU = (function() {
   // capa do post: o mesmo quadrado IG/▶ da linha "🎬 Post" do card (os posts não têm imagem nos dados)
   // 12/12/2026 (gestor no iPhone: "por que não conseguimos ver?"): a planilha e o robô não guardam a capa dos posts; o quadrinho mostra o próprio post
   // (embed do Instagram, o mesmo da janela do post) recortado na imagem, por cima do quadrinho IG/▶ (que fica de reserva se o Instagram não carregar).
-  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? PPI({ tam: 's' }, '▶') : 'IG') + '</i></span>' + (c ? '<iframe class="adu-emb" src="https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/" loading="lazy" tabindex="-1" scrolling="no" title="" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '') + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
+  // 🚨 28/12/2026 (gestor, com foto do Chrome: "páginas sem resposta: www.instagram.com, em Promov"): cada card carregava uma página inteira do Instagram só para a capinha e a aba morria.
+  // NUNCA pôr iframe do Instagram em lista, card ou capa: só o ícone; o post abre (um por vez) quando a pessoa toca.
+  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? PPI({ tam: 's' }, '▶') : 'IG') + '</i></span>' + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
   function cardCri(o, i, ms, sg) {
     var pg = o.t === 'a', cv, tit, sub, at;
     if (pg) { var e = ax(o.a); cv = capa(o.a, e); tit = o.a; sub = (o.L[0] && o.L[0].cmp) || (e && e[0]) || ''; at = 'data-adv="' + E(o.a) + '"'; }
