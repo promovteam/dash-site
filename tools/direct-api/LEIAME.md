@@ -19,12 +19,20 @@ Erros: 401 chave recusada, 422 com `campos`, 429 muitos envios, 502 planilha nã
 O mesmo WhatsApp atualiza o mesmo lead e mantém o que já tinha. Da base, a resposta só traz a situação do formulário e o nome do dono (ver Consulta).
 A API não sabe se a pessoa já comprou nem se há outro cadastro com o mesmo nome: quem já comprou o painel não põe na fila; nome igual só a janela pergunta.
 
-## Consulta (só leitura)
+## Consulta de uma pessoa (só leitura)
 `POST /api/consulta`, com a mesma chave, e **um** destes campos (ou mais): `whatsapp` (com DDD), `instagram`, `nome` (nome e sobrenome).
-Resposta: `{"ok":true,"formulario":{"situacao":"completo|incompleto|nao_encontrado|mais_de_uma_pessoa|nao_consultado","data":"28/12/2026"},"dono":"nome"|null,"conferir_no_lead_center":true|false,"aviso":"..."}`.
-- `conferir_no_lead_center: true` = não tratar como livre: não achou, não sabe o dono, achou só pelo nome, os lugares não batem ou algum não respondeu. O `aviso` diz o motivo.
-- Formulário: tabelas do site desde 21/07/2026 (a aplicação do Workshop não entra). Dono: aba Vendas, registro da Pré-venda (com o prazo) e aba do Lead Center; o robô só é perguntado se a pessoa não está nessa aba.
-- Não devolve telefone, e-mail nem outro dado. Limite: 30 por minuto. A resposta do envio (`/api/lead`) traz os mesmos campos.
+Volta: `formulario` (`situacao`: completo, incompleto, nao_encontrado, mais_de_uma_pessoa, nao_consultado; e `data`), `dono`, `etapa`, `reuniao` (nenhuma, marcada, feita, marcada_e_faltou, cancelada), `cliente` (sim, nao, conferir), `ultima_mensagem_da_pessoa`, `ultimo_movimento`, `dias_parado`, `faixa`, `elegivel` (sim, nao, conferir), `motivo`, `conferir_no_lead_center` e `aviso`. A resposta do envio (`/api/lead`) traz os mesmos campos.
+
+## Lista de quem pode vir para o social selling
+`POST /api/elegiveis` com `{"pagina":1,"por_pagina":100,"faixa":"todas"}` (até 200 por página; faixa: todas, 14_ou_mais, 7_a_13). Volta `total`, `paginas` e `lista` com @, nome, formulário, dono, etapa, última mensagem, dias parado, faixa e motivo. Primeiro 14 dias ou mais.
+
+## A regra
+- **sim** = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com dono. A consulta não muda dono nem etapa.
+- O relógio é a última mensagem **da pessoa** no Lead Center (a do time e a automática não contam). Nunca respondeu: conta do formulário. Formulário novo também reinicia a conta.
+- **conferir** = falta dado (sem data da última mensagem, fonte fora do ar), desqualificado, reunião cancelada, mesmo nome de cliente ou comprou produto de entrada. Nunca vira "sim".
+- A data da última mensagem vem da aba do Lead Center da planilha (gid 2032296560), que só tem os contatos das últimas 5 semanas. O direct do Instagram não fica registrado aqui: só o que já foi enviado pela janela ou pela API.
+- Tudo é lido em lote e fica 5 min na memória (`_base.js`): formulários do site desde 21/07/2026, Vendas, registro da Pré-venda, aba do Lead Center, resumo do Lead Center (uma chamada ao robô), planilhas de clientes. Formulário mais antigo só na consulta de uma pessoa.
+- Nunca devolve telefone nem e-mail. Limite: 30 pedidos por minuto em cada rota.
 
 ## Variáveis do servidor (marcar como sensíveis)
 - `DIRECT_CHAVE_MAESTRO`: a chave de quem envia, com 32 letras ou mais. O final do nome vira o "enviado por". Outra pessoa: `DIRECT_CHAVE_<NOME>`.

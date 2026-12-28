@@ -1,79 +1,79 @@
-// Consulta só de leitura (28/12/2026, pedido do time do direct): a pessoa preencheu o formulário? quem é o dono? Não grava nada.
-// Devolve SÓ isso: situação e data do formulário e o nome do dono. Nunca telefone, e-mail, @, nota ou outro dado. Na dúvida, manda conferir no Lead Center; nunca diz que está livre.
-import { Erro, robo, PLAN, sem } from './_envio.js';
-const so = v => String(v ?? '').replace(/\D/g, ''), nm = t => sem(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), arr = v => String(v || '').trim().toLowerCase().replace(/^.*instagram\.com\//, '').replace(/^@+\s*/, '').split(/[\/\s?#&@]/)[0].replace(/^\.+|\.+$/g, '');
-// DDD + 8 últimos: o mesmo número com ou sem 55 e com ou sem o 9; de outro DDD não é a mesma pessoa
-const fone = v => { let d = so(v).replace(/^0+/, ''); while (d.length > 11 && d.startsWith('55')) d = d.slice(2); return { t: d.slice(-8), ddd: d.length === 10 || d.length === 11 ? d.slice(0, 2) : '', n: d.length } };
-const mesmo = (a, b) => a.t.length === 8 && a.t === b.t && !(a.ddd && b.ddd && a.ddd !== b.ddd);
-const dia = ms => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
-
-// ── formulário: as duas tabelas do site (a nova e a antiga, desde 21/07/2026) ──
-async function tabela(t, filtro) {
-  const U = process.env.FORM_URL, K = process.env.FORM_KEY; if (!U || !K) throw new Error('sem FORM_URL');
-  const r = await fetch(`${U}/rest/v1/${t}?select=created_at,nome,whatsapp,instagram,pesquisa_completa,investimento&${filtro}&order=created_at.desc&limit=200`, { headers: { apikey: K, Authorization: 'Bearer ' + K }, signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error('formulário ' + r.status); return r.json();
-}
-const formularios = async (filtro, bate) => (await Promise.all(['diagnostico_v3', 'diagnostico'].map(t => tabela(t, filtro)))).flat().filter(bate).map(x => ({ em: Date.parse(x.created_at), ok: !!x.pesquisa_completa || !!String(x.investimento || '').trim(), f: fone(x.whatsapp), u: arr(x.instagram) }));
-const like = s => encodeURIComponent('*' + s + '*');
-
-// ── dono ──
-const gviz = async (aba, tq, gid) => { const r = await fetch(PLAN() + '/gviz/tq?headers=1&tqx=out:json&' + (gid ? 'gid=' + gid : 'sheet=' + encodeURIComponent(aba)) + (tq ? '&tq=' + encodeURIComponent(tq) : '') + '&_=' + Date.now(), { signal: AbortSignal.timeout(15000) }), x = await r.text(), T = JSON.parse(x.slice(x.indexOf('(') + 1, x.lastIndexOf(')'))).table; return { cab: T.cols.map(c => nm(c.label)), lin: T.rows.map(z => (z.c || []).map(c => c ? c.v : null)) } };
-const data = v => { let m = /^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+))?/.exec(v || ''); if (m) return Date.UTC(+m[1], +m[2], +m[3], +(m[4] || 0) + 3, +(m[5] || 0)); m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(v || ''); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], 3) : Date.parse(v) || 0 };
-const D = 864e5, CLOSER = ['sarah', 'tony londe', 'wesllene', 'bruno pardim'];
-// registro da Pré-venda (quem assumiu), com o prazo do robô: 7 dias o SDR, 14 o social selling e o closer
-async function painel(f, u) {
-  const q = [f && `C = ${+f.t}`, u && /^[\w.]+$/.test(u) && `lower(B) = '@${u}'`].filter(Boolean); if (!q.length) return '';
-  const { lin } = await gviz('Abordagens Pré-venda', 'select A, E, F, G, I where ' + q.join(' or ')); let x = null;
-  for (const [em, quem, orig, sit, extra] of lin) {
-    if (sit === 'pedido' || sit === 'negado') continue;
-    if (sit === 'abordado' && /^mais tempo/.test(orig || '')) { const d = +extra || 7, a = /ate=(\d+)/.exec(orig); if (x && x.q === quem) x.ate += d * D; else x = { q: quem, ate: a ? +a[1] : data(em) + d * D }; continue }
-    x = sit === 'abordado' ? { q: quem, ate: data(em) + (/social selling|closer/.test(orig || '') || CLOSER.includes(nm(quem)) ? 14 : 7) * D } : null;
-  }
-  return x && x.ate > Date.now() ? String(x.q) : '';
-}
-// aba Vendas: quem comprou, deu entrada ou bloqueio fica de vez com quem marcou; reunião recente segura o lead (as regras do robô, pvReunioes_)
-async function reuniao(f) {
-  if (!f) return ''; const { cab, lin } = await gviz('Vendas'), i = n => cab.indexOf(n), iT = i('telefone'), iS = i('sdr'), iC = i('closer'), iE = i('status'), iD = i('data'); if (iT < 0 || iE < 0) throw new Error('aba Vendas mudou'); let m = null;
-  for (const r of lin) {
-    if (!mesmo(fone(r[iT]), f)) continue; const st = nm(r[iE]), sdr = String(r[iS] || '').replace(/^(sdr|ss)\s+/i, '').trim(), pm = st === 'vendido' || st === 'entrada' || st.includes('bloqueio'), cl = !pm && /nao vendido|estorno/.test(st) && r[iC];
-    const q = cl ? String(r[iC]).trim() : sdr, dt = data(r[iD]), ate = dt ? dt + D + (cl ? 14 : 7) * D : 0; if (/^(|-|adm|sem sdr|de fechamento|executivo)$/.test(nm(q)) && !pm) continue;
-    if (pm) return q || String(r[iC] || '').trim(); if (ate > Date.now() && (!m || ate > m.ate)) m = { q, ate };
-  }
-  return m ? m.q : '';
-}
-// Lead Center: primeiro a aba que o robô já atualiza sozinho (gid 2032296560: contatos das últimas semanas, com o responsável), que não gasta o limite diário do Google;
-// só quem não está nela é perguntado ao robô. Se o robô falhar (limite do dia), fica 10 min sem insistir.
-const LIVRE = /^(equipe promov|)$/, SAIU = /^(luana|luanna|ismael)\b/; let pausa = 0;
-export async function peloRobo(f) {
-  if (!f || !f.ddd) return ''; if (Date.now() < pausa) throw new Error('Lead Center em pausa');
-  for (const t of [f.ddd + '9' + f.t, f.ddd + f.t]) { const l = await robo({ action: 'clintLead', telefone: t }); if (!l?.success) { pausa = Date.now() + 6e5; throw new Error('Lead Center') } if (l.achou) return String(l.dono || '').trim() } return '';
-}
-async function leadCenter(f, pergunta) {
-  if (!f) return ''; let m = null;
-  try { const { cab, lin } = await gviz('', `select G, J, Z where J contains '${f.t}'`, '2032296560'), iR = cab.indexOf('responsavel'), iT = cab.indexOf('telefone'), iA = cab.indexOf('atualizado em'); if (iR < 0 || iT < 0) throw new Error('a aba do Lead Center mudou');
-    for (const r of lin) if (mesmo(fone(r[iT]), f) && (!m || (+r[iA] || 0) >= m.em)) m = { em: +r[iA] || 0, d: String(r[iR] || '').trim() } } catch {}
-  return m ? m.d : pergunta(f);
-}
+// Consulta só de leitura (28/12/2026, pedido do time do direct): formulário, responsável, etapa, reunião, última mensagem e se a pessoa pode vir para o social selling.
+// Não grava, não troca dono nem etapa. Nunca devolve telefone, e-mail ou nota. Na dúvida: "conferir"; nunca "sim" sem o dado.
+// A regra (palavra do usuário): sim = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com responsável. O relógio é a última mensagem DA PESSOA
+// (a do time e a automática não contam); quem nunca respondeu conta da data do formulário. Formulário novo também é um sinal da pessoa: vale a data mais recente dos dois.
+import { Erro, codigo } from './_envio.js';
+import { D, nm, arr, nomeOk, fone, bomFone, mesmo, data, gviz, base } from './_base.js';
+const dia = ms => ms ? new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
 const igual = (a, b) => { const x = nm(a).split(' ')[0], y = nm(b).split(' ')[0]; return !!x && !!y && (x.startsWith(y) || y.startsWith(x)) };   // "Sara" e "Sarah", "Selina" e "Selina Souza"
+const LIVRE = /^(equipe promov|)$/, SAIU = /^(luana|luanna|ismael)\b/, NAO_E = /^(|-|adm|sem sdr|de fechamento|executivo)$/;
+const ET_CLI = /customer success|^bloqueio entrada|^vendido/, ET_REU = /no show|reuniao closer|venda nao realizada/, ET_DQ = /desqualificado|telefone inexistente/;
 
-export async function consulta(x, pergunta = peloRobo) {
+// tudo o que a base sabe de uma pessoa (f = telefone, u = @, F = os formulários dela)
+function pessoa(B, f, u, F, envio) {
+  const tem = f && bomFone(f), do_ = m => tem ? (m.get(f.t) || []).filter(x => mesmo(x.f, f)) : [], ag = Date.now(), V = do_(B.vT), L = do_(B.mT), q0 = tem && B.lead_center?.get(f.t), Q = q0 && (!q0.f.t || mesmo(q0.f, f)) ? q0 : null;
+  const bom = F.filter(x => x.ok).concat(F.filter(x => !x.ok))[0] || null, nomes = [...new Set(F.map(x => nm(x.n)))], ets = [...L.map(x => nm(x.et)), Q ? nm(Q.et) : ''].filter(Boolean), P = (tem && B.pT.get(f.t)) || (u && B.pT.get('@' + u)) || null;
+  const o = { formulario: bom ? { situacao: bom.ok ? 'completo' : 'incompleto', data: dia(bom.em) } : null, av: [] };
+  // responsável
+  const v0 = V.filter(x => /^(vendido|entrada)$|bloqueio/.test(x.st))[0], v1 = V.map(x => { const cl = /nao vendido|estorno/.test(x.st) && x.c; return { q: cl ? x.c : x.sdr, ate: x.dt ? x.dt + D + (cl ? 14 : 7) * D : 0 } }).filter(x => x.ate > ag && !NAO_E.test(nm(x.q))).sort((a, b) => b.ate - a.ate)[0];
+  const doPainel = P?.q && P.ate > ag ? P.q : '', daVenda = v0 ? (NAO_E.test(nm(v0.sdr)) ? v0.c : v0.sdr) : v1?.q || '', l0 = L.slice().sort((a, b) => b.cr - a.cr)[0], lc0 = l0?.re || Q?.re || '', saiu = SAIU.test(nm(lc0)), lc = LIVRE.test(nm(lc0)) || saiu ? '' : lc0, dash = daVenda || doPainel;
+  o.dono = dash || lc || null; if (doPainel && daVenda && !igual(doPainel, daVenda)) o.av.push('o painel mostra dois responsáveis'); if (dash && lc && !igual(dash, lc)) o.av.push('o Lead Center mostra outro dono');
+  if (!o.dono) o.av.push(saiu ? 'no Lead Center está com quem já saiu do time' : B.falta.some(x => /painel|vendas|mensagens|lead_center/.test(x)) ? 'não consegui conferir o dono agora' : 'não sei quem é o dono');
+  // etapa, reunião, cliente
+  o.etapa = l0?.et || Q?.et || null;
+  const vale = V.filter(x => !/cancel/.test(x.st)), fut = vale.some(x => /agendad|remarcad/.test(x.st)), faltou = vale.length && vale.every(x => /no show|nao compareceu/.test(x.st)), etR = ets.find(e => ET_REU.test(e)), reuLc = L.some(x => x.reu);
+  o.reuniao = fut ? 'marcada' : faltou ? 'marcada_e_faltou' : vale.length ? 'feita' : etR ? (/no show/.test(etR) ? 'marcada_e_faltou' : /closer/.test(etR) ? 'marcada' : 'feita') : reuLc ? 'marcada' : V.length ? 'cancelada' : B.falta.some(x => /vendas|lead_center/.test(x)) ? null : 'nenhuma';
+  const cli = !!v0 || ets.some(e => ET_CLI.test(e)) || L.some(x => x.ven) || !!(tem && B.clientes?.t.has(f.t)) || !!(u && B.clientes?.u.has(u)), cliNome = !cli && nomes.some(n => B.cN.has(n)), entrada = !cli && Q && /compras aprovadas/.test(nm(Q.fu));
+  o.cliente = cli ? 'sim' : cliNome || entrada || B.falta.some(x => /vendas|clientes|lead_center/.test(x)) ? 'conferir' : 'nao';
+  // relógio: a última mensagem da pessoa; sem nenhuma, a data do formulário
+  const ul = Math.max(0, ...L.map(x => x.ul)), fr = Math.max(0, ...F.map(x => x.em)), mudo = L.length && !ul && !L.some(x => x.emp), re = L.length && !mudo ? Math.max(ul, fr) : 0, d = re ? Math.floor((ag - re) / D) : null;
+  o.ultima_mensagem_da_pessoa = ul ? dia(ul) : L.length && !mudo ? 'nunca respondeu' : null; o.ultimo_movimento = dia(Math.max(0, ...L.map(x => x.mv), ...V.map(x => Math.min(x.dt, ag)), P?.em || 0, fr)); o.dias_parado = d; o.faixa = d === null || d < 7 ? null : d >= 14 ? '14_ou_mais' : '7_a_13';
+  // elegível?
+  const r = (e, m) => { o.elegivel = e; o.motivo = m; return o };
+  if (cli) return r('nao', 'já é cliente'); if (!/^(nenhuma|cancelada)$/.test(o.reuniao || 'nenhuma')) return r('nao', { marcada: 'tem reunião marcada', feita: 'já teve reunião', marcada_e_faltou: 'já teve reunião marcada e faltou' }[o.reuniao]);
+  if (!envio && tem && B.enviados?.has('ss:' + codigo(f.t))) return r('nao', 'já foi enviado pelo social selling');
+  if (d !== null && d < 7) return r('nao', ul >= fr ? `mandou mensagem há ${d} dia${d === 1 ? '' : 's'}` : `preencheu o formulário há ${d} dia${d === 1 ? '' : 's'}`);
+  if (B.falta.length) return r('conferir', 'não consegui ler agora: ' + B.falta.join(', '));
+  if (!tem) return r('conferir', 'não sei o WhatsApp para cruzar com o Lead Center'); if (cliNome) return r('conferir', 'tem o mesmo nome de um cliente'); if (entrada) return r('conferir', 'comprou um produto de entrada'); if (o.reuniao === 'cancelada') return r('conferir', 'tem reunião cancelada');
+  if ((P?.dq && P.em > ag - 90 * D) || ets.some(e => ET_DQ.test(e))) return r('conferir', 'foi desqualificado pelo time'); if (!L.length) return r('conferir', 'não sei a data da última mensagem: a aba do Lead Center só tem os contatos das últimas 5 semanas'); if (mudo) return r('conferir', 'não sei a data da última mensagem: o Lead Center não mostra nenhuma conversa'); if (d === null) return r('conferir', 'nunca respondeu e não achei o formulário');
+  return r('sim', ul >= fr ? `sem mandar mensagem há ${d} dias` : `${ul ? 'não escreveu depois do formulário' : 'nunca respondeu'}; formulário há ${d} dias`);
+}
+// formulários antigos (planilha de antes do site): só na consulta de uma pessoa
+async function antigos(q, bate) { const { lin } = await gviz('gid=975100334&tq=' + encodeURIComponent('select A, B, C, H, R where ' + q + ' limit 50')); return lin.map(r => ({ n: String(r[0] || ''), f: fone(r[1]), u: arr(r[2]), ok: !!String(r[3] || '').trim(), em: data(r[4]) })).filter(bate) }
+
+export async function consulta(x, envio) {   // envio = veio do /api/lead: o próprio envio não conta como "já enviado"
   const w = x.whatsapp ? fone(x.whatsapp) : null, u = arr(x.instagram), n = nm(x.nome), er = [];
   if (w && w.n < 10) er.push('whatsapp'); if (x.instagram && !/^[\w.]{1,30}$/.test(u)) er.push('instagram'); if (!w && !u && n.split(' ').length < 2) er.push(x.nome ? 'nome' : 'whatsapp, instagram ou nome');
   if (er.length) throw new Erro(422, er, x.nome && !w && !u ? 'só com o nome, mande nome e sobrenome' : 'mande o WhatsApp com DDD, o @ ou o nome completo');
-  const av = []; let F = null, por = '';
-  try {
-    if (w) { F = await formularios('whatsapp=like.' + like(w.t), r => mesmo(fone(r.whatsapp), w)); por = 'w' }
-    if (!F?.length && u) { F = await formularios('instagram=ilike.' + like(u.replace(/_/g, '\\_')), r => arr(r.instagram) === u); por = 'u' }
-    if (!F?.length && !w && !u) { F = await formularios('nome=ilike.' + like(n.split(' ').map(p => p.replace(/[aeioucn]/g, '_')).join('*')), r => nm(r.nome) === n); por = 'n' }
-  } catch { F = null }
-  const pes = []; for (const r of F || []) if (!pes.some(p => mesmo(p, r.f))) pes.push(r.f);   // pessoas diferentes com o mesmo @ ou nome
-  const varias = pes.length > 1, bom = !varias && F?.length ? F.filter(r => r.ok).concat(F.filter(r => !r.ok))[0] : null, f = varias ? null : w || bom?.f || null, us = u || bom?.u || '';
-  const form = varias ? { situacao: 'mais_de_uma_pessoa' } : bom ? { situacao: bom.ok ? 'completo' : 'incompleto', data: dia(bom.em) } : { situacao: F ? 'nao_encontrado' : 'nao_consultado' };
-  if (varias) av.push('achei mais de uma pessoa: mande o WhatsApp'); else if (!F) av.push('a base do formulário não respondeu'); else if (!bom) av.push('não achei formulário desta pessoa');
-  if (bom && por === 'u' && w) av.push('achei pelo @, mas com outro WhatsApp'); if (bom && por === 'n') av.push('achei só pelo nome, que pode ser de outra pessoa');
-  let dono = null;
-  if (!varias) { const [p, r, l] = await Promise.allSettled([painel(f, us), reuniao(f), leadCenter(f, pergunta)]), v = z => z.status === 'fulfilled' ? z.value : '', lc = LIVRE.test(nm(v(l))) || SAIU.test(nm(v(l))) ? '' : v(l);
-    const dash = v(r) || v(p); dono = dash || lc || null; if (dash && v(p) && v(r) && !igual(v(p), v(r))) av.push('o painel mostra dois responsáveis'); if (dash && lc && !igual(dash, lc)) av.push('o Lead Center mostra outro dono');
-    if (!dono && SAIU.test(nm(v(l)))) av.push('no Lead Center está com quem já saiu do time'); else if (!dono) av.push([p, r, l].some(z => z.status === 'rejected') ? 'não consegui conferir o dono agora' : 'não sei quem é o dono') }
-  return { formulario: form, dono, conferir_no_lead_center: av.length > 0, ...(av.length ? { aviso: 'Confira no Lead Center antes de chamar: ' + av.join('; ') + '. Não trate como livre.' } : {}) };
+  const B = await base(), av = []; let F = [], por = '', velho = false, semForm = B.falta.includes('formulario');
+  if (w) { F = (B.fT.get(w.t) || []).filter(r => mesmo(r.f, w)); por = 'w' } if (!F.length && u) { F = B.fU.get(u) || []; por = 'u' } if (!F.length && !w && !u) { F = B.fN.get(n) || []; por = 'n' }
+  if (!F.length && !semForm) try { if (w) { F = await antigos(`B contains '${w.t}'`, r => mesmo(r.f, w)); por = 'w' } if (!F.length && u) { F = await antigos(`lower(C) contains '${u}'`, r => r.u === u); por = 'u' } if (!F.length && !w && !u) { F = await antigos(`lower(A) contains '${n.split(' ')[0]}'`, r => nm(r.n) === n); por = 'n' } velho = !!F.length } catch { semForm = true }
+  const pes = []; for (const r of F) if (r.f.t && !pes.some(p => mesmo(p, r.f))) pes.push(r.f);
+  if (pes.length > 1) return { formulario: { situacao: 'mais_de_uma_pessoa' }, dono: null, elegivel: 'conferir', motivo: 'achei mais de uma pessoa: mande o WhatsApp', conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: achei mais de uma pessoa, mande o WhatsApp. Não trate como livre.' };
+  const o = pessoa(B, w || pes[0] || null, u || F[0]?.u || '', F, envio), { av: a2, ...r } = o;
+  if (!r.formulario) { r.formulario = { situacao: semForm ? 'nao_consultado' : 'nao_encontrado' }; av.push(semForm ? 'a base do formulário não respondeu' : 'não achei formulário desta pessoa') } else if (velho && !r.formulario.data) r.formulario.data = null;
+  if (F.length && por === 'u' && w) av.push('achei pelo @, mas com outro WhatsApp'); if (F.length && por === 'n') av.push('achei só pelo nome, que pode ser de outra pessoa');
+  if (av.length && r.elegivel === 'sim') { r.elegivel = 'conferir'; r.motivo = av.join('; ') } const T = [...new Set([...av, ...a2, ...(r.elegivel === 'conferir' && !av.includes(r.motivo) ? [r.motivo] : [])])];
+  return { ...r, conferir_no_lead_center: T.length > 0, ...(T.length ? { aviso: 'Confira no Lead Center antes de chamar: ' + T.join('; ') + '.' + (r.elegivel === 'sim' ? '' : ' Não trate como livre.') } : {}) };
+}
+
+// ── a lista ── uma linha por pessoa (o mesmo @ ou o mesmo WhatsApp é uma pessoa só); 14 dias ou mais primeiro
+let lista = null;
+export async function elegiveis(x) {
+  const pag = Math.max(1, Math.floor(+x.pagina || 1)), por = Math.min(200, Math.max(1, Math.floor(+x.por_pagina || 100))), fx = String(x.faixa || 'todas'); if (!/^(todas|14_ou_mais|7_a_13)$/.test(fx)) throw new Erro(422, ['faixa'], 'use todas, 14_ou_mais ou 7_a_13');
+  const B = await base(); if (B.falta.length) throw new Erro(503, [], 'não consegui ler agora: ' + B.falta.join(', ') + '. Sem isso a lista poderia errar; tente de novo em 1 minuto');
+  if (lista?.B !== B) {
+    const G = new Set(), ja = new Map(); for (const r of B.formulario) { const K = [bomFone(r.f) && 't' + r.f.ddd + r.f.t, r.uk && '@' + r.uk].filter(Boolean), gs = [...new Set(K.map(k => ja.get(k)).filter(Boolean))], g = gs[0] || { F: [], K: new Set() }; G.add(g); for (const o of gs.slice(1)) { g.F.push(...o.F); o.K.forEach(k => { g.K.add(k); ja.set(k, g) }); G.delete(o) } g.F.push(r); K.forEach(k => { g.K.add(k); ja.set(k, g) }) }
+    const C = { sim: 0, nao: 0, conferir: 0, sem_arroba: 0 }, L = [], mot = {};
+    for (const { F } of G) {
+      F.sort((a, b) => b.em - a.em); const u = F.find(r => r.uk)?.uk || '', fs = []; for (const r of F) if (bomFone(r.f) && !fs.some(z => mesmo(z, r.f))) fs.push(r.f);
+      const R = (fs.length ? fs : [null]).map(f => pessoa(B, f, u, F)), n = R.find(r => r.elegivel === 'nao'), s = R.find(r => r.elegivel === 'sim'), r = n || s || R[0];   // com dois números, um "não" vale para a pessoa
+      const o = !n && s && R.some(z => z !== s && z.cliente !== 'nao') ? { ...s, elegivel: 'conferir', motivo: 'tem outro número a conferir' } : r; if (/\bteste?\b/.test(nm(F[0].n))) continue;
+      if (o.elegivel === 'sim' && !u) { C.sem_arroba++; continue } C[o.elegivel]++; if (o.elegivel !== 'sim') { const m = o.motivo.replace(/há \d+ dias?/, 'há menos de 7 dias'); mot[m] = (mot[m] || 0) + 1; continue }
+      L.push({ instagram: '@' + u, nome: F.map(r => nomeOk(r.n)).find(Boolean) || '', formulario: o.formulario, dono: o.dono, etapa: o.etapa, ultima_mensagem_da_pessoa: o.ultima_mensagem_da_pessoa, dias_parado: o.dias_parado, faixa: o.faixa, motivo: o.motivo });
+    }
+    L.sort((a, b) => (a.faixa === '14_ou_mais' ? 0 : 1) - (b.faixa === '14_ou_mais' ? 0 : 1) || a.dias_parado - b.dias_parado || (a.instagram < b.instagram ? -1 : 1)); lista = { B, L, C, mot, n14: L.filter(z => z.faixa === '14_ou_mais').length };
+  }
+  const { L, C, n14, mot } = lista, S = fx === 'todas' ? L : L.filter(z => z.faixa === fx);
+  return { lido_em: new Date(B.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às '), total: { elegiveis: L.length, '14_ou_mais': n14, '7_a_13': L.length - n14, conferir: C.conferir, nao: C.nao, parados_sem_arroba: C.sem_arroba }, motivos_dos_outros: Object.entries(mot).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([motivo, pessoas]) => ({ motivo, pessoas })), faixa: fx, pagina: pag, paginas: Math.max(1, Math.ceil(S.length / por)), lista: S.slice((pag - 1) * por, pag * por) };
 }

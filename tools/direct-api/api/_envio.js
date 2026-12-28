@@ -17,7 +17,7 @@ export function quemE(auth) {
 // ── cifra: igual à do painel (SS em template_abordagem.html) ──
 const V = () => { const [t, s] = String(process.env.PAINEL_CANAL || '').split('|'); if (!/^tv-[0-9a-f]{24}$/.test(t) || !/^[0-9a-f]{16}$/.test(s || '')) throw new Erro(500, [], 'falta configurar PAINEL_CANAL'); return t + '|' + s };
 const chave = () => webcrypto.subtle.importKey('raw', sha('ss-direct|' + V()), 'AES-GCM', false, ['encrypt', 'decrypt']);
-const codigo = w => createHash('sha256').update('ss-id|' + V() + '|t' + w.slice(-8)).digest('hex').slice(0, 24);
+export const codigo = w => createHash('sha256').update('ss-id|' + V() + '|t' + w.slice(-8)).digest('hex').slice(0, 24);
 async function fecha(id, o) { const iv = webcrypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ v: 1, i: b64(iv), d: b64(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te(id) }, await chave(), te(JSON.stringify(o)))) }) }
 async function abre(id, tx) { try { const o = JSON.parse(tx), u = s => Buffer.from(s, 'base64'); return JSON.parse(new TextDecoder().decode(await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: u(o.i), additionalData: te(id) }, await chave(), u(o.d)))) } catch { return null } }
 // ── planilha (aba Links) e robô ──
@@ -74,11 +74,10 @@ export async function envia(x, quem) {
     if (cv !== c0) { const tc = await fecha('sc:' + k, { t: cv, em: ag, q: quem }); if (tc.length > 49000) throw new Erro(422, ['conversa'], 'a conversa ficou grande demais para a planilha'); await grava('sc:' + k, tc); r.cvt = ag; if (r.lc) r.lc = { ...r.lc, cv: 0 } } }
   if (ft) { await grava('sf:' + k, await fecha('sf:' + k, { f: ft, em: ag, q: quem })); r.ftt = ag; delete r.sf } else if (x.sem_foto === true) { r.sf = 1; r.ftt = 0 }
   await grava(id, await fecha(id, r));
-  const { consulta } = await import('./_consulta.js'), tinha = !!r.lc?.c, lP = tinha ? Promise.resolve(r.lc) : leadCenter(r, cv);   // uma consulta só ao robô: a do envio serve para o dono
-  const sab = consulta({ whatsapp: '+' + o.w, instagram: o.u }, async () => { const z = await lP; if (z.s === 'erro') throw new Error('Lead Center'); return z.d || '' }).catch(() => ({ formulario: { situacao: 'nao_consultado' }, dono: null, conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: a consulta falhou. Não trate como livre.' }));
-  const l = await lP, out = { ok: true, dash: { resultado: an ? 'atualizado' : 'criado' }, lead_center: { resultado: l.s === 'erro' ? 'falhou' : tinha || l.s === 'ja' ? 'ja_existia' : 'criado' } };
+  const { consulta } = await import('./_consulta.js'), sab = consulta({ whatsapp: '+' + o.w, instagram: o.u }, true).catch(() => ({ formulario: { situacao: 'nao_consultado' }, dono: null, elegivel: 'conferir', motivo: 'a consulta falhou', conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: a consulta falhou. Não trate como livre.' }));
+  const tinha = !!r.lc?.c, l = tinha ? r.lc : await leadCenter(r, cv), out = { ok: true, dash: { resultado: an ? 'atualizado' : 'criado' }, lead_center: { resultado: l.s === 'erro' ? 'falhou' : tinha || l.s === 'ja' ? 'ja_existia' : 'criado' } };
   if (l.aviso) out.lead_center.aviso = l.aviso;
   if (l.s !== 'erro' && (cv || r.cvt)) { out.lead_center.conversa = l.cv === 1 ? 'inteira' : l.cv === 2 ? 'so_o_final' : 'nao_entrou'; if (!l.cv) out.lead_center.aviso = 'o robô não escreve em contato que já existe: cole a conversa à mão no Lead Center' }
   if (!tinha) { r.lc = { s: l.s, c: l.c || '', d: l.d || '', e: l.e || '', cv: l.cv || 0 }; await grava(id, await fecha(id, r)).catch(() => { out.dash.aviso = 'o lead está no dash, mas a situação do Lead Center não foi anotada no cartão' }) }
-  return Object.assign(out, await sab);
+  const s = await sab; if (!s.dono && l.d) s.dono = l.d; return Object.assign(out, s);
 }
