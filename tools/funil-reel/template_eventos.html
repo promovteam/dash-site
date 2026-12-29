@@ -207,6 +207,7 @@ html:not(.so-mcp) #mcpsec,html:not(.so-mcp) [data-mck]{display:none!important}ht
 .tipos{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 8px}
 .tipos .chip{font-size:14px;padding:9px 16px}
 .eds{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.sers{margin:14px 0 8px}.sers[hidden]{display:none}
 .eds .chip i{font-style:normal;opacity:.75;font-weight:500;margin-left:4px}
 .fun{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .fb{appearance:none;display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:10px;align-items:center;background:none;border:0;padding:4px 6px;border-radius:10px;color:var(--text);font:inherit;cursor:pointer;text-align:left}
@@ -475,9 +476,11 @@ const ET=['ins','pag','pes','apl','marc','apar','vend','real','apg'],IX={};ET.fo
 const NOME={ins:'Na lista',pag:'Inscritos',pd1:'Presentes no 1º dia',pd2:'Presentes no dia do pitch',prs:'Presentes',pes:'Fizeram a pesquisa',apl:'Fizeram aplicação',marc:'Marcada',real:'Com resultado',apar:'Compareceu',vend:'Entrou',apg:'Pagaram aplicação'};
 const COR={ins:'#c9d1d3',pag:'#8FB0E0',pd1:'#5eead4',pd2:'#38bdf8',prs:'#5eead4',real:'#f0c674',apg:'#E08F5C',pes:'#7fd1ff',apl:'#E08F5C',marc:'#E0C068',apar:'#b98aff',vend:'#3FBF7F'};
 const EDS=D.eds||[],ED={};EDS.forEach(e=>ED[e.k]=e);const G=D.pessoas||[];
-const S={tipo:'',eds:[],et:'',f:{},busca:''};
+const S={tipo:'',ser:'',eds:[],et:'',f:{},busca:''};
 const SUB=V2?((location.search.match(/[?&]sub=(\w+)/)||[])[1]||''):'';if(SUB==='workshop')S.tipo='o';else if(SUB==='ild')S.tipo='p';if(SUB==='workshop'||SUB==='ild')document.documentElement.classList.add('sub1');   // 20/12/2026 (reorganização): Funis › Workshop (on-line) e Funis › Eventos/ILD (presencial)
-const edsVis=()=>EDS.filter(e=>!S.tipo||e.tipo===S.tipo);
+// 📅 29/12/2026 (gestor: "o workshop de sábado deve ser comparado com o de sábado e o de meio de semana com meio de semana"): S.ser escolhe a série do on-line ('sem' ou 'sab'); vazio = as duas
+const eSab=e=>e.tipo==='o'&&/s[áa]bado/i.test(e.k),naSer=e=>!S.ser||(e.tipo==='o'&&(S.ser==='sab')===eSab(e));
+const edsVis=()=>EDS.filter(e=>(!S.tipo||e.tipo===S.tipo)&&naSer(e));
 const edsSel=()=>S.eds.length?S.eds:edsVis().map(e=>e.k);
 let GV=[];
 const fut=g=>{const s=((g.rv||{}).s||'').toLowerCase();return /agendad/.test(s)&&!g.e[5]};
@@ -707,7 +710,7 @@ const funDe=c=>['pag',...(c.pdOk?(c.pdUm||!c.pd2?['pd1']:['pd1','pd2']):[]),...(
 // 🔧 16/12/2026 (teste dos painéis): pd2 com o mesmo nome do funil ("Presentes no dia do pitch"), não "dia 2"
 const PRES={prs:{t:'✅ Presentes no evento',d:'presença registrada no evento',f:g=>!!g.pr},pd1:{t:'✅ Presentes no dia 1',d:'presença no dia 1',f:g=>(g.pr||'').includes('1')},pd2:{t:'✅ Presentes no dia do pitch',d:'presença no dia do pitch',f:g=>(g.pr||'').includes('2')},pd3:{t:'✅ Presentes no dia 3',d:'presença no dia 3',f:g=>(g.pr||'').includes('3')}};
 function conta(L){const c={};ET.forEach((k,i)=>c[k]=L.reduce((s,g)=>s+(g.e[i]?1:0),0));c.prs=L.filter(g=>g.pr).length;c.pd1=L.filter(PRES.pd1.f).length;c.pd2=L.filter(PRES.pd2.f).length;c.pd3=L.filter(PRES.pd3.f).length;{const ks=[...new Set(L.map(g=>g.ed))].filter(k=>ED[k]),pe=ks.map(k=>ED[k]);c.pdOk=pe.length>0&&pe.every(e=>e.pd);c.vivo=pe.some(e=>e.ts&&Date.now()/1000-e.ts<14*86400&&Date.now()/1000>=e.ts);c.pdUm=c.pdOk&&pe.every(e=>e.um);c.pd1=pe.reduce((s,e)=>s+((e.pd||[])[0]||0),0);c.pd2=pe.reduce((s,e)=>s+((e.pd||[])[1]||0),0);/* 09/12/2026 (auditoria): o número do Lovable vale por edição; a edição sem ele usa a lista (antes, uma edição sem o número fazia TODAS voltarem para a lista, e o total de "Todas" não batia com a soma dos cartões por edição) */const nL=(k,i)=>L.reduce((s,g)=>s+(g.ed===k&&g.e[i]?1:0),0);if(pe.some(e=>e.lpag)){c.pagP=c.pag;c.pag=pe.reduce((s,e)=>s+(e.lpag||nL(e.k,1)),0)}if(pe.some(e=>e.lapl)){c.aplP=c.apl;c.apl=pe.reduce((s,e)=>s+(e.lapl?e.lapl[0]:nL(e.k,3)),0);c.apg=pe.reduce((s,e)=>s+(e.lapl?e.lapl[1]:nL(e.k,8)),0);c.aplLv=1}}c.fat=L.reduce((s,g)=>s+(g.e[6]?((g.rv||{}).vl||0):0),0);return c}
-function nomeSel(){if(!S.eds.length)return S.tipo==='p'?'Todos os presenciais':S.tipo==='o'?'Todos os online':'Todas as edições';const n=S.eds.map(k=>ED[k].r);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' edições'}
+function nomeSel(){if(!S.eds.length)return S.tipo==='p'?'Todos os presenciais':S.ser==='sab'?'Workshops de sábado':S.ser==='sem'?'Workshops de meio de semana':S.tipo==='o'?'Todos os online':'Todas as edições';const n=S.eds.map(k=>ED[k].r);return n.length<=3?n.join(', ').replace(/, ([^,]*)$/,' e $1'):n.length+' edições'}
 const escur=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 // funil 3D igual ao dos outros painéis
 // 🔻 10/12/2026 (pedido: "que os funis sejam completos assim ... todos eles"): funil completo — etapa e explicação à esquerda, número no meio,
@@ -743,12 +746,12 @@ function funil(c){   // 10/12/2026: funil completo (funilRico, cópia no fim do 
 // de cada série (on-line, on-line de sábado, presencial): uma tabela por série das edições escolhidas, com as 6 últimas edições até a deste mês. Cada coluna =
 // a MESMA conta do funil (conta() das pessoas daquela edição; Impressões/Cliques da captação dela). Etapa que a edição não tem (presença, aplicação) = —.
 function evoEv(){const w=document.getElementById('evo-w');if(!w)return;const h=new Date(),hj=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');
-  const ser=e=>e.tipo+'|',nomeS={'o|':'💻 Workshop on-line (semana e sábado)','p|':'🏛️ Presencial (ILD)'};   // 12/12/2026 (gestor: "tem que ser por edição e não por mês"): uma coluna por EDIÇÃO (as de sábado juntas, na ordem das datas)
+  const ser=e=>e.tipo+'|'+(S.ser&&e.tipo==='o'?(eSab(e)?'sab':'sem'):''),nomeS={'o|':'💻 Workshop on-line (semana e sábado)','o|sem':'💻 Workshop de meio de semana','o|sab':'💻 Workshop de sábado','p|':'🏛️ Presencial (ILD)'};   // 12/12/2026 (gestor: "tem que ser por edição e não por mês"): uma coluna por EDIÇÃO (as de sábado juntas, na ordem das datas)
   const mesDe=e=>{const d=new Date((e.d1t||e.ts||0)*1000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
   const SS=[...new Set(edsSel().filter(k=>ED[k]).map(k=>ser(ED[k])))].sort();
   const os=evoMemo('ev|'+SS.join(','),60000,()=>SS.map(sk=>{const t1=e=>e.d1t||e.ts||0,E=EDS.filter(e=>ser(e)===sk&&t1(e)&&mesDe(e)<=hj).sort((a,b)=>t1(a)-t1(b));if(E.length<2)return null;
     // 🔧 16/12/2026 (teste dos painéis): o subtítulo dizia "nas 8 últimas" com 7 edições: agora diz quantas são
-    const E8=E.slice(-8),dd=e=>{const d=new Date(t1(e)*1000);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
+    const E8=E.slice(-8),sk1=sk==='o|',dd=e=>{const d=new Date(t1(e)*1000);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
     const cols=E8.map(e=>({k:e.k,rot:(/s[áa]bado/i.test(e.k)?'Sábado ':e.tipo==='p'?'ILD ':'Workshop ')+dd(e),hoje:false,sub:e.fut?'em breve':''})).map(c=>c.hoje&&ED[c.k].fut?Object.assign(c,{hoje:false}):c);
     const cs=E8.map(e=>conta(G.filter(g=>g.ed===e.k))),czN=E8.map(e=>G.filter(g=>g.ed===e.k&&g.cz).length);
     const ps=[['pag',NOME.pag,()=>true],['pd1','Presentes',c=>c.pdOk],['apl',NOME.apl,c=>!semApl(c)],['apg',NOME.apg,c=>!semApl(c)],['marc',NOME.marc],['real',NOME.real],['apar',NOME.apar],['vend',NOME.vend]]
@@ -757,7 +760,7 @@ function evoEv(){const w=document.getElementById('evo-w');if(!w)return;const h=n
     evoGrana(ps,cols,cs.map(c=>c.fat||0),cs.map(c=>c.apar));   // 💵 12/12/2026: faturado e valor por reunião de cada edição
     const fb=E8.map(e=>e.mt&&!(e.mt.sem||[]).length&&(e.mt.i||e.mt.c)?e.mt:null);
     if(fb.some(Boolean))ps.unshift({k:'imp',rot:'Impressões',mt:1,v:fb.map(z=>z?z.i:null)},{k:'cli',rot:'Cliques',mt:1,v:fb.map(z=>z?z.c:null)});
-    return {id:'ev-'+sk,un:'edição',cols,passos:ps,tit:'Evolução de cada etapa por edição · '+(nomeS[sk]||'Workshop'),sub:'As mesmas etapas do funil acima, uma coluna por edição (semana e sábado separados, na ordem das datas), '+(E8.length<E.length?'nas '+E8.length+' últimas':E8.length===1?'na única edição':'nas '+E8.length+' edições')+'. A escolha de edição do funil não muda esta tabela.',
+    return {id:'ev-'+sk,un:'edição',cols,passos:ps,tit:'Evolução de cada etapa por edição · '+(nomeS[sk]||'Workshop'),sub:'As mesmas etapas do funil acima, uma coluna por edição'+(sk1?' (semana e sábado juntos, na ordem das datas)':', na ordem das datas')+', '+(E8.length<E.length?'nas '+E8.length+' últimas':E8.length===1?'na única edição':'nas '+E8.length+' edições')+'. A escolha de edição do funil não muda esta tabela.',
       nota:'— = a edição não tem essa etapa (presença ou aplicação) ou não tem dados do Facebook da captação inteira.'}}).filter(Boolean));
   const ids=os.map(o=>o.id).join('|');if(w.__ids!==ids){w.innerHTML=os.map(o=>`<section data-evs="${esc(o.id)}"></section>`).join('');w.__ids=ids}
   os.forEach(o=>evoPinta(w.querySelector(`[data-evs="${CSS.escape(o.id)}"]`),o))}
@@ -900,7 +903,7 @@ const evT=e=>+(e&&(e.d1t||e.ts))||0;
 // a edição de comparação: com 1 edição escolhida, a anterior (já aconteceu) do mesmo tipo
 const evSer=e=>e.tipo+(/s[áa]bado/i.test(e.k)?'s':'');   // a série: on-line da semana, on-line de sábado, presencial
 function evAnt(){if(S.eds.length!==1)return null;const e=ED[S.eds[0]];if(!e)return null;const t=evT(e),L=EDS.filter(x=>x.tipo===e.tipo&&!x.fut&&evT(x)&&evT(x)<t).sort((a,b)=>evT(b)-evT(a));
-  return L.find(x=>evSer(x)===evSer(e))||L[0]||null}   // a anterior da mesma série; sem ela, a anterior do mesmo tipo
+  return L.find(x=>evSer(x)===evSer(e))||null}   // 29/12/2026 (gestor): só a anterior da MESMA série (sábado com sábado, meio de semana com meio de semana); sem ela, não compara
 const evCurto=e=>String(e.r||e.k).replace(/^(Workshop|ILD)\s+/,'');
 function evUlt(){return edsVis().filter(x=>!x.fut&&evT(x)).sort((a,b)=>evT(b)-evT(a))[0]||null}
 // os números de um conjunto de edições (as mesmas contas do funil e do bloco 💸: gasto só com dados de toda a captação)
@@ -938,8 +941,8 @@ function evPinta(){const el=document.getElementById('ev-num'),ac=document.getEle
   Q.push(card('real','Com resultado',fmt(c.real),'o dia da reunião chegou e o resultado foi lançado',pe?cmpN('real'):'',pe?rfN('real'):'','real'),
     card('tk','Ticket médio',c.vend?RS(c.fat/c.vend):'—','faturamento ÷ vendas',c.vend&&b&&b.vend?dl(c.fat/c.vend,b.fat/b.vend,false):'',pe?ref(b&&b.vend?RS(b.fat/b.vend):'—'):''));
   const ult=evUlt(),vivo=um&&c.vivo;
-  const cmp=pe?`comparado com <b>${esc(pe.r)}</b> (a edição anterior${evSer(pe)===evSer(um)?' da mesma série':' do mesmo tipo'})${vivo?' · '+esc(um.r)+' ainda está acontecendo: os números crescem até 14 dias depois do 1º dia':''}${um&&um.fut?' · '+esc(um.r)+' ainda não aconteceu':''}`
-    :um?'primeira edição deste tipo: sem comparação'
+  const cmp=pe?`comparado com <b>${esc(pe.r)}</b> (a edição anterior ${um.tipo==='o'?eSab(um)?'de sábado':'de meio de semana':'presencial'})${vivo?' · '+esc(um.r)+' ainda está acontecendo: os números crescem até 14 dias depois do 1º dia':''}${um&&um.fut?' · '+esc(um.r)+' ainda não aconteceu':''}`
+    :um?(eSab(um)?`<b>${esc(um.r)}</b> é o primeiro workshop de sábado com dados: sem comparação (não se compara com o de meio de semana)`:'primeira edição deste tipo: sem comparação')
     :`${S.eds.length>1?'várias edições somadas':'todas as edições somadas'}: sem comparação${ult?` · <button type="button" class="ev-lk" data-evult="${esc(ult.k)}">ver ${esc(ult.r)} contra a anterior</button>`:''}`;
   if(typeof FNN!=='undefined'&&FNN){const ild=SUB==='ild',nm1=ild?'O ILD':'O Workshop';window.__evTit=[c.fat?`${nm1} vendeu ${RS(c.fat)}`:`${nm1} teve ${fmt(c.pag)} inscritos`,`${nomeSel()}: ${fmt(c.pag)} inscritos, ${fmt(c.apar)} vieram à reunião e ${c.vend===1?'1 comprou':fmt(c.vend)+' compraram'}`];fnnTit(__evTit[0],__evTit[1],M.at)}   // 🏁 27/12/2026: título com o número que importa
   el.hidden=false;el.innerHTML=`<div class="ev-cmp">${cmp}</div>
@@ -988,6 +991,9 @@ function render(){
   document.getElementById('h-sub').textContent=fmt(GV.length)+(GV.length===1?' pessoa na lista':' pessoas na lista')+(evHr()?' · reuniões '+evHr():'');
   const np=EDS.filter(e=>e.tipo==='p').length,no=EDS.filter(e=>e.tipo==='o').length;
   document.getElementById('tipos').innerHTML=[['','Todos os eventos'],['p','🏛️ Presencial · '+np],['o','💻 Online · '+no]].map(([k,t])=>`<button type="button" class="chip${S.tipo===k?' on':''}" data-tipo="${k}">${t}</button>`).join('');
+  {let q=document.getElementById('sers');if(!q){q=document.createElement('div');q.id='sers';q.className='eds sers';q.setAttribute('role','group');q.setAttribute('aria-label','Tipo de workshop');document.getElementById('eds').before(q)}
+   const O=EDS.filter(e=>e.tipo==='o'),ns=O.filter(eSab).length;q.hidden=S.tipo==='p'||!ns||ns===O.length;
+   if(!q.hidden)q.innerHTML=[['','Todos'],['sem','Meio de semana'],['sab','Sábado']].map(([k,t])=>`<button type="button" class="chip${S.ser===k?' on':''}" aria-pressed="${S.ser===k}" data-ser="${k}">${t}</button>`).join('')}
   document.getElementById('eds').innerHTML=`<button type="button" class="chip${!S.eds.length?' on':''}" data-ed="">Todas</button>`+edsVis().map(e=>`<button type="button" class="chip${S.eds.includes(e.k)?' on':''}" data-ed="${e.k}">${e.tipo==='p'?'🏛️':'💻'} ${esc(e.r)}<i>${esc(e.d1.slice(0,5))}${e.fut?' · em breve':''}</i></button>`).join('');
   // 🔧 16/12/2026 (teste dos painéis): o KPI faturamento abre a lista de quem entrou (antes, sem data-e, não abria nada)
   const k=(v,t,e)=>`<button type="button" class="kpi"${e?` data-e="${e}"`:''}><b>${v}</b><span>${t}</span></button>`;
@@ -1148,7 +1154,8 @@ document.addEventListener('click',ev=>{
   if(b.dataset.ch!==undefined){PV.clique(b);return}
   if(b.dataset.e){abrir(b.dataset.e);return}
   if(b.dataset.fila){abrir(b.dataset.fila);return}
-  if(b.dataset.tipo!==undefined){S.tipo=b.dataset.tipo;S.eds=S.eds.filter(k=>!S.tipo||ED[k].tipo===S.tipo);render();return}
+  if(b.dataset.ser!==undefined){S.ser=b.dataset.ser;S.eds=S.eds.filter(k=>edsVis().some(e=>e.k===k));render();return}
+  if(b.dataset.tipo!==undefined){S.tipo=b.dataset.tipo;if(S.tipo==='p')S.ser='';S.eds=S.eds.filter(k=>!S.tipo||ED[k].tipo===S.tipo);render();return}
   if(b.dataset.ed!==undefined){const k=b.dataset.ed;if(!k)S.eds=[];else{const i=S.eds.indexOf(k);if(i<0)S.eds.push(k);else S.eds.splice(i,1)}render();return}
   if(b.dataset.gk){S.eds=[b.dataset.gk];render();scrollTo({top:0,behavior:'smooth'});return}
   if(b.dataset.fk){S.f[b.dataset.fk]=b.dataset.fv;lista();return}
