@@ -45,6 +45,25 @@ Volta `gravados`, `falharam` e `passos` com `resultado` (`registrado`, `atualiza
 ## Lista de quem pode vir para o social selling
 `POST /api/elegiveis` com `{"pagina":1,"por_pagina":100,"faixa":"todas"}` (até 200 por página; faixa: todas, 14_ou_mais, 7_a_13). Volta `total`, `paginas` e `lista` com @, nome, formulário, dono, etapa, última mensagem, dias parado, faixa e motivo. Primeiro 14 dias ou mais.
 
+## Fila dos comentários (só leitura)
+`POST /api/fila`, com a mesma chave. Quem comentou nos posts do João, uma linha por pessoa. Sem campo nenhum: quem comentou a palavra nos últimos 30 dias e não preencheu o formulário.
+
+| campo | valores |
+|---|---|
+| `publico` | `palavra` (padrão), `sem_palavra` (comentou sem pedir) ou `todos` |
+| `dias` | 1 a 90, pela data do comentário (padrão 30); ou `mes`: `2026-12`, pelo mês do post, como no dash |
+| `situacao` | `todas` (padrão), `para_abordar`, `conferir`, `tem_dono`, `ja_abordado` |
+| `com_formulario` | `true` traz também quem preencheu e quem é cliente, com reunião, etapa e `elegivel` |
+| `pagina`, `por_pagina` | até 200 por página |
+
+Volta `total`, `paginas`, `ultimo_comentario_lido` e `lista`: `instagram`, `nome`, `situacao`, `post` (link, tipo, data, começo da legenda), `comentou_em`, `comentario`, `posts_no_periodo`, `potencial` (A a D, pelo histórico do dash), `perfil` (qualificado, medio, fraco, conta_pessoal; tipo, seguidores, bio), `dono`, `dono_situacao`, `ja_abordado`, `abordagens`, `cliente`, `aviso`.
+
+- `para_abordar` não quer dizer livre: sem formulário não há WhatsApp, e sem WhatsApp não dá para cruzar com o Lead Center. Olhe o direct antes.
+- `conferir`: mesmo nome de cliente, de reunião, de formulário ou de contato do Lead Center; ou formulário logo depois do comentário com outro @.
+- `ja_abordado` só conhece o que foi registrado (`/api/passo`, `/api/lead` ou o painel). Conversa do direct que ninguém registrou não aparece.
+- Só lê a planilha (memória de 10 min) e **não chama o robô**. Só com `com_formulario: true` usa o resumo do Lead Center, a mesma leitura da consulta.
+- Curtidas, salvamentos, compartilhamentos, stories e seguidores novos não têm nome de pessoa em lugar nenhum da base.
+
 ## A regra
 - **sim** = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com dono. A consulta não muda dono nem etapa.
 - O relógio é a última mensagem **da pessoa** no Lead Center (a do time e a automática não contam). Nunca respondeu: conta do formulário. Formulário novo também reinicia a conta.

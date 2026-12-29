@@ -26,13 +26,13 @@ const FONTES = {
   painel: async () => { const T = await gviz('sheet=' + encodeURIComponent('Abordagens Pré-venda') + '&tq=' + encodeURIComponent('select A, B, C, E, F, G, I')); if (!T.cab.includes('situacao')) throw new Error('aba do painel'); return T.lin },
   // contatos das últimas semanas, com a última mensagem da pessoa; o robô já mantém a aba em dia
   mensagens: async () => { const T = await gviz('gid=2032296560'), [et, re, no, te, cr, ul, le, rs, em, r1, vd, c1, at] = cols(T, 'etapa', 'responsavel', 'nome', 'telefone', 'criado em', 'ultima do lead', 'lead escreveu em', 'respondeu em', 'ultima da empresa', 'reuniao em', 'venda em', '1 contato em', 'atualizado em'), v = (r, i) => data(r[i]);
-    const L = T.lin.map(r => ({ f: fone(r[te]), et: String(r[et] || '').trim(), re: String(r[re] || '').trim(), cr: v(r, cr), ul: Math.max(v(r, ul), v(r, le), v(r, rs)), emp: Math.max(v(r, em), v(r, c1)), mv: Math.max(v(r, cr), v(r, ul), v(r, le), v(r, rs), v(r, em), v(r, c1)), reu: v(r, r1), ven: v(r, vd), at: v(r, at) }));
+    const L = T.lin.map(r => ({ f: fone(r[te]), n: nm(r[no]), et: String(r[et] || '').trim(), re: String(r[re] || '').trim(), cr: v(r, cr), ul: Math.max(v(r, ul), v(r, le), v(r, rs)), emp: Math.max(v(r, em), v(r, c1)), mv: Math.max(v(r, cr), v(r, ul), v(r, le), v(r, rs), v(r, em), v(r, c1)), reu: v(r, r1), ven: v(r, vd), at: v(r, at) }));
     if (Math.max(...L.map(x => x.at)) < Date.now() - 2 * D) throw new Error('a aba do Lead Center está parada'); return L },
   // uma leitura só: dono e etapa de todos os contatos do Lead Center (o mesmo resumo que o dash abre)
   lead_center: async () => { const p = await robo({ action: 'clintPainel' }); if (!p?.success || !p.mapa) throw new Error('resumo do Lead Center'); return new Map(Object.entries(p.mapa).map(([t, z]) => [t, { f: fone(z[4]), re: (p.donos || [])[z[0]] || '', et: String((p.nomesEtapas || [])[z[1]] || '').trim(), fu: String((p.origensClint || [])[z[5]] || '').trim() }])) },
   clientes: async () => { const [a, b, c] = await Promise.all([gviz('gid=6386928', cli()), gviz('gid=45554337', cli()), gviz('gid=653954774', jor())]), t = new Set(), n = new Set(), u = new Set(), poe = (k, x) => { const f = so(k).slice(-8); if (f.length === 8) t.add(f); x = nm(x); if (x.split(' ').length > 1) n.add(x) };
     const [k1, n1] = cols(a, 'chave do cliente', 'nome'), [n2, k2] = cols(b, 'nome do cliente', 'chave por telefone'); a.lin.forEach(r => poe(r[k1], r[n1])); b.lin.forEach(r => poe(r[k2], r[n2])); const iu = c.cab.map((x, i) => /instagram|arroba/.test(x) ? i : -1).filter(i => i >= 0); if (!iu.length) throw new Error('@ dos clientes'); c.lin.forEach(r => iu.forEach(i => { const x = arrOk(r[i]); if (x) u.add(x) })); return { t, n, u } },
-  enviados: async () => new Set((await gviz('sheet=Links&tq=' + encodeURIComponent("select A where A starts with 'ss:'"))).lin.map(r => String(r[0] || ''))),
+  enviados: async () => { const { lin } = await gviz('sheet=Links&tq=' + encodeURIComponent("select A, B where A starts with 'ss:'")), M = new Map(); for (const [id, t] of lin) if (/^ss:/.test(id || '')) M.set(id, await abre(id, t) || M.get(id) || null); return M },
   // o passo a passo do social selling, por @ (_passos.js)
   passos: async () => { const { lin } = await gviz('sheet=Links&tq=' + encodeURIComponent("select A, B where A starts with 'sp:'")), M = new Map(); for (const [id, t] of lin) { if (!/^sp:/.test(id || '')) continue; const v = await abre(id, t), a = v?.u && M.get(v.u); if (v?.u && (!a || v.em >= a.em)) M.set(v.u, v) } return M },
 };
@@ -45,14 +45,15 @@ function assumidos(lin) {
     M.set(c, sit === 'abordado' ? { q, em: data(em), ate: data(em) + (/social selling|closer/.test(o || '') || CLOSER.includes(nm(q)) ? 14 : 7) * D } : sit === 'desqualificado' ? { dq: 1, em: data(em) } : { em: data(em) }) }
   return M;
 }
-let atual = null, indo = null;
-async function carrega() {
-  const N = Object.keys(FONTES), R = await Promise.allSettled(N.map(n => FONTES[n]())), B = { em: Date.now(), falta: [] };
+const guarda = {}, indo = {};
+async function carrega(leve) {
+  const N = Object.keys(FONTES).filter(n => !leve || n !== 'lead_center'), R = await Promise.allSettled(N.map(n => FONTES[n]())), B = { em: Date.now(), falta: [] };
   N.forEach((n, i) => { if (R[i].status === 'fulfilled') B[n] = R[i].value; else { B.falta.push(n); console.log(JSON.stringify({ fonte: n, erro: String(R[i].reason?.message || '').slice(0, 80) })) } });
   B.fT = indice(B.formulario || [], x => bomFone(x.f) && x.f.t); B.fU = indice(B.formulario || [], x => x.u); B.fN = indice(B.formulario || [], x => { const n = nm(x.n); return n.includes(' ') && n });
-  B.vT = indice(B.vendas || [], x => bomFone(x.f) && x.f.t); B.mT = indice(B.mensagens || [], x => bomFone(x.f) && x.f.t); B.pT = assumidos(B.painel || []); B.cN = new Set([...(B.clientes?.n || []), ...(B.vendas || []).filter(v => /^(vendido|entrada)$|bloqueio/.test(v.st) && v.n.includes(' ')).map(v => v.n)]);
+  B.vT = indice(B.vendas || [], x => bomFone(x.f) && x.f.t); B.mT = indice(B.mensagens || [], x => bomFone(x.f) && x.f.t); B.mN = new Set((B.mensagens || []).map(x => x.n).filter(n => n.includes(' '))); B.pT = assumidos(B.painel || []); B.cN = new Set([...(B.clientes?.n || []), ...(B.vendas || []).filter(v => /^(vendido|entrada)$|bloqueio/.test(v.st) && v.n.includes(' ')).map(v => v.n)]);
   return B;
 }
-// 5 min na memória; com alguma fonte fora, tenta de novo em 1 min
-export async function base() { if (atual && Date.now() - atual.em < (atual.falta.length ? 6e4 : 3e5)) return atual; indo ||= carrega().then(b => atual = b).finally(() => { indo = null }); return indo }
-export const esquece = () => { atual = null };
+// 5 min na memória; com alguma fonte fora, tenta de novo em 1 min. leve = sem o resumo do Lead Center: não chama o robô nenhuma vez (a fila dos comentários)
+const boa = b => b && Date.now() - b.em < (b.falta.length ? 6e4 : 3e5) && b;
+export async function base(leve) { const k = leve ? 'leve' : 'toda', b = boa(guarda.toda) || (leve && boa(guarda.leve)); if (b) return b; indo[k] ||= carrega(leve).then(b => guarda[k] = b).finally(() => { indo[k] = null }); return indo[k] }
+export const esquece = () => { guarda.toda = guarda.leve = null };

@@ -11,7 +11,7 @@ const LIVRE = /^(equipe promov|)$/, SAIU = /^(luana|luanna|ismael)\b/, NAO_E = /
 const ET_CLI = /customer success|^bloqueio entrada|^vendido/, ET_REU = /no show|reuniao closer|venda nao realizada/, ET_DQ = /desqualificado|telefone inexistente/;
 
 // tudo o que a base sabe de uma pessoa (f = telefone, u = @, F = os formulários dela)
-function pessoa(B, f, u, F, envio) {
+export function pessoa(B, f, u, F, envio) {
   const tem = f && bomFone(f), do_ = m => tem ? (m.get(f.t) || []).filter(x => mesmo(x.f, f)) : [], ag = Date.now(), V = do_(B.vT), L = do_(B.mT), q0 = tem && B.lead_center?.get(f.t), Q = q0 && (!q0.f.t || mesmo(q0.f, f)) ? q0 : null;
   const bom = F.filter(x => x.ok).concat(F.filter(x => !x.ok))[0] || null, nomes = [...new Set(F.map(x => nm(x.n)))], ets = [...L.map(x => nm(x.et)), Q ? nm(Q.et) : ''].filter(Boolean), P = (tem && B.pT.get(f.t)) || (u && B.pT.get('@' + u)) || null;
   const o = { formulario: bom ? { situacao: bom.ok ? 'completo' : 'incompleto', data: dia(bom.em) } : null, av: [] };
@@ -43,7 +43,7 @@ function pessoa(B, f, u, F, envio) {
   return r('sim', ul >= fr ? `sem mandar mensagem há ${d} dias` : `${ul ? 'não escreveu depois do formulário' : 'nunca respondeu'}; formulário há ${d} dias`);
 }
 // formulários antigos (planilha de antes do site): só na consulta por pessoa, não na lista
-const velhos = async q => (await gviz('gid=975100334&tq=' + encodeURIComponent('select A, B, C, H, R' + q))).lin.map(r => ({ n: String(r[0] || ''), f: fone(r[1]), u: arr(r[2]), ok: !!String(r[3] || '').trim(), em: data(r[4]) }));
+export const velhos = async q => (await gviz('gid=975100334&tq=' + encodeURIComponent('select A, B, C, H, R' + q))).lin.map(r => ({ n: String(r[0] || ''), f: fone(r[1]), u: arr(r[2]), ok: !!String(r[3] || '').trim(), em: data(r[4]) }));
 // em lote, a planilha antiga é lida uma vez só para todo mundo
 async function antigos(q, bate, T) { return (await (T || velhos(' where ' + q + ' limit 50'))).filter(bate) }
 

@@ -4,7 +4,7 @@ import { robo } from './_envio.js';
 import { ETAPAS, idP, idT, doc } from './_passos.js';
 const hora = ms => ms ? new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ') : null;
 // telefone e e-mail escritos no meio da conversa não saem na consulta
-const limpa = (t, n = 1500) => String(t || '').replace(/\S+@\S+\.\w+/g, '[e-mail]').replace(/\+?\d[\d\s().-]{7,}\d/g, m => m.replace(/\D/g, '').length >= 10 ? '[telefone]' : m).slice(0, n);
+export const limpa = (t, n = 1500) => String(t || '').replace(/\S+@\S+\.\w+/g, '[e-mail]').replace(/\+?\d[\d\s().-]{7,}\d/g, m => m.replace(/\D/g, '').length >= 10 ? '[telefone]' : m).slice(0, n);
 // em lote: as etapas já lidas com a base, sem abrir a planilha pessoa por pessoa
 export const soEtapas = o => ({ etapas: o ? ETAPAS.filter(e => o.ps?.[e]).map(e => ({ etapa: e, quando: hora(o.ps[e].em), ...(o.ps[e].ul > o.ps[e].em ? { ultima_vez: hora(o.ps[e].ul) } : {}), quem: o.ps[e].q || null })) : [] });
 export async function doDirect(u, comTexto) {
