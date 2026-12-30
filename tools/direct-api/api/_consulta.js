@@ -3,6 +3,7 @@
 // A regra (palavra do usuário): sim = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com responsável. O relógio é a última mensagem DA PESSOA
 // (a do time e a automática não contam); quem nunca respondeu conta da data do formulário. Formulário novo também é um sinal da pessoa: vale a data mais recente dos dois.
 import { Erro, codigo } from './_envio.js';
+import { iaDe, iaVale, STECCA } from './_ia.js';
 import { doDirect, doLeadCenter, soEtapas } from './_historico.js';
 import { D, nm, arr, nomeOk, fone, bomFone, mesmo, data, gviz, base } from './_base.js';
 const dia = ms => ms ? new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
@@ -17,8 +18,8 @@ export function pessoa(B, f, u, F, envio) {
   const o = { formulario: bom ? { situacao: bom.ok ? 'completo' : 'incompleto', data: dia(bom.em) } : null, av: [] };
   // responsável
   const v0 = V.filter(x => /^(vendido|entrada)$|bloqueio/.test(x.st))[0], v1 = V.map(x => { const cl = /nao vendido|estorno/.test(x.st) && x.c; return { q: cl ? x.c : x.sdr, ate: x.dt ? x.dt + D + (cl ? 14 : 7) * D : 0 } }).filter(x => x.ate > ag && !NAO_E.test(nm(x.q))).sort((a, b) => b.ate - a.ate)[0];
-  const doPainel = P?.q && P.ate > ag ? P.q : '', daVenda = v0 ? (NAO_E.test(nm(v0.sdr)) ? v0.c : v0.sdr) : v1?.q || '', l0 = L.slice().sort((a, b) => b.cr - a.cr)[0], lc0 = l0?.re || Q?.re || '', saiu = SAIU.test(nm(lc0)), lc = LIVRE.test(nm(lc0)) || saiu ? '' : lc0, dash = daVenda || doPainel;
-  o.dono = dash || lc || null; o.dono_situacao = o.dono ? 'com_dono' : !saiu && !B.falta.length && (l0 || Q) ? 'sem_dono_no_lead_center' : 'nao_confirmado'; if (doPainel && daVenda && !igual(doPainel, daVenda)) o.av.push('o painel mostra dois responsáveis'); if (dash && lc && !igual(dash, lc)) o.av.push('o Lead Center mostra outro dono');
+  const ia = iaVale(iaDe(B.ia, f, u), P), doPainel = ia ? 'IA' : P?.q && P.ate > ag ? P.q : '', daVenda = v0 ? (NAO_E.test(nm(v0.sdr)) ? v0.c : v0.sdr) : v1?.q || '', l0 = L.slice().sort((a, b) => b.cr - a.cr)[0], lc0 = l0?.re || Q?.re || '', saiu = SAIU.test(nm(lc0)), lc = LIVRE.test(nm(lc0)) || saiu ? '' : lc0, dash = daVenda || doPainel; o.lcd = lc0 || null;
+  o.dono = dash || lc || null; o.dono_situacao = o.dono ? 'com_dono' : !saiu && !B.falta.length && (l0 || Q) ? 'sem_dono_no_lead_center' : 'nao_confirmado'; if (doPainel && daVenda && !igual(doPainel, daVenda)) o.av.push('o painel mostra dois responsáveis'); if (dash && lc && !igual(dash, lc) && !(dash === 'IA' && STECCA.test(lc))) o.av.push('o Lead Center mostra outro dono');
   if (!o.dono) o.av.push(saiu ? 'no Lead Center está com quem já saiu do time' : B.falta.some(x => /painel|vendas|mensagens|lead_center/.test(x)) ? 'não consegui conferir o dono agora' : o.dono_situacao === 'nao_confirmado' ? 'não sei quem é o dono: não achei a pessoa no Lead Center' : 'o Lead Center mostra o contato sem dono');
   // etapa, reunião, cliente
   o.reunioes = V.slice().sort((a, b) => b.dt - a.dt).slice(0, 5).map(x => ({ quando: dia(x.dt), com_quem: x.c || null, marcada_por: NAO_E.test(nm(x.sdr)) ? null : x.sdr, resultado: x.rs || null }));
@@ -57,11 +58,11 @@ async function uma(x, envio, lote) {   // envio = veio do /api/lead: o próprio 
   const pes = []; for (const r of F) if (r.f.t && !pes.some(p => mesmo(p, r.f))) pes.push(r.f);
   if (pes.length > 1) return { formulario: { situacao: 'mais_de_uma_pessoa' }, dono: null, dono_situacao: 'nao_confirmado', elegivel: 'conferir', motivo: 'achei mais de uma pessoa: mande o WhatsApp', conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: achei mais de uma pessoa, mande o WhatsApp. Não trate como livre.' };
   const f1 = w || pes[0] || null, hist = x.historico === true, us = u || (por === 'w' ? F[0]?.u : '') || '', [dir, lcm] = await Promise.all([lote && !hist && B.passos ? soEtapas(us && B.passos.get(us)) : doDirect(us, hist), hist ? doLeadCenter(f1) : null]);
-  const o = pessoa(B, f1, u || F[0]?.u || '', F, envio), { av: a2, ...r } = o;
+  const o = pessoa(B, f1, u || F[0]?.u || '', F, envio), { av: a2, lcd, ...r } = o;
   if (!r.formulario) { r.formulario = { situacao: semForm ? 'nao_consultado' : 'nao_encontrado' }; av.push(semForm ? 'a base do formulário não respondeu' : 'não achei formulário desta pessoa') } else if (velho && !r.formulario.data) r.formulario.data = null;
   if (F.length && por === 'u' && w) av.push('achei pelo @, mas com outro WhatsApp'); if (F.length && por === 'n') av.push('achei só pelo nome, que pode ser de outra pessoa');
   if (av.length && r.elegivel === 'sim') { r.elegivel = 'conferir'; r.motivo = av.join('; ') } const T = [...new Set([...av, ...a2, ...(r.elegivel === 'conferir' && !av.includes(r.motivo) ? [r.motivo] : [])])];
-  return { ...r, social_selling: dir.etapas, ...(hist ? { conversa_lead_center: lcm } : {}), conferir_no_lead_center: T.length > 0, ...(T.length ? { aviso: 'Confira no Lead Center antes de chamar: ' + T.join('; ') + '.' + (r.elegivel === 'sim' ? '' : ' Não trate como livre.') } : {}) };
+  return { ...r, ...(envio === 'ia' ? { lcd } : {}), social_selling: dir.etapas, ...(hist ? { conversa_lead_center: lcm } : {}), conferir_no_lead_center: T.length > 0, ...(T.length ? { aviso: 'Confira no Lead Center antes de chamar: ' + T.join('; ') + '.' + (r.elegivel === 'sim' ? '' : ' Não trate como livre.') } : {}) };
 }
 
 // uma pessoa, ou várias de uma vez: {"pessoas":[{...}]}, até 200 (com historico: true, até 5: a conversa do Lead Center é lida no robô, uma a uma)

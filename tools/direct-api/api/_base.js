@@ -22,7 +22,7 @@ async function tabela(t) {
 const CLI = 'https://docs.google.com/spreadsheets/d/1bzoEC5S_SodCjF47-knsz9iCqbcXcnrBRmeNHQLmBd4', JOR = 'https://docs.google.com/spreadsheets/d/1J84EGu0_Khw5TojP-6NnWaSM6n7GWQiqwAncQZFY0gQ', cli = () => process.env.PLANILHA_URL || CLI, jor = () => process.env.PLANILHA_URL || JOR;
 const FONTES = {
   formulario: async () => (await Promise.all([tabela('diagnostico_v3'), tabela('diagnostico')])).flat().map(x => ({ em: Date.parse(x.created_at), ok: !!x.pesquisa_completa || !!String(x.investimento || '').trim(), f: fone(x.whatsapp), n: String(x.nome || '').trim(), u: arr(x.instagram), uk: arrOk(x.instagram) })),
-  vendas: async () => { const T = await gviz('sheet=Vendas'), [n, t, s, c, e, d] = cols(T, 'nome', 'telefone', 'sdr', 'closer', 'status', 'data'); return T.lin.map(r => ({ n: nm(r[n]), f: fone(r[t]), sdr: String(r[s] || '').replace(/^(sdr|ss)\s+/i, '').trim(), c: String(r[c] || '').trim(), st: nm(r[e]), rs: String(r[e] || '').trim(), dt: data(r[d]) })) },
+  vendas: async () => { const T = await gviz('sheet=Vendas'), [n, t, s, c, e, d] = cols(T, 'nome', 'telefone', 'sdr', 'closer', 'status', 'data'); return T.lin.map(r => ({ n: nm(r[n]), f: fone(r[t]), sdr: String(r[s] || '').replace(/^(sdr|ss)\s+/i, '').trim().replace(/^i\.a\.?$/i, 'IA'), c: String(r[c] || '').trim(), st: nm(r[e]), rs: String(r[e] || '').trim(), dt: data(r[d]) })) },
   painel: async () => { const T = await gviz('sheet=' + encodeURIComponent('Abordagens Pré-venda') + '&tq=' + encodeURIComponent('select A, B, C, E, F, G, I')); if (!T.cab.includes('situacao')) throw new Error('aba do painel'); return T.lin },
   // contatos das últimas semanas, com a última mensagem da pessoa; o robô já mantém a aba em dia
   mensagens: async () => { const T = await gviz('gid=2032296560'), [et, re, no, te, cr, ul, le, rs, em, r1, vd, c1, at] = cols(T, 'etapa', 'responsavel', 'nome', 'telefone', 'criado em', 'ultima do lead', 'lead escreveu em', 'respondeu em', 'ultima da empresa', 'reuniao em', 'venda em', '1 contato em', 'atualizado em'), v = (r, i) => data(r[i]);
@@ -36,6 +36,9 @@ const FONTES = {
   // o passo a passo do social selling, por @ (_passos.js)
   passos: async () => { const { lin } = await gviz('sheet=Links&tq=' + encodeURIComponent("select A, B where A starts with 'sp:'")), M = new Map(); for (const [id, t] of lin) { if (!/^sp:/.test(id || '')) continue; const v = await abre(id, t), a = v?.u && M.get(v.u); if (v?.u && (!a || v.em >= a.em)) M.set(v.u, v) } return M },
 };
+// os leads da "IA" (_ia.js): a linha mais nova de cada um
+FONTES.ia = async () => { const { lin } = await gviz('sheet=Links&tq=' + encodeURIComponent("select A, B where A starts with 'ia:'")), M = new Map(); for (const [id, t] of lin) { if (!/^ia:/.test(id || '')) continue; const v = await abre(id, t), a = M.get(id); if (v?.em && (!a || v.em >= a.em)) M.set(id, v) } return M };
+export const painelAgora = async () => assumidos(await FONTES.painel());   // sem memória: quem está com o lead neste instante
 const indice = (L, k) => { const m = new Map(); for (const x of L) { const c = k(x); if (c) m.has(c) ? m.get(c).push(x) : m.set(c, [x]) } return m };
 // registro da Pré-venda: quem está com o lead agora, com o prazo do robô (7 dias o SDR, 14 o social selling e o closer), e quem foi desqualificado nos últimos 90 dias
 const CLOSER = ['sarah', 'tony londe', 'wesllene', 'bruno pardim'];
@@ -56,4 +59,5 @@ async function carrega(leve) {
 // 5 min na memória; com alguma fonte fora, tenta de novo em 1 min. leve = sem o resumo do Lead Center: não chama o robô nenhuma vez (a fila dos comentários)
 const boa = b => b && Date.now() - b.em < (b.falta.length ? 6e4 : 3e5) && b;
 export async function base(leve) { const k = leve ? 'leve' : 'toda', b = boa(guarda.toda) || (leve && boa(guarda.leve)); if (b) return b; indo[k] ||= carrega(leve).then(b => guarda[k] = b).finally(() => { indo[k] = null }); return indo[k] }
+export const anotaIa = (id, v) => { for (const g of [guarda.toda, guarda.leve]) g?.ia?.set(id, v) };
 export const esquece = () => { guarda.toda = guarda.leve = null };

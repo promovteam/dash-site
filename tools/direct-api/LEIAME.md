@@ -85,6 +85,11 @@ Relê a agenda antes de gravar. Recusa (409) horário ocupado, bloqueado, extra,
 
 Marcar, remarcar e cancelar só gravam com `AGENDA_MARCAR=1` no servidor. Marcar dispara o que a tela dispara: linha em Vendas, evento com Meet, aviso no WhatsApp do closer e do SDR, valor no negócio do Lead Center e, só se houver `email`, o convite do Google para o lead.
 
+## O responsável "IA"
+`POST /api/assumir`, com a mesma chave: `whatsapp` e/ou `instagram` (um dos dois), `nome`?, `acao`? (`assumir`, o padrão, ou `liberar`), `simular`?. Volta `responsavel`, `resultado` (assumido, renovado, liberado), `ate` (7 dias; mandar de novo renova) e `dono_no_lead_center`.
+
+Só marca no dash: não troca dono, não cria contato e não manda mensagem. Recusa (409) cliente, lead com alguém do time e lead de dono não confirmado. Quando o time assume depois, a IA sai sozinha. É uma linha cifrada `ia:` na aba Links, a mesma que o painel grava em "Enviar para" (`abordagem.js`). `/api/consulta` passa a dizer `dono: "IA"`.
+
 ## A regra
 - **sim** = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com dono. A consulta não muda dono nem etapa.
 - O relógio é a última mensagem **da pessoa** no Lead Center (a do time e a automática não contam). Nunca respondeu: conta do formulário. Formulário novo também reinicia a conta.
