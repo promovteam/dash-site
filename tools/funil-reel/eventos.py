@@ -294,6 +294,12 @@ def ingressos_ad(senha):
                 if u and u[0]: out.setdefault(k, {})[t8] = u[0]; n += 1
         print('Workshop: origem (anúncio) de %d ingressos pagos lida da Central' % n)
     except Exception as e: print('aviso: origem dos ingressos pela Central (%s)' % type(e).__name__)
+    for d in out.values():   # 30/12/2026: utm guardado como JSON vira só o nome do anúncio
+        for t8, a in list(d.items()):
+            if str(a).startswith('{'):
+                n = C.nome_ad(a)
+                if n and not n.startswith('{'): d[t8] = n
+                else: del d[t8]
     return out
 
 
