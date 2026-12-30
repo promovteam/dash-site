@@ -64,6 +64,27 @@ Volta `total`, `paginas`, `ultimo_comentario_lido` e `lista`: `instagram`, `nome
 - Só lê a planilha (memória de 10 min) e **não chama o robô**. Só com `com_formulario: true` usa o resumo do Lead Center, a mesma leitura da consulta.
 - Curtidas, salvamentos, compartilhamentos, stories e seguidores novos não têm nome de pessoa em lugar nenhum da base.
 
+## Agenda dos closers
+As mesmas regras do botão Marcar reunião (`tools/funil-reel/marcar.js`); `teste_agenda.mjs` acusa se os dois ficarem diferentes. Mesma chave das outras rotas.
+
+`POST /api/agenda` (só leitura, tudo opcional): `de` (dia, padrão hoje), `dias` (1 a 21, padrão 7), `closer` (bruno, tony, wesllene, sarah), `tipo` (diagnostico, legado, entrevista), `fresco: true` (não usa a memória de 1 min). Volta `duracao_min` e, por dia e closer, `livres`, `extras`, `bloqueios` (sem dizer o motivo) e `reunioes`. `erro` num closer = a agenda não foi lida, não é livre.
+
+`POST /api/marcar`
+
+| campo | regra |
+|---|---|
+| `closer`, `dia`, `hora`, `nome`, `whatsapp` | obrigatórios (`dia`: 2027-01-05 ou 05/01/2027; até 60 dias) |
+| `origem` | obrigatória, uma das opções da planilha; só dispensa se `sdr` começar com "SS " |
+| `tipo` | diagnostico (padrão), legado ou entrevista |
+| `sdr`, `instagram`, `email`, `produto`, `forma_pagamento`, `valor`, `observacao`, `lead_center` | opcionais; sem produto e valor vale o padrão da tela |
+| `simular` | `true` confere tudo e não grava |
+
+Relê a agenda antes de gravar. Recusa (409) horário ocupado, bloqueado, extra, passado ou fora da grade, e pessoa (WhatsApp, @ ou nome completo) que já tem reunião pela frente. Volta `codigo` e `gravado`, lido da agenda depois de gravar. **502 = não repita: leia a agenda antes.**
+
+`POST /api/remarcar` (`codigo`, `dia`, `hora`, `closer`?) e `POST /api/cancelar` (`codigo`, `motivo`?): só o que a API marcou e ainda não aconteceu. Cancelada fica como "Remarcada 2 reunião" com a observação "Cancelada pela API", porque a planilha não tem essa situação.
+
+Marcar, remarcar e cancelar só gravam com `AGENDA_MARCAR=1` no servidor. Marcar dispara o que a tela dispara: linha em Vendas, evento com Meet, aviso no WhatsApp do closer e do SDR, valor no negócio do Lead Center e, só se houver `email`, o convite do Google para o lead.
+
 ## A regra
 - **sim** = não é cliente, não teve nem tem reunião e está há 7 dias ou mais sem mandar mensagem, mesmo com dono. A consulta não muda dono nem etapa.
 - O relógio é a última mensagem **da pessoa** no Lead Center (a do time e a automática não contam). Nunca respondeu: conta do formulário. Formulário novo também reinicia a conta.
@@ -77,6 +98,7 @@ Volta `total`, `paginas`, `ultimo_comentario_lido` e `lista`: `instagram`, `nome
 - Trocar sem parar: criar `DIRECT_CHAVE_MAESTRO_2` com a chave nova, publicar, passar a usar a nova e apagar a antiga.
 - `PAINEL_CANAL`: a chave da cifra do painel (`canal_tv()` do build.py, `t|s`).
 - `ROBO_URL`: o endereço do robô do dash.
+- `AGENDA_MARCAR`: `1` liga marcar, remarcar e cancelar. Sem ela, só `simular`.
 - `PAINEL_LEITURA` (opcional): `Nome|senha` de um acesso do painel, só para ler a conversa do Lead Center em `historico`.
 - `FORM_URL` e `FORM_KEY`: endereço e chave pública de leitura da base do formulário (os mesmos do `index.html`, `TRF_SB`).
 
