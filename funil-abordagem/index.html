@@ -10048,7 +10048,7 @@ const PV=(()=>{
   // 🔗 11/12/2026 (pedido: "tem que ter o link do card do lead"): chave do link do lead: telefone (t:), @ (u:) ou, sem os dois, o contato do Lead Center (c:)
   const lkKey=o=>{const t=t8(o)||String((o&&o.t)||'').replace(/\D/g,'').slice(-8);if(t.length===8)return 't:'+t;if(o&&o.u)return 'u:'+encodeURIComponent(String(o.u).replace(/^@/,''));const c=cid(o);return c?'c:'+encodeURIComponent(c):''};
   const chave=o=>o.u?'@'+String(o.u).toLowerCase():t8(o)?'t'+t8(o):(o.n||o.nome)?'n'+String(o.n||o.nome).toLowerCase().slice(0,60):'';
-  function jsonp(payload,cb){
+  function jsonp(payload,cb,direto){if(!direto&&iaRota(payload,cb))return;
     const nm='pv'+Math.random().toString(36).slice(2,9),sc=document.createElement('script');let feito=false;
     // 09/12/2026: a função de volta sai do window 5 min depois (antes ficava uma por pedido, a cada 20 s, até fechar a página) e o relógio de 60 s é desligado
     const fim=d=>{if(feito)return;feito=true;clearTimeout(tm);window[nm]=function(){};setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);try{sc.remove()}catch(e){}if(d&&d.error&&/urlfetch|too many times|muitas vezes no mesmo dia/i.test(d.error))d.error='o limite diário do Google para falar com o Lead Center acabou por hoje. Tente de novo amanhã';cb(d||{success:false,error:'sem resposta'})};
@@ -10078,12 +10078,36 @@ const PV=(()=>{
   // 04/12/2026: o robô grava o nome do Lead Center quando a pessoa chama por lá ("Luanna"); no painel ela é "Luana". Junta pelo primeiro
   // nome (sem acento, sem letra dobrada, sem h no fim): os leads dela voltam para a base dela
   const chN=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().split(/\s+/)[0].replace(/h$/,'').replace(/(.)\1+/g,'$1');
-  const nomeTime=q=>{if(!q||PAP[q])return q;const k=chN(q),f=Object.keys(PAP).filter(n=>chN(n)===k);return f.length===1?f[0]:q};
-  function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
+  const JS='João Stecca',nomeTime=q=>{if(!q||PAP[q])return q;if(/^jo[aã]o\s+stecca/i.test(q))return JS;   // 30/12/2026: o usuário João Stecca do Lead Center virava "João Victor" pelo primeiro nome
+    const k=chN(q),f=Object.keys(PAP).filter(n=>chN(n)===k);return f.length===1?f[0]:q};
+  // 🤖 30/12/2026 (João Stecca): "IA" = responsável dos leads que o SDR do OpenBot atende. Não é do time: não tem acesso, não entra na agenda, na divisão nem nos números de ninguém.
+  // Uma linha cifrada "ia:" na aba Links por lead (a mesma da API do direct, tools/direct-api/api/_ia.js). O Lead Center não é tocado: o dono lá continua o mesmo.
+  // Vale 7 dias, ou até o time assumir depois dela (a linha mais nova do robô ganha; a do usuário João Stecca é a própria IA falando por ele).
+  const IA='IA',IAPL='https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq=';let IAR=[],RL=[],iaEm=0,iaCh=null,iaSg='';
+  const iaTe=x=>new TextEncoder().encode(x),iaCan=()=>{const V=window.__TVC;return V&&V.t&&V.s&&window.crypto&&crypto.subtle?V.t+'|'+V.s:''},iaB=u=>btoa(String.fromCharCode(...new Uint8Array(u))),iaU=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  const iaK=async()=>iaCh||(iaCh=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',iaTe('ss-direct|'+iaCan())),'AES-GCM',false,['encrypt','decrypt']));
+  const iaId=async x=>'ia:'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',iaTe('ss-id|'+iaCan()+'|'+x)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
+  const iaL=async q=>{const r=await fetch(IAPL+encodeURIComponent(q)+'&_='+Date.now(),{credentials:'omit'}),x=await r.text();return ((JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')'))).table||{}).rows||[]).map(z=>(z.c||[]).map(c=>c?String(c.v):''))};
+  const bate=(a,b)=>!!((a.t&&a.t===b.t)||(a.k&&a.k===b.k)||(a.c&&a.c===b.c)),iaMs=x=>new Date(x.em).getTime()||0;
+  function iaJunta(l){if(!IAR.length)return l;const ag=Date.now(),V=IAR.filter(i=>!i.fim&&i.em+7*864e5>ag&&!l.some(r=>bate(r,i)&&r.q!==JS&&iaMs(r)>i.em));if(!V.length)return l;
+    return l.filter(r=>!V.some(i=>bate(r,i))).concat(V.map(i=>({k:i.k||'',t:i.t||'',c:i.c||'',q:IA,o:'painel',nm:i.n||'',em:new Date(i.em).toISOString(),ate:new Date(i.em+7*864e5).toISOString()})))}
+  async function iaLe(ja){if(!iaCan()||(!ja&&Date.now()-iaEm<60000))return;iaEm=Date.now();try{const R=(await iaL("select A, B where A starts with 'ia:'")).filter(r=>/^ia:/.test(r[0])),sg=R.length+'|'+R.map(r=>r[0]+String(r[1]).slice(-24)).join('');if(sg===iaSg)return;const M1={},k=await iaK();
+      for(const [id,tx] of R)try{const o=JSON.parse(tx),v=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:iaU(o.i),additionalData:iaTe(id)},k,iaU(o.d))));if(v&&v.em&&(!M1[id]||v.em>=M1[id].em))M1[id]=v}catch(e){}
+      iaSg=sg;IAR=Object.values(M1);guardar(RL);avisa()}catch(e){}}
+  async function iaPoe(o){if(!iaCan())throw 0;const id=await iaId(o.t?'t'+o.t:o.k),iv=crypto.getRandomValues(new Uint8Array(12)),tx=JSON.stringify({v:1,i:iaB(iv),d:iaB(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:iaTe(id)},await iaK(),iaTe(JSON.stringify(o))))});
+    try{await fetch(URL,{method:'POST',body:new URLSearchParams({payload:JSON.stringify({action:'storeLink',id,dados:tx})})})}catch(e){}   // a resposta pode falhar mesmo gravando: quem confirma é a leitura
+    for(let i=0;i<8;i++){try{if((await iaL("select A, B where A = '"+id+"'")).some(r=>r[1]===tx)){IAR=IAR.filter(x=>!bate(x,o)).concat([o]);guardar(RL);return}}catch(e){}await new Promise(r=>setTimeout(r,1500))}throw 0}
+  // o que é da IA não vai para o robô (ele não conhece a "IA"); true = já resolvido aqui
+  function iaRota(p,cb){if(!/^pv(Abordar|Transferir|Desfazer)$/.test(p.action)||p.manut||p.aprovar||p.negar)return false;const x={t:p.t||'',k:p.k||'',c:p.c||''},tem=L.find(r=>r.q===IA&&bate(r,x)),adm=p.n==='Admin',nao=e=>{setTimeout(()=>cb({success:false,error:e}),0);return true};
+    if(p.action==='pvTransferir'&&p.para===IA){if(tem){setTimeout(()=>cb({success:true}),0);return true}const r=RL.find(z=>bate(z,x));if(!adm&&!(r&&r.q===p.n))return nao('só quem está com o lead (ou o Admin) pode passar para a IA');if(!x.t&&!/^@/.test(x.k))return nao('este lead não tem telefone nem @');
+      iaPoe({t:x.t,k:/^@/.test(x.k)?x.k:'',c:x.c,n:String(p.nome||'').slice(0,60),em:Date.now(),q:p.n}).then(()=>{if(r&&r.q!==JS)jsonp(Object.assign({},p,{action:'pvDesfazer',para:''}),d=>cb({success:true,lista:d&&d.lista}),1);else cb({success:true})},()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
+    if(!tem)return false;if(p.action==='pvAbordar'){setTimeout(()=>cb({success:false,ocupado:true,quem:IA}),0);return true}if(!adm)return nao('só o Admin tira o lead da IA');if(p.action==='pvTransferir')return false;
+    if(p.desq||p.pedir)return nao('libere o lead da IA antes');const i=IAR.find(z=>bate(z,tem))||x;iaPoe(Object.assign({},i,{em:Date.now(),q:p.n,fim:1})).then(()=>cb({success:true}),()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
+  function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));RL=l;l=iaJunta(l);L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
   function reu(o){const r=o.rv||o.vd||null;if(!(r&&(r.m||r.s||r.d)))return null;
-    const cl=!!(r.a&&!r.pm&&!r.v&&r.c),q=cl?r.c:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
+    const cl=!!(r.a&&!r.pm&&!r.v&&r.c),q=cl?r.c:/^i\.?a\.?$/i.test(r.sd||'')?IA:(r.sd||'Time'),b={q,r:1,s:r.s||'',v:r.v?1:0,d:r.d||'',em:'',dt:r.dt||''};
     if(r.pm||r.v)return Object.assign(b,{pm:1});
     if(!r.dt)return b;
     const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:/no.?show/i.test(r.s||'')?7*86400000:prazo(q));if(Date.now()>ate)return null;
@@ -10218,7 +10242,7 @@ const PV=(()=>{
   const MK={},mkAplica=()=>{Object.keys(MK).forEach(c=>{const m=MK[c],r=R[c];if(!r||(r[1]||0)<m[1])R[c]=[Math.max(m[0],(r&&r[0])||0),m[1]]})};
   const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();mkAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
   let voa=0,voaT=0;
-  function carregar(){const a=acesso();if(!a)return;
+  function carregar(){const a=acesso();if(!a)return;iaLe();
     if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<2*3600e3){aplica(c.d);window.__pvCache=c.em;pvVelho(c.em);avisa()}}catch(e){}}   // 20/12/2026 (auditoria): cópia do robô só até 2 h (era 12 h) e com aviso do horário dela
     // 09/12/2026 (auditoria): um pedido por vez (o relógio de 20 s, o foco e a volta para a aba pediam juntos; com o robô lento, cada pedido novo
     // jogava fora o anterior e a lista podia nunca chegar). Depois de salvar (grava), a leitura que já estava no caminho é descartada: ela vinha de antes
@@ -10348,7 +10372,7 @@ const PV=(()=>{
       avisa()})}
   // menu de quem assumiu (ou do Admin): transferir para alguém do time ou liberar
   const TIME=["Selina", "João Victor", "Carol", "Sarah", "Tony Londe", "Wesllene", "Bruno Pardim"];
-  // 🚫 11/12/2026 (pedido: "na opção de desqualificar ter que colocar o motivo"): escolher o tipo E escrever o motivo (obrigatório, mín. 10 letras); o botão só libera com os dois
+  TIME.push(IA);const opT=x=>x===IA?`<option value="${x}">IA (no Lead Center o dono não muda)</option>`:`<option>${x}</option>`;   // 🚫 11/12/2026 (pedido: "na opção de desqualificar ter que colocar o motivo"): escolher o tipo E escrever o motivo (obrigatório, mín. 10 letras); o botão só libera com os dois
   function dqForm(box,titulo,intro,cb){box.innerHTML=`<b>${titulo}</b><p>${intro}</p><div class="pvm-b" role="radiogroup" aria-label="Tipo">${MOT.map(x=>`<button type="button" class="ab" role="radio" aria-checked="false" data-mo="${x}">${x}</button>`).join('')}</div>
       <label style="display:block;margin-top:8px">Motivo (obrigatório)<textarea id="pvm-mtx" rows="3" maxlength="300" placeholder="Ex.: disse que não tem dinheiro até março; pediu para não chamar mais" style="width:100%;margin-top:4px;box-sizing:border-box;border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.18);font:inherit;resize:vertical"></textarea></label>
       <small id="pvm-mfal" style="display:block;color:var(--accent,#E08F5C);margin:4px 0 6px">Escolha o tipo e escreva o motivo.</small><div class="pvm-b"><button type="button" class="ab ok" id="pvm-dqok" disabled style="color:#ff8a8a">🚫 Desqualificar</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>`;
@@ -10363,7 +10387,7 @@ const PV=(()=>{
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${jeito(c)}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')}${resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>${avHtml(c,a)}
-      <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
+      <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(opT).join('')}</select></label>
       <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button>${c.r?'':'<button type="button" class="ab" id="pvm-lib">Liberar o lead</button>'}<button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
     document.body.appendChild(m);
@@ -10379,7 +10403,7 @@ const PV=(()=>{
   // 📨 09/12/2026 (pedido: "que eu possa enviar um lead"): o Admin manda um lead LIVRE direto para alguém do time (vira "transferido por Admin" e entra em "Leads enviados pelo gestor")
   function menuEnviar(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>O lead está livre. Escolha para quem enviar: ele fica com a pessoa pelo prazo dela e aparece em "Leads enviados pelo gestor".</p>
-      <label>Enviar para<select id="pvm-para"><option value="">escolha…</option>${TIME.map(x=>`<option>${x}</option>`).join('')}</select></label>
+      <label>Enviar para<select id="pvm-para"><option value="">escolha…</option>${TIME.map(opT).join('')}</select></label>
       <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">📨 Enviar</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div><small>No Lead Center o dono muda junto.</small></div>`;
     document.body.appendChild(m);const fecha=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
     m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();const txt=b.textContent;b.disabled=true;b.textContent='Enviando…';
@@ -10531,7 +10555,7 @@ const PV=(()=>{
   function menuEnviarLead(b,o,a,c){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const es=t=>String(t||'').replace(/[<>&"]/g,'');
     const nome=es(o.n||o.nome||(o.u?'@'+o.u:'este lead')),pode=(!!c&&(c.q===a.n||a.n==='Admin')&&!c.pm)||(!c&&a.n==='Admin');   /* 16/12/2026: o Admin passa lead livre (robô v501) */   /* lead livre: o robô instalado ainda não aceita (só pelo WhatsApp até a atualização) */
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar lead"><b>📨 Enviar ${nome}</b><p>${c?'Hoje está com '+es(c.q)+'. ':'O lead está livre. '}Escolha para quem enviar e, se quiser, escreva uma anotação.${!c&&!pode?' <b>Lead livre:</b> só o Admin passa lead livre pelo painel; mande pelo WhatsApp.':''}</p>${avHtml(c,a)}
-      <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>!c||x!==c.q).map(x=>`<option>${x}</option>`).join('')}</select></label>
+      <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>!c||x!==c.q).map(opT).join('')}</select></label>
       <label>Anotação para quem recebe (opcional)<textarea id="pvm-rec" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit" placeholder="Ex.: ele pediu para falar hoje à tarde"></textarea></label>
       <div class="pvm-b">${pode?'<button type="button" class="ab ok" id="pvm-aqui">📲 Passar aqui (ela recebe o aviso)</button>':''}<button type="button" class="ab" id="pvm-wa" style="color:var(--ok,#3FBF7F)">💬 Mandar pelo WhatsApp</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>${pode?'"Passar aqui" muda o dono no painel e no Lead Center. ':''}"Mandar pelo WhatsApp" manda um link com prévia: quem recebe toca e abre a ficha do lead no painel.</small></div>`;
@@ -10670,7 +10694,7 @@ const PV=(()=>{
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';let rodando=false;
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Enviar ${n} leads"><b>${cp?'📋 Copiar e enviar':'📨 Enviar'} ${n} ${n===1?'lead':'leads'}</b><p>${es(ls.slice(0,8).map(pNome).join(', '))}${n>8?' e mais '+(n-8):''}.</p>
       <p>Escolha a pessoa uma vez só: cada lead passa para ela no painel e no Lead Center, um por vez, e ela recebe o aviso.${cp?' A mensagem com todos os links vai para a área de transferência para você colar no WhatsApp dela.':''}</p>
-      <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.map(x=>`<option>${es(x)}</option>`).join('')}</select></label>
+      <label>Para quem<select id="pvm-para"><option value="">escolha…</option>${TIME.map(opT).join('')}</select></label>
       <label>Anotação para quem recebe, vale para todos (opcional)<textarea id="pvm-rec" rows="3" maxlength="400" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.05);color:inherit;border:1px solid rgba(255,255,255,.15);font:inherit" placeholder="Ex.: chamar hoje à tarde"></textarea></label>
       <div class="pvm-b"><button type="button" class="ab ok" id="pvm-vv">${cp?'📋 Copiar e enviar':'📨 Enviar'} ${n}</button><button type="button" class="ab" id="pvm-x">Cancelar</button></div></div>`;
     document.body.appendChild(m);m.addEventListener('click',e=>{if(rodando)return;if(e.target===m||e.target.id==='pvm-x')m.remove()});
