@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Prévia: presença no Meet</title><style>
+:root{--bg:#f3efea;--tx:#17130f;--fp:#fff;--ln:rgba(0,0,0,.16);--bt:#efeeec}html[data-t=escuro]{--bg:#060606;--tx:#f6f3f0;--fp:#171516;--ln:rgba(255,255,255,.2);--bt:#242122}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,"Inter Tight",Inter,"Segoe UI",sans-serif}main{max-width:1060px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:28px;grid-template-columns:340px minmax(0,1fr)}header{grid-column:1/-1}h1{margin:0 0 6px;font-size:26px;line-height:1.2}header p{margin:0;opacity:.8;max-width:70ch}
+nav{display:grid;gap:8px;align-content:start}nav button{min-height:48px;padding:10px 14px;text-align:left;border:1px solid var(--ln);border-radius:12px;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}nav button[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.ab{border:1px solid var(--ln);background:var(--bt);color:inherit;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}.ab:focus-visible,nav button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}.fcab h3{margin:0;font-size:26px;line-height:1.2}.fcab p{margin:2px 0 0;opacity:.75}dl{margin:22px 0 0}dl div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--ln)}dt{opacity:.75}dd{margin:0;font-weight:600;text-align:right}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:20px}nav{order:2}}</style></head><body><main><header><h1>Aviso de presença na ficha da reunião</h1><p>Prévia com pessoas inventadas. Escolha um caso e veja o que o closer e o SDR vão ver. Nada daqui é gravado nem enviado. <button type="button" class="ab" id="tema" style="min-height:36px;padding:0 14px;border-radius:12px;margin-top:8px">Trocar claro e escuro</button></p></header><nav aria-label="Casos"></nav><section id="ficha"></section></main>
+<script>// Google de mentira para os testes e para a prévia: nenhum dado real. simula(codigoGs, {agora, chave, meet}) devolve o script rodando.
+(function (raiz) {
+  raiz.simulaMeet = function (salas) {   // salas: {codigo: {erro?, paginado?, chamadas:[{ini, gente:[{tipo, nome, id, v:[entrou, saiu|null]}]}]}}
+    var iso = function (x) { return new Date(x).toISOString(); };
+    return function (url) {
+      var u = new URL(url), pag = u.searchParams.get('pageToken'), m = /conferenceRecords\/([a-z-]+)_(\d+)\/participants$/.exec(u.pathname), R = function (h, o) { return { http: h, corpo: typeof o === 'string' ? o : JSON.stringify(o) }; };
+      if (!m) {
+        var c = /"([a-z-]+)"/.exec(u.searchParams.get('filter'))[1], s = salas[c] || { chamadas: [] };
+        if (s.erro) return R(s.erro[0], s.erro[1]);
+        var L = s.chamadas.map(function (x, i) { return { name: 'conferenceRecords/' + c + '_' + i, startTime: iso(x.ini) }; });
+        if (s.paginado) return pag ? R(200, { conferenceRecords: L }) : R(200, { nextPageToken: 'pag+2/=' });
+        return R(200, L.length ? { conferenceRecords: L } : {});
+      }
+      var sl = salas[m[1]], P = sl.chamadas[+m[2]].gente.map(function (g) {
+        var o = { earliestStartTime: iso(g.v[0]) }; if (g.v[1] !== null) o.latestEndTime = iso(g.v[1]);
+        if (g.tipo === 'conta') o.signedinUser = { user: 'users/' + g.id, displayName: g.nome }; else if (g.tipo === 'fone') o.phoneUser = { displayName: g.nome }; else if (g.tipo) o.anonymousUser = { displayName: g.nome };
+        return o;
+      });
+      if (sl.erro2) return pag ? R(sl.erro2[0], sl.erro2[1]) : R(200, { participants: P, nextPageToken: 'z' });
+      if (sl.paginado) return pag ? R(200, { participants: P.slice(1) }) : R(200, { participants: P.slice(0, 1), nextPageToken: 'a&b' });
+      return R(200, P.length ? { participants: P } : {});
+    };
+  };
+})(typeof window === 'undefined' ? module.exports : window);
+</script><script>
+var __H=Math.floor((Date.now()-36e5)/6e4)*6e4,__S={};(function(){var m=function(x){return __H+x*6e4},p=function(t,id,n,a,b){return{tipo:t,id:id,nome:n,v:[m(a),b==null?null:m(b)]}},C=function(a,b){return p('conta','1','Diagnóstico Estratégico',a,b)},L=function(a,b){return p('anon','9','Marina Exemplo',a,b)},c=function(i){return{ini:m(i),gente:[].slice.call(arguments,1)}};
+window.CASOS=[['Lead e closer na sala',{chamadas:[c(-5,C(-5),L(2))]}],['Lead entrou e saiu antes dos 20 min',{chamadas:[c(-5,C(-5),L(2,10))]}],['Lead entrou depois dos 20 min',{chamadas:[c(-5,C(-5),L(27))]}],['A sala caiu e voltou',{chamadas:[c(-5,C(-5,8),L(1,8)),c(10,C(10),L(11))]}],['Só o closer entrou',{chamadas:[c(-5,C(-5))]}],['Lead entrou, closer ainda não',{chamadas:[c(0,L(1))]}],['Erro do Google',{erro:[503,{error:{status:'UNAVAILABLE'}}]}],['Sala sem registro',{chamadas:[]}],['Sala sem participantes',{chamadas:[c(-5)]}],['Antes dos 20 minutos',{chamadas:[]},1]];
+CASOS.forEach(function(x,i){__S['aaa-aaaa-aa'+'abcdefghij'[i]]=x[1]})})();
+var UrlFetchApp={fetch:function(u){var r=simulaMeet(__S)(u);return{getResponseCode:function(){return r.http},getContentText:function(){return r.corpo}}}},ScriptApp={getOAuthToken:function(){return ''}};</script><script>// PRESENÇA NO MEET (projeto SEPARADO do robô, conta equipe@). Só lê: não grava, não edita, não apaga e não envia mensagem.
+// Responde ao painel quem entrou na sala até 20 minutos depois do horário marcado.
+// O endereço /exec é aberto, mas sem a assinatura certa a resposta é sempre "NAO_AUTORIZADO", sem nenhum dado.
+// A chave NUNCA fica aqui: mora em Configurações do projeto > Propriedades do script > CHAVE (o Admin gera no painel).
+
+var NOME_DO_CLOSER = ['Diagnóstico Estratégico'];   // como a conta que os closers usam aparece na sala
+var NOMES_DO_TIME = ['Equipe Promov'];              // contas do time que não contam como "alguém"
+var ROBOS = /note ?taker|read\.ai|fireflies|otter\.ai|tl;?dv|fathom/i;   // gravadores automáticos também não contam
+var MARCO = 20;                        // a situação que vale é a de 20 min depois do horário
+var MIN_ANTES = 45, MIN_FIM = 120;     // chamada desta reunião: começou de 45 min antes a 120 min depois do horário
+var GUARDA_DIAS = 30;                  // o Google apaga o registro 30 dias depois
+var VALE_PEDIDO = 5 * 60000, POR_MINUTO = 60;
+var API = 'https://meet.googleapis.com/v2/', MAX_PAGINAS = 50, MIN = 60000;
+
+function doGet() { return responde({ ok: false, cod: 'NAO_AUTORIZADO' }); }
+
+function doPost(e) {
+  try {
+    var p = null;
+    try { p = JSON.parse(e.postData.contents); } catch (x) {}
+    if (!autorizado(p)) return responde({ ok: false, cod: 'NAO_AUTORIZADO' });
+    return responde(presenca(p.c, p.h));
+  } catch (x) { return responde({ ok: true, estado: 'sem_dado', cod: 'ERRO_NO_SCRIPT' }); }
+}
+
+function responde(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ── segurança: assinatura HMAC com hora e número único. A chave não viaja; um pedido copiado não serve de novo ──
+function autorizado(p) {
+  var chave = PropertiesService.getScriptProperties().getProperty('CHAVE') || '';
+  if (chave.length < 40 || !p || typeof p.c !== 'string' || typeof p.h !== 'number' || typeof p.t !== 'number' || typeof p.n !== 'string' || typeof p.a !== 'string') return false;
+  if (!/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(p.c) || !/^[0-9a-f]{32}$/.test(p.n) || Math.abs(Date.now() - p.t) > VALE_PEDIDO) return false;
+  if (!igual(assina(['v1', p.c, p.h, p.t, p.n].join('|'), chave), p.a)) return false;
+  var trava = LockService.getScriptLock(), cache = CacheService.getScriptCache();
+  if (!trava.tryLock(5000)) return false;
+  try {
+    var m = 'q' + Math.floor(Date.now() / 60000), n = +(cache.get(m) || 0);
+    if (cache.get('n' + p.n) || n >= POR_MINUTO) return false;
+    cache.put('n' + p.n, '1', 900); cache.put(m, String(n + 1), 120);
+    return true;
+  } finally { trava.releaseLock(); }
+}
+function assina(texto, chave) {
+  return Utilities.computeHmacSha256Signature(texto, chave, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function igual(a, b) { if (a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+// ── a regra ──
+// estado: alguem | provavel_falta | sem_closer | sem_dado (com o motivo em cod) | cedo
+// Erro, sala sem registro ou lista de participantes vazia NUNCA viram falta.
+function presenca(codigo, marcado) {
+  var corte = marcado + MARCO * MIN, agora = Date.now();
+  if (agora < corte) return { ok: true, estado: 'cedo' };
+  if (agora - marcado > GUARDA_DIAS * 86400000) return semDado('PASSOU_DE_30_DIAS');
+  try {
+    var salas = lerTudo('conferenceRecords', 'conferenceRecords', { pageSize: 100, filter: 'space.meeting_code = "' + codigo + '"' })
+      .filter(function (r) { var i = Date.parse(r.startTime); return i >= marcado - MIN_ANTES * MIN && i <= marcado + MIN_FIM * MIN; });
+    if (!salas.length) return semDado('SEM_REGISTRO_PERTO_DO_HORARIO');
+    var P = {}, vazia = false, duvida = false, sozinho = 0;
+    salas.forEach(function (r) {
+      var L = lerTudo(r.name + '/participants', 'participants', { pageSize: 250 }), noCorte = Date.parse(r.startTime) <= corte;
+      if (!L.length && noCorte) vazia = true;
+      L.forEach(function (p) {
+        var q = tipo(p), ini = Date.parse(p.earliestStartTime), fim = p.latestEndTime ? Date.parse(p.latestEndTime) : null;
+        if (q.t === 'time' || q.t === 'robo') return;
+        if (q.t === 'duvida' || !ini) { if (noCorte) duvida = true; return; }
+        var k = q.t === 'closer' ? 'closer' : q.id || 'x' + (++sozinho);   // a sala caiu e voltou: a mesma pessoa é uma só
+        (P[k] = P[k] || { t: q.t, nome: q.nome, v: [] }).v.push([ini, fim]);
+      });
+    });
+    var closer = null, closerDepois = 0, ate = [], depois = [];
+    Object.keys(P).forEach(function (k) {
+      var x = P[k], antes = x.v.filter(function (v) { return v[0] <= corte; }), o = resumo(antes.length ? antes : x.v, x.nome, corte, antes.length);
+      if (x.t === 'closer') { if (antes.length) closer = o; else closerDepois = o.entrou; } else (antes.length ? ate : depois).push(o);
+    });
+    var hora = function (a, b) { return a.entrou - b.entrou; }; ate.sort(hora); depois.sort(hora);
+    var r = { ok: true, marco: MARCO, pessoas: ate.slice(0, 5), depois: depois.slice(0, 5) };
+    if (closerDepois) r.closer_depois = closerDepois;
+    if (ate.length) r.estado = closer || vazia || duvida ? 'alguem' : 'sem_closer';   // com dúvida, não afirma que o closer faltou
+    else if (vazia) return semDado('SEM_PARTICIPANTES', r);
+    else if (duvida) return semDado('PARTICIPANTE_NAO_IDENTIFICADO', r);
+    else if (closer) r.estado = 'provavel_falta';
+    else return semDado(depois.length ? 'NINGUEM_ATE_20_MIN' : 'SEM_PARTICIPANTES', r);
+    return r;
+  } catch (e) { return semDado(e && e.codigo ? e.codigo : 'ERRO_NO_SCRIPT'); }
+}
+// entrou = a 1ª entrada; saiu = só quando a pessoa já não estava na sala aos 20 minutos
+function resumo(v, nome, corte, noCorte) {
+  var ini = Math.min.apply(null, v.map(function (x) { return x[0]; })), dentro = v.some(function (x) { return x[1] === null || x[1] > corte; });
+  var o = { nome: nome, entrou: ini };
+  if (noCorte && !dentro) o.saiu = Math.max.apply(null, v.map(function (x) { return x[1]; }));
+  return o;
+}
+function semDado(cod, r) { r = r || { ok: true }; r.estado = 'sem_dado'; r.cod = cod; return r; }
+
+function tipo(p) {
+  if (p.phoneUser) return { t: 'alguem', nome: 'Alguém por telefone', id: '' };   // nunca devolve o número
+  var u = p.signedinUser || p.anonymousUser, n = u ? limpa(u.displayName) : '';
+  if (!n) return { t: 'duvida' };
+  if (NOME_DO_CLOSER.map(limpa).indexOf(n) >= 0) return { t: 'closer' };
+  if (NOMES_DO_TIME.map(limpa).indexOf(n) >= 0) return { t: 'time' };
+  if (ROBOS.test(n)) return { t: 'robo' };
+  return { t: 'alguem', nome: String(u.displayName).replace(/[<>]/g, ' ').replace(/\S*@\S*|\+?\d[\d\s().-]{7,}\d/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Alguém', id: p.signedinUser ? 'u:' + p.signedinUser.user : 'n:' + n };
+}
+function limpa(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/^apresentacao de /, '');
+}
+
+// ── leitura: segue todas as páginas; se uma falhar, a reunião inteira vira "sem dado" ──
+function lerTudo(caminho, campo, parametros) {
+  var itens = [], pagina = '', n = 0;
+  do {
+    if (++n > MAX_PAGINAS) throw { codigo: 'PAGINAS_DEMAIS' };
+    var q = Object.keys(parametros).map(function (k) { return k + '=' + encodeURIComponent(parametros[k]); });
+    if (pagina) q.push('pageToken=' + encodeURIComponent(pagina));
+    var d = ler(API + caminho + '?' + q.join('&'));
+    itens = itens.concat(d[campo] || []);
+    pagina = d.nextPageToken || '';
+  } while (pagina);
+  return itens;
+}
+function ler(url) {
+  var r, d;
+  try { r = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }); }
+  catch (e) { throw { codigo: 'FALHA_DE_CONEXAO' }; }
+  try { d = JSON.parse(r.getContentText()); } catch (e) { d = null; }
+  var http = r.getResponseCode();
+  if (http !== 200) { var er = (d && d.error) || {}; throw { codigo: ['HTTP ' + http, er.status].filter(Boolean).join(' ') }; }   // sem a mensagem do Google
+  if (!d) throw { codigo: 'RESPOSTA_INVALIDA' };
+  return d;
+}
+</script><script>
+const PV={eu:()=>'Selina'},AGN={tony:'Tony Londe'},agSdr=()=>'Selina',agReu=()=>true,esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),gasPost=()=>Promise.resolve();
+// 🎥 PRESENÇA NO MEET (preparado em 30/12/2026 a pedido do João): na ficha da reunião, 20 min depois do horário, diz se alguém entrou na sala.
+// É só um aviso: não muda etapa nem resultado e não manda mensagem. "Veio" e "Faltou" guardam só a confirmação de quem tocou (linha cifrada "mp:" na aba Links).
+// Quem responde é um Apps Script separado, só de leitura (tools/presenca-meet). O endereço e a chave dele ficam numa linha cifrada "mk:" da aba Links, que só abre
+// com o painel destravado: nada disso fica no código. Sem essa linha, ninguém vê o bloco (só o Admin, que faz a ligação).
+const PRM=(()=>{
+  const PL='https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg/gviz/tq?headers=1&tqx=out:json&sheet=Links&tq=',MARCO=20,CF='mk:presenca-meet',MIN=6e4;
+  const tx=x=>new TextEncoder().encode(x),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),un=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0)),hx=u=>[...new Uint8Array(u)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const canal=()=>{const V=window.__TVC;return V&&V.t&&V.s&&window.crypto&&crypto.subtle?V.t+'|'+V.s:''},sha=x=>crypto.subtle.digest('SHA-256',tx(x));
+  let ch=null,cfg,cfEm=0;const chave=async()=>ch||(ch=await crypto.subtle.importKey('raw',await sha('presenca-meet|'+canal()),'AES-GCM',false,['encrypt','decrypt']));
+  const linhas=async id=>{const r=await fetch(PL+encodeURIComponent(`select B where A = '${id}'`)+'&_='+Date.now(),{credentials:'omit'}),x=await r.text(),T=JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')')));if(T.status==='error')throw Error('planilha');return ((T.table||{}).rows||[]).map(z=>String(((z.c||[])[0]||{}).v||''))};
+  // tudo o que fala com fora passa por aqui
+  const io={
+    async le(id){if(!canal())throw Error('sem chave');const k=await chave();let m=null;for(const l of await linhas(id))try{const o=JSON.parse(l),v=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.i),additionalData:tx(id)},k,un(o.d))));if(v&&v.em&&(!m||v.em>=m.em))m=v}catch(e){}return m},
+    async grava(id,v){if(!canal())throw Error('sem chave');const iv=crypto.getRandomValues(new Uint8Array(12)),t=JSON.stringify({v:1,i:b64(iv),d:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:tx(id)},await chave(),tx(JSON.stringify(v))))});
+      await gasPost({action:'storeLink',id,dados:t});for(let i=0;i<8;i++){try{if((await linhas(id)).includes(t))return}catch(e){}await new Promise(r=>setTimeout(r,1500))}throw Error('a planilha não confirmou')},
+    async pede(c,cod,h){const t=Date.now(),n=hx(crypto.getRandomValues(new Uint8Array(16))),k=await crypto.subtle.importKey('raw',tx(c.k),{name:'HMAC',hash:'SHA-256'},false,['sign']),a=hx(await crypto.subtle.sign('HMAC',k,tx(['v1',cod,h,t,n].join('|')))),x=new AbortController(),q=setTimeout(()=>x.abort(),30000);
+      try{const r=await fetch(c.u,{method:'POST',body:JSON.stringify({c:cod,h,t,n,a}),credentials:'omit',referrerPolicy:'no-referrer',signal:x.signal});return await r.json()}finally{clearTimeout(q)}},
+    async id(e){return 'mp:'+hx(await sha(['presenca-meet',canal(),e.id,e.date,e.startTime].join('|'))).slice(0,24)}};
+  const conf=async ja=>{if(ja||cfg===undefined||Date.now()-cfEm>10*MIN){cfg=await io.le(CF);cfEm=Date.now()}return cfg&&cfg.u&&cfg.k?cfg:null};
+  // quem vê: o Admin, o closer da reunião e o SDR que marcou
+  const nm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),mesma=(a,b)=>{a=nm(a);b=nm(b);return !!a&&!!b&&(a===b||a.startsWith(b)||b.startsWith(a))};
+  const pode=(e,k)=>{const eu=PV.eu();return !!eu&&(eu==='Admin'||AGN[k]===eu||mesma(agSdr(e.title),eu))};
+  const hora=ms=>{const p=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ms),g=t=>p.find(x=>x.type===t).value;return +g('hour')+'h'+g('minute')},marcado=e=>Date.parse(e.date+'T'+e.startTime+':00-03:00'),codigo=e=>(/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?![a-z-])/.exec(e.meetLink||'')||[])[1]||'';
+  const PORQ={SEM_REGISTRO_PERTO_DO_HORARIO:'O Google não mostra nenhuma chamada perto do horário. A sala pode ter sido criada por outra conta.',SEM_PARTICIPANTES:'A sala abriu, mas o Google não diz quem entrou.',NINGUEM_ATE_20_MIN:'Ninguém tinha entrado até os 20 minutos.',PARTICIPANTE_NAO_IDENTIFICADO:'Entrou alguém que o Google não identificou.',PASSOU_DE_30_DIAS:'O Google só guarda a presença por 30 dias.',SEM_LINK:'Esta reunião não tem link do Meet.',NAO_AUTORIZADO:'A ligação com o Meet recusou o pedido. O Admin precisa conferir a chave.'};
+  function aviso(r){const p=x=>`<li><b>${esc(x.nome||'Alguém')}</b> entrou às ${hora(x.entrou)}${x.saiu?`, saiu às ${hora(x.saiu)}`:''}</li>`,P=r.pessoas||[],Q=r.depois||[];let c='sd',t='Sem dado',s='';
+    if(r.estado==='alguem'){c='ok';t='Alguém entrou'}else if(r.estado==='sem_closer'){c='am';t='Alguém entrou, closer ainda não'}else if(r.estado==='provavel_falta'){c='rd';t='Provável falta';s='Até os 20 minutos, só o closer tinha entrado.'}
+    else if(r.estado==='cedo'){t='Ainda é cedo';s=r.as?`O aviso aparece às ${hora(r.as)}, 20 minutos depois do horário.`:'O aviso aparece 20 minutos depois do horário.'}
+    else if(r.estado==='lendo'){t='Conferindo a sala';s='Perguntando ao Google quem entrou.'}
+    else s=(PORQ[r.cod]||'O Google não respondeu direito.')+(r.cod&&!PORQ[r.cod]?` (${esc(r.cod)})`:'')+' Isto não quer dizer que a pessoa faltou.';
+    return `<div class="prm-a ${c}"><i aria-hidden="true"></i><div><h4>${t}</h4>${s?`<p>${s}</p>`:''}${P.length?`<ul>${P.map(p).join('')}</ul>`:''}${Q.length||r.closer_depois?`<p>Depois dos 20 minutos:</p><ul>${Q.map(p).join('')}${r.closer_depois?`<li>O closer entrou às ${hora(r.closer_depois)}</li>`:''}</ul>`:''}</div></div>`}
+  function desenha(b,X){const c=X.c,bt=(v,t)=>`<button type="button" class="ab prm-b${c&&c.v===v?' on':''}" data-prm="${v}" aria-pressed="${!!(c&&c.v===v)}"${X.gr||X.ce?' disabled':''}>${t}</button>`;
+    b.innerHTML=aviso(X.r)+`<div class="prm-f">${bt('veio','Veio')}${bt('faltou','Faltou')}${X.r.estado==='lendo'||X.r.estado==='cedo'||X.sem?'':'<button type="button" class="ab prm-l" data-prm="ler">Conferir de novo</button>'}</div><p class="prm-n" role="status">${X.gr?'Guardando…':X.er?esc(X.er):X.ce?'Os botões liberam no horário da reunião.':c?`Confirmado por ${esc(c.q)}, ${hora(c.em)} de ${new Date(c.em).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit'})}. O resultado da reunião não mudou.`:'Confirme antes de falar com o lead. O aviso não muda o resultado e não manda mensagem.'}</p>`+(PV.eu()==='Admin'&&!X.cf?'<button type="button" class="ab prm-l" data-prm="cfg">Ligação com o Meet</button>':'')+(X.cf||'')}
+  const CFH=c=>`<div class="prm-c"><h4>Ligação com o Meet</h4><p>${c?'Já está ligada. Gerar uma chave nova desliga a antiga.':'Falta ligar. Só o Admin vê isto.'}</p><label>Endereço do script (termina em /exec)<input type="url" data-prm-u value="${esc(c?c.u:'')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label><div class="prm-f"><button type="button" class="ab" data-prm="chave">Gerar e copiar a chave</button><button type="button" class="ab" data-prm="salva">Salvar a ligação</button></div><small>Cole a chave no script, em Propriedades do script, com o nome CHAVE. Não mande a chave para ninguém.</small></div>`;
+  async function ficha(e,k){const m=document.getElementById('ficha');if(!m||!e||!agReu(e)||!pode(e,k))return;const alto=m.querySelector('.fcab');if(!alto)return;m.querySelector('.prm')?.remove();css();
+    const b=document.createElement('section');b.className='prm';b.setAttribute('aria-label','Presença no Meet');b.hidden=true;alto.after(b);
+    const h=marcado(e),cod=codigo(e),adm=PV.eu()==='Admin',X={r:{estado:'lendo'},c:null,ce:Date.now()<h},vivo=()=>b.isConnected&&!m.hidden,pinta=()=>{if(b.isConnected)desenha(b,X)};let C=null,nova='',id='';
+    const ler=async()=>{if(!C){X.r={estado:'sem_dado',cod:'NAO_LIGADO'};return pinta()}const as=h+MARCO*MIN;if(!cod){X.r={estado:'sem_dado',cod:'SEM_LINK'};return pinta()}
+      if(Date.now()<as){X.r={estado:'cedo',as};pinta();if(as-Date.now()<3*36e5){setTimeout(()=>vivo()&&ler(),as-Date.now()+2000);if(X.ce)setTimeout(()=>{if(vivo()){X.ce=false;pinta()}},h-Date.now()+500)}return}
+      X.r={estado:'lendo'};pinta();try{const r=await io.pede(C,cod,h);X.r=r&&r.ok&&/^(alguem|provavel_falta|sem_closer|sem_dado|cedo)$/.test(r.estado)?r:{estado:'sem_dado',cod:(r&&r.cod)||'RESPOSTA_INVALIDA'}}catch(x){X.r={estado:'sem_dado',cod:'FALHA_DE_CONEXAO'}}pinta()};
+    b.addEventListener('click',async ev=>{const t=ev.target.closest('[data-prm]');if(!t||t.disabled)return;const a=t.dataset.prm;X.er='';
+      if(a==='ler')return ler();
+      if(a==='veio'||a==='faltou'){if(X.c&&X.c.v===a)return;const ant=X.c,v={v:a,q:PV.eu(),em:Date.now()};X.gr=1;X.c=v;pinta();try{await io.grava(id,v)}catch(x){X.c=ant;X.er='Não consegui guardar. Tente de novo.'}X.gr=0;return pinta()}
+      if(!adm)return;if(a==='cfg'){X.cf=CFH(C);return pinta()}
+      if(a==='chave'){nova=b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');try{await navigator.clipboard.writeText(nova);t.textContent='Chave copiada'}catch(x){nova='';t.textContent='Não deu para copiar, toque de novo'}return}
+      if(a==='salva'){const u=b.querySelector('[data-prm-u]').value.trim(),s=b.querySelector('.prm-c small');if(!/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(u))return void(s.textContent='O endereço precisa começar com https://script.google.com e terminar em /exec.');if(!nova&&!C)return void(s.textContent='Gere a chave antes de salvar.');
+        t.disabled=true;s.textContent='Salvando…';try{await io.grava(CF,{u,k:nova||C.k,q:PV.eu(),em:Date.now()});C=await conf(1);nova='';X.cf='';X.sem=!C;ler()}catch(x){t.disabled=false;s.textContent='A planilha não confirmou. Tente de novo.'}}});
+    let f=0;try{C=await conf()}catch(x){f=1}if(!b.isConnected)return;if(!C&&!adm){b.remove();return}X.sem=!C;b.hidden=false;id=await io.id(e);pinta();
+    if(f){X.r={estado:'sem_dado',cod:'PLANILHA_FORA_DO_AR'};pinta()}else ler();io.le(id).then(c=>{if(c&&!X.gr&&!X.c){X.c=c;pinta()}}).catch(()=>{})}
+  PORQ.NAO_LIGADO='A ligação com o Meet ainda não foi feita.';
+  function css(){if(document.getElementById('prm-css'))return;const s=document.createElement('style');s.id='prm-css';s.textContent=`
+#ficha .prm{margin:10px 0 0;padding:16px 18px;border-radius:22px;background:var(--fp,rgba(127,127,127,.1));display:block}#ficha.fnv .fi-p>.prm{order:1!important;flex:none!important}#ficha .prm[hidden]{display:none!important}
+#ficha .prm .prm-a{display:flex;gap:12px;align-items:flex-start}#ficha .prm .prm-a>i{flex:none;width:12px;height:12px;margin-top:6px;border-radius:50%;background:#8d8785}#ficha .prm .ok>i{background:#2fa866}#ficha .prm .am>i{background:#e09a1f}#ficha .prm .rd>i{background:#e0483e}
+#ficha .prm .prm-a h4,#ficha .prm .prm-c h4{margin:0!important;padding:0!important;border:0!important;font-size:18px!important;line-height:1.35!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;color:inherit!important}#ficha .prm .prm-n+.ab{margin-top:12px}#ficha .prm p,#ficha .prm ul,#ficha .prm small,#ficha .prm label{margin:4px 0 0;padding:0;font-size:14px;line-height:1.45;list-style:none;opacity:.86}#ficha .prm li{margin:2px 0;overflow-wrap:anywhere}
+#ficha .prm .prm-f{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#ficha .prm .ab{min-height:44px;padding:0 18px;border-radius:14px;font-size:14px}#ficha .prm .prm-b.on{background:#1f7a4c;border-color:#1f7a4c;color:#fff}#ficha .prm .prm-b.on[data-prm=faltou]{background:#b3372f;border-color:#b3372f}#ficha .prm .prm-b:disabled{opacity:.6}#ficha .prm .prm-l{background:transparent}
+#ficha .prm .prm-n{margin-top:10px;font-size:13px}#ficha .prm .prm-c h4{font-size:16px!important}#ficha .prm .prm-c small{margin-top:10px}#ficha .prm .prm-c{margin-top:14px;padding-top:14px;border-top:1px solid rgba(127,127,127,.3)}#ficha .prm label{display:block}#ficha .prm input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:6px;padding:0 12px;border-radius:12px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font-size:16px}#ficha .prm small{display:block}`;document.head.appendChild(s)}
+  return {ficha,aviso,io}})();
+
+const G={};Object.assign(PRM.io,{le:async id=>id==='mk:presenca-meet'?{u:'x',k:'x'}:G[id]||null,grava:async(id,v)=>{await new Promise(r=>setTimeout(r,500));G[id]=v},pede:async(c,cod,h)=>{await new Promise(r=>setTimeout(r,400));return JSON.parse(JSON.stringify(presenca(cod,h)))},id:async e=>e.id});
+const F=document.getElementById('ficha'),N=document.querySelector('nav'),bd=x=>new Date(x-3*36e5).toISOString();
+function abre(i){const h=CASOS[i][2]?Math.floor((Date.now()-5*6e4)/6e4)*6e4:__H,d=bd(h);[...N.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));F.innerHTML='<div class="fcab"><h3>Marina Exemplo</h3><p>Reunião com Tony Londe</p></div><dl><div><dt>Quando</dt><dd>'+d.slice(8,10)+'/'+d.slice(5,7)+', às '+d.slice(11,16)+'</dd></div><div><dt>SDR</dt><dd>Selina</dd></div><div><dt>Situação</dt><dd>Agendada</dd></div></dl>';PRM.ficha({id:'c'+i,title:'',date:d.slice(0,10),startTime:d.slice(11,16),meetLink:'https://meet.google.com/aaa-aaaa-aa'+'abcdefghij'[i]},'tony')}
+CASOS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.textContent=c[0];b.onclick=()=>abre(i);N.append(b)});const T=t=>document.documentElement.dataset.t=t;document.getElementById('tema').onclick=()=>T(document.documentElement.dataset.t==='escuro'?'claro':'escuro');T('claro');abre(0);
+</script></body></html>
