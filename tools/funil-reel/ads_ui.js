@@ -204,8 +204,8 @@ var ADU = (function() {
   // 12/12/2026 (gestor no iPhone: "por que não conseguimos ver?"): a planilha e o robô não guardam a capa dos posts; o quadrinho mostra o próprio post
   // (embed do Instagram, o mesmo da janela do post) recortado na imagem, por cima do quadrinho IG/▶ (que fica de reserva se o Instagram não carregar).
   // 🚨 28/12/2026 (gestor, com foto do Chrome: "páginas sem resposta: www.instagram.com, em Promov"): cada card carregava uma página inteira do Instagram só para a capinha e a aba morria.
-  // NUNCA pôr iframe do Instagram em lista, card ou capa: só o ícone; o post abre (um por vez) quando a pessoa toca.
-  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? PPI({ tam: 's' }, '▶') : 'IG') + '</i></span>' + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
+  // NUNCA pôr iframe do Instagram em lista, card ou capa: só a foto guardada no Drive (capas.js, 30/12/2026) ou o ícone; o post abre (um por vez) quando a pessoa toca.
+  function postCapa(c, tp) { return '<span class="adu-cv adu-pcv" aria-hidden="true"><span class="adu-ph"><i>' + (/reel|v[ií]deo/i.test(tp || '') ? PPI({ tam: 's' }, '▶') : 'IG') + '</i></span>' + (window.CPIG ? CPIG.img(c) : '') + '<b class="adu-pt">' + E(tp || 'Post') + '</b></span>'; }
   function cardCri(o, i, ms, sg) {
     var pg = o.t === 'a', cv, tit, sub, at;
     if (pg) { var e = ax(o.a); cv = capa(o.a, e); tit = o.a; sub = (o.L[0] && o.L[0].cmp) || (e && e[0]) || ''; at = 'data-adv="' + E(o.a) + '"'; }
@@ -424,7 +424,7 @@ var ADU = (function() {
     return p[0] && p[1] ? { tipo: 'frame', src: fb + 'video.php?href=' + encodeURIComponent('https://www.facebook.com/' + p[0] + '/videos/' + p[1] + '/') + '&show_text=false&autoplay=true&width=500', capa: e[1] || '', ar: '9/16', rot: 'Assistir o anúncio', sub: 'toca aqui dentro pelo player do Facebook', blq: 'O Facebook não deixou tocar o vídeo aqui' }
       : e[1] ? { tipo: 'img', src: e[1], ar: '4/5' } : p[0] && p[2] ? { tipo: 'frame', src: fb + 'post.php?href=' + encodeURIComponent('https://www.facebook.com/' + p[0] + '/posts/' + p[2]) + '&show_text=false&width=500', ar: '4/5', direto: true, blq: 'O Facebook não deixou mostrar o anúncio aqui' } : null; }
   function tipoPost(c) { var d = DD(), t = ((d.pp || {})[c] || [])[0] || ((d.cp || []).filter(function(x) { return x[0] === c; })[0] || [])[1] || ''; if (!t) Object.keys(d.pst || {}).some(function(u) { if ((d.pst[u] || [])[0] === c) { t = d.pst[u][1] || ''; return true; } return false; }); return t; }
-  function midiaPost(c) { if (!c) return null; var rl = /reel|v[ií]deo/i.test(tipoPost(c)); return { tipo: 'frame', src: 'https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/' + (rl ? '' : 'captioned/'), capa: '../funil-mes/capas/' + encodeURIComponent(c) + '.jpg', ar: rl ? '9/17' : '4/6', direto: true, blq: 'O Instagram não deixou mostrar o post aqui' }; }
+  function midiaPost(c) { if (!c) return null; var rl = /reel|v[ií]deo/i.test(tipoPost(c)); return { tipo: 'frame', src: 'https://www.instagram.com/p/' + encodeURIComponent(c) + '/embed/' + (rl ? '' : 'captioned/'), capa: window.CPIG ? CPIG.url(c) : '', ar: rl ? '9/17' : '4/6', direto: true, blq: 'O Instagram não deixou mostrar o post aqui' }; }
   var CAPA = '[data-adv] .adu-cv,[data-adpv] .adu-cv,#adu-m .adu-mh>.adu-cv';
   function daCapa(el) { var a = el.closest('[data-adv]'), p = !a && el.closest('[data-adpv]'); return a ? [a.getAttribute('data-adv'), ''] : p ? ['', p.getAttribute('data-adpv')] : [(document.getElementById('adu-m') || {})._n || '', '']; }
   (window.__vspEspia = window.__vspEspia || []).push([CAPA, function(el) { var q = daCapa(el); return q[0] ? midiaAd(q[0]) : midiaPost(q[1]); }]);

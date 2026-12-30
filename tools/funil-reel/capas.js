@@ -1,0 +1,12 @@
+// 🖼️ 30/12/2026 (gestor: "os posts na tela inicial não estão mostrando"): a capa de cada post do Instagram. O robô já guarda a foto no Drive e anota na aba "Posts Orgânicos"
+//   (link do post + arquivo); aqui o painel lê essa aba direto da planilha (não gasta a cota do robô), guarda 30 min e põe a foto. Sem foto guardada: fica o cartão com o tipo do post.
+//   🚨 NUNCA iframe do Instagram em lista, card ou capa (travava o Chrome): só imagem.
+window.CPIG=window.CPIG||(()=>{let M=null,voa=0;const K='cpig1',end=id=>'https://lh3.googleusercontent.com/d/'+encodeURIComponent(id)+'=w480',ok=c=>/^[A-Za-z0-9_-]{5,40}$/.test(String(c||''));
+  try{const g=JSON.parse(localStorage.getItem(K)||'null');if(g&&g.m){M=g.m;if(Date.now()-g.t<18e5)voa=1}}catch(e){}
+  const enche=()=>document.querySelectorAll('img[data-cpig]:not([src])').forEach(i=>{const id=M[i.dataset.cpig];if(id)i.src=end(id);else i.remove()});
+  function pede(){if(voa)return;voa=1;fetch('https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg/gviz/tq?headers=1&tqx=out:json&sheet='+encodeURIComponent('Posts Orgânicos')+'&tq='+encodeURIComponent('select C, D where D is not null'),{credentials:'omit'}).then(r=>r.text()).then(x=>{const m={};
+      for(const l of (JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')'))).table||{}).rows||[]){const [a,b]=(l.c||[]).map(c=>c?String(c.v||''):''),c=(/\/(?:reels?|p|tv)\/([A-Za-z0-9_-]+)/.exec(a)||[])[1];if(c&&/^[A-Za-z0-9_-]{15,60}$/.test(b||''))m[c]=b}
+      if(!Object.keys(m).length)throw Error('vazio');M=m;try{localStorage.setItem(K,JSON.stringify({t:Date.now(),m}))}catch(e){}enche();try{dispatchEvent(new Event('cpig'))}catch(e){}}).catch(()=>{setTimeout(()=>{voa=0;if(document.querySelector('img[data-cpig]:not([src])'))pede()},6e4)})}
+  // a foto que não abrir pelo endereço direto tenta uma vez o endereço antigo do Drive; se nem assim, sai (fica o cartão)
+  document.addEventListener('error',e=>{const i=e.target;if(!i||i.tagName!=='IMG'||!i.dataset.cpig)return;e.stopPropagation();const id=M&&M[i.dataset.cpig];if(id&&!i.dataset.v){i.dataset.v=1;i.src='https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w480'}else i.remove()},true);
+  return {img:c=>{if(!ok(c))return '';pede();if(M&&!M[c])return '';return `<img data-cpig="${c}"${M?` src="${end(M[c])}"`:''} alt="" loading="lazy" referrerpolicy="no-referrer">`},url:c=>{if(!ok(c))return '';pede();return M&&M[c]?end(M[c]):''}}})();

@@ -878,7 +878,9 @@ def escrever(D, saida, senha, template='template.html', extra='', so=None):
     tpl = open(os.path.join(AQUI, template), encoding='utf-8').read()
     _pasta = os.path.basename(os.path.dirname(os.path.abspath(saida)))
     if _pasta in TITULOS: tpl = re.sub(r'<title>[^<]*</title>', '<title>%s</title>' % TITULOS[_pasta], tpl, count=1)
-    _ads = open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read().replace('/*__ADN_CSS__*/', open(os.path.join(AQUI, 'anuncio_nova.css'), encoding='utf-8').read())   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
+    _cap = open(os.path.join(AQUI, 'capas.js'), encoding='utf-8').read()   # 🖼️ 30/12/2026: capa dos posts do Instagram (foto do Drive), em toda página com card de lead e nas de criativos/ranking
+    tpl = tpl.replace('/*__CAPAS__*/', _cap)
+    _ads = _cap + open(os.path.join(AQUI, 'ads_ui.js'), encoding='utf-8').read().replace('/*__ADN_CSS__*/', open(os.path.join(AQUI, 'anuncio_nova.css'), encoding='utf-8').read())   # 📣 12/12/2026: lista de anúncios e anúncio do card (ADU), junto com o card do lead
     if '/*__VIVO__*/' in tpl:   # 24/12/2026: o CRM também lê a planilha ao vivo (coletado e estorno por mês na evolução do closer)
         import dash as _dv
         tpl = tpl.replace('/*__VIVO__*/', open(os.path.join(AQUI, 'vivo.js'), encoding='utf-8').read().replace('/*__CALC_DASH__*/', _dv.calc_dash(open(os.path.join(AQUI, '..', '..', 'index.html'), encoding='utf-8').read()), 1), 1)

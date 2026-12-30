@@ -278,10 +278,10 @@ function cssGal(){if(document.getElementById('fg-css'))return;const s=document.c
   '.fa-p[data-fg-sec]>.sec,.fa-p[data-fgv="gal"]>#fd-cri,.fa-p[data-fgv="cmp"]>#fd-cri,.fa-p[data-fgv="gal"]>#adus,.fa-p[data-fgv="cmp"]>#adus,.fa-p[data-fgv="gal"]>#adus-lk,.fa-p[data-fgv="cmp"]>#adus-lk{display:none!important}',
   '@media (max-width:700px){.fg-vw{width:100%}.fg-vw button{flex:1;padding:0 6px}.fg-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fg-tx{padding:8px 10px 10px}html.v2 body .fg-ab .fg-nm{font-size:var(--tp-6,13px)}html.v2 body .fg-ab .fg-nb b{font-size:var(--tp-5,15px)}.fg-cmp{right:6px;top:6px;padding:0 10px}}',
   '@media (prefers-reduced-motion:reduce){.fg-vw button,.fg-cmp{transition:none}}'].join('\n');document.head.appendChild(s)}
-const CAPAP=cod=>'../funil-mes/capas/'+encodeURIComponent(cod)+'.jpg';   // capa de cada post, copiada pelo build (mes.py); sem ela fica o nome do tipo
+const CAPAP=cod=>window.CPIG?CPIG.url(cod):'';   // capa de cada post (capas.js); sem ela fica o nome do tipo
 const iniN=n=>{const w=String(n||'').replace(/[_\-.|·:]+/g,' ').split(/\s+/).filter(x=>/[0-9A-Za-zÀ-ÿ]/.test(x));return (((w[0]||'?')[0]||'')+((w[1]||'')[0]||'')).toUpperCase()};
 const ehPost=o=>String(o.k).startsWith('p:'),ehVideo=o=>{if(/reel|v[ií]deo/i.test(o.tipo||''))return true;if(ehPost(o))return false;let e=null;try{e=ADU.ax(o.nome)}catch(x){}return !!(e&&e[2])};
-function capaG(o){const p=ehPost(o),src=p?CAPAP(o.k.slice(2)):o.img;return `<span class="fg-ph">${es(p?(o.tipo||'Post'):iniN(o.nome))}</span>${src?`<img src="${es(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}`}
+function capaG(o){const p=ehPost(o),src=p?'':o.img;return `<span class="fg-ph">${es(p?(o.tipo||'Post'):iniN(o.nome))}</span>${src?`<img src="${es(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:p&&window.CPIG?CPIG.img(o.k.slice(2)):''}`}
 // a peça dentro do visor lateral (VisorPromov): vídeo do anúncio pelo player do Facebook, post pelo Instagram, imagem quando não há vídeo
 function midiaG(o){if(ehPost(o)){const c=o.k.slice(2),reel=/reel|v[ií]deo/i.test(o.tipo||'');return {link:'https://www.instagram.com/p/'+c+'/',fora:'Abrir no Instagram',midia:{tipo:'frame',src:'https://www.instagram.com/p/'+encodeURIComponent(c)+'/embed/'+(reel?'':'captioned/'),capa:CAPAP(c),ar:reel?'9/17':'4/6',direto:true,blq:'O Instagram não deixou mostrar o post aqui'}}}
   let e=[];try{e=ADU.ax(o.nome)||[]}catch(x){}const p=String(e[6]||'').split('|'),img=o.img||e[1]||'',fb=(u)=>'https://www.facebook.com/plugins/'+u;
@@ -358,7 +358,7 @@ const mesa={suja:1,S:{ord:'',dir:-1,tipo:'',camp:'',sel:[],det:'',n:40,busca:'',
     if(sel.length<2){el.innerHTML=cab+`<div class="fg-vz">${sel.length?'1 marcado: marque mais 1 a 3 na galeria.':'Marque de 2 a 4 criativos na galeria (botão Comparar em cada um). Eles aparecem aqui lado a lado, com o funil, os custos, o melhor de cada linha e as frases do que a comparação mostra.'}<br><button type="button" class="fa-ch" data-favw="gal" style="margin-top:10px">Escolher na galeria</button></div>`;return}
     const temC=!!A.cfg.mesa.comp,L=sel.map(o=>({nome:o.nome,post:ehPost(o),leads:o.leads,comp:temC&&!o.c?o.comp:null,mql:o.mql,marc:o.marc,apar:o.apar,vend:o.vend,fat:o.fat,gasto:o.gasto,imp:o.imp,sub:o.sub,
       capa:`<button type="button" class="fcmp-pm" data-fgab="${es(o.k)}" aria-label="Abrir ${es(o.nome)}">${capaG(o)}${ehVideo(o)?'<span class="fg-pl" aria-hidden="true"></span>':''}</button>`,
-      mini:ehPost(o)?`<img src="${es(CAPAP(o.k.slice(2)))}" alt="" onerror="this.remove()">`:o.img?`<img src="${es(o.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'',
+      mini:ehPost(o)?(window.CPIG?CPIG.img(o.k.slice(2)):''):o.img?`<img src="${es(o.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'',
       acao:`<button type="button" class="fcmp-chp" data-fgcmp="${es(o.k)}" style="min-height:32px;padding:0 10px" aria-label="Tirar ${es(o.nome)} da comparação"><span>Tirar</span></button>`}));
     el.innerHTML=cab;const box=document.createElement('div');box.className='fcmp';el.appendChild(box);try{FCMP.pinta(box,cmpCriativos(L,R))}catch(e){console.error('abas: comparar',e)}},
   marca(k){const s=this.S.sel,j=s.indexOf(k);if(j>=0)s.splice(j,1);else{s.push(k);if(s.length>4)s.shift()}
