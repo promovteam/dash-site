@@ -9114,7 +9114,7 @@ function confere(hoje,d,E){if(!d||!E)return;const cl=d.cl.filter(c=>c.vdV>0).sli
 let DESDE=null;
 const lead=x=>{const adN=String(x.utm_content||'').trim(),adJ=/^\{/.test(adN)?(()=>{try{const j=JSON.parse(adN);return String(j.co||j.ad||j.content||'').trim()}catch(e){return ''}})():adN;   // 28/12/2026 (gestor: "ver o anúncio que a pessoa veio"): o nome do anúncio vai junto
   const og=String(x.origem||''),src=String(x.utm_source||'').toLowerCase(),nm=String(x.nome||'').trim().split(/\s+/).filter(Boolean),inv=fxInv(x.investimento),no=String(x.lead_faixa||'').toUpperCase();
-  return {t8:String(x.whatsapp||'').replace(/\D/g,'').slice(-8),ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'Lead',inv,no,q:no==='A'||/R\$ (2–3|3–4) mil/.test(inv),ts:Date.parse(x.created_at),ad:/^(post:|bio$|link_?in|\(|\{)/i.test(adJ)?'':adJ,o:(/^\s*https?:/i.test(og)||(!/org/i.test(og)&&(/^\s*vsl/i.test(og)||og.trim()||x.utm_campaign||x.utm_content)))?'Anúncio pago':/manychat|mchat/.test(src)?'ManyChat':/bio/.test(src)?'Link na bio':'Orgânico'}};
+  return {t8:String(x.whatsapp||'').replace(/\D/g,'').slice(-8),w:String(x.whatsapp||'').replace(/\D/g,'').slice(-13),ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'Lead',inv,no,q:no==='A'||/R\$ (2–3|3–4) mil/.test(inv),ts:Date.parse(x.created_at),ad:/^(post:|bio$|link_?in|\(|\{)/i.test(adJ)?'':adJ,o:(/^\s*https?:/i.test(og)||(!/org/i.test(og)&&(/^\s*vsl/i.test(og)||og.trim()||x.utm_campaign||x.utm_content)))?'Anúncio pago':/manychat|mchat/.test(src)?'ManyChat':/bio/.test(src)?'Link na bio':'Orgânico'}};
 const busca=async(desde,ordem,lim)=>{const sb=o.sb();if(!sb||!sb.url)return null;const r=await fetch(sb.url+'/rest/v1/diagnostico_v3?select=created_at,nome,whatsapp,origem,utm_source,utm_campaign,utm_content,investimento,lead_faixa&created_at=gt.'+encodeURIComponent(desde)+'&order=created_at.'+ordem+'&limit='+lim,{headers:{apikey:sb.key,Authorization:'Bearer '+sb.key}});return r.ok?r.json():null};
 async function leads(){if(!o.alvo())return;try{const desde=DESDE||new Date(Date.now()-10*60e3).toISOString(),L=await busca(desde,'asc',6);if(!L)return;const prim=!DESDE;DESDE=L.length?L[L.length-1].created_at:desde;if(prim)return;
     L.forEach(x=>poe(Object.assign({tipo:'lead'},lead(x))))}catch(e){}}
@@ -9148,10 +9148,10 @@ let tvUlt='';setInterval(()=>{const V=(D.meta||{}).sb;if(!TVM||document.hidden||
 // aparece 'João assumiu' e ele desaparece"): a fila "Esperando chamada". Sai quem foi ASSUMIDO (registro da Pré-venda, na hora) ou CHAMADO por uma pessoa
 // no Lead Center (aba "Lead Center SDR (base)", a mesma da Pré-venda: IA, robô e disparo não contam; a aba atualiza a cada 10 min). Só leitura.
 let TVCH=null,TVPV=null,TVLC=null,TVCT={},TVLCem=0;const TVESP=new Map(),TVSAI=new Map(),SAI_MS=4000;
-function pvLer(){return new Promise(ok=>{const url=(D.meta||{}).pv;let a=null;for(const k of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[k].getItem('funilAcesso')||'null');if(v&&v.n){a=v;break}}catch(e){}}
+function pvLer(pd){return new Promise(ok=>{const url=(D.meta||{}).pv;let a=null;for(const k of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[k].getItem('funilAcesso')||'null');if(v&&v.n){a=v;break}}catch(e){}}
   if(!url||!a||SHOT)return ok(null);const nm='tvpv'+Math.random().toString(36).slice(2,8),sc=document.createElement('script');let foi=false;
-  const fim=d=>{if(foi)return;foi=true;window[nm]=()=>{};sc.remove();setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);ok(d&&d.success&&Array.isArray(d.lista)?d:null)};
-  window[nm]=fim;sc.onerror=()=>fim(null);setTimeout(()=>fim(null),45000);sc.src=url+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify({action:'pvAbordagens',n:a.n,s:a.s}));document.head.appendChild(sc)})}
+  const fim=d=>{if(foi)return;foi=true;window[nm]=()=>{};sc.remove();setTimeout(()=>{try{delete window[nm]}catch(e){}},300000);ok(d&&d.success&&(pd?d.R:Array.isArray(d.lista))?d:null)};
+  window[nm]=fim;sc.onerror=()=>fim(null);setTimeout(()=>fim(null),45000);sc.src=url+'?callback='+nm+'&payload='+encodeURIComponent(JSON.stringify(Object.assign({action:'pvAbordagens',n:a.n,s:a.s},pd||{})));document.head.appendChild(sc)})}
 async function lcLer(){if(Date.now()-TVLCem<9e4||SHOT)return;TVLCem=Date.now();
   try{const t=await(await fetch('https://docs.google.com/spreadsheets/d/1xJykoW0UHr5hA-ELo5nV8uBkYykRG6OQdmMvDlUnhVg/gviz/tq?tqx=out:json&headers=1&gid=2032296560&_t='+Date.now(),{credentials:'omit',cache:'no-store'})).text();
     const T=JSON.parse(t.slice(t.indexOf('(')+1,t.lastIndexOf(')'))).table,nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(),lab=T.cols.map(c=>nz(c.label)),it=lab.indexOf('telefone'),ie=lab.indexOf(nz('1º contato em')),ip=lab.indexOf(nz('1º contato por')),ig=n=>lab.indexOf(nz(n)),ir=ig('Responsável'),ix=ig('Etapa'),ic=ig('Criado em'),ik=ig('Contato'),C={};
@@ -9159,7 +9159,7 @@ async function lcLer(){if(Date.now()-TVLCem<9e4||SHOT)return;TVLCem=Date.now();
       m=/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(x);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0)+3,+(m[5]||0));const n=+x;return n>1e12?n:n>1e9?n*1000:0};
     const O={};T.rows.forEach(r=>{const V=i=>i>=0&&r.c[i]?r.c[i].v:null,t8=String(V(it)||'').replace(/\D/g,'').slice(-8),em=ms(V(ie));if(t8.length!==8)return;const ct=String(V(ik)||'').split('/').pop();if(ct)C[ct]=t8;if(em&&(!O[t8]||em>O[t8].em))O[t8]={em,por:String(V(ip)||'')};
       // 30/12/2026 (gestor: "os leads que estão sendo assumidos não estão sumindo do placar"): o cartão que o time já tirou da Base no Lead Center conta como assumido, mesmo com o "1º contato" vazio
-      const et=nz(V(ix)),an=et&&!/\bbase\b/.test(et)?ms(V(ic)):0;if(an&&(!O[t8]||an>O[t8].em))O[t8]={em:an,por:String(V(ir)||''),et}});TVLC=O;TVCT=C}catch(e){}}
+      const et=nz(V(ix)),an=et&&!/\bbase\b/.test(et)?ms(V(ic)):0;if(an&&(!O[t8]||an>O[t8].em))O[t8]={em:an,por:String(V(ir)||''),et}});TVLC=O;TVCID.forEach((v,t)=>{if(v.c)C[v.c]=t});TVCT=C}catch(e){}}
 // 📥 28/12/2026 (Bruno: "colocar os leads do direct na fila esperando chamada do placar da TV, com a marca Social selling e prioridade"): os leads que o time do
 //   direct mandou (janela ou API), lidos das linhas cifradas da aba Links ("ss:" lead, "sf:" foto; mesmo formato do template_abordagem.html, ssAbre/ssFila). Só leitura.
 //   Ficam até 30 dias, na frente dos outros. Saem quando alguém assume, desqualifica ou chama DEPOIS do envio, ou quando a pessoa compra (a regra da fila do SDR).
@@ -9174,7 +9174,7 @@ async function ssLer(){const V=(D.meta||{}).tvc;if(!V||!V.t||!V.s||SHOT||!(windo
     for(const [id,t] of R){const o=await abre(id,t),a=m[id];if(!o||!o.em||(a&&o.em<a.em))continue;if(a)['no','ftt'].forEach(c=>{if(o[c]===undefined)o[c]=a[c]});m[id]=Object.assign(o,{id})}
     const L=Object.values(m).filter(o=>!o.x&&/\d{8}$/.test(o.w||''));if(L.some(o=>o.ftt&&(TVSSft[o.id]||{}).em!==o.ftt))for(const [id,t] of await pede('sf:')){const v=await abre(id,t),k='ss:'+id.slice(3),o=m[k];if(o&&v&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]{100,60000}$/.test(v.f||'')&&(!TVSSft[k]||v.em>=(TVSSft[k].v||0)))TVSSft[k]={em:o.ftt,v:v.em,f:v.f}}
     TVSS=L.map(o=>{const nm=String(o.n||'').trim().split(/\s+/).filter(Boolean),no=/^[A-D]$/.test(o.no||'')?o.no:'';
-      return {t8:o.w.slice(-8),ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'@'+o.u,inv:'',no,q:no==='A',ts:o.em,ad:'',o:'Social selling',ss:1,u:'@'+String(o.u||'').toLowerCase(),c:o.lc&&o.lc.c||'',ft:o.ftt&&TVSSft[o.id]?TVSSft[o.id].f:''}});TVSSsg=sg}catch(e){}}
+      return {t8:o.w.slice(-8),w:o.w.slice(-13),ld:nm.length?nm[0]+(nm.length>1?' '+nm[nm.length-1][0]+'.':''):'@'+o.u,inv:'',no,q:no==='A',ts:o.em,ad:'',o:'Social selling',ss:1,u:'@'+String(o.u||'').toLowerCase(),c:o.lc&&o.lc.c||'',ft:o.ftt&&TVSSft[o.id]?TVSSft[o.id].f:''}});TVSSsg=sg}catch(e){}}
 // quem tirou o lead do direct da fila, contando só o que aconteceu depois do envio: {q, dq, por} ou null
 function ssSaiu(x){const ag=Date.now(),meu=r=>r&&(String(r.t||'').slice(-8)===x.t8||(x.u.length>1&&String(r.k||'').toLowerCase()===x.u)||(x.c&&r.c===x.c)),em=r=>Date.parse(r.em)||0,rec=TVREC.get(x.t8);
   if(rec&&ag-rec.em<25000&&rec.em>x.ts)return rec.dq?{dq:rec.q||'O time'}:{q:rec.q||'O time'};
@@ -9193,6 +9193,12 @@ function tvRecado(p){const V=(D.meta||{}).tvc,t=(TVCH||[]).concat(TVSS).map(x=>x
   if(p.a==='desfez')TVREC.delete(t);else TVREC.set(t,{q:String(p.q||'').slice(0,30),dq:p.a==='desq',em:Date.now()});
   tvFila();tvChegouPoe();TVPVem=Date.now()-16000;setTimeout(()=>{tvFila();tvChegouPoe()},26000)}
 setInterval(()=>{if(TVM&&!tvCanal.w)tvCanal()},2000);
+// 30/12/2026 (gestor: "no placar ainda tem 8 esperando"): quem o time chamou pelo Lead Center às vezes fica registrado só com o contato, sem telefone. A TV pergunta ao robô (pvContatos, só leitura,
+// a mesma conferência da tela do SDR) de quem é o contato de cada lead esperando. Sabendo o contato, não pergunta de novo por 30 min; no máximo 10 por vez, a cada 3 min
+const TVCID=new Map();let TVCIv=0;
+async function tvContatos(){const ag=Date.now();if(!TVPV||ag-TVCIv<18e4)return;const L=[...TVESP].filter(([t,x])=>String(x.w||'').length>=10&&ag-x.ts>18e4&&ag-((TVCID.get(t)||{}).em||0)>18e5).slice(0,10);if(!L.length)return;TVCIv=ag;
+  const d=await pvLer({action:'pvContatos',L:L.map(([t,x])=>[t,x.c||'',x.w])});if(!d){return}L.forEach(([t,x])=>{const v=d.R[t]||[];TVCID.set(t,{em:Date.now(),c:String(v[4]||''),h:v[0]==='h'?{por:String(v[1]||''),em:Date.parse(v[2])||0}:null});if(v[4])TVCT[v[4]]=t});TVPVem=0;tvFila();tvChegouPoe()}
+setInterval(()=>{if(TVM&&!document.hidden)tvContatos()},10000);
 let TVPVem=0,TVPVv=false;
 async function tvChegou(){const [L]=await Promise.all([AV.hoje(),lcLer(),ssLer()]);if(L)TVCH=L;tvFila();tvChegouPoe()}
 async function tvDonos(){if(TVPVv)return;const quente=!TVPV||[...TVESP.values()].some(x=>Date.now()-x.ts<36e5);if(Date.now()-TVPVem<(quente?4000:20000))return;TVPVv=true;let A=null;try{A=await pvLer()}finally{TVPVv=false;TVPVem=Date.now()}
@@ -9203,7 +9209,7 @@ function tvFila(){if(!TVCH||!TVPV)return;const um=new Map();TVCH.forEach(x=>{if(
   // o lead do direct entra uma vez só: se também preencheu o formulário hoje, vale o cartão do direct, com o valor do formulário
   TVSS.forEach(x=>{if(x.ts<Date.now()-30*864e5||VIVO.comprou&&VIVO.comprou(x.t8)){um.delete(x.t8);return}const f=um.get(x.t8);um.set(x.t8,f?Object.assign({},x,{inv:f.inv,no:x.no||f.no,q:x.q||f.q}):x)});
   const prim=n=>{n=String(n||'').trim().split(/\s+/)[0];return n||'O time'},agora=new Map();
-  um.forEach((x,t)=>{const s=x.ss?ssSaiu(x)||{}:null;let q=s?s.q:TVPV.m[t];const rec=TVREC.get(t),vale=!s&&rec&&Date.now()-rec.em<25000;if(vale&&!rec.dq)q=q||rec.q||'O time';const lc=s?{por:s.por}:TVLC&&TVLC[t],ch=s?s.por!=null:lc&&lc.em>=x.ts-12e4;
+  um.forEach((x,t)=>{const s=x.ss?ssSaiu(x)||{}:null;let q=s?s.q:TVPV.m[t];const rec=TVREC.get(t),vale=!s&&rec&&Date.now()-rec.em<25000;if(vale&&!rec.dq)q=q||rec.q||'O time';const hu=(TVCID.get(t)||{}).h,lc=s&&s.por!=null?{por:s.por}:hu&&hu.em>=x.ts-12e4?hu:s?{por:s.por}:TVLC&&TVLC[t],ch=hu&&lc===hu?true:s?s.por!=null:lc&&lc.em>=x.ts-12e4;
     const dq=s?s.dq:TVPV.dq[t]||(vale&&rec.dq?rec.q||'O time':'');if(!dq&&!q&&!ch){agora.set(t,x);return}   // desqualificou, assumiu ou chamou: sai da fila
     if(TVESP.has(t)){TVSAI.set(t,{x,dq:!!dq,txt:dq?prim(dq)+' desqualificou':q?prim(q)+' assumiu':prim(lc.por)+(/desqualificad/.test(lc.et||'')?' desqualificou':lc.et?' assumiu':' chamou'),em:Date.now()});try{if(window.SomPromov)SomPromov.tocar('lead-assumido',{forcar:true})}catch(e){}setTimeout(()=>{TVSAI.delete(t);tvChegouPoe()},SAI_MS)}});
   TVESP.clear();agora.forEach((x,t)=>TVESP.set(t,x))}
