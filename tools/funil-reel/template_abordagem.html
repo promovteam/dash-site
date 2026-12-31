@@ -2188,7 +2188,7 @@ function qcLimpa(){const t=document.getElementById('qc-top');if(t&&t.innerHTML){
 function qcItens(eu){const ag=Date.now(),vis=new Set(),out=[];
   const ks=(p,a)=>{const t=(a&&a.t)||(p?PV.t8(p):''),c=(a&&a.c)||(p?PV.cid(p):''),u=p&&p.u?'@'+String(p.u).toLowerCase():'';return [t&&'t'+t,c&&'c'+c,u].filter(Boolean)};
   const pus=(x,q,o)=>{const k=ks(x.p,x.a);if(!k.length||k.some(z=>vis.has(z)))return;k.forEach(z=>vis.add(z));out.push(Object.assign({x,q},o))};
-  const escr=p=>{const r=PV.respC(PV.cid(p));return r&&r[0]&&(!r[1]||r[0]>=r[1])?r[0]:0};
+  const escr=p=>{const e=cdEstado(p,null);return e&&e.k==='esp'?e.t:0};
   const px=(p)=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:(p.fts||0)*1000});
   ssFila(eu).forEach(z=>pus(Object.assign(px(z.p),{_dono:z.dono,_meu:z.meu}),'ss',{w:z.o.em,esc:false}));   // 28/12/2026: quem o direct do João qualificou vem antes de todos
   novosDe(SN.f).forEach(p=>{const e=escr(p);pus(px(p),'nv',{w:e||p.fts*1000,esc:!!e})});
@@ -2748,6 +2748,7 @@ function filaDe(eu){const agora=Date.now(),H1=3600e3,dia=n=>new Date(agora-3*H1+
   const I=meusItens(eu).filter(x=>!x.pm);
   // 1) respondeu depois da última mensagem do time (ou nunca recebeu resposta nossa)
   I.forEach(x=>{const c=x.a.c||(x.p?PV.cid(x.p):''),r=PV.respC(c);if(r&&r[0]&&(!r[1]||r[0]>=r[1])&&!FR.frio(x.p,c,r[0]))pus(x,{o:1,cor:'r',mot:'respondeu '+quando(r[0])+', sua vez',sub:'o lead está esperando',ord:r[0]})});
+  I.forEach(x=>{const c=x.a.c||(x.p?PV.cid(x.p):''),r=PV.respC(c),f=r&&r[0]&&(!r[1]||r[0]>=r[1])?FR.frio(x.p,c,r[0]):null;if(f&&f.conf)pus(x,{o:5,cor:'n',mot:'escreveu '+quando(r[0])+': conferir',sub:f.ler?'conversa ainda não lida':f.mot,ord:-r[0]})});   // na dúvida, continua à vista, sem contar como espera
   // 2) reuniões que ela marcou para hoje e amanhã (agendada ou remarcada): confirmar
   HIST.filter(x=>x.a.q===eu&&(x.a.dt===hj||x.a.dt===am)&&/agendad|remarc/i.test(x.a.s||'')).forEach(x=>pus(x,{o:2,cor:'o',mot:'reunião '+(x.a.dt===hj?'HOJE':'amanhã')+': confirmar',sub:x.a.c?'closer '+x.a.c.split(' ')[0]:'',ord:x.a.dt===hj?0:1}));
   // 3) no-show ainda com ela: remarcar
@@ -2998,7 +2999,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-envi]');
 const ESP={todos:false,L:[]};
 const espInv=t=>{const m=String(t||'').replace(/\./g,'').match(/\d+/g);if(!m)return 0;const k=/mil|k/i.test(t);return Math.max(...m.map(Number).map(n=>k&&n<100?n*1000:n))};
 function espDesenha(){const sec=document.getElementById('esp-sec');if(!sec)return;const eu=PV.eu();if(TV.on||!eu||eu==='Admin'){sec.hidden=true;return}
-  const ag=Date.now(),L=FR.fila(eu,HIST.map(x=>({t:x.a.t,nm:x.a.nm||'',ms:x.a.dt?Date.parse(x.a.dt+'T12:00:00-03:00')||0:0}))).espera.map(i=>({a:Object.assign({},i.a,{nm:i.a.nm||i.nz}),p:i.l,cli:i.cli,v:i.v,fr:i}));   // ⏰ 31/12/2026: uma linha por pessoa e só quem espera de verdade (fila_resposta.js)
+  const ag=Date.now(),L0=FR.fila(eu,HIST.map(x=>({t:x.a.t,nm:x.a.nm||'',ms:x.a.dt?Date.parse(x.a.dt+'T12:00:00-03:00')||0:0,fut:(x.a.dt||'')>=new Date(Date.now()-108e5).toISOString().slice(0,10)&&!x.a.a&&!x.a.v&&!/no.?show|cancel|desmarc/i.test(x.a.s||''),v:!!x.a.v})));ESP.conf=L0.conf.length;const L=L0.espera.map(i=>({a:Object.assign({},i.a,{nm:i.a.nm||i.nz}),p:i.l,cli:i.cli,v:i.v,fr:i}));   // ⏰ 31/12/2026: uma linha por pessoa e só quem espera de verdade (fila_resposta.js)
   FR.abre(!!L.length);ESP.L=L;if(!L.length){sec.hidden=true;return}sec.hidden=false;const d1=L.filter(x=>ag-x.cli>864e5).length,vs=ESP.todos?L:L.slice(0,6);
   const ha=ms=>{const h=(ag-ms)/36e5;return h<24?'há '+Math.floor(h)+' h':'há '+Math.floor(h/24)+(h<48?' dia':' dias')};
   const h=`<div class="envg espg"><h2>⏰ ${L.length===1?'1 lead está':L.length+' leads estão'} esperando a sua resposta</h2><p>A última mensagem é do lead${d1?` · ${d1} há mais de 1 dia`:''} · maior investimento primeiro.</p><div class="envl">${vs.map((x,i)=>{const nm=(x.p&&(x.p.n||(x.p.u?'@'+x.p.u:'')))||x.a.nm||('tel. final '+String(x.a.t||'').slice(-4));
