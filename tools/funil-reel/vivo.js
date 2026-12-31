@@ -92,13 +92,15 @@ function diaDe(d,ate){if(!V)return null;const em=x=>ate?x>=d&&x<=ate:x===d;   //
   const cl=n=>{n=plPessoa(n);if(!n||foraDoDash(n))return null;const k=v2norm(n);return C[k]||(C[k]=novo(n))};
   const sd=n=>{n=plPessoa(n);if(!n||foraDoDash(n)||foraDoSdr(n))return null;const k=v2norm(n);return S[k]||(S[k]=novo(n))};
   const closers=new Set(V.filter(r=>r.date&&ymd(r.date).slice(0,7)===d.slice(0,7)).map(r=>v2norm(plPessoa(r.closer)).split(' ')[0]).filter(Boolean));
+  // 31/12/2026 (equipe do João): o total de marcadas é o mesmo da Pré-venda (hj2Sdr): toda reunião com carimbo e nome de quem marcou, também quando foi um closer; no ranking dos SDRs o closer continua fora
+  const conta=r=>{const n=plPessoa(r.sdr);return r.carimboT!=null&&!!n&&!foraDoDash(n)&&!/^(de fechamento|executivo|adm|-)?$/.test(v2norm(n))&&!/^remarcada/.test(r.sn)};
   V.forEach(r=>{const mT=plDataMarcacao(r);
-    if(mT!=null&&em(ymd(new Date(mT)))&&!/^remarcada/.test(r.sn)){const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1)){T.marc++;if(s)s.marc++}}
+    if(mT!=null&&em(ymd(new Date(mT)))&&conta(r)){T.marc++;const s=sd(r.sdr),p=s?v2norm(s.n).split(' ')[0]:'';if(s&&!(closers.has(p)&&PL_CLOSER_E_SDR.indexOf(p)===-1))s.marc++}
     if(r.date&&em(ymd(r.date))){const c=cl(r.closer),s=sd(r.sdr),pend=r.sn.indexOf('agendada')!==-1||/^remarcada/.test(r.sn),re=_fsRealizada(r.sn),ns=r.sn==='no show';
       if(pend||re||ns){T.reu++;if(c)c.reu++}if(pend)T.pend++;if(re){T.comp++;if(c)c.comp++;if(s)s.comp++}if(ns){T.ns++;if(c)c.ns++;if(s)s.ns++}if(r.sn==='estorno'&&c){c.est++;c.estV+=r.valor||0}}
     if(r.sn==='vendido'){const t=dataVenda(r,F);if(t!=null&&em(ymd(new Date(t)))){T.vd++;T.vdV+=r.valor||0;lst.push({n:curto(r.nome),t8:ldTel8(r.telefone),d:ymd(new Date(t)),cl:plPessoa(r.closer),sd:plPessoa(r.sdr),p:r.produto||'',og:r.origem||'',fx:String(r.forma||pg[ldTel8(r.telefone)]||'').trim(),vl:r.valor||0,cx:PAG.carregado&&r.date&&r.date.getTime()>=CC_INICIO?v2CaixaLinha(r).cash:null});const c=cl(r.closer),s=sd(r.sdr);if(c){c.vd++;c.vdV+=r.valor||0;if(PAG.carregado&&r.date&&r.date.getTime()>=CC_INICIO)c.cx+=v2CaixaLinha(r).cash}if(s){s.vd++;s.vdV+=r.valor||0}}}});
   const on=new Date(d+'T12:00:00');on.setDate(on.getDate()-1);const od=ymd(on),lim=brt().min;
-  T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&!/^remarcada/.test(r.sn)&&(r.hora==null||r.hora<lim)&&sd(r.sdr)}).length;
+  T.marcO=V.filter(r=>{const mT=plDataMarcacao(r);return mT!=null&&ymd(new Date(mT))===od&&conta(r)&&(r.hora==null||r.hora<lim)}).length;
   T.mesa=V.filter(r=>r.date&&em(ymd(r.date))&&(r.sn==='entrada'||r.sn==='bloqueio de oferta')).length;
   return {d,T,cl:C,sd:S,lst}}
 // leads que chegaram hoje (e ontem até a mesma hora): a base pública do site, só a contagem por telefone
