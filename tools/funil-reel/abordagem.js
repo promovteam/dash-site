@@ -64,7 +64,7 @@ const PV=(()=>{
       iaPoe({t:x.t,k:/^@/.test(x.k)?x.k:'',c:x.c,n:String(p.nome||'').slice(0,60),em:Date.now(),q:p.n}).then(()=>{if(r&&r.q!==JS)jsonp(Object.assign({},p,{action:'pvDesfazer',para:''}),d=>cb({success:true,lista:d&&d.lista}),1);else cb({success:true})},()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
     if(!tem)return false;if(p.action==='pvAbordar'){setTimeout(()=>cb({success:false,ocupado:true,quem:IA}),0);return true}if(!adm)return nao('só o Admin tira o lead da IA');if(p.action==='pvTransferir')return false;
     if(p.desq||p.pedir)return nao('libere o lead da IA antes');const i=IAR.find(z=>bate(z,tem))||x;iaPoe(Object.assign({},i,{em:Date.now(),q:p.n,fim:1})).then(()=>cb({success:true}),()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
-  function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));RL=l;l=iaJunta(l);L=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
+  function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));RL=l;l=iaJunta(l);L=l;RL2=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
   function reu(o){const r=o.rv||o.vd||null;if(!(r&&(r.m||r.s||r.d)))return null;
@@ -74,7 +74,12 @@ const PV=(()=>{
     const ate=new Date(r.dt+'T23:59:59-03:00').getTime()+(cl?14*86400000:/no.?show/i.test(r.s||'')?7*86400000:prazo(q));if(Date.now()>ate)return null;
     return Object.assign(b,{ate:new Date(ate).toISOString()})}
   // 🚫 desqualificados: livres para outra pessoa recuperar
-  function guardarDq(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x){if(x.q)x.q=nomeTime(x.q);if(x.por)x.por=nomeTime(x.por)}});DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x})}
+  function guardarDq(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x){if(x.q)x.q=nomeTime(x.q);if(x.por)x.por=nomeTime(x.por)}});DQ=l;DM={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)DM.k[x.k]=x;if(x.t)DM.t[x.t]=x;if(x.c)DM.c[x.c]=x});dqPessoa()}
+  // 🚫 31/12/2026 (pedido do gestor): desqualificar vale para a PESSOA. O telefone e o contato do Lead Center ligam os cartões: o que foi desqualificado num cartão vale nos outros
+  // (só se ninguém pegou o lead de novo depois). O registro do robô não muda: é só a leitura do painel
+  function dqPessoa(){const an=DQ.length;DQ.forEach(x=>{const cs=new Set(),ts=new Set();if(x.t)ts.add(x.t);if(x.c)cs.add(x.c);((x.c&&LCB.c[x.c])||[]).forEach(r=>{if(r.t8.length===8)ts.add(r.t8)});ts.forEach(t=>(LCB.t[t]||[]).forEach(r=>{if(r.cid)cs.add(r.cid)}));ts.forEach(t=>{if(!DM.t[t])DM.t[t]=x});cs.forEach(c=>{if(!DM.c[c])DM.c[c]=x})});
+    if(!an)return;const s=RL2.length?RL2:L,f=s.filter(a=>{const x=(a.k&&DM.k[a.k])||(a.t&&DM.t[a.t])||(a.c&&DM.c[a.c]);return !(x&&String(x.em||'')>=String(a.em||''))});RL2=s;if(f.length!==L.length){L=f;M={k:{},t:{},c:{}};L.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}}
+  let RL2=[];
   // 29/11/2026: as chaves de cada lead (@, telefone, contato) ficam guardadas: ordenar 55 mil leads pelo "Assumir" chamava as expressões regulares milhões de vezes
   const KC=new WeakMap(),chs=o=>{let v=KC.get(o);if(!v){v=[chave(o),t8(o),cid(o)];KC.set(o,v)}return v};
   // ⚡ 23/12/2026 (gestor: "quando alguém assumir um lead, suma de todos os lugares"): o recado ao vivo de quem assumiu/desqualificou vale na hora em toda tela aberta
@@ -181,7 +186,7 @@ const PV=(()=>{
   function todas(){const by={};AT.forEach(x=>by[x.i]=x);filaLer().forEach(it=>{const p=it.p;if(p.action==='pvAtividade'&&!by[p.id])by[p.id]={i:p.id,em:new Date(it.em).toISOString(),q:it.q,k:p.k,t:p.t,c:p.c,nm:p.nome,tp:p.tipo,rs:p.resultado,tx:p.texto,px:p.proximo,fe:'',loc:1,er:it.er||''}});return atLocal(Object.values(by))}
   // 📅 contatos agendados e ainda não feitos: quem = nome (ou lista de nomes); vazio ou 'Admin' = todos. st: atrasado | hoje | futuro
   function agendados(quem){const ns=Array.isArray(quem)?quem:quem&&quem!=='Admin'?[quem]:null,h0=new Date();h0.setHours(0,0,0,0);const a0=h0.getTime(),a1=a0+864e5,ag=Date.now();
-    return todas().filter(x=>x.px&&!x.fe&&(!ns||ns.includes(x.q))).map(x=>{const ms=Date.parse(x.px)||0;return Object.assign({},x,{ms,st:ms<ag?'atrasado':ms<a1?'hoje':'futuro'})}).sort((a,b)=>a.ms-b.ms)}
+    return todas().filter(x=>x.px&&!x.fe&&x.tp!=='Responder'&&(!ns||ns.includes(x.q))).map(x=>{const ms=Date.parse(x.px)||0;return Object.assign({},x,{ms,st:ms<ag?'atrasado':ms<a1?'hoje':'futuro'})}).sort((a,b)=>a.ms-b.ms)}
   // registrar: o = lead (u/ct/n), x = {tipo, resultado, texto, proximo (ISO ou ''), fecha: ids separados por vírgula}; cb(r, msg): r = ok | fila | recusado | erro
   function registrar(o,x,cb){const a=acesso();cb=cb||function(){};if(!a){cb('erro','Entre com o seu nome para registrar.');return}x=x||{};
     const p={action:'pvAtividade',id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),k:chave(o||{}),t:t8(o),c:cid(o),nome:String((o&&(o.n||o.nome))||'').slice(0,80),
@@ -201,7 +206,7 @@ const PV=(()=>{
     atManda(it,(r,d)=>{if(r==='recusado')alert('A atividade não foi aceita: '+((d&&d.error)||'erro'));else if(r==='fila')aviso(FILA_TX);cb(r);avisa()})}
   // 📣 22/12/2026: o que a ficha leu da conversa (respMarca) volta a valer depois de cada leitura do robô, até o robô saber o mesmo
   const MK={},mkAplica=()=>{Object.keys(MK).forEach(c=>{const m=MK[c],r=R[c];if(!r||(r[1]||0)<m[1])R[c]=[Math.max(m[0],(r&&r[0])||0),m[1]]})};
-  const aplica=d=>{guardar(d.lista);R=d.resp||{};fxAplica();mkAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
+  let RB={};const aplica=d=>{guardar(d.lista);R=d.resp||{};RB=Object.assign({},R);fxAplica();mkAplica();setTimeout(conferir,1500);guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;if(d.lc)LC=d.lc;if(d.metas)MT=d.metas;if(Array.isArray(d.ativ)){AT=d.ativ.map(atObj);atOk=1;atIndex()}ok=true;erro=''};
   let voa=0,voaT=0;
   function carregar(){const a=acesso();if(!a)return;iaLe();
     if(!ok&&!carregar.cx){carregar.cx=1;try{const c=JSON.parse(localStorage.getItem(CK(a))||'null');if(c&&c.d&&Date.now()-c.em<2*3600e3){aplica(c.d);window.__pvCache=c.em;pvVelho(c.em);avisa()}}catch(e){}}   // 20/12/2026 (auditoria): cópia do robô só até 2 h (era 12 h) e com aviso do horário dela
@@ -478,7 +483,7 @@ const PV=(()=>{
   // 🙋 16/12/2026: quem do time já chamou cada lead no Lead Center (ação de leitura pvContatos, até 25 por pedido): R[chave] = [estado h/a/n, quem, quando, respondeu, contato]
   function contatos(L,cb){const a=acesso&&acesso();if(!a||!L.length){cb(null);return}jsonp({action:'pvContatos',n:a.n,s:a.s,L},d=>{const R=d&&d.success&&d.R?d.R:null;if(R)Object.keys(R).forEach(k=>{const v=R[k];if(v&&v[4]){const x=L.find(y=>y[0]===k);if(x&&x[2]&&!x[1])CIDT[String(x[2]).slice(-8)]=String(v[4])}});cb(R)})}
   function msgs(c,cb,o){const a=acesso&&acesso();const tel=String(((o&&o.ct)||{}).w||'').replace(/\D/g,'').slice(-13);if(!a||(!c&&tel.length<10)){cb(null);return}
-    jsonp(c?{action:'pvMensagens',n:a.n,s:a.s,c}:{action:'pvMensagens',n:a.n,s:a.s,tel},d=>{if(!c&&d&&d.c&&tel)CIDT[tel.slice(-8)]=String(d.c);cb(d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null,d&&d.c)})}
+    jsonp(c?{action:'pvMensagens',n:a.n,s:a.s,c}:{action:'pvMensagens',n:a.n,s:a.s,tel},d=>{if(!c&&d&&d.c&&tel)CIDT[tel.slice(-8)]=String(d.c);const ms=d&&d.success!==false&&Array.isArray(d.msgs)?d.msgs:null;if(ms&&window.FR){try{window.FR.poe(String(c||(d&&d.c)||''),ms);window.FR.zera()}catch(e){}}cb(ms,d&&d.c)})}
   const ativ=()=>todas().sort((a,b)=>(b.em||'').localeCompare(a.em||''));
   // 🚫 09/12/2026 (pedido: "botão para os SDRs desqualificarem e etc"): botões diretos na ficha (desqualificar, liberar, transferir, mais tempo), sem abrir o menu de opções
   // 09/12/2026 (bug2): o índice só cresce e cada lead sai 3000 desenhos depois (antes REG.length=0 recomeçava do 0 e um botão desenhado antes agia em OUTRO lead)
@@ -713,7 +718,7 @@ const PV=(()=>{
       respEm:lcMs(V(r,'Respondeu em')),ultEmp:lcMs(V(r,'Última da empresa')),ultLead:lcMs(V(r,'Última do lead')),semResp:lcMs(V(r,'Lead sem resposta desde'))};
       if(!x.cr)return;const at=lcMs(V(r,'Atualizado em'));if(at>lido)lido=at;if(x.cid)(C[x.cid]=C[x.cid]||[]).push(x);if(x.t8.length===8)(T[x.t8]=T[x.t8]||[]).push(x)});
     const ord=o=>Object.keys(o).forEach(k=>o[k].sort((a,b)=>b.cr-a.cr));ord(C);ord(T);LCB.c=C;LCB.t=T;LCB.lido=lido;
-    Object.keys(T).forEach(k=>{if(!CIDT[k]){const x=T[k].find(y=>y.cid);if(x)CIDT[k]=x.cid}});   // lead sem o link do contato: o contato do mesmo telefone (como o pvMensagens por telefone já faz)
+    Object.keys(T).forEach(k=>{if(!CIDT[k]){const x=T[k].find(y=>y.cid);if(x)CIDT[k]=x.cid}});try{dqPessoa()}catch(e){}   // lead sem o link do contato: o contato do mesmo telefone (como o pvMensagens por telefone já faz)
     return true}
   function lcLer(){const ag=Date.now();if(ag-LCB.chk<5000)return;LCB.chk=ag;if(LCB.voa&&ag-LCB.voa<40000)return;if(LCB.em&&ag-LCB.em<24e4)return;if(!acesso())return;
     if(LCB.em){if(document.hidden||window.__pvPausa)return;try{if(window.frameElement&&!window.frameElement.offsetParent)return}catch(e){}}
@@ -731,7 +736,7 @@ const PV=(()=>{
   const lcChamou=(o,desde)=>{if(!o)return false;const a=lcRows(cid(o),t8de(o));if(!a)return false;const d=desde!=null?+desde||0:(+o.fts||0)*1000;return a.some(x=>x.em&&x.em>=d-12e4)};
   // a linha mais nova do lead na aba: {em (1ª msg de pessoa), por, ultLead, ultEmp, semResp (lead esperando desde), respEm} ou null
   const lcConv=o=>{if(!o)return null;const a=lcRows(o.c||cid(o),t8de(o));return a?a[0]:null};
-  return {solto,recados,respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {solto,recados,respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,respBruto:a=>a?respJ(RB[a.c]||RB['t'+a.t]||null,lcConv(a)):null,redesenha:avisa,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 
 // ↔️ 10/12/2026 (pedido: "coloque um cursor que segue a página"): barra de rolagem lateral do quadro presa embaixo da tela enquanto o quadro está à vista

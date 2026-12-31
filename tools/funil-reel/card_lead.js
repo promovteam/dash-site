@@ -170,10 +170,12 @@ function cdPost(ps){if(!ps||!ps[0])return '';let cv='';try{typeof ADU!=='undefin
 //   esp = o lead escreveu e ninguém respondeu (pisca, alerta pedido pelo gestor) · nao = ninguém chamou ainda · sr = o time chamou e o lead não respondeu há 1 dia+
 function cdResp(o){try{if(typeof PV==='undefined'||!PV.respC)return null;const c=PV.cid(o&&o.ct?o:{ct:(o&&o.ct)||{}});return c?PV.respC(c):null}catch(e){return null}}
 // "não chamado" só quando o registro de abordagens respondeu (PV.ok); quem já teve reunião ou venda não entra
-function cdEstado(o,ch){const r=cdResp(o),cli=r&&r[0]||0,tim=r&&r[1]||0;if(cli&&cli>tim)return {k:'esp',t:cli};if(!ch&&!tim&&!(o&&(o._sd||o.reu||(o.e&&(o.e[4]||o.e[6]))))&&typeof PV!=='undefined'&&PV.ok&&PV.ok())return {k:'nao'};if(tim&&cli<tim&&Date.now()-tim>=864e5)return {k:'sr',t:tim};return null}
+// 31/12/2026 (pedido do gestor): quem recusou, só agradeceu ou não pode investir agora não é "escreveu e ninguém respondeu" (k 'frio'); quem alguém do time já chamou, com ou sem o contato no cadastro, não é "ninguém chamou" (k 'cham')
+function cdChamou(o){try{const x=PV.lcConv(o&&o.ct?o:{ct:{}});if(x&&x.em)return {k:'cham',t:x.em,q:x.por||'',cli:x.ultLead||0};const h=typeof HC!=='undefined'&&HC[hcKey(o)];if(h&&h.v[0]==='h')return {k:'cham',t:Date.parse(h.v[2])||0,q:h.v[1]||''};const f=typeof FR!=='undefined'&&FR.cham(o);if(f&&f.k==='h')return {k:'cham',t:f.t,q:f.q};if(typeof FR!=='undefined'&&!f)return {k:'nao',conf:1}}catch(e){}return null}
+function cdEstado(o,ch){const r=cdResp(o),cli=r&&r[0]||0,tim=r&&r[1]||0;if(cli&&cli>tim){const f=typeof FR!=='undefined'&&FR.frio(o,PV.cid(o&&o.ct?o:{ct:{}}),cli);return f?{k:'frio',t:cli,mot:f.mot}:{k:'esp',t:cli}}if(!ch&&!tim&&!(o&&(o._sd||o.reu||(o.e&&(o.e[4]||o.e[6]))))&&typeof PV!=='undefined'&&PV.ok&&PV.ok())return cdChamou(o)||{k:'nao'};if(tim&&cli<tim&&Date.now()-tim>=864e5)return {k:'sr',t:tim};return null}
 const cdDurMin=m=>{m=Math.max(1,Math.floor(+m||0));return m<60?m+' min':m<1440?Math.floor(m/60)+' h':m<2880?'1 dia':Math.floor(m/1440)+' dias'};   // 20/12/2026 (auditoria): a MESMA conta de tempo em toda a tela (card, lista, alto da v2): sempre para baixo, nunca "0 min"
 const cdHa=t=>cdDurMin((Date.now()-t)/6e4);
-function cdEstHtml(o){const e=cdEstado(o,o.ch);if(!e)return '';return e.k==='esp'?`<div class="cd-st esp" role="status">🔴 Escreveu e ninguém respondeu · há ${cdHa(e.t)}</div>`:e.k==='nao'?'<div class="cd-st nao">📵 Ninguém escreveu no Lead Center</div>':`<div class="cd-st sr">💬 Sem resposta do lead há ${cdHa(e.t)}</div>`}   // 20/12/2026 (auditoria): o selo diz o que ele sabe (sem mensagem do time no Lead Center), não "ninguém chamou"
+function cdEstHtml(o){const e=cdEstado(o,o.ch);if(!e)return '';return e.k==='esp'?`<div class="cd-st esp" role="status">🔴 Escreveu e ninguém respondeu · há ${cdHa(e.t)}</div>`:e.k==='frio'?`<div class="cd-st sr">Escreveu há ${cdHa(e.t)}: ${esc(e.mot)}</div>`:e.k==='cham'?`<div class="cd-st sr">${esc(String(e.q||'O time').split(' ')[0])} já chamou, há ${cdHa(e.t)}</div>`:e.k==='nao'&&e.conf?'':e.k==='nao'?'<div class="cd-st nao">📵 Ninguém escreveu no Lead Center</div>':`<div class="cd-st sr">💬 Sem resposta do lead há ${cdHa(e.t)}</div>`}   // 20/12/2026 (auditoria): o selo diz o que ele sabe (sem mensagem do time no Lead Center), não "ninguém chamou"
 // ordem das listas das etapas: quem escreveu e espera resposta primeiro; depois os mais recentes (formulário, compra, inscrição ou última msg do lead)
 function cdRec(g){const r=cdResp(g);return Math.max((g.fts||g.ts||0)*1000,r&&r[0]||0)}
 function cdOrd(a,b){const ea=(cdEstado(a,typeof PV!=='undefined'&&PV.de?PV.de(a):null)||{}).k==='esp',eb=(cdEstado(b,typeof PV!=='undefined'&&PV.de?PV.de(b):null)||{}).k==='esp';return (eb-ea)||(cdRec(b)-cdRec(a))}
@@ -188,8 +190,11 @@ function cdPa(o,est,r){if(o.pa===false)return null;const eu=typeof PV!=='undefin
     else if(rk==='passou'){et=2;tom='late';fr=`A reunião${d?' de '+d:''} <b>já passou</b> · falta lançar o resultado`;k='lancar'}
     else if(rk==='remarcou'){et=2;tom='info';fr=`<b>Remarcou</b>${d?' para '+d:''} · confirme a nova data`;k='confirmar'}
     else{et=2;tom='info';fr=rk==='hoje'?'<b>Reunião hoje</b> · confirme o horário':`<b>Reunião${d?' em '+d:''}</b> · confirme na véspera`;k='confirmar'}}
-  else if(est&&est.k==='esp'){et=1;tom='risco';fr=`<b>Escreveu há ${cdHa(est.t)}</b> e ninguém respondeu`;k=meu?'responder':'assumir'}
+  else if(est&&est.k==='esp'){try{const c=PV.cid(o);if(c&&!FR.z(c,est.t))FR.pede([c],1)}catch(e){}et=1;tom='risco';fr=`<b>Escreveu há ${cdHa(est.t)}</b> e ninguém respondeu`;k=meu?'responder':'assumir'}
   else if(est&&est.k==='sr'){et=1;fr=`Chamado há ${cdHa(est.t)} · <b>${esc(n1||'o lead')} ainda não respondeu</b>`;k=meu?'chamar':'assumir'}
+  else if(est&&est.k==='frio'){et=1;fr=`Escreveu há ${cdHa(est.t)}: <b>${esc(est.mot)}</b>`;k=meu?'chamar':'assumir'}
+  else if(est&&est.k==='cham'){et=1;fr=`<b>${esc(String(est.q||'O time').split(' ')[0])} já chamou</b>, há ${cdHa(est.t)}`;k=meu?'chamar':'assumir'}
+  else if(est&&est.k==='nao'&&est.conf&&(PV.t8(o)||PV.cid(o))){try{FR.chPede(o)}catch(e){}fr='Conferindo se alguém já chamou';k='assumir'}
   else if(est&&est.k==='nao'){tom='late';fr='<b>Ainda ninguém chamou</b>';k='assumir'}
   else{et=ch?1:0;k=meu?'chamar':ch?'':'assumir';if(meu){const rs=String(typeof PV!=='undefined'&&PV.rot?PV.rot(ch):'').match(/\d+ dias?/);fr='<b>É seu</b>'+(rs?' por mais '+rs[0]:'')}}
   if(outro&&!meu&&k!=='lancar'){k='';fr=fr?fr+' · com '+esc(outro):'Com '+esc(outro)}
