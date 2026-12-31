@@ -1,4 +1,6 @@
-# Presença no Meet (preparado, NÃO publicado)
+# Presença no Meet
+
+O aviso está no painel desde 31/12/2026. Enquanto o Apps Script não estiver ligado, só o Admin vê o bloco (com "Sem dado" e o botão da ligação); closer e SDR veem a ficha de sempre.
 
 Na ficha da reunião, 20 minutos depois do horário, o painel diz: **Alguém entrou**, **Provável falta**, **Alguém entrou, closer ainda não** ou **Sem dado**. É só um aviso: não muda etapa nem resultado e não manda mensagem.
 
@@ -17,12 +19,11 @@ Na ficha da reunião, 20 minutos depois do horário, o painel diz: **Alguém ent
 - Limite: a chave é a mesma para o time. Quem tem acesso ao painel e sabe programar poderia perguntar por outra reunião da conta equipe@. Se alguém sair do time, gere uma chave nova depois de trocar as senhas do painel.
 - "Veio" e "Faltou" ficam em linhas cifradas (`mp:`), só com a escolha, quem tocou e a hora. Não guardam o nome do lead.
 
-## Para ligar (só depois do ok)
+## Para ligar
 1. Apps Script "Teste presenca Meet" (equipe@): trocar os dois arquivos pelos desta pasta e salvar.
-2. Publicar o painel com esta mudança.
-3. No painel, como Admin: ficha de uma reunião > **Ligação com o Meet** > **Gerar e copiar a chave**. Não feche a ficha.
-4. No Apps Script: **Configurações do projeto** > **Propriedades do script** > **Adicionar propriedade**: nome `CHAVE`, valor colado. Salvar.
-5. **Implantar** > **Nova implantação** > **App da Web**, executar como equipe@, acesso **Qualquer pessoa**. Copiar o endereço que termina em `/exec`.
-6. Voltar à ficha, colar o endereço e tocar em **Salvar a ligação**.
+2. No painel, como Admin: ficha de uma reunião > **Ligação com o Meet** > **Gerar e copiar a chave**. Não feche a ficha.
+3. No Apps Script: **Configurações do projeto** > **Propriedades do script** > **Adicionar propriedade**: nome `CHAVE`, valor colado. Salvar.
+4. **Implantar** > **Nova implantação** > **App da Web**, executar como equipe@, acesso **Qualquer pessoa**. Copiar o endereço que termina em `/exec`.
+5. Voltar à ficha, colar o endereço e tocar em **Salvar a ligação**.
 
 Para desligar: arquivar a implantação no Apps Script. A ficha passa a dizer "Sem dado".

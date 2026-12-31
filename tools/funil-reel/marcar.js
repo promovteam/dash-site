@@ -8,13 +8,13 @@ const MR=(()=>{
     GR={tony:[['09:00','10:40'],['10:40','12:20'],['13:00','14:40'],['14:40','16:20'],['16:20','18:00'],['18:00','19:40','x']],
       bruno:[['09:00','10:40'],['10:40','12:20'],['14:00','15:40'],['15:40','17:20'],['17:20','19:00'],['19:00','20:40','x']],
       hora:[['09:00','10:00'],['10:00','11:00'],['11:00','12:00'],['13:00','14:00'],['14:00','15:00'],['15:00','16:00'],['16:00','17:00'],['17:00','18:00'],['18:00','19:00','x']],
-      // diagnóstico da Sarah: 2 horas, começa de hora em hora, sem passar por cima do almoço
-      hora2:[['09:00','10:00'],['10:00','11:00'],['13:00','14:00'],['14:00','15:00'],['15:00','16:00'],['16:00','17:00'],['17:00','18:00','x']],
+      // diagnóstico da Sarah: 2 horas, começa de hora em hora, sem passar por cima do almoço · 31/12/2026 (João): das 17h às 18h é horário normal; extra só depois das 18h
+      hora2:[['09:00','10:00'],['10:00','11:00'],['13:00','14:00'],['14:00','15:00'],['15:00','16:00'],['16:00','17:00'],['17:00','18:00'],['18:00','19:00','x']],
       // entrevista: 1 hora, de hora em hora, dentro do expediente de cada um
       tonyE:[['09:00','10:00'],['10:00','11:00'],['11:00','12:00'],['13:00','14:00'],['14:00','15:00'],['15:00','16:00'],['16:00','17:00'],['17:00','18:00'],['18:00','19:00','x']],
       brunoE:[['09:00','10:00'],['10:00','11:00'],['11:00','12:00'],['14:00','15:00'],['15:00','16:00'],['16:00','17:00'],['17:00','18:00'],['18:00','19:00'],['19:00','20:00','x']]},
     FER=['2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15'],
-    TP=[['ht','Diagnóstico'],['leg','Legado'],['ent','Entrevista']],
+    TP=[['ht','Diagnóstico HT'],['leg','Diagnóstico Legado'],['ent','Entrevista']],
     PROD={ht:['Spark Pro','Spark Pro + 2ª cadeira','Spark Black','Spark Black + 2ª cadeira','Spark Ultra','Spark Ultra + 2ª cadeira'],leg:['Legado Digital','Legado Club'],ent:['Entrevista WLD João Stecca']},
     // 💲 24/12/2026 (gestor): valor do ano [dentro da reunião, fora da reunião]. Boleto, recorrente e entrada = fora · à vista = 10% de desconto no de dentro (menos o Club)
     //    Mudou um preço? É aqui e na PROG_TABELA do formulario.html

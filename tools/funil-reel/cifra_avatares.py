@@ -3,7 +3,7 @@ import base64, gzip, io, json, os, sys   # 20/12/2026 (gestor: "um bonequinho de
 AQUI = os.path.dirname(os.path.abspath(__file__))   # tools/funil-reel
 sys.path.insert(0, AQUI)
 LISTA = [('Selina', 'selina.png'), ('Sarah', 'sarah.png'), ('Tony Londe', 'tony.png'), ('Bruno Pardim', 'bruno.png'), ('João Victor', 'joao.png'), ('Wesllene', 'wesllene.png'),
-         ('Áurea', 'aurea.png'), ('Amanda', 'amanda.png'), ('Juliane', 'juliane.png')]   # nome (as mesmas chaves do fotos_time.enc) → arquivo na pasta (PNG de corpo inteiro, fundo transparente)
+         ('Áurea', 'aurea.png'), ('Amanda', 'amanda.png'), ('Juliane', 'juliane.png'), ('I.A', 'ia.png')]   # nome (as mesmas chaves do fotos_time.enc) → arquivo na pasta (PNG de corpo inteiro, fundo transparente)
 LADO = 560   # px (23/12/2026: era 256 e borrava na TV de 65 a 70 polegadas): a maior medida do avatar (corpo inteiro; a moldura corta cabeça 0–48% e corpo 47–100% e mexe só com transform)
 
 
