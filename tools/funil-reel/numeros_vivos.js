@@ -2,7 +2,7 @@
 // reuniões da aba Vendas. Uma regra só: o lead é do funil do formulário mais recente do mês; a reunião e a venda são da ORIGEM escrita na aba Vendas, pela data da reunião.
 // Só leitura, sem robô. Antes de set/2026 (base antiga) e com um anúncio ou post aberto, vale a conta da própria página. Avisa a página com o evento "fnz".
 const FNZ=(()=>{const SB=/*__SB__*/null,DE='2026-09',R={};let ind=0,v=0,mk='';const br=()=>new Date(Date.now()-108e5).toISOString().slice(0,10),mesN=()=>br().slice(0,7);
-  const FS=['pago','mchat','bio','ss','ws','ild','scp','ind','out','sem'];
+  const FS=['pago','mchat','bio','ss','ws','pp','ild','scp','ind','out','sem'];
   const faz=async m=>{await VIVO.leadsMes(SB,m);const nd=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),f=VIVO.funil({nd,fn:FS.map(k=>[k,k]),fx:{},px:{},c:{}},m,br());if(f)R[m]=f;return !!f};
   async function ler(){if(ind||typeof VIVO==='undefined'||!SB||!SB.url)return;ind=1;try{await VIVO.ler();const at=mesN();await faz(at);avisa();
       const L=[];for(let d=new Date(at+'-15T12:00:00');;){d.setMonth(d.getMonth()-1);const m=d.toLocaleDateString('sv-SE').slice(0,7);if(m<DE)break;L.push(m)}

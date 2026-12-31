@@ -138,7 +138,7 @@ def _mes_ant(i0):
 
 
 # ── F2 · 20/12/2026 (gestor: "os cards devem ser das etapas Leads, MQL, Marcada, Com resultado, Compareceu, Vendido; tem que ter o no-show etc. como no atual") ──
-ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pres': 'Imersão / ILD', 'pp': 'Call meet', 'ws': 'Workshop', 'ss': 'Social selling', 'ind': 'Indicação', 'out': 'Outra'}
+ORIG_REU = {'pago': 'Anúncio', 'org': 'ManyChat', 'bio': 'Bio (orgânico)', 'pres': 'Imersão / ILD', 'pp': 'Pré e pós workshop', 'ws': 'Workshop', 'ss': 'Social selling', 'ind': 'Indicação', 'out': 'Outra'}
 OG_COR = {'pago': 'ad', 'org': 'com', 'bio': 'bio', 'pres': 'ev', 'pp': 'org', 'ws': 'ev', 'ss': 'ss', 'ind': 'ind', 'out': 'org'}   # origem da reunião → cor --o-* do design.css (etiqueta da Agenda)
 ORIG_LEAD = {'pago': 'Anúncio', 'sem': 'Sem origem', 'bio': 'Bio (orgânico)', 'manychat': 'ManyChat'}
 ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a contagem do card é sempre a do mês inteiro
@@ -147,7 +147,7 @@ ET_MAX = 4000        # pessoas na lista de Leads/MQL (as mais recentes); a conta
 #   reunião / venda = ORIGEM da aba Vendas (regras.orig_linha). SCP = lead do anúncio com campanha da família MCP/SCP (regras.fam) ou ORIGEM com MCP/SCP.
 #   Cada lead e cada reunião cai em UM funil só: a soma dos funis fecha com o Todos etapa a etapa.
 FUNIS_DZ = [('pago', 'Diagnóstico pago'), ('mchat', 'Comentários (ManyChat)'), ('bio', 'Link na bio'), ('ss', 'Social selling'),
-            ('ws', 'Workshop'), ('ild', 'ILD presencial'), ('scp', 'SCP'), ('ind', 'Indicação'), ('out', 'Outras origens'), ('sem', 'Sem origem')]
+            ('ws', 'Workshop'), ('pp', 'Pré e pós workshop'), ('ild', 'ILD presencial'), ('scp', 'SCP'), ('ind', 'Indicação'), ('out', 'Outras origens'), ('sem', 'Sem origem')]
 _RX_SCP = re.compile(r'(^|[^a-z])(mcp|scp)([^a-z]|$)')
 
 
@@ -163,7 +163,7 @@ def fun_reu(og):
     og = (og or '').strip()
     if not og: return 'sem'
     if _RX_SCP.search(B.norm(og)): return 'scp'
-    return {'pago': 'pago', 'org': 'mchat', 'bio': 'bio', 'ss': 'ss', 'ws': 'ws', 'pp': 'ws', 'pres': 'ild', 'ind': 'ind'}.get(RG.orig_linha(og), 'out')   # 24/12/2026 (gestor): Workshop separado do ILD e Indicação separada das outras
+    return {'pago': 'pago', 'org': 'mchat', 'bio': 'bio', 'ss': 'ss', 'ws': 'ws', 'pp': 'pp', 'pres': 'ild', 'ind': 'ind'}.get(RG.orig_linha(og), 'out')   # 24/12/2026 (gestor): Workshop separado do ILD e Indicação separada das outras
 
 
 # ── 24/12/2026 (gestor: "aqui no leads pode ser o número de inscritos e MQL é quem aplicou, independente se pagou ou não" · "separar o workshop de ILD" ·

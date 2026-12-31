@@ -1,0 +1,24 @@
+// 💳 31/12/2026 (gestor: "a parte de pagamentos tem que puxar do formulário de pagamentos"): o pagamento de cada reunião vem da aba do formulário (a mesma do coletado do Início), não da aba Vendas.
+//   Casa pelo celular (ou pelo vínculo ##PAGVINC## da observação) e pela data mais perto, até 60 dias: a mesma regra do _cxFormDe do dash. Só leitura.
+const PGF=(()=>{const GID='1224124229',FIX=/^(vendido|entrada|bloqueio|estorno)/;let L=null,em=0,voa=null;
+  const nz=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(),t8=t=>String(t||'').replace(/\D/g,'').slice(-8),dia=s=>{const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s||'');return m?new Date(+m[3],m[2]-1,+m[1]).getTime():0};
+  function linhas(t){const R=vvCSV(t);if(!R.length)throw Error('formulário');const H=Object.keys(R[0]),c=n=>H.find(h=>nz(h).includes(n))||'',K={d:c('carimbo'),n:c('nome completo do mentorado'),t:c('celular'),p:c('programa contratado'),e:c('teve entrada'),b:c('teve bloqueio'),v:c('valor total'),f:c('forma de pagamento'),o:c('observacao')};
+    if(!K.t||!K.f)throw Error('colunas');return R.map(r=>({em:dia(r[K.d]),d:(String(r[K.d]||'').match(/\d{1,2}\/\d{1,2}\/\d{4}/)||[''])[0],t:t8(r[K.t]),n:nz(r[K.n]),p:String(r[K.p]||'').trim(),en:nz(r[K.e])==='sim',bl:nz(r[K.b])==='sim',vl:vvValor(r[K.v]),f:String(r[K.f]||'').trim(),o:String(r[K.o]||'')})).filter(x=>x.t||x.n)}
+  const busca=async u=>{const a=new AbortController(),q=setTimeout(()=>a.abort(),25000);try{const r=await fetch(u,{signal:a.signal});if(!r.ok)throw Error('HTTP '+r.status);const t=await r.text();if(/^\s*</.test(t))throw Error('não veio a planilha');return linhas(t)}finally{clearTimeout(q)}};
+  // o CSV direto traz o valor escrito como texto; o gviz é a reserva
+  function ler(){if(L&&Date.now()-em<18e4)return Promise.resolve(L);if(voa)return voa;const b='https://docs.google.com/spreadsheets/d/'+VV.sh;
+    voa=busca(b+'/export?format=csv&gid='+GID+'&_='+Date.now()).catch(()=>busca(b+'/gviz/tq?tqx=out:csv&headers=1&gid='+GID+'&_='+Date.now())).then(x=>{L=x;em=Date.now();return x}).finally(()=>{voa=null});return voa}
+  function acha(r){if(!L||!r||!FIX.test(nz(r.s)))return null;const vinc=(/##PAGVINC:(\d+)##/.exec(r.ob||'')||[])[1],t=vinc?t8(vinc):t8(r.t),d=r.dt?new Date(r.dt+'T00:00:00').getTime():0,n=nz(r.nm);
+    if(vinc)return L.find(x=>x.t===t)||null;let C=t.length===8?L.filter(x=>x.t===t):[];if(!C.length&&n.includes(' '))C=L.filter(x=>x.n===n);
+    const m=C.map(x=>[x.em&&d?Math.abs(x.em-d):1e14,x]).sort((a,b)=>a[0]-b[0])[0];return m&&m[0]<=60*864e5?m[1]:null}
+  // as opções da aba Vendas que correspondem ao que está escrito no formulário
+  const forma=x=>{const t=nz(x.f),bo=/boleto/.test(t);return !t?'':/recorren/.test(t)?'Recorrente':bo&&(x.en||/entrada/.test(t))?'Entrada + boleto':bo?'Boleto':/cart|credito/.test(t)?'Cartão de crédito':/vista|pix|dinheiro|transfer/.test(t)?'À vista':''},
+    produto=x=>{const t=nz(x.p).replace('segunda cadeira','2a cadeira').replace('ª','a');return RE_OP.produto.find(p=>nz(p).replace('ª','a')===t)||''};
+  const din=v=>v?'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}):'';
+  const itens=x=>[['Valor total',din(x.vl)||'não veio no formulário'],['Forma de pagamento',x.f||'não informada'],['Programa',x.p],['Teve entrada',x.en?'Sim':'Não'],['Teve bloqueio de oferta',x.bl?'Sim':''],['Formulário enviado em',x.d]].filter(i=>i[1]);
+  return {ler,acha,forma,produto,din,itens,fixo:r=>FIX.test(nz(r&&r.s))}})();window.__pgf=PGF;
+// na ficha: troca o quadro do pagamento pelo que está no formulário
+function pgfFicha(raiz){(raiz||document).querySelectorAll('[data-pgf]:not([data-pgok])').forEach(e=>{e.dataset.pgok=1;const r=(window._pgR||[])[+e.dataset.pgf];if(!r)return;const li=(k,v)=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`;
+  PGF.ler().then(()=>{if(!e.isConnected)return;const x=PGF.acha(r);e.innerHTML=x?`<p class="fi-v">${esc(PGF.din(x.vl)||'Valor não veio')}</p><p class="fi-su">Do formulário de pagamento</p><dl class="fi-d">${PGF.itens(x).slice(1).map(i=>li(...i)).join('')}${r.v&&x.vl&&Math.abs(x.vl-(r.vl||0))>1?li('Na planilha de vendas',PGF.din(r.vl)||'sem valor'):''}</dl>`:e.innerHTML+'<p class="fi-su">Não achei o formulário de pagamento desta venda. O que aparece aqui é da planilha de vendas.</p>'},
+    ()=>{if(e.isConnected)e.innerHTML+='<p class="fi-su">O formulário de pagamento não respondeu agora. O que aparece aqui é da planilha de vendas.</p>'})})}
+(()=>{let q=0;const ve=()=>{q=0;try{const f=document.getElementById('ficha');if(f&&!f.hidden&&f.querySelector('[data-pgf]:not([data-pgok])'))pgfFicha(f)}catch(e){}},liga=()=>{const f=document.getElementById('ficha');if(f)new MutationObserver(()=>{if(!q)q=setTimeout(ve,60)}).observe(f,{childList:true,subtree:true})};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',liga):liga()})();
