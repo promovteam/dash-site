@@ -1062,7 +1062,7 @@ def fotos_time():
 
 # 🤝 14/12/2026 (gestor): logins do Pós-venda. Amanda e Áurea são as GCs; a Juliane cuida de todo o processo. Elas abrem só o Pós-venda (escrever so=...).
 GCS = ['Juliane', 'Amanda', 'Áurea']
-USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Carol', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'Admin']   # 09/12/2026: Luana removida (pediu conta)
+USUARIOS = ['Selina'] + [n for n, ate in ACESSO_ATE.items() if datetime.now(BRT) < ate] + ['João Victor', 'Carol', 'Sarah', 'Tony Londe', 'Wesllene', 'Bruno Pardim', 'IA', 'Admin']   # 🤖 31/12/2026: IA = acesso próprio de SDR, sem comissões (fora de PAPEIS: não entra nas contas do time)   # 09/12/2026: Luana removida (pediu conta)
 _CHAVES = {}
 
 
@@ -1104,7 +1104,7 @@ def canal_tv():
 def abordagem_js():
     """Script do "Abordei" compartilhado, com o endereço do robô."""
     url = ROBO_PV
-    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: (14 if PAPEIS.get(n, [''])[0] == 'ss' else 14 if PAPEIS.get(n) == ['closer'] else 7) for n in USUARIOS}, ensure_ascii=False)).replace('__PAPEIS__', json.dumps(PAPEIS, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u != 'Admin'], ensure_ascii=False))
+    return open(os.path.join(AQUI, 'abordagem.js'), encoding='utf-8').read().replace('__ROBO__', url).replace('__PRAZOS__', json.dumps({n: (14 if PAPEIS.get(n, [''])[0] == 'ss' else 14 if PAPEIS.get(n) == ['closer'] else 7) for n in USUARIOS}, ensure_ascii=False)).replace('__PAPEIS__', json.dumps(PAPEIS, ensure_ascii=False)).replace('__TIME__', json.dumps([u for u in USUARIOS if u not in ('Admin', 'IA')], ensure_ascii=False))
 
 
 _SO = None

@@ -34,7 +34,7 @@ const PV=(()=>{
   const grava=(payload,cb)=>{tvDiz(payload,1);jsonp(payload,d=>{vez++;voa=0;if(!d||!d.success)tvDiz(payload,0);else if(payload.action==='pvTransferir')tvToca(payload.para);cb(d)})};
   // 29/11/2026: o lead fica com quem abordou pelo prazo do papel (SDR 7 dias, social selling 14, closer 14; fora reunião); depois fica livre para o próximo
   const PRAZO=7*86400000,PZ=__PRAZOS__;
-  const prazo=q=>(PZ[q]||7)*86400000,PAP=__PAPEIS__,papeisDe=n=>PAP[n]||[];   // prazo padrão da pessoa (sem papel escolhido): social selling e closer 14 dias, SDR 7; o robô manda o "ate" certo de cada lead
+  const prazo=q=>(PZ[q]||7)*86400000,PAP=__PAPEIS__,papeisDe=n=>PAP[n]||(n==='IA'?['sdr']:[]);   // prazo padrão da pessoa (sem papel escolhido): social selling e closer 14 dias, SDR 7; o robô manda o "ate" certo de cada lead
   const resta=c=>{if(!c||c.pm)return null;const f=c.ate?new Date(c.ate).getTime():c.em?new Date(c.em).getTime()+prazo(c.q):0;return f?Math.ceil((f-Date.now())/86400000):null};
   // 04/12/2026: o robô grava o nome do Lead Center quando a pessoa chama por lá ("Luanna"); no painel ela é "Luana". Junta pelo primeiro
   // nome (sem acento, sem letra dobrada, sem h no fim): os leads dela voltam para a base dela
@@ -50,7 +50,7 @@ const PV=(()=>{
   const iaId=async x=>'ia:'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',iaTe('ss-id|'+iaCan()+'|'+x)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
   const iaL=async q=>{const r=await fetch(IAPL+encodeURIComponent(q)+'&_='+Date.now(),{credentials:'omit'}),x=await r.text();return ((JSON.parse(x.slice(x.indexOf('(')+1,x.lastIndexOf(')'))).table||{}).rows||[]).map(z=>(z.c||[]).map(c=>c?String(c.v):''))};
   const bate=(a,b)=>!!((a.t&&a.t===b.t)||(a.k&&a.k===b.k)||(a.c&&a.c===b.c)),iaMs=x=>new Date(x.em).getTime()||0;
-  function iaJunta(l){if(!IAR.length)return l;const ag=Date.now(),V=IAR.filter(i=>!i.fim&&i.em+7*864e5>ag&&!l.some(r=>bate(r,i)&&r.q!==JS&&iaMs(r)>i.em));if(!V.length)return l;
+  function iaJunta(l){if(!IAR.length)return l;const ag=Date.now(),V=IAR.filter(i=>!i.fim&&i.em+7*864e5>ag&&!DQ.some(d=>bate(d,i)&&iaMs(d)>i.em)&&!l.some(r=>bate(r,i)&&r.q!==JS&&iaMs(r)>i.em));if(!V.length)return l;
     return l.filter(r=>!V.some(i=>bate(r,i))).concat(V.map(i=>({k:i.k||'',t:i.t||'',c:i.c||'',q:IA,o:'painel',nm:i.n||'',em:new Date(i.em).toISOString(),ate:new Date(i.em+7*864e5).toISOString()})))}
   async function iaLe(ja){if(!iaCan()||(!ja&&Date.now()-iaEm<60000))return;iaEm=Date.now();try{const R=(await iaL("select A, B where A starts with 'ia:'")).filter(r=>/^ia:/.test(r[0])),sg=R.length+'|'+R.map(r=>r[0]+String(r[1]).slice(-24)).join('');if(sg===iaSg)return;const M1={},k=await iaK();
       for(const [id,tx] of R)try{const o=JSON.parse(tx),v=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:iaU(o.i),additionalData:iaTe(id)},k,iaU(o.d))));if(v&&v.em&&(!M1[id]||v.em>=M1[id].em))M1[id]=v}catch(e){}
@@ -59,11 +59,22 @@ const PV=(()=>{
     try{await fetch(URL,{method:'POST',body:new URLSearchParams({payload:JSON.stringify({action:'storeLink',id,dados:tx})})})}catch(e){}   // a resposta pode falhar mesmo gravando: quem confirma é a leitura
     for(let i=0;i<8;i++){try{if((await iaL("select A, B where A = '"+id+"'")).some(r=>r[1]===tx)){IAR=IAR.filter(x=>!bate(x,o)).concat([o]);guardar(RL);return}}catch(e){}await new Promise(r=>setTimeout(r,1500))}throw 0}
   // o que é da IA não vai para o robô (ele não conhece a "IA"); true = já resolvido aqui
-  function iaRota(p,cb){if(!/^pv(Abordar|Transferir|Desfazer)$/.test(p.action)||p.manut||p.aprovar||p.negar)return false;const x={t:p.t||'',k:p.k||'',c:p.c||''},tem=L.find(r=>r.q===IA&&bate(r,x)),adm=p.n==='Admin',nao=e=>{setTimeout(()=>cb({success:false,error:e}),0);return true};
+  function iaRota(p,cb){if(!/^pv(Abordar|Transferir|Desfazer)$/.test(p.action)||p.manut||p.aprovar||p.negar)return false;const x={t:p.t||'',k:p.k||'',c:p.c||''},tem=L.find(r=>r.q===IA&&bate(r,x)),adm=p.n==='Admin',sou=p.n===IA,nao=e=>{setTimeout(()=>cb({success:false,error:e}),0);return true};
     if(p.action==='pvTransferir'&&p.para===IA){if(tem){setTimeout(()=>cb({success:true}),0);return true}const r=RL.find(z=>bate(z,x));if(!adm&&!(r&&r.q===p.n))return nao('só quem está com o lead (ou o Admin) pode passar para a IA');if(!x.t&&!/^@/.test(x.k))return nao('este lead não tem telefone nem @');
       iaPoe({t:x.t,k:/^@/.test(x.k)?x.k:'',c:x.c,n:String(p.nome||'').slice(0,60),em:Date.now(),q:p.n}).then(()=>{if(r&&r.q!==JS)jsonp(Object.assign({},p,{action:'pvDesfazer',para:''}),d=>cb({success:true,lista:d&&d.lista}),1);else cb({success:true})},()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
-    if(!tem)return false;if(p.action==='pvAbordar'){setTimeout(()=>cb({success:false,ocupado:true,quem:IA}),0);return true}if(!adm)return nao('só o Admin tira o lead da IA');if(p.action==='pvTransferir')return false;
-    if(p.desq||p.pedir)return nao('libere o lead da IA antes');const i=IAR.find(z=>bate(z,tem))||x;iaPoe(Object.assign({},i,{em:Date.now(),q:p.n,fim:1})).then(()=>cb({success:true}),()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
+    // 🤖 31/12/2026 (pedido do dono): o acesso próprio da IA. Assumir e liberar ficam na linha cifrada dela, como o Admin já fazia: o dono no Lead Center não muda
+    const fimIa=i=>iaPoe(Object.assign({},i,{em:Date.now(),q:p.n,fim:1}));
+    if(sou&&p.action==='pvAbordar'){if(tem){setTimeout(()=>cb({success:true}),0);return true}const r=RL.find(z=>bate(z,x)),c0=r&&r.q!==JS?r:null;if(c0){setTimeout(()=>cb({success:false,ocupado:true,quem:c0.q}),0);return true}if(!x.t&&!/^@/.test(x.k))return nao('este lead não tem telefone nem @');
+      iaPoe({t:x.t,k:/^@/.test(x.k)?x.k:'',c:x.c,n:String(p.nome||'').slice(0,60),em:Date.now(),q:IA}).then(()=>cb({success:true}),()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
+    if(sou&&p.action==='pvTransferir')return nao('a IA não transfere lead; libere, ou peça ao Admin');
+    // 🚫 desqualificar lead livre (Admin) ou que está com a IA: o robô não conhece a "IA" e recusava. O registro entra na lista de desqualificados e só depois a linha da IA é encerrada
+    if(p.desq&&(tem?adm||sou:adm||sou)){const r=RL.find(z=>bate(z,x));if(!tem&&r&&!(sou&&r.q===JS))return false;
+      const fecha=d=>{if(!d||!d.success){cb(d);return}const i=tem&&(IAR.find(z=>!z.fim&&bate(z,tem))||tem);if(!i){cb(d);return}fimIa({t:i.t||x.t,k:i.k||x.k,c:i.c||x.c,n:i.n||i.nm||String(p.nome||'')}).then(()=>cb(d),()=>cb(d))};
+      jsonp(p,d=>{if(d&&d.success||!/já está com alguém/.test((d&&d.error)||'')){fecha(d);return}
+        // o robô só deixa o Admin desqualificar lead que tem dono: passa por um nome sem usuário no Lead Center (nada muda lá) e desqualifica em seguida; se falhar, desfaz
+        jsonp(Object.assign({},p,{action:'pvTransferir',para:'PV',desq:'',motivo:''}),t=>{if(!t||!t.success){fecha(t);return}jsonp(p,d2=>{if(d2&&d2.success)fecha(d2);else jsonp(Object.assign({},p,{desq:'',motivo:''}),()=>fecha(d2),1)},1)},1)},1);return true}
+    if(!tem)return false;if(p.action==='pvAbordar'){setTimeout(()=>cb({success:false,ocupado:true,quem:IA}),0);return true}if(!adm&&!sou)return nao('só o Admin tira o lead da IA');if(p.action==='pvTransferir')return false;
+    if(p.pedir)return nao('a IA não pede mais tempo');const i=IAR.find(z=>bate(z,tem))||x;iaPoe(Object.assign({},i,{em:Date.now(),q:p.n,fim:1})).then(()=>cb({success:true}),()=>cb({success:false,error:'a planilha não confirmou; tente de novo'}));return true}
   function guardar(l){if(!Array.isArray(l))return;l.forEach(x=>{if(x&&x.q){const n=nomeTime(x.q);if(n!==x.q){x.qLc=x.q;x.q=n}}});l=l.filter(x=>x.ate?new Date(x.ate).getTime()>Date.now():(!x.em||new Date(x.em).getTime()+prazo(x.q)>Date.now()));RL=l;l=iaJunta(l);L=l;RL2=l;M={k:{},t:{},c:{}};l.forEach(x=>{if(x.k)M.k[x.k]=x;if(x.t)M.t[x.t]=x;if(x.c)M.c[x.c]=x})}
   // reunião (aba Vendas): vendido, entrada ou bloqueio deixam o lead de vez com quem marcou; no-show, não vendido e o resto
   // ficam com quem marcou até 7 dias depois do dia da reunião, depois ficam livres para outro remarcar (29/11/2026)
@@ -324,13 +335,19 @@ const PV=(()=>{
     bt.type='button';bt.textContent='↩️ Desfazer';bt.style.cssText='appearance:none;flex:none;min-height:40px;padding:8px 12px;margin:-4px -8px -4px 0;border-radius:10px;border:1px solid rgba(3,20,12,.35);background:#03140c;color:#5dffbf;font:800 14px Inter,system-ui,sans-serif;cursor:pointer';
     bt.onclick=()=>{clearTimeout(aviso.t);e.hidden=true;desf()};w.append(sp,bt);e.appendChild(w);aviso.t=setTimeout(()=>{e.hidden=true},8000)}
   const papelDe=c=>c&&/social selling/.test(c.o||'')?'ss':c&&/closer/.test(c.o||'')?'closer':c&&c.o==='painel'?'sdr':'';
+  // ⚠️ 31/12/2026 (pedido do dono: "a janela fecha sem erro"): a falha fica escrita na tela até a pessoa fechar (o aviso do navegador passava batido)
+  function erroTela(t){document.getElementById('pv-erro')?.remove();const m=document.createElement('div');m.id='pv-erro';m.setAttribute('role','alertdialog');m.setAttribute('aria-label','Não foi salvo');m.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:16px 18px;border-radius:16px;background:#7d1410;color:#fff;font:400 15px/1.45 Inter,system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45);display:flex;gap:14px;align-items:flex-start';
+    const d=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p'),f=document.createElement('button');d.style.flex='1';b.textContent='Não foi salvo';b.style.cssText='display:block;font-size:16px;margin-bottom:2px';p.textContent=t;p.style.margin='0';f.type='button';f.textContent='Fechar';f.style.cssText='appearance:none;flex:none;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:600 14px Inter,sans-serif;cursor:pointer';f.onclick=()=>m.remove();d.append(b,p);m.append(d,f);document.body.appendChild(m)}
+  // o Admin e a IA desqualificam direto; os outros pedem ao Admin
+  const dqDireto=n=>n==='Admin'||n===IA;
   function enviar(b,o,a,extra,volta){
     const txt=b.textContent,antes=de(o),eraDq=!!dq(o),tinhaOk=b.classList.contains('ok');b.disabled=true;
     // ⚡ 16/12/2026: Assumir mostra "✓ Seu" na hora (o robô confirma em segundo plano; se não der, o botão volta e aparece o motivo)
     if(extra.action==='pvAbordar'&&!volta){b.textContent='✓ Seu';b.classList.add('ok');aviso('✓ Assumindo… o lead já aparece como seu');}else b.textContent='Salvando…';
     grava(Object.assign({n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},extra),d=>{
       b.disabled=false;if(d.lista)guardar(d.lista);if(d.desq)guardarDq(d.desq);if(d.pedidos)PD=d.pedidos;
-      if(!d.success){b.textContent=txt;if(extra.action==='pvAbordar'&&!tinhaOk)b.classList.remove('ok');alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':'Não deu para salvar: '+(d.error||'erro'))}
+      if(!d.success){b.textContent=txt;if(extra.action==='pvAbordar'&&!tinhaOk)b.classList.remove('ok');erroTela(d.ocupado?'Este lead já é de '+d.quem+'. Só essa pessoa ou o Admin podem transferir.':(extra.desq?'A desqualificação não foi gravada: ':'')+(d.error||'erro')+'.')}
+      else if(extra.desq&&d.desq&&!dq(o))erroTela('O sistema respondeu, mas o lead não entrou na lista de desqualificados. Tente de novo.')
       else if(volta)aviso('↩️ Desfeito.');
       else{const r=resta(de(o)),ab=antes&&!antes.r?antes:null,sv=(x)=>()=>enviar(b,o,a,x,1);
         const desf=extra.action==='pvAbordar'&&!ab&&!eraDq?sv({action:'pvDesfazer'}):extra.desq&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):extra.action==='pvTransferir'&&ab&&a.n==='Admin'?sv({action:'pvTransferir',para:ab.q}):extra.action==='pvDesfazer'&&!extra.desq&&!extra.pedir&&ab&&ab.q===a.n?sv({action:'pvAbordar',papel:papelDe(ab)}):null;
@@ -353,17 +370,17 @@ const PV=(()=>{
     const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Lead abordado"><b>${nome}</b><p>Abordado por ${c.q===a.n?'você':c.q.replace(/[<>&"]/g,'')}${jeito(c)}${quando(c)?' em '+quando(c):''}. Fica ${c.q===a.n?'com você':'com '+c.q.replace(/[<>&"]/g,'')}${resta(c)!=null?' por mais '+Math.max(resta(c),0)+(resta(c)===1?' dia':' dias'):''}; depois fica livre para o próximo que abordar. Só ${c.q===a.n?'você':'quem assumiu'} ou o Admin podem passar antes disso.</p>${avHtml(c,a)}
-      <label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(opT).join('')}</select></label>
-      <div class="pvm-b"><button type="button" class="ab ok" id="pvm-tr">Transferir</button>${c.r?'':'<button type="button" class="ab" id="pvm-lib">Liberar o lead</button>'}<button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
+      ${a.n===IA?'':`<label>Transferir para<select id="pvm-para"><option value="">escolha…</option>${TIME.filter(x=>x!==c.q).map(opT).join('')}</select></label>`}
+      <div class="pvm-b">${a.n===IA?'':'<button type="button" class="ab ok" id="pvm-tr">Transferir</button>'}${c.r?'':'<button type="button" class="ab" id="pvm-lib">Liberar o lead</button>'}<button type="button" class="ab" id="pvm-dq" style="color:#ff8a8a">🚫 Desqualificar</button>${c.q===a.n&&a.n!==IA?'<button type="button" class="ab" id="pvm-mt">⏳ Pedir mais tempo</button>':''}<button type="button" class="ab" id="pvm-x">Cancelar</button></div>
       <small>No Lead Center o dono muda junto na transferência. Ao liberar, o dono lá continua o mesmo.</small></div>`;
     document.body.appendChild(m);
     const fecha=()=>m.remove();
     m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
     avLiga(m,o,a,c,fecha);
-    m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();enviar(b,o,a,{action:'pvTransferir',para:p})};
+    if(m.querySelector('#pvm-tr'))m.querySelector('#pvm-tr').onclick=()=>{const p=m.querySelector('#pvm-para').value;if(!p){m.querySelector('#pvm-para').focus();return}fecha();enviar(b,o,a,{action:'pvTransferir',para:p})};
     const mt=m.querySelector('#pvm-mt');if(mt)mt.onclick=()=>{fecha();menuTempo(b,o,a,c)};
-    m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');dqForm(box,'Desqualificar',a.n==='Admin'?'Por quê? O lead sai da pessoa e fica na lista de desqualificados, para outra pessoa poder recuperar.':'Por quê? O pedido vai para o Admin aprovar. Até lá, o lead continua com você.',
-      mo=>{fecha();if(a.n==='Admin')enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:mo});else enviar(b,o,a,{action:'pvDesfazer',pedir:1,dias:'1',motivo:DQP+mo})})};
+    m.querySelector('#pvm-dq').onclick=()=>{const box=m.querySelector('.pvm');dqForm(box,'Desqualificar',dqDireto(a.n)?'Por quê? O lead sai da pessoa e fica na lista de desqualificados, para outra pessoa poder recuperar.':'Por quê? O pedido vai para o Admin aprovar. Até lá, o lead continua com você.',
+      mo=>{fecha();if(dqDireto(a.n))enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:mo});else enviar(b,o,a,{action:'pvDesfazer',pedir:1,dias:'1',motivo:DQP+mo})})};
     if(m.querySelector('#pvm-lib'))m.querySelector('#pvm-lib').onclick=()=>{fecha();enviar(b,o,a,{action:'pvDesfazer'})};
   }
   // 📨 09/12/2026 (pedido: "que eu possa enviar um lead"): o Admin manda um lead LIVRE direto para alguém do time (vira "transferido por Admin" e entra em "Leads enviados pelo gestor")
@@ -377,16 +394,15 @@ const PV=(()=>{
         if(d.success)aviso('📨 Lead enviado para '+p+'.');else alert(/ainda não foi abordado/.test(d.error||'')?'Ainda não dá para enviar lead livre pelo painel (falta uma atualização do sistema). Por enquanto, peça para '+p+' tocar em Assumir.':'Não deu: '+(d.error||'erro'));avisa()})}}
   // 🚫 05/12/2026 (pedido: desqualificar direto, sem assumir antes): para lead LIVRE (Base, "Chegaram e ninguém chamou").
   // O robô só desqualifica lead com dono: aqui o painel assume e, logo em seguida, desqualifica com o motivo escolhido.
-  function dqLivre(b,o){const a=acesso();if(!a)return;if(a.n==='Admin'){alert('O acesso Admin só olha. Entre com o seu nome para desqualificar.');return}
-    if(!ok){espera(b,o,()=>dqLivre(b,o));return}
+  function dqLivre(b,o){const a=acesso();if(!a)return;    if(!ok){espera(b,o,()=>dqLivre(b,o));return}
     if(de(o)){cliqueO(b,o);return}   // já tem dono: usa o menu normal (transferir, liberar, desqualificar)
     document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');
     m.innerHTML=`<div class="pvm" role="dialog" aria-label="Desqualificar"></div>`;
     document.body.appendChild(m);const fecha=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.id==='pvm-x')fecha()});
-    dqForm(m.querySelector('.pvm'),'🚫 Desqualificar '+nome,'Por quê? O pedido vai para o Admin aprovar. Até lá, o lead fica com você (sai da base dos outros).',mo=>{const bt={dataset:{mo}};fecha();const txt=b.textContent;b.disabled=true;b.textContent='Desqualificando…';const base0={n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},pp=papeisDe(a.n).includes('sdr')?'sdr':(papeisDe(a.n)[0]||'');
-      grava(Object.assign({},base0,{action:'pvAbordar',papel:pp}),d=>{if(d.lista)guardar(d.lista);if(!d.success){b.disabled=false;b.textContent=txt;alert(d.ocupado?'Não deu: este lead já é de '+d.quem+'.':'Não deu: '+(d.error||'erro'));avisa();return}
+    dqForm(m.querySelector('.pvm'),'🚫 Desqualificar '+nome,dqDireto(a.n)?'Por quê? O lead sai da fila e fica na lista de desqualificados, com este motivo.':'Por quê? O pedido vai para o Admin aprovar. Até lá, o lead fica com você (sai da base dos outros).',mo=>{const bt={dataset:{mo}};fecha();if(dqDireto(a.n)){enviar(b,o,a,{action:'pvDesfazer',desq:1,motivo:mo});return}const txt=b.textContent;b.disabled=true;b.textContent='Desqualificando…';const base0={n:a.n,s:a.s,k:chave(o),t:t8(o),c:cid(o),nome:o.n||o.nome||''},pp=papeisDe(a.n).includes('sdr')?'sdr':(papeisDe(a.n)[0]||'');
+      grava(Object.assign({},base0,{action:'pvAbordar',papel:pp}),d=>{if(d.lista)guardar(d.lista);if(!d.success){b.disabled=false;b.textContent=txt;erroTela(d.ocupado?'Este lead já é de '+d.quem+'.':'O pedido não foi gravado: '+(d.error||'erro')+'.');avisa();return}
         grava(Object.assign({},base0,{action:'pvDesfazer',pedir:1,dias:'1',motivo:DQP+bt.dataset.mo}),d2=>{b.disabled=false;b.textContent=txt;if(d2.lista)guardar(d2.lista);if(d2.pedidos)PD=d2.pedidos;
-          if(!d2.success)alert('O lead ficou com você, mas o pedido não foi: '+(d2.error||'erro')+'. Use "Seu · opções" > Desqualificar.');else aviso('⏳ Pedido de desqualificação enviado ('+bt.dataset.mo+'). O Admin aprova; até lá o lead fica com você.');avisa()})})})}
+          if(!d2.success)erroTela('O lead ficou com você, mas o pedido não foi: '+(d2.error||'erro')+'. Use "Seu · opções" > Desqualificar.');else aviso('⏳ Pedido de desqualificação enviado ('+bt.dataset.mo+'). O Admin aprova; até lá o lead fica com você.');avisa()})})})}
   // quem é SDR e social selling escolhe como está abordando (7 ou 14 dias)
   function escolherPapel(b,o,a){document.getElementById('pv-menu')?.remove();const m=document.createElement('div');m.id='pv-menu';m.className='pvm-fundo';
     const nome=String(o.n||o.nome||(o.u?'@'+o.u:'este lead')).replace(/[<>&"]/g,'');   // mostra qual lead e quanto tempo cada jeito dá, com botões grandes para o celular
@@ -416,7 +432,7 @@ const PV=(()=>{
       if(!aprovar){b.disabled=false;b.textContent=txt;aviso('↩️ O lead continua com '+x.q+'.');avisa();return}
       const desq=cb=>grava(Object.assign({},base0,{action:'pvDesfazer',desq:1,motivo:String(x.mo).slice(DQP.length)+' (pedido de '+x.q+')'}),cb);
       // 27/12/2026 (gestor, print "o Admin só desqualifica lead que já está com alguém"): o prazo de quem pediu venceu antes da aprovação e o lead ficou livre. Volta para quem pediu e desqualifica em seguida.
-      desq(d1=>{const fim=d2=>{b.disabled=false;b.textContent=txt;if(d2.lista)guardar(d2.lista);if(d2.desq)guardarDq(d2.desq);if(!d2.success)alert('O pedido saiu, mas não deu para desqualificar: '+(d2.error||'erro'));else aviso('🚫 Desqualificado.');avisa()};
+      desq(d1=>{const fim=d2=>{b.disabled=false;b.textContent=txt;if(d2.lista)guardar(d2.lista);if(d2.desq)guardarDq(d2.desq);if(!d2.success)erroTela('O pedido saiu, mas não deu para desqualificar: '+(d2.error||'erro'));else aviso('🚫 Desqualificado.');avisa()};
         if(!d1.success&&/já está com alguém/.test(d1.error||''))grava(Object.assign({},base0,{action:'pvTransferir',nome:x.nm||'',para:x.q}),t=>t.success?desq(fim):fim(t));else fim(d1)})})}
   function decidir(x,aprovar,b){const a=acesso();if(!a)return;const txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
     grava({action:'pvDesfazer',n:a.n,s:a.s,k:x.k,t:x.t,c:x.c,[aprovar?'aprovar':'negar']:1},d=>{b.disabled=false;b.textContent=txt;if(d.lista)guardar(d.lista);if(d.pedidos)PD=d.pedidos;if(!d.success)alert('Não deu: '+(d.error||'erro'));avisa()})}
@@ -509,7 +525,7 @@ const PV=(()=>{
       m.querySelector('#pvm-cp').onclick=()=>{const tx=monta(an()),ok=()=>{anota('copiar');fecha();aviso('📋 Link e card copiados'+(an()?' com a anotação':'')+'. Cole no WhatsApp do SDR.')};try{navigator.clipboard.writeText(tx).then(ok,()=>{prompt('Copie o texto:',tx);ok()})}catch(e){prompt('Copie o texto:',tx);ok()}};
       m.querySelector('#pvm-wa').onclick=()=>{const tx=encodeURIComponent(monta(an())),cel=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);window.open(cel?'https://wa.me/?text='+tx:'https://web.whatsapp.com/send?text='+tx,'_blank','noopener');anota('mandar pelo WhatsApp');fecha();aviso('💬 WhatsApp aberto com o link do lead: escolha o SDR.')};
       return}
-    if(!c){if(k==='dq'){if(a.n==='Admin'){alert('O lead está livre. Para desqualificar, entre com o seu nome (ou assuma e use Desqualificar).');return}dqLivre(b,o)}else cliqueO(b,o);return}
+    if(!c){if(k==='dq')dqLivre(b,o);else cliqueO(b,o);return}
     if(k==='mt'){if(c.q===a.n&&!c.pm)menuTempo(b,o,a,c);else alert('Só quem está com o lead pede mais tempo.');return}
     if(c.pm||(c.q!==a.n&&a.n!=='Admin')){cliqueO(b,o);return}
     menu(b,o,c,a);const m=document.getElementById('pv-menu');if(!m)return;
@@ -675,8 +691,9 @@ const PV=(()=>{
         bx.innerHTML=`<b>${es(res)}</b>${noL.length?'<ul style="margin:0;padding-left:18px">'+noL.map(([o,mo])=>`<li>${es(pNome(o))}: ${es(mo)}</li>`).join('')+'</ul>':''}${okL.length?'<p>'+es(p.split(' ')[0])+' recebe o aviso no painel.'+(nota?' A anotação ficou nas atividades de cada lead.':'')+'</p>':''}<div class="pvm-b"><button type="button" class="ab ok" id="pvm-x">Fechar</button></div>`;
         try{fim&&fim(okL,noL)}catch(e){}})}}
   function botoes(o){if(!o)return '';const a=acesso(),c=de(o);if(!a)return '';const i=++RGN;REG[i]=o;delete REG[i-3000];const bt=(k,t,cor)=>`<button type="button" class="ab" data-pva="${k}:${i}"${cor?` style="color:${cor}"`:''}>${t}</button>`;
-    if(!c)return (a.n==='Admin'?bt('env','📨 Enviar','#8FB0E0'):bt('dq','🚫 Desqualificar','#ff8a8a'))+bt('cp','📋 Copiar link');
+    if(!c)return (a.n==='Admin'?bt('env','📨 Enviar','#8FB0E0'):'')+bt('dq','🚫 Desqualificar','#ff8a8a')+bt('cp','📋 Copiar link');
     if(c.pm)return bt('cp','📋 Copiar link');
+    if(c.q===a.n&&a.n===IA)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('cp','📋 Copiar link');   // a IA não transfere nem pede prazo
     if(c.q===a.n)return bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#8FB0E0')+bt('mt','⏳ Mais tempo')+bt('cp','📋 Copiar link');
     return a.n==='Admin'?bt('dq','🚫 Desqualificar','#ff8a8a')+(c.r?'':bt('lib','↩️ Liberar'))+bt('env','📨 Enviar','#8FB0E0')+bt('cp','📋 Copiar link'):bt('cp','📋 Copiar link')}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pva]');if(!b)return;e.preventDefault();e.stopPropagation();const [k,i]=b.dataset.pva.split(':');const o=REG[+i];if(o)acao(b,o,k);else alert('Esta ficha ficou velha: feche e abra de novo.')},true);

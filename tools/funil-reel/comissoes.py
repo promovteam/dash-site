@@ -29,7 +29,7 @@ def publicar(F, senha):
         D = {'meta': {'robo': B.gas_url(), 'at': datetime.now(B.BRT).strftime('%d/%m %H:%M'), 'login': LOGIN_COMISSOES, 'gestao': GESTAO}}
         if not D['meta']['robo']:
             print('aviso: Comissões (v2) sem o endereço do robô (APPS_SCRIPT_URL no index.html)'); return None
-        novo = B.escrever(D, os.path.join(RAIZ, 'index.html'), senha, template='template_comissoes.html')
+        novo = B.escrever(D, os.path.join(RAIZ, 'index.html'), senha, template='template_comissoes.html', so=[u for u in B.USUARIOS if u != 'IA'])
         print('Comissões (v2): %s' % ('atualizado' if novo else 'sem mudança'))
         return D
     except Exception as e:
