@@ -1270,7 +1270,9 @@ def abordagem(F, pessoas, senha, at):
     try:   # 02/01/2027 (gestor): quem a equipe já chamou, conferido aqui para o total ser igual em todos os aparelhos
         import chamados; cv = chamados.conferir(F, P, senha)
     except Exception as e: print('aviso: conferência do Lead Center não rodou (%s: %s)' % (type(e).__name__, str(e)[:90]))
-    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ, **({'cv': cv} if cv else {})}, 'pessoas': P, 'hist': historico(F)}
+    try: import clientes; cli = clientes.indice(F)   # 🤝 02/01/2027: a trava de cliente (cliente.js)
+    except Exception as e: cli = []; print('aviso: trava de cliente sem o cadastro (%s)' % e)
+    D = {'cli': cli, 'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ, **({'cv': cv} if cv else {})}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)
@@ -1396,7 +1398,9 @@ def acompanhamento(F, pessoas, senha, at):
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: gas = m.group(1)
     except Exception: pass
-    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lcm': _lc_mes(F), 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
+    try: import clientes; cli = clientes.indice(F)   # 🤝 02/01/2027: a trava de cliente (cliente.js)
+    except Exception as e: cli = []; print('aviso: trava de cliente sem o cadastro (%s)' % e)
+    D = {'cli': cli, 'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'lcm': _lc_mes(F), 'lc': F.get('lc_base') or '', 'gas': gas, 'ft': B.fotos_time(), 'objs': OBJ}, 'reu': reunioes(F), 'leads': L,
          'fotos': {r[1]: B.FOTOS[r[1]] for r in L if len(r) > 1 and r[1] in B.FOTOS}}   # 03/12/2026: foto do Instagram no card do lead (o mesmo de Leads e prazos)
     D['_axn'] = [r[18] for r in L if len(r) > 18 and r[18]]; D['_us'] = [r[1] for r in L if len(r) > 1 and r[1]]   # 📣💬 12/12/2026: anúncio e posts (extra_pagina); as linhas são listas
     novo = B.escrever(D, os.path.join(RAIZ, 'funil-acompanhamento', 'index.html'), senha, template='template_acompanhamento.html')

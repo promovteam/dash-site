@@ -24,7 +24,7 @@ function frCard(x,lid){const i=x.fr,z=i.z,d=i.def,cx=ctDe(x),w=(i.l&&i.l.w)||cx.
   const con=i.a.q&&!(d&&d.q===i.a.q)?`<small>lead com ${esc(i.a.q)}</small>`:'';
   return `<article class="fr-c${d&&d.late?' tarde':''}" data-lid="${lid}" tabindex="0" role="button" aria-label="Abrir a ficha de ${esc(x.n)}">
    <div class="fr-t">${ftLead(u,x.n,42)}<div><b>${esc(x.n)}</b><small>${esc(sub)}</small></div>${i.l&&i.l.no?`<span class="t ${esc(i.l.no)}">${esc(i.l.no)}</span>`:''}</div>
-   <div class="fr-m"><p>${men}</p><small>${FRT.ab==='volta'&&z?`Chamar em <b>${FR.quando(z.volta).replace(/ 09h00$/,'')}</b>`:`${/^(fora|conf)$/.test(FRT.ab)?'Escreveu há':'Espera há'} <b>${FR.ha(i.cli)}</b>`}<span>${esc(i.mot.charAt(0).toUpperCase()+i.mot.slice(1))}</span></small></div>
+   <div class="fr-m">${CLI.selo(CLI.de({t:[i.a.t,i.t8],u:[i.ig],n:frNome(i)}))}<p>${men}</p><small>${FRT.ab==='volta'&&z?`Chamar em <b>${FR.quando(z.volta).replace(/ 09h00$/,'')}</b>`:`${/^(fora|conf)$/.test(FRT.ab)?'Escreveu há':'Espera há'} <b>${FR.ha(i.cli)}</b>`}<span>${esc(i.mot.charAt(0).toUpperCase()+i.mot.slice(1))}</span></small></div>
    ${av}${d&&d.late?`<p class="fr-av"><b>O prazo passou</b> há ${FR.ha(d.px)}.</p>`:''}
    <p class="fr-i">${esc(inv?(/disponib|n[aã]o tenho/i.test(inv)?'Sem verba agora':'Investe '+inv.replace(/[–-]/g,' a ')):'Investimento não informado')}<span>${esc(org?kdOr(org):'Sem origem')}</span>${i.reu?`<span>Teve reunião em ${fmD(iso(i.reu))}</span>`:''}${i.A>1?`<span>${i.A} cartões juntos</span>`:''}</p>
    ${/^(fora|conf)$/.test(FRT.ab)?'':`<div class="fr-r">${quem}${con}</span>${pode?`<button type="button" class="fr-df" data-frd="${lid}">${d&&d.q?'Trocar':'Definir'}</button>`:''}</div>`}

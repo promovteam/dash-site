@@ -203,6 +203,8 @@ def montar(F, mes, senha, n=3, so_ss=False):
         out['sv'] = C.RG.meses_vendas(F); out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     F['_ss_ok'] = {str(g['u']).lower() for g in pessoas.values() if not (g.get('old') or g.get('fo') or g.get('nf') or any((b >> 2) & 1 for _, b in g['p']))}   # 28/12/2026: quem a aba Social selling conta; o Início usa a mesma lista
+    try: import clientes; out['cli'] = clientes.indice(F)
+    except Exception as e: print('aviso: trava de cliente sem o cadastro (%s)' % e)
     try: ss_provas(F, out, posts)
     except Exception as e: print('aviso: conferência do Social selling (%s: %s)' % (type(e).__name__, str(e)[:90]))
     if so_ss:
