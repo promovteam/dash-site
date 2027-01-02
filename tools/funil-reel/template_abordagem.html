@@ -1409,16 +1409,26 @@ function ssPoe(L){SS.L=L;SS.k={};L.forEach(o=>[o.w&&'t'+o.w.slice(-8),o.u&&'@'+o
 // o cadastro que já existe (pelo WhatsApp, pelo @ ou o que a pessoa que enviou disse ser o mesmo); sem ele, um cadastro novo só desta tela
 function ssAcha(o){const I=k=>k&&IDX[k]!=null?P[IDX[k]]:null,X=VIVO.concat(EVV),V=(t,u)=>X.find(p=>(t&&PV.t8(p)===t)||(u&&String(p.u||'').toLowerCase()===u));const t=String(o.w||'').slice(-8);
   return (t&&I('t'+t))||(o.u&&I('@'+o.u))||(o.jt&&I('t'+o.jt))||(o.ju&&I('@'+o.ju))||V(t,o.u)||V(o.jt,o.ju)||null}
-function ssLead(o){if(o._p&&o._v===VIVO)return o._p;const b=ssAcha(o),ct=Object.assign({},(b&&b.ct)||{});if(!ct.w&&o.w)ct.w=o.w;if(!ct.lk&&o.lc&&o.lc.c)ct.lk=((D.meta||{}).lc||'https://leads.legado.club/ir').replace(/\/$/,'')+'/contacts/'+o.lc.c;
-  o._v=VIVO;return o._p=Object.assign({},b||{e:[],vivo:1},{u:(b&&b.u)||o.u||'',n:(b&&b.n)||o.n||'',ct:ct.w||ct.lk?ct:null,org:ORG_SS,ss:o,_b:b,org0:(b&&b.org)||'',fts0:(b&&b.fts)||0,fts:Math.floor(o.em/1000),fd:new Date(o.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''),fsem:0,so:0,ad:'',ad_ult:'',cmp:''},ssNota(o))}
+function ssLead(o){if(o._p&&o._v===VIVO)return o._p;const b=ssAcha(o),ct=Object.assign({},(b&&b.ct)||{}),w0=String(ct.w||'');
+  if(o.w){if(w0.slice(-8)!==String(o.w).slice(-8))delete ct.lk;ct.w=o.w}if(o.lc&&o.lc.c)ct.lk=((D.meta||{}).lc||'https://leads.legado.club/ir').replace(/\/$/,'')+'/contacts/'+o.lc.c;
+  o._v=VIVO;return o._p=Object.assign({},b||{e:[],vivo:1},{u:(b&&b.u)||o.u||'',n:(b&&b.n)||o.n||'',ct:ct.w||ct.lk?ct:null,org:ORG_SS,ss:o,_b:b,_w0:o.w&&w0&&w0.slice(-8)!==String(o.w).slice(-8)?w0:'',org0:(b&&b.org)||'',fts0:(b&&b.fts)||0,fts:Math.floor(o.em/1000),fd:new Date(o.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''),fsem:0,so:0,ad:'',ad_ult:'',cmp:''},ssNota(o))}
 // a nota que o time do direct deu pela conversa vale no lugar da do formulário (cartão, ficha e filtro de nota); não muda a base nem as contas dos funis
 function ssNota(o){return o.no?{no:o.no,sc:null,nmt:o.nt||''}:{}}
 const ssDe=p=>{if(!p||!SS.L.length)return null;if(p.ss)return p.ss;const t=PV.t8(p);return (t&&SS.k['t'+t])||(p.u&&SS.k['@'+String(p.u).toLowerCase()])||null};
 const ssComprou=p=>!!(p&&(p.jr||p.rv&&(p.rv.v||p.rv.pm)))||!!(p&&PV.t8(p)&&HIST.some(x=>x.a.t===PV.t8(p)&&(x.a.v||x.a.pm)));
 const ssSdr=n=>!!n&&temPre(n);
+// 02/01/2027 (gestor): a pessoa pode ter dois números (o do cadastro antigo e o que veio do direct). Chamada em qualquer um deles, desde a hora do envio (2 min de folga no relógio), conta.
+// Só mensagem de pessoa: respBruto é o que o robô do painel registra com assinatura e a 1ª mensagem de pessoa da aba do Lead Center; a do GPT Maker não entra
+const ssDois=(o,p)=>{const V=[p,p._b,{ct:{w:o.w||'',lk:o.lc&&o.lc.c?'/contacts/'+o.lc.c:''}},o.jt?{ct:{w:o.jt}}:null],S=new Map();V.forEach(x=>{if(!x)return;const c=PV.cid(x),t=PV.t8(x);if(c||t)S.set(c+'|'+t,{c,t,x})});return [...S.values()]};
+const ssChamou=(o,p)=>{const d=o.em-12e4;if(p._b&&p._b.cv&&p._b.cv[0]*1000>=d)return true;return ssDois(o,p).some(k=>{const r=PV.respBruto({c:k.c,t:k.t,t8:k.t,q:''});return !!(r&&r[1]>=d)||PV.lcChamou(k.x,o.em)||(SS.hu||{})[k.c]>=d})};
+// quem ainda está na fila do direct: lê a conversa dos dois contatos (só leitura, cada um no máximo a cada 10 min e 6 por vez), para não depender só do robô
+function ssConfere(){try{if(document.hidden||window.__pvPausa||SOFI||TV.on||(window.frameElement&&!window.frameElement.offsetParent)||!PV.ok())return;const H=SS.hu=SS.hu||{},Q=SS.hq=SS.hq||{},ag=Date.now(),cs=[];
+  ssFila('').forEach(z=>ssDois(z.o,z.p).forEach(k=>{if(k.c&&!cs.includes(k.c)&&ag-(Q[k.c]||0)>6e5)cs.push(k.c)}));
+  cs.slice(0,6).forEach(c=>{Q[c]=ag;PV.msgs(c,ms=>{if(!ms)return;const t=Math.max(0,...ms.filter(m=>m&&m.q&&!(String(m.lead)==='1'||m.lead===true)&&!(String(m.nota)==='1'||m.nota===true)).map(m=>Date.parse(m.em)||0));if(t>(H[c]||0)){H[c]=t;PV.redesenha()}})})}catch(e){}}
+setTimeout(ssConfere,9000);setInterval(ssConfere,60000);
 // quem ainda precisa ser chamado: 30 dias; sai quando alguém assume, manda mensagem, desqualifica ou a pessoa compra. Com dono (no painel ou dito na ficha), só aparece para o dono e para o gestor
-function ssFila(eu){const ag=Date.now(),adm=!eu||eu==='Admin',out=[];SS.L.forEach(o=>{if(o.em<ag-30*864e5)return;const p=ssLead(o);if(ssComprou(p)||chamouAgora(p))return;const q=PV.dq(p);if(q&&(!q.em||Date.parse(q.em)>o.em))return;
-    const d=PV.de(p);if(d&&!d.r&&Date.parse(d.em)>o.em)return;const r=(PV.respR||PV.respC)(PV.cid(p));if(r&&r[1]>o.em+6e5||PV.lcChamou&&PV.lcChamou(p,o.em+72e4))return;
+function ssFila(eu){const ag=Date.now(),adm=!eu||eu==='Admin',out=[];SS.L.forEach(o=>{if(o.em<ag-30*864e5)return;const p=ssLead(o);if(ssComprou(p)||p._b&&ssComprou(p._b)||chamouAgora(p)||ehTeste(p))return;const q=PV.dq(p)||p._b&&PV.dq(p._b);if(q&&(!q.em||Date.parse(q.em)>o.em))return;
+    const d=PV.de(p)||p._b&&PV.de(p._b);if(d&&!d.r&&Date.parse(d.em)>o.em)return;if(ssChamou(o,p))return;
     const dn=d?d.q:o.d||'';if(!adm&&dn&&dn!==eu&&(d||ssSdr(dn)))return;out.push({p,o,id:o.id,dono:dn,meu:!!d&&d.q===eu})});return out}
 if(!SOFI||/[?&]soficha=1/.test(location.search)){setTimeout(()=>ssLe().catch(()=>{}),1800);setInterval(()=>{if(!document.hidden&&!window.__pvPausa&&!SOFI)ssLe().catch(()=>{})},60000)}
 const ssLcTx=o=>{const l=o.lc||{};return l.s==='novo'?'contato criado, com a etiqueta Social Selling':l.s==='ja'?'já tinha contato lá'+(l.d?', com '+l.d:'')+(l.e?', etapa '+l.e.trim():''):'ainda não foi criado lá'},ssLcCv=o=>o.cvt&&o.lc&&o.lc.c&&!o.lc.cv?', sem a conversa':'';
@@ -2150,7 +2160,14 @@ const CHAMOU=new Set();const chamouAgora=p=>CHAMOU.has(PV.t8(p)||p.u||'');
 // 🗂️ 04/12/2026 (pedido: "a base é um lugar que eles clicam para buscar lead para trabalhar que não estão sendo trabalhados"):
 // todos os leads LIVRES (ninguém com eles no painel, sem mensagem do time no Lead Center, sem reunião marcada à frente, não compraram), para assumir
 const SL={n:'',p:'30',o:'',b:'',q:24},NOTA_O={A:0,B:1,C:2,D:3};
-function livresDe(){const ag=Date.now(),hj=new Date().toISOString().slice(0,10),ocup=new Set();HIST.forEach(x=>{const a=x.a;if(a.t&&(a.v||a.pm||(/agendad|remarc/i.test(a.s||'')&&!a.a&&(a.dt||'')>=hj)))ocup.add(a.t)});return P.concat(typeof VIVO!=='undefined'?VIVO:[]).filter(p=>{if(p.so||p.jr||PV.de(p)||chamouAgora(p)||ocup.has(PV.t8(p)))return false;const r=PV.respC(PV.cid(p));if(r&&r[1])return false;
+// 📋 02/01/2027 (gestor): a conferência do Lead Center vem pronta da atualização de hora em hora (chamados.py), igual para todos os aparelhos.
+// p.cv = [última mensagem de pessoa da equipe (segundos), marcas: 1 robô falou, 2 Desqualificado no Lead Center, 4 teste]. Sem cv = ainda não conferido
+const ehTeste=p=>/(^|[^a-z])testes?([^a-z]|$)/i.test(String(p.n||''))||/^@?testes?\d*$/i.test(String(p.u||'')),
+  cvFora=(p,novo)=>ehTeste(p)||!!p.cv&&(!!(p.cv[1]&(novo?4:6))||!!p.cv[0]&&p.cv[0]>=(+p.fts||0)-120),cvEm=()=>((D.meta||{}).cv||{}).at||0;
+// novo=1 ("Chegaram agora"): quem foi desqualificado e mandou outro formulário agora continua aparecendo como lead novo
+// "Dias anteriores, sem chamar": chegou entre 24 h e 30 dias atrás e a conferência diz que ninguém da equipe chamou depois do último formulário
+const antOk=(p,ag)=>!!p.fts&&p.fts>=ag-30*86400&&p.fts<=ag-86400&&!cvFora(p);
+function livresDe(){const ag=Date.now(),hj=new Date().toISOString().slice(0,10),ocup=new Set();HIST.forEach(x=>{const a=x.a;if(a.t&&(a.v||a.pm||(/agendad|remarc/i.test(a.s||'')&&!a.a&&(a.dt||'')>=hj)))ocup.add(a.t)});return P.concat(typeof VIVO!=='undefined'?VIVO:[]).filter(p=>{if(p.so||p.jr||PV.de(p)||chamouAgora(p)||ocup.has(PV.t8(p))||cvFora(p))return false;const r=PV.respC(PV.cid(p));if(r&&r[1])return false;
   const v=p.rv;if(v&&(v.v||v.pm))return false;if(v&&/agendad|remarc/i.test(v.s||'')&&!v.a)return false;return true})}
 function livres(){const sec=document.getElementById('lv-sec'),eu=PV.eu();sec.hidden=MV()||!(eu==='Admin'||temPre(eu));if(sec.hidden)return;
   const ag=Date.now(),D0=livresDe(),dias=p=>p.fts?(ag-p.fts*1000)/864e5:1e9,per={7:p=>dias(p)<=7,30:p=>dias(p)<=30,90:p=>dias(p)<=90,'':()=>true};
@@ -2187,7 +2204,7 @@ const QF={ss:['📥','Social selling','direct do João'],nv:['🆕','Chegaram ag
 function qcLimpa(){const t=document.getElementById('qc-top');if(t&&t.innerHTML){t.innerHTML='';const h=document.querySelector('#nv-sec .sech h2');if(h)h.innerHTML='🆕 Chegaram e <em>ninguém chamou</em>'}}
 function qcItens(eu){const ag=Date.now(),vis=new Set(),out=[];
   const ks=(p,a)=>{const t=(a&&a.t)||(p?PV.t8(p):''),c=(a&&a.c)||(p?PV.cid(p):''),u=p&&p.u?'@'+String(p.u).toLowerCase():'';return [t&&'t'+t,c&&'c'+c,u].filter(Boolean)};
-  const pus=(x,q,o)=>{const k=ks(x.p,x.a);if(!k.length||k.some(z=>vis.has(z)))return;k.forEach(z=>vis.add(z));out.push(Object.assign({x,q},o))};
+  const pus=(x,q,o)=>{const k=ks(x.p,x.a).concat(x.p&&x.p._b?ks(x.p._b):[]);if(!k.length||k.some(z=>vis.has(z)))return;k.forEach(z=>vis.add(z));out.push(Object.assign({x,q},o))};
   const escr=p=>{const e=cdEstado(p,null);return e&&e.k==='esp'?e.t:0};
   const px=(p)=>({a:{t:PV.t8(p),c:PV.cid(p),nm:p.n},cat:'pn',p,ts:(p.fts||0)*1000});
   ssFila(eu).forEach(z=>pus(Object.assign(px(z.p),{_dono:z.dono,_meu:z.meu}),'ss',{w:z.o.em,esc:false}));   // 28/12/2026: quem o direct do João qualificou vem antes de todos
@@ -2268,11 +2285,11 @@ const nomeJunta=(NA,p)=>{const l=NA.get(nmP(p));if(!l)return false;const t=PV.t8
 const ultF=p=>Math.max(+p.fts||0,...((p.fl||[]).map(f=>+f[0]||0)));
 const priF=p=>Math.min(...[+p.fts||0,+p.f0||0,...((p.fl||[]).map(f=>+f[0]||0))].filter(Boolean));
 function repreencheu(f){const [a,b]=nvJanela(f),out=[];P.concat(VIVO,EVV).forEach(p=>{if(p.so||!(p.nf>1||(p.fl||[]).length>1))return;const u=ultF(p),pr=priF(p);
-  if(!u||u*1000<a||u*1000>=b||u-pr<2*86400||u===+p.fts&&!(p.fl||[]).length)return;const c=PV.de(p);if(c&&new Date(c.em).getTime()>u*1000)return;if(PV.dq(p))return;
+  if(!u||u*1000<a||u*1000>=b||u-pr<2*86400||u===+p.fts&&!(p.fl||[]).length)return;const c=PV.de(p);if(c&&new Date(c.em).getTime()>u*1000)return;if(PV.dq(p)||cvFora(Object.assign({},p,{fts:u}),1))return;
   out.push(Object.assign({},p,{fts:u,_rf:pr,_com:c?c.q:''}))});return out}
 // 📒 22/12/2026 (gestor aprovou): sai também quem recebeu mensagem de PESSOA do time no Lead Center depois do formulário (aba "Lead Center SDR (base)", PV.lcChamou), com ou sem Assumir
 function novosDe0(f){const [a,b]=nvJanela(f),ag=Date.now(),NA=nomesAssumidos(),RF=repreencheu(f),rk=new Set(RF.map(p=>PV.t8(p)||p.u||p.n));
-  return P.concat(VIVO,EVV).filter(p=>!rk.has(PV.t8(p)||p.u||p.n)).filter(p=>!nomeJunta(NA,p)&&!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!(/compra do mcp/i.test(p.org||'')&&ag-p.fts*1000<6e5)&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=(PV.respR||PV.respC)(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!(PV.lcChamou&&PV.lcChamou(p))&&!chamouAgora(p)&&hcSt(p)!=='h'&&!FR.jaCh(p)).concat(RF).sort((x,y)=>y.fts-x.fts)}
+  return P.concat(VIVO,EVV).filter(p=>!rk.has(PV.t8(p)||p.u||p.n)).filter(p=>!cvFora(p,1)&&!nomeJunta(NA,p)&&!p.so&&p.fts&&p.fts*1000>=a&&p.fts*1000<b&&!(/compra do mcp/i.test(p.org||'')&&ag-p.fts*1000<6e5)&&!PV.de(p)&&!PV.dq(p)&&!(()=>{const r=(PV.respR||PV.respC)(PV.cid(p));return r&&r[1]&&(!(p.mcp||p.apl)||r[1]>=p.fts*1000)})()&&!(PV.lcChamou&&PV.lcChamou(p))&&!chamouAgora(p)&&hcSt(p)!=='h'&&!FR.jaCh(p)).concat(RF).sort((x,y)=>y.fts-x.fts)}
 setInterval(()=>{try{if(!document.hidden&&!document.getElementById('nv-sec').hidden)novos()}catch(e){}},30000);
 // 💬 16/12/2026 (gestor: "nas mensagens tem ele mas está como se ninguém tivesse assumido"): confere a conversa do Lead Center dos primeiros 25 de
 // "Chegaram e ninguém chamou" (só leitura, pvMensagens, 4 por vez, cada contato no máximo 1 vez a cada 10 min); quem já recebeu mensagem do time sai da lista
@@ -3020,8 +3037,8 @@ function hj2Sdr(eu){const adm=eu==='Admin',ag=Date.now(),d0=new Date(ag);d0.setH
   // fila do alto (a mesma do "Chame agora" e da tabela): quem chegou e ninguém chamou
   const F=window._fxL||{};let L;if(F.modo==='qc'&&typeof QC==='function'&&QC())L=(F.qcTodos||[]).filter(z=>z.q==='nv').map(z=>z.x);else L=F.nvTodos||F.nv||[];
   const mins=x=>Math.max(0,(ag-(x.ts||(((x.p||{}).fts)||0)*1000))/6e4),nA=L.filter(x=>String((x.p||{}).no||'').toUpperCase()==='A').length,n5=L.filter(x=>mins(x)>5).length;
-  const meu=q=>adm?temPre(q):q===eu;
-  const ab=PV.lista().filter(a=>a&&a.q&&meu(a.q)&&!/closer/.test(String(a.o||''))),abT=t=>new Date(t.em).getTime()||0;
+  const meu=q=>adm?temPre(q):q===eu,meuC=q=>meu(q)||adm&&q==='Bruno Pardim';   // 02/01/2027 (gestor): o plantão e o Bruno chamam pela conta do Bruno; para o gestor entram em "Chamados hoje"
+  const ab=PV.lista().filter(a=>a&&a.q&&meuC(a.q)&&!/closer/.test(String(a.o||''))),abT=t=>new Date(t.em).getTime()||0;
   const cH=ab.filter(a=>abT(a)>=h0).length;   // sem "contra ontem": o registro só guarda quem ainda está com alguém (o de ontem sairia menor do que foi)
   // 31/12/2026 (equipe do João: 3 marcadas no nome do Bruno e da I.A e o cartão em 0): para o gestor conta tudo o que foi marcado, no nome de qualquer pessoa, como no Início; o SDR vê só as dele
   const dmT=x=>{const d=x.a.dt?new Date(x.a.dt+'T00:00:00').getTime():0,c=new Date(x.ts).setHours(0,0,0,0);return d&&c>d+864e5?d:x.ts},vvL=VV.ult>0,mk=HIST.filter(x=>marcou(x)&&x.a.q&&!/^matheus/i.test(x.a.q)&&(adm||meu(x.a.q))),mHj=mk.filter(x=>dmT(x)>=h0),mH=mHj.length,mQ=Object.entries(mHj.reduce((o,x)=>{const n=/^i\.?a\.?$/i.test(x.a.q||'')?'I.A':String(x.a.q||'').split(' ')[0]||'sem nome';o[n]=(o[n]||0)+1;return o},{})).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' '+v).join(', '),mO=mk.filter(x=>dmT(x)>=o0&&dmT(x)<=o1).length;
@@ -3029,7 +3046,7 @@ function hj2Sdr(eu){const adm=eu==='Admin',ag=Date.now(),d0=new Date(ag);d0.setH
   return {tl:adm?'Quem chegou e ninguém chamou, em ordem de quem chamar primeiro: o time responde em até 5 minutos e lança cada contato.':'Os leads que esperam você agora, em ordem: chame o primeiro em até 5 minutos e lance o contato.',
     k:[{r:'Esperando agora',v:fmt(L.length),s:L.length?(nA?fmt(nA)+(nA===1?' com nota A':' com nota A'):'nenhum com nota A'):'ninguém esperando',bt:L.length?'fila':''},
        {r:'Passaram dos 5 min',v:fmt(n5),tom:n5?'ru':'ok',s:n5?'chame estes primeiro':'todos dentro do prazo',bt:n5?'fila':''},
-       {r:'Chamados hoje',v:lido?fmt(cH):'—',s:lido?(adm?'pela pré-venda · Assumir e Lead Center':'por você · Assumir e Lead Center'):'lendo o registro de abordagens…'},
+       {r:'Chamados hoje',v:lido?fmt(cH):'—',s:lido?(adm?'pela pré-venda e pela conta do Bruno':'por você · Assumir e Lead Center'):'lendo o registro de abordagens…'},
        {r:'Marcadas hoje',v:vvL||mH?fmt(mH):'…',tom:mH?'ok':'',s:!vvL&&!mH?'lendo a planilha…':adm?(mQ?esc(mQ):'ninguém marcou ainda'):'reuniões que você marcou',d:vvL?hj2Seta(mH,mO):null,ref:vvL?'ontem até esta hora: '+fmt(mO):''}]}}
 function hj2Closer(eu){const adm=eu==='Admin',hj=agISO(new Date()),d=AGX.cache[agISO(agSeg(new Date()))],ag=new Date(),hm=ag.getHours()*60+ag.getMinutes();
   const k0=Object.keys(AGN).find(k=>AGN[k]===eu),quem=AGX.quem&&AGX.quem!=='todos'?AGX.quem:adm?'todos':(k0||'todos');
