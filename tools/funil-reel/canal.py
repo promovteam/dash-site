@@ -1266,7 +1266,11 @@ def abordagem(F, pessoas, senha, at):
     for q in P:
         w = re.sub(r'\D', '', str((q.get('ct') or {}).get('w') or ''))
         if len(w) >= 8 and w[-8:] in EV: q['ev'] = EV[w[-8:]]
-    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ}, 'pessoas': P, 'hist': historico(F)}
+    cv = None
+    try:   # 02/01/2027 (gestor): quem a equipe já chamou, conferido aqui para o total ser igual em todos os aparelhos
+        import chamados; cv = chamados.conferir(F, P, senha)
+    except Exception as e: print('aviso: conferência do Lead Center não rodou (%s: %s)' % (type(e).__name__, str(e)[:90]))
+    D = {'pst': pst_de(F, pessoas), 'meta': {'at': at, 'papeis': B.PAPEIS, 'ft': B.fotos_time(), 'lc': F.get('lc_base') or '', 'objs': OBJ, **({'cv': cv} if cv else {})}, 'pessoas': P, 'hist': historico(F)}
     try:   # 04/12/2026: o robô do dash, para a agenda dos closers (getCalendarEvents) montada no próprio painel
         m = re.search(r"APPS_SCRIPT_URL *= *'([^']+)'", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read())
         if m: D['meta']['gas'] = m.group(1)

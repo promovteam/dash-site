@@ -47,14 +47,14 @@ const FRL=(()=>{
   function le(ms0,agora){agora=agora||Date.now();const ms=(ms0||[]).filter(x=>x&&x.em).map(x=>({em:Date.parse(x.em)||0,lead:String(x.lead)==='1'||x.lead===true,q:x.q||'',tp:x.tp||'text',tx:x.tx||'',nota:String(x.nota)==='1'||x.nota===true})).filter(x=>x.em).sort((a,b)=>a.em-b.em);
     const N=ms.filter(x=>x.nota),C=ms.filter(x=>!x.nota),z={st:'fora',mot:'sem mensagem da pessoa',tipo:'',ul:0,tx:'',tp:'',volta:0,nota:0,hor:0,nome:nome(C),ig:ig(C)};
     let i=C.length-1;while(i>=0&&!C[i].lead)i--;if(i<0)return z;const u=C[i];z.ul=u.em;z.tp=u.tp;z.tx=mask(lim(u.tx)).slice(0,220);
-    // resposta do time = mensagem assinada por uma pessoa. Sem assinatura (robô, disparo) não conta; a que parece escrita à mão deixa a dúvida (conferir)
-    const dep=C.slice(i+1),gente=dep.find(x=>x.q),semA=dep.find(x=>!x.q&&x.em-u.em>10*6e4&&!ROBO.test(nz(x.tx))&&!/https?:\/\//.test(x.tx)&&nz(x.tx).length<160&&!/^\p{Extended_Pictographic}|instagram|seguidores/u.test(nz(x.tx))),robo=dep.find(x=>!x.q&&x.em-u.em<=10*6e4);
+    // regra do gestor (31/12): resposta do time = mensagem assinada por uma pessoa, inclusive a do plantão da I.A, que sai pela conta do Bruno. A do GPT Maker (sem assinatura, etiqueta "robô") e os disparos não contam: quem só recebeu o robô está esperando
+    const dep=C.slice(i+1),nova=x=>/^selina/i.test(x.q)&&x.em-u.em<3*6e4&&agora-x.em<15*6e4,gente=dep.find(x=>x.q&&!nova(x)),prov=dep.find(nova),robo=dep.find(x=>!x.q||nova(x));if(prov&&!gente)z.rev=prov.em+16*6e4;   // a mensagem do robô aparece uns minutos como "pelo celular · Selina Souza": nos primeiros 15 min não vale como resposta, e a conversa é lida de novo depois
     for(let k=C.length-1,s=1;k>=0&&k>C.length-14&&s;k--){const x=C[k];if(!x.lead&&/agendad|marcad|confirmad|diagnostico/.test(nz(x.tx))){const h=horario(x.tx,x.em);if(h&&h>x.em&&C.slice(k+1).some(y=>y.lead)){z.hor=h;s=0}}}
     const nt=N.filter(x=>x.em>u.em&&!/^(responsavel trocado|dash)/.test(nz(x.tx)));if(nt.length&&!gente)z.nota=nt[nt.length-1].em;
     if(gente){z.mot='o time já respondeu';z.tipo='resp';return z}
     let j=i;while(j>0&&C[j-1].lead)j--;const B0=C.slice(j,i+1),BA=B0.filter(x=>!AUTO.test(nz(x.tx))),B=BA.length?BA:B0,tx=B.map(x=>x.tp==='text'||x.tx?x.tx:'').join('\n'),t=nz(tx),ant=C.slice(0,j).filter(x=>!x.lead),tm=ant[ant.length-1]||null,ha=ant.filter(x=>x.q).pop();
     const midia=B.some(x=>/audio|voice|ptt|image|video|document|file/i.test(x.tp)),so=B.every(x=>/sticker|reaction/i.test(x.tp)||(!x.tx&&x.tp==='text')||gra(x.tx)&&!/audio|voice|ptt|image|video|document|file/i.test(x.tp));
-    const fora=(m,p)=>{z.st='fora';z.mot=m;z.tipo=p;return z},esp=(m,p)=>{z.st=semA?'conferir':'espera';z.mot=semA?'depois dela há uma mensagem sem assinatura, talvez do time':m;z.tipo=p;return z},conf=(m,p)=>{z.st='conferir';z.mot=m;z.tipo=p;return z};
+    const fora=(m,p)=>{z.st='fora';z.mot=m;z.tipo=p;return z},esp=(m,p)=>{z.st='espera';z.mot=m;z.tipo=p;return z},conf=(m,p)=>{z.st='conferir';z.mot=m;z.tipo=p;return z};
     if(B.every(x=>/^(teste?|testando)[.! ]*$/.test(nz(x.tx))))return fora('mensagem de teste','teste');
     if(!BA.length)return fora('resposta automática da pessoa','auto');if(PARE.test(t))return fora('pediu para não receber mais','pare');if(ENG.test(t))return fora('número errado','engano');
     
@@ -72,7 +72,7 @@ const FRL=(()=>{
     if(so&&ha&&ha===C.slice(0,j).filter(x=>!x.lead).pop()&&DEVE.test(nz(ha.tx)))return conf('o time ficou de mandar algo','deve');
     if(!/\?/.test(t)&&!QUER.test(t)&&(/^(amem|muito obrigad|obrigad|gratid|agradec|nao obrigad)/.test(t)||/so isso mesmo|so isso\b/.test(t))&&!midia)return fora('despedida ou agradecimento','tchau');
     if(so&&!(tm&&tm.q&&/\?\s*$/.test(lim(tm.tx))&&/\b(ok|certo|combinado|perfeito|beleza|sim)\b/.test(t)))return fora(B.every(x=>/sticker/i.test(x.tp))?'figurinha':'despedida ou agradecimento','tchau');
-    if(robo&&!(tm&&tm.q))return conf('só o robô respondeu','robo');
+    if(robo&&!(tm&&tm.q))return esp('só o robô respondeu','robo');
     if(PERG.test(t)&&/\?/.test(t))return esp('fez uma pergunta','perg');if(/audio|voice|ptt/i.test(u.tp)||(!t&&B.some(x=>/audio|voice|ptt/i.test(x.tp))))return esp('mandou áudio','audio');if(midia&&(!t||!/text/.test(u.tp)))return tm&&tm.q&&/\?|link|print|foto|comprovante|(me )?(mand|envi)/i.test(tm.tx)?esp('mandou arquivo ou imagem','midia'):conf('mandou arquivo ou imagem, sem texto','midia');
     if(QUER.test(t))return esp('fez um pedido','ped');return esp(tm&&tm.q?'respondeu o time e parou aí':'escreveu e ninguém continuou','rot')}
   return {le,volta,horario,gra}})();

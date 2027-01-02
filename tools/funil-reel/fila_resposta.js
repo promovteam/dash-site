@@ -3,11 +3,12 @@
 // (atividade do tipo "Responder", sem mexer no robô) e o aviso de telefone que não é WhatsApp. Não envia mensagem, não troca dono nem etapa.
 const FR=(()=>{
   const LS='pvFr1',H=36e5,D=864e5,TP='Responder';let Z={};try{Z=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){}
+  Object.values(Z).forEach(x=>{if(x&&x.st==='conferir'&&x.tipo==='robo')x.st='espera'});   // o que o aparelho leu com a regra antiga já entra na nova
   const gr=()=>{try{const o=JSON.parse(localStorage.getItem(LS)||'{}')||{};Object.keys(o).forEach(c=>{if(!Z[c]||(o[c].le||0)>(Z[c].le||0))Z[c]=o[c]});const K=Object.keys(Z).sort((a,b)=>(Z[b].le||0)-(Z[a].le||0));K.slice(500).forEach(c=>delete Z[c]);localStorage.setItem(LS,JSON.stringify(Z))}catch(e){}};
   // toda conversa que o painel lê (ficha, conferência, fila) atualiza a situação
   function poe(c,ms){if(!c||!Array.isArray(ms))return;try{const z=FRL.le(ms);z.le=Date.now();Z[c]=z;gr()}catch(e){console.error('fila',e)}}
   // situação guardada, se ainda vale para a última mensagem da pessoa (cli)
-  const z=(c,cli)=>{const x=c&&Z[c];if(!x||(cli&&x.ul<cli-12e4))return null;return x.st==='volta'&&x.volta<=Date.now()?Object.assign({},x,{st:'espera',mot:'chegou o dia combinado para chamar'}):x};
+  const z=(c,cli)=>{const x=c&&Z[c];if(!x||(cli&&x.ul<cli-12e4)||(x.rev&&Date.now()>x.rev))return null;return x.st==='volta'&&x.volta<=Date.now()?Object.assign({},x,{st:'espera',mot:'chegou o dia combinado para chamar'}):x};
   // leitura aos poucos: 4 conversas a cada 2 min; com a fila aberta na tela, 20 por minuto. Com 4 erros seguidos para por 15 min
   const F=[],PE={};let voa=0,jan=[],er=0,pa=0,aberta=0;
   function pede(cs,bx){if(bx&&F.length>=12)return;cs.forEach(c=>{if(c&&!F.includes(c)&&!(Date.now()-(PE[c]||0)<6e5)){if(bx)F.push(c);else F.unshift(c)}});roda()}
