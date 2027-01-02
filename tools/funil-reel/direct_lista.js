@@ -54,5 +54,5 @@ window.dlLiga=()=>{const el=document.createElement('section');el.id='dl';el.setA
     const p=pes(o),t=PV.t8(p),g=G.find(x=>(t&&PV.t8(x)===t)||(o.u&&String(x.u||'').toLowerCase()===o.u)),r=(DL.V||[]).filter(r=>t&&r.t===t).pop(),l={};if(g)for(const k in g)l[k]=g[k];
     Object.assign(l,p,{ct:Object.assign({},l.ct,p.ct.lk?p.ct:{w:p.ct.w}),org:'Social selling',no:o.no||l.no||'',nmt:o.nt,p:l.p||[],e:l.e||[]});if(r)l.rv={s:r.s,d:br(r.dt),dt:r.dt||'',c:r.c,sd:r.q||'',a:r.a,v:r.v,vl:r.vl||0,pm:r.pm,p:r.p||''};
     fichaCrm(l,{extra:[['Direct do João',[['Nota',o.no&&o.no+(o.nt?': '+o.nt:'')],['O que pediu',o.pd&&'“'+o.pd+'”'],['O que faz',o.fz],['Leitura do perfil',o.lp],['Em que pé está',pe(o).t]]]]})});
-  window.dlVendas=L=>{DL.V=L.map(v=>vvReu(v)).filter(Boolean);window.__ssVd=DL.V;sdLimpa();pinta()};window.dlPinta=pinta;
+  window.dlVendas=L=>{DL.V=L.map(v=>{const r=vvReu(v);if(r){r.u=SSC.obU?SSC.obU(v):'';r.mk=SSC.mk?SSC.mk(v):''}return r}).filter(Boolean);window.__ssVd=DL.V;sdLimpa();pinta()};window.dlPinta=pinta;
   pinta();ler();window.addEventListener('pv',()=>{sdLimpa();pinta()})};

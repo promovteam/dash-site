@@ -13,7 +13,7 @@ const ET_CLI = /customer success|^bloqueio entrada|^vendido/, ET_REU = /no show|
 
 // tudo o que a base sabe de uma pessoa (f = telefone, u = @, F = os formulários dela)
 export function pessoa(B, f, u, F, envio) {
-  const tem = f && bomFone(f), do_ = m => tem ? (m.get(f.t) || []).filter(x => mesmo(x.f, f)) : [], ag = Date.now(), V = do_(B.vT), L = do_(B.mT), q0 = tem && B.lead_center?.get(f.t), Q = q0 && (!q0.f.t || mesmo(q0.f, f)) ? q0 : null;
+  const tem = f && bomFone(f), do_ = m => tem ? (m.get(f.t) || []).filter(x => mesmo(x.f, f)) : [], ag = Date.now(), V = [...new Set([...do_(B.vT), ...(u && B.vU?.get(u) || [])])], L = do_(B.mT), q0 = tem && B.lead_center?.get(f.t), Q = q0 && (!q0.f.t || mesmo(q0.f, f)) ? q0 : null;
   const bom = F.filter(x => x.ok).concat(F.filter(x => !x.ok))[0] || null, nomes = [...new Set(F.map(x => nm(x.n)))], ets = [...L.map(x => nm(x.et)), Q ? nm(Q.et) : ''].filter(Boolean), P = (tem && B.pT.get(f.t)) || (u && B.pT.get('@' + u)) || null;
   const o = { formulario: bom ? { situacao: bom.ok ? 'completo' : 'incompleto', data: dia(bom.em) } : null, av: [] };
   // responsável
@@ -57,7 +57,8 @@ async function uma(x, envio, lote) {   // envio = veio do /api/lead: o próprio 
   if (!F.length && !semForm) try { if (w) { F = await antigos(`B contains '${w.t}'`, r => mesmo(r.f, w), lote?.()); por = 'w' } if (!F.length && u) { F = await antigos(`lower(C) contains '${u}'`, r => r.u === u, lote?.()); por = 'u' } if (!F.length && n.includes(' ')) { F = await antigos(`lower(A) contains '${n.split(' ')[0]}'`, r => nm(r.n) === n, lote?.()); por = 'n' } velho = !!F.length } catch { semForm = true }
   const pes = []; for (const r of F) if (r.f.t && !pes.some(p => mesmo(p, r.f))) pes.push(r.f);
   if (pes.length > 1) return { formulario: { situacao: 'mais_de_uma_pessoa' }, dono: null, dono_situacao: 'nao_confirmado', elegivel: 'conferir', motivo: 'achei mais de uma pessoa: mande o WhatsApp', conferir_no_lead_center: true, aviso: 'Confira no Lead Center antes de chamar: achei mais de uma pessoa, mande o WhatsApp. Não trate como livre.' };
-  const f1 = w || pes[0] || null, hist = x.historico === true, us = u || (por === 'w' ? F[0]?.u : '') || '', [dir, lcm] = await Promise.all([lote && !hist && B.passos ? soEtapas(us && B.passos.get(us)) : doDirect(us, hist), hist ? doLeadCenter(f1) : null]);
+  // 02/01/2027: quem veio do direct muitas vezes não tem formulário; o WhatsApp é o que o social selling registrou para este @
+  const wp = !w && !pes.length && u && B.passos?.get(u)?.w, fp = wp ? fone(wp) : null, f1 = w || pes[0] || (fp && bomFone(fp) ? fp : null), hist = x.historico === true, us = u || (por === 'w' ? F[0]?.u : '') || '', [dir, lcm] = await Promise.all([lote && !hist && B.passos ? soEtapas(us && B.passos.get(us)) : doDirect(us, hist), hist ? doLeadCenter(f1) : null]);
   const o = pessoa(B, f1, u || F[0]?.u || '', F, envio), { av: a2, lcd, ...r } = o;
   if (!r.formulario) { r.formulario = { situacao: semForm ? 'nao_consultado' : 'nao_encontrado' }; av.push(semForm ? 'a base do formulário não respondeu' : 'não achei formulário desta pessoa') } else if (velho && !r.formulario.data) r.formulario.data = null;
   if (F.length && por === 'u' && w) av.push('achei pelo @, mas com outro WhatsApp'); if (F.length && por === 'n') av.push('achei só pelo nome, que pode ser de outra pessoa');
