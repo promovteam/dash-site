@@ -52,6 +52,8 @@ const FRL=(()=>{
     for(let k=C.length-1,s=1;k>=0&&k>C.length-14&&s;k--){const x=C[k];if(!x.lead&&/agendad|marcad|confirmad|diagnostico/.test(nz(x.tx))){const h=horario(x.tx,x.em);if(h&&h>x.em&&C.slice(k+1).some(y=>y.lead)){z.hor=h;s=0}}}
     const nt=N.filter(x=>x.em>u.em&&!/^(responsavel trocado|dash)/.test(nz(x.tx)));if(nt.length&&!gente)z.nota=nt[nt.length-1].em;
     if(gente){z.mot='o time já respondeu';z.tipo='resp';return z}
+    // 02/01/2027 (gestor): tudo o que ela mandou depois da última mensagem do time chegou em até 10 s = resposta automática do WhatsApp dela
+    {let h=i;while(h>=0&&(C[h].lead||!C[h].q))h--;if(h>=0&&C.slice(h+1).filter(x=>x.lead).every(x=>x.em-C[h].em<=1e4)){z.mot='só resposta automática: já chamado, aguardando a pessoa';z.tipo='autom';return z}}
     let j=i;while(j>0&&C[j-1].lead)j--;const B0=C.slice(j,i+1),BA=B0.filter(x=>!AUTO.test(nz(x.tx))),B=BA.length?BA:B0,tx=B.map(x=>x.tp==='text'||x.tx?x.tx:'').join('\n'),t=nz(tx),ant=C.slice(0,j).filter(x=>!x.lead),tm=ant[ant.length-1]||null,ha=ant.filter(x=>x.q).pop();
     const midia=B.some(x=>/audio|voice|ptt|image|video|document|file/i.test(x.tp)),so=B.every(x=>/sticker|reaction/i.test(x.tp)||(!x.tx&&x.tp==='text')||gra(x.tx)&&!/audio|voice|ptt|image|video|document|file/i.test(x.tp));
     const fora=(m,p)=>{z.st='fora';z.mot=m;z.tipo=p;return z},esp=(m,p)=>{z.st='espera';z.mot=m;z.tipo=p;return z},conf=(m,p)=>{z.st='conferir';z.mot=m;z.tipo=p;return z};

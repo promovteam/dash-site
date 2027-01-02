@@ -459,7 +459,11 @@ const PV=(()=>{
   window.addEventListener("focus",deVolta);
   window.addEventListener("pv-vis",deVolta);   // 🛑 20/12/2026 v2: a moldura avisa quando esta área volta a aparecer (lê na hora)
   document.addEventListener('visibilitychange',deVolta);
-  const resp=a=>a?respJ(R[a.c]||R['t'+a.t]||null,lcConv(a)):null;   // [última mensagem do lead, última mensagem do time] no Lead Center (ms) · 22/12/2026: + a aba "Lead Center SDR (base)" (lcConv)
+  // 🤖 02/01/2027 (gestor): o WhatsApp de quem tem resposta automática devolve uma mensagem segundos depois da nossa. Se a última mensagem da pessoa chegou até 10 s depois da
+  //   última mensagem de PESSOA do time, não é resposta: volta [logo antes da nossa, a nossa] e au = a hora da automática (já chamado, aguardando a pessoa). Ela escreveu de novo: vale a hora nova.
+  //   Só contra mensagem assinada (RB e a 1ª de pessoa da aba): quem responde rápido ao robô continua esperando o time
+  const AUTO_MS=10000,semAuto=(j,r,x)=>{if(!j||!(j[0]>(j[1]||0)))return j;const tm=r&&r[1]?r[1]:x&&x.em||0;if(!tm||tm<(j[1]||0)-2000||j[0]-tm>AUTO_MS)return j;const o=[tm-1,tm];o.au=j[0];return o};
+  const resp=a=>{if(!a)return null;const k=a.c&&R[a.c]?a.c:'t'+a.t,x=lcConv(a);return semAuto(respJ(R[k]||null,x),RB[k],x)};   // [última mensagem do lead, última mensagem do time] no Lead Center (ms) · 22/12/2026: + a aba "Lead Center SDR (base)" (lcConv)
   // 📱 29/11/2026: o "voltar" do celular fecha a janela aberta (lista, ficha, menu, metas, gravação) em vez de sair do painel;
   // fechar pelo ✕ ou tocando fora também tira a entrada do histórico, então o próximo "voltar" sai do painel como antes
   (()=>{let n=0,ign=0,u0='',quieto=0;
@@ -480,7 +484,7 @@ const PV=(()=>{
     addEventListener('hashchange',e=>{if(Date.now()-quieto<600)e.stopImmediatePropagation()});   // a volta do histórico não reabre a etapa do link
   })();
   // 22/12/2026 (gestor aprovou): respC = robô + aba "Lead Center SDR (base)" (respJ); respR = só o robô e o que a ficha leu (a regra antiga, para o "chamou depois do formulário")
-  const respR=c=>c?(R[c]||null):null,respC=c=>c?respJ(R[c]||null,lcConv({c})):null;
+  const respR=c=>c?semAuto(R[c]||null,RB[c],null):null,respC=c=>{if(!c)return null;const x=lcConv({c});return semAuto(respJ(R[c]||null,x),RB[c],x)};
   // 🎯 metas (o Admin grava; todos veem)
   function salvarMeta(pessoa,meta,cb){const a=acesso();if(!a)return;grava({action:'pvDesfazer',n:a.n,s:a.s,manut:'metas',pessoa,meta},d=>{if(d.success&&d.metas)MT=d.metas;cb&&cb(d);avisa()})}
   // 💬 02/12/2026: todo botão do Lead Center (…/contacts/<id>) abre direto a CONVERSA do lead (o robô acha o atendimento)
@@ -753,7 +757,7 @@ const PV=(()=>{
   const lcChamou=(o,desde)=>{if(!o)return false;const a=lcRows(cid(o),t8de(o));if(!a)return false;const d=desde!=null?+desde||0:(+o.fts||0)*1000;return a.some(x=>x.em&&x.em>=d-12e4)};
   // a linha mais nova do lead na aba: {em (1ª msg de pessoa), por, ultLead, ultEmp, semResp (lead esperando desde), respEm} ou null
   const lcConv=o=>{if(!o)return null;const a=lcRows(o.c||cid(o),t8de(o));return a?a[0]:null};
-  return {solto,recados,respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,respBruto:a=>{if(!a)return null;const r=RB[a.c]||RB['t'+a.t]||null,x=lcConv(a);if(!r&&!x)return null;return [Math.max((r&&r[0])||0,(x&&x.ultLead)||0),r&&r[1]?r[1]:(x&&x.em)||0]},redesenha:avisa,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
+  return {solto,recados,respMarca,respR,lcChamou,lcConv,lcBase:()=>{lcLer();return LCB.ok?{ok:1,lido:LCB.lido,em:LCB.em}:null},contatos,carta,avisoCanto,menuVarios,enviarVarios,textoVarios,copiar,ler:(action,cb)=>{const a=acesso();if(!a){cb({success:false,error:'sem acesso'});return}jsonp({action,n:a.n,s:a.s},cb)},central,dqDe:o=>{if(!o)return null;const [k,t,c]=chs(o);return (k&&DM.k[k])||(t&&DM.t[t])||(c&&DM.c[c])||null},aviso,acao,botoes,ativ,ativDe,registrar,feita,agendados,ativFila:()=>filaLer().length,ativRobo:()=>atOk,FILA_TX,msgs,lcLinha,dqLivre,decidirDq,ehDq,abrirConversa,fichaDash,metas:()=>MT,salvarMeta,lc:()=>LC,lcDe,lcTxt,papeisDe,pedirTempo:(b,o)=>{const a=acesso(),c=de(o);if(!a)return;if(!c){alert('Este lead não está mais com você.');return}menuTempo(b,o,a,c)},pedidos:()=>PD,pedido,decidir,prazo,cliqueO,de,dq,rotDe,desq:()=>DQ,rot,resta,resp,respC,respBruto:a=>{if(!a)return null;const r=RB[a.c]||RB['t'+a.t]||null,x=lcConv(a);if(!r&&!x)return null;return semAuto([Math.max((r&&r[0])||0,(x&&x.ultLead)||0),r&&r[1]?r[1]:(x&&x.em)||0],r,x)},redesenha:avisa,quando,clique,carregar,pintar,lista:()=>L,ver:()=>VER,ok:()=>ok,erro:()=>erro,eu,chave,t8,cid};
 })();
 
 // ↔️ 10/12/2026 (pedido: "coloque um cursor que segue a página"): barra de rolagem lateral do quadro presa embaixo da tela enquanto o quadro está à vista
