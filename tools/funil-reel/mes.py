@@ -201,6 +201,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
                 (x.get('Data') or '').strip()[:5], (x.get('Closer') or '').strip()[:40], (x.get('Status') or '').strip()[:40], (x.get('Produtos') or '').strip()[:60] if v['sn'] == 'vendido' else '',
                 B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d'), (lambda c: c.strftime('%Y-%m-%d') if c else '')(B.data_vendas(x.get('Carimbo agendamento')))])   # 02/01/2027: + o dia em que foi marcada
         out['sv'] = C.RG.meses_vendas(F); out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
+        if so_ss: out['agu'] = B.gas_url()   # a agenda dos closers: a reunião remarcada que a planilha não recebeu (ss_confere.js)
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     F['_ss_ok'] = {str(g['u']).lower() for g in pessoas.values() if not (g.get('old') or g.get('fo') or g.get('nf') or any((b >> 2) & 1 for _, b in g['p']))}   # 28/12/2026: quem a aba Social selling conta; o Início usa a mesma lista
     try: ss_provas(F, out, posts)
