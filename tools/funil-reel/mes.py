@@ -49,6 +49,34 @@ def posts_da_janela(F, mes, n):
     return posts
 
 
+def ss_provas(F, out, posts):
+    """02/01/2027 (gestor: "um teste automático que compare os números a cada atualização"): o que a página Social selling precisa para se conferir.
+    ssd = {mês: [comentaram, pediram]} pelo DIA do comentário, em qualquer post, sem formulário (a página mostra ao lado da conta por post);
+    ssi = hora do comentário mais novo que o Instagram mandou; sst = o que não bateu, contado de outro jeito aqui no build (vazio = tudo certo)."""
+    ok, com, ped, ult = F['_ss_ok'], {}, {}, None
+    for T, lado in ((F['comentaram'], com), (F['pedidos'], ped)):
+        for r in T:
+            t = B.iso(r.get('Quando'))
+            if not t: continue
+            ult = max(ult, t) if ult else t
+            u = str(r.get('Perfil') or '').lstrip('@').strip().lower()
+            if u in ok: lado.setdefault(t.astimezone(B.BRT).strftime('%Y-%m'), set()).add(u)
+    out['ssd'] = {m: [len(com.get(m, set()) | ped.get(m, set())), len(ped.get(m, set()))] for m in set(com) | set(ped)}
+    out['ssi'] = {'com': ult.isoformat() if ult else ''}
+    E = out['sst'] = []; dif = lambda nome, m, a, b: E.append('%s de %s: a página mostra %s e a planilha tem %s.' % (nome, m, B_n(a), B_n(b))) if a != b else None
+    num = lambda v: int(float(v or 0))
+    for m, _ in out['meta']['meses'][-2:]:
+        ms = [p for p in F['posts'] if B.iso(p.get('Data')) and B.iso(p['Data']).astimezone(B.BRT).strftime('%Y-%m') == m]; pg = [x for x in out['posts'] if x['mes'] == m]
+        dif('Posts', m, len(pg), len(ms)); dif('Curtidas', m, sum(x['cur'] for x in pg), sum(num(p.get('Curtidas')) for p in ms)); dif('Comentários', m, sum(x['coment'] for x in pg), sum(num(p.get('Comentarios')) for p in ms))
+        cod = {B.cod_post(p['Post']) for p in ms}; ix = {i for i, x in enumerate(out['posts']) if x['mes'] == m}
+        for nome, T, bit in (('Pediram a análise', F['pedidos'], 2), ('Comentaram', F['comentaram'] + F['pedidos'], 1)):
+            dif(nome, m, sum(1 for g in out['pessoas'] if str(g['u']).lower() in ok and any(i in ix and b & bit for i, b in g['p'])), len({str(r['Perfil']).lstrip('@').strip().lower() for r in T if B.cod_post(r.get('Post')) in cod} & ok))
+    print('Social selling conferido: %s' % ('tudo bate' if not E else '; '.join(E)))
+
+
+B_n = lambda v: '{:,}'.format(v).replace(',', '.')
+
+
 def montar(F, mes, senha, n=3, so_ss=False):
     # 10/12/2026 (pedido: "todos os meses" na aba Social selling): so_ss=True monta só funil-ss/ com a janela inteira (sem reescrever as páginas dos posts nem funil-mes/)
     ms = [m for m in meses_da_janela(mes, n) if m >= DESDE]
@@ -163,7 +191,7 @@ def montar(F, mes, senha, n=3, so_ss=False):
         #   [mês, tel8 ('' sem telefone bom), nome, bits (1 marcou · 2 compareceu · 4 comprou), valor, dd/mm, closer, status, produto, whatsapp, data ISO]
         ssr, mcr = [], []
         for v in C.RG.preparar(F)['V']:
-            if v['ko'] not in ('ss', 'org') or not v.get('t'): continue
+            if v['ko'] not in ('ss', 'org') or not v.get('t') or re.search('cancel|desmarc', v['sn']): continue
             mk = datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m')
             if v['sn'] == 'vendido':
                 o = (ssv if v['ko'] == 'ss' else mcv).setdefault(mk, [0, 0]); o[0] += 1; o[1] += round(v['vl'] or 0)
@@ -171,10 +199,12 @@ def montar(F, mes, senha, n=3, so_ss=False):
             (ssr if v['ko'] == 'ss' else mcr).append([mk, v['t8'] if B.tel_ok(v['t8']) else '', (x.get('Nome ') or x.get('Nome') or '').strip()[:60],
                 1 | (2 if v['sn'] in RG.COMP else 0) | (4 if v['sn'] == 'vendido' else 0), round(v['vl'] or 0) if v['sn'] == 'vendido' else 0,
                 (x.get('Data') or '').strip()[:5], (x.get('Closer') or '').strip()[:40], (x.get('Status') or '').strip()[:40], (x.get('Produtos') or '').strip()[:60] if v['sn'] == 'vendido' else '',
-                B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d')])
+                B.wa_num(tel) if len(tel.lstrip('0')) >= 10 else '', datetime.fromtimestamp(v['t'], B.BRT).strftime('%Y-%m-%d'), (lambda c: c.strftime('%Y-%m-%d') if c else '')(B.data_vendas(x.get('Carimbo agendamento')))])   # 02/01/2027: + o dia em que foi marcada
         out['sv'] = C.RG.meses_vendas(F); out['ssv'] = ssv; out['mcv'] = mcv; out['ssr'] = ssr; out['mcr'] = mcr
     except Exception as e: print('aviso: vendas do social selling (%s)' % e)
     F['_ss_ok'] = {str(g['u']).lower() for g in pessoas.values() if not (g.get('old') or g.get('fo') or g.get('nf') or any((b >> 2) & 1 for _, b in g['p']))}   # 28/12/2026: quem a aba Social selling conta; o Início usa a mesma lista
+    try: ss_provas(F, out, posts)
+    except Exception as e: print('aviso: conferência do Social selling (%s: %s)' % (type(e).__name__, str(e)[:90]))
     if so_ss:
         B.escrever(dict(out, meta=dict(out['meta'], modo='ss')), os.path.join(RAIZ, '..', 'funil-ss', 'index.html'), senha, template='template_mes.html')
         print('social selling: %d meses, %d posts, %d pessoas' % (len(ms), len(posts), len(out['pessoas'])))

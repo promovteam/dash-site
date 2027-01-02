@@ -30,4 +30,4 @@ const SSP=(()=>{const X={P:new Map(),S:[],v:0,ok:0,erro:0,sg:'',em:0,tx:{}},ET=[
         detH:c?`<span class="atv-tx" data-ssptx="${o.u}|${o.t}|${c}" style="display:block;white-space:pre-wrap;overflow-wrap:anywhere">Abrindo a conversa…</span>`:'',detT:'ver a conversa do direct'})});
     if(out.some(x=>x.detH))setTimeout(enche,60);return out}
   setTimeout(ler,2500);setInterval(()=>{if(!document.hidden&&!window.__pvPausa&&Date.now()-X.em>55e3)ler()},20000);window.addEventListener('pv-vis',()=>{if(Date.now()-X.em>3e4)ler()});
-  return {ler,abre,pede,gente,de,passos,texto,enche,ET,get ok(){return X.ok},get erro(){return X.erro},get v(){return X.v},get leads(){return X.S},get mapa(){return X.P}}})();
+  return {ler,abre,pede,gente,de,passos,texto,enche,ET,get ok(){return X.ok},get erro(){return X.erro},get em(){return X.em},get v(){return X.v},get leads(){return X.S},get mapa(){return X.P}}})();
